@@ -21,8 +21,10 @@ return [
     // 监听的分支
     'branch' => 'master',
 
-    // 部署日志文件（确保目录可写，如 /www/wwwroot/deploy-logs/）
-    'log_file' => '/www/wwwroot/deploy-logs/webhook.log',
+    // 部署日志文件（确保目录可写，如 /www/wwwroot/luoteng.top.test/logs/）
+    // 注意：宝塔站点默认有 open_basedir 限制（仅允许站点目录与 /tmp/），
+    //       日志与队列标记请放在站点目录内（如 logs/），否则 webhook 无法写入。
+    'log_file' => '/www/wwwroot/luoteng.top.test/logs/webhook.log',
 
     // PHP 二进制路径（用于 composer / 可选脚本）
     // 宝塔 PHP 8.2 完整路径；找不到时回退到 PATH 中的 php
