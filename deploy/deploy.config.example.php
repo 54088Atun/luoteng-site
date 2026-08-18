@@ -41,4 +41,9 @@ return [
     //   true  = 安全 pull（生产环境）：git merge --ff-only，不 reset / 不 clean，
     //           本地有未提交改动或分支分叉时自动失败中止，绝不覆盖线上文件。
     'safe_pull' => false,
+
+    // Server酱 SendKey（可选）：填了之后部署成功/失败会推送到微信。
+    // 申请：https://sct.ftqq.com/ 扫码登录后复制 SendKey；留空则不发通知。
+    // 免费额度每天 5 条，部署通知够用。
+    'serverchan_key' => '',
 ];
