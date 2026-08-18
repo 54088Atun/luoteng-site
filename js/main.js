@@ -644,6 +644,23 @@ function initMobileTabbar() {
     document.body.classList.add('has-mobile-tabbar');
 }
 
+// === 主题切换过渡接线（#4） ===
+// CSS 规则 html.theme-transition * 已就绪（style.css），此处接线使其可被触发：
+// 主题切换时给 <html> 短暂添加 .theme-transition 类，过渡结束后移除。
+// 站点暂未实现主题切换 UI，暴露全局 hook + 监听自定义 themechange 事件供未来接入。
+window.addThemeTransition = function (duration) {
+    var d = duration || 300;
+    var html = document.documentElement;
+    html.classList.add('theme-transition');
+    clearTimeout(window.__themeTransitionTimer);
+    window.__themeTransitionTimer = setTimeout(function () {
+        html.classList.remove('theme-transition');
+    }, d + 50);
+};
+document.addEventListener('themechange', function (e) {
+    window.addThemeTransition(e && e.detail && e.detail.duration);
+});
+
 // === 前台公共页脚 + 返回顶部（B 项） ===
 // 由 JS 统一注入，避免 10+ 页面重复维护；页面已存在 <footer> 时跳过（index/gallery/extras/wuweiqiyue 自带）
 function initSiteFooter() {

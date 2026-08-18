@@ -208,12 +208,13 @@ a:hover { color: var(--accent2); }
     text-decoration: none; position: relative; overflow: hidden;
 }
 .btn-primary::before {
-    content: ''; position: absolute; top: 0; left: -100%;
+    content: ''; position: absolute; top: 0; left: 0;
     width: 100%; height: 100%;
     background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
-    transition: left 0.6s;
+    transform: translateX(-100%);
+    transition: transform 0.6s;
 }
-.btn-primary:hover::before { left: 100%; }
+.btn-primary:hover::before { transform: translateX(200%); }
 .btn-primary:hover {
     color: #fff;
     box-shadow: 0 8px 32px rgba(140,180,197,0.45);
@@ -244,9 +245,10 @@ a:hover { color: var(--accent2); }
 .section-title::before {
     content: ''; display: inline-block;
     width: 4px; height: 28px; background: var(--accent); border-radius: 2px;
-    transition: height 0.3s;
+    transform-origin: center;
+    transition: transform 0.3s;
 }
-.section-title:hover::before { height: 36px; }
+.section-title:hover::before { transform: scaleY(1.29); }
 
 /* === 作品集搜索 === */
 .gallery-search {
@@ -299,7 +301,7 @@ a:hover { color: var(--accent2); }
     position: absolute; top: 10px; right: 10px; z-index: 2;
     background: rgba(253, 251, 247, 0.92); color: var(--text-dim);
     border: 1px solid var(--border); border-radius: 6px;
-    padding: 6px 12px; min-height: 32px; font-size: 0.78rem;
+    padding: 6px 12px; min-height: 44px; font-size: 0.78rem;
     text-decoration: none; transition: all 0.2s;
 }
 .gallery-download:hover { color: var(--accent); border-color: var(--accent); }
@@ -718,7 +720,7 @@ body.has-mobile-tabbar { padding-bottom: 88px; }
     .gallery-toolbar select { width: 100%; max-width: 320px; }
     .gallery-container { padding: 0 1rem 2rem; }
     .gallery-pagination { gap: 0.3rem; }
-    .gallery-pagination button { padding: 8px 12px; font-size: 0.8rem; min-height: 40px; }
+    .gallery-pagination button { padding: 8px 12px; font-size: 0.8rem; min-height: 44px; }
     .gallery-more-card { min-height: 160px !important; }
 
     /* 小小众页面 (extras.html) */
@@ -741,7 +743,7 @@ body.has-mobile-tabbar { padding-bottom: 88px; }
     /* 触控友好：按钮/链接最小触摸区域 */
     .btn-primary, .btn-secondary { min-height: 44px; display: inline-flex; align-items: center; }
     .nav-links a { min-height: 44px; display: flex; align-items: center; }
-    .nav-user .btn { min-height: 36px; }
+    .nav-user .btn { min-height: 44px; }
 
     /* 评论区响应式补充 */
     .comment-item.reply { margin-left: 1.5rem; }
@@ -764,6 +766,7 @@ body.has-mobile-tabbar { padding-bottom: 88px; }
 
     .section-title { font-size: 1.4rem; }
     .section-title::before { height: 22px; width: 3px; }
+    .section-title:hover::before { transform: scaleY(1.64); }
 
     .pages-grid { grid-template-columns: repeat(5, 1fr); gap: 0.3rem; }
     .page-card { padding: 0.35rem; }
@@ -791,7 +794,7 @@ body.has-mobile-tabbar { padding-bottom: 88px; }
 
     /* 作品集分页进一步紧凑 */
     .gallery-pagination { gap: 0.2rem; flex-wrap: wrap; }
-    .gallery-pagination button { padding: 6px 10px; font-size: 0.75rem; min-height: 36px; }
+    .gallery-pagination button { padding: 6px 10px; font-size: 0.75rem; min-height: 44px; }
 
     /* 小小众页面 */
     .extras-grid { grid-template-columns: repeat(5, 1fr); gap: 0.3rem; }
