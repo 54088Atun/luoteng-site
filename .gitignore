@@ -68,3 +68,4 @@ tests/coverage/
 
 # === 其他 ===
 .well-known/
+.user.ini
