@@ -211,17 +211,22 @@ elseif ($method === 'DELETE') {
         $stmt = $pdo->prepare('UPDATE artwork_images SET artwork_id = artwork_id - 1 WHERE artwork_id > ? ORDER BY artwork_id ASC');
         $stmt->execute([$id]);
 
-        // 重置 AUTO_INCREMENT
+        // 先提交 DML 事务（删除 + ID 重排原子生效）
+        $pdo->commit();
+
+        // 重置 AUTO_INCREMENT —— DDL 会隐式提交事务，必须移到事务外执行
         $stmt = $pdo->query('SELECT MAX(id) FROM artworks');
         $maxId = (int)$stmt->fetchColumn();
         $newAutoIncrement = $maxId + 1;
         $pdo->exec("ALTER TABLE artworks AUTO_INCREMENT = $newAutoIncrement");
 
-        $pdo->commit();
         admin_log('delete_artwork', json_encode(['id' => $id]));
         json_out(['ok' => true, 'msg' => '已删除']);
     } catch (\Exception $e) {
-        $pdo->rollBack();
+        // 防止无活跃事务（如 DDL 隐式提交后）rollBack 再次触发 FATAL
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         json_out(['ok' => false, 'msg' => '删除失败: ' . $e->getMessage()], 500);
     }
 }
