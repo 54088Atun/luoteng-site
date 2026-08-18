@@ -7,14 +7,16 @@
 #       （pending-deploy.json），由本脚本消费。
 #
 # 使用：添加到计划任务，每 30 秒执行一次（root）：
-#   * * * * * bash /www/wwwroot/luoteng.top.test/deploy/deploy-worker.sh >/dev/null 2>&1
-#   * * * * * sleep 30; bash /www/wwwroot/luoteng.top.test/deploy/deploy-worker.sh >/dev/null 2>&1
+#   * * * * * bash <站点目录>/deploy/deploy-worker.sh >/dev/null 2>&1
+#   * * * * * sleep 30; bash <站点目录>/deploy/deploy-worker.sh >/dev/null 2>&1
 #
 # 行为：
 #   1. 检查标记文件存在性，不存在直接退出（无操作）
-#   2. 读取标记中的 target_dir / branch / php_bin / 可选参数
+#   2. 读取标记中的 target_dir / branch / php_bin / safe_pull / 可选参数
 #   3. flock 防并发（避免 30 秒间隔与长任务重叠）
 #   4. 执行 deploy.sh 并把输出追加到 webhook 日志
+#      - safe_pull=true 时透传 --no-reset（生产安全 pull，不 reset / 不 clean）
+#      - safe_pull=false 时默认强同步（测试环境）
 #   5. 完成后删除标记文件
 # ============================================================
 set -uo pipefail
@@ -46,6 +48,7 @@ BRANCH="${BRANCH:-master}"
 PHP_BIN="$(read_marker php_bin)"
 RUN_COMPOSER="$(read_marker run_composer)"
 RESTART_WS="$(read_marker restart_ws)"
+SAFE_PULL="$(read_marker safe_pull)"
 
 [ -n "$TARGET_DIR" ] || exit 0
 
@@ -57,10 +60,13 @@ flock -n 9 || exit 0
 EXTRA_ARGS=()
 [ "$RUN_COMPOSER" = "1" ] && EXTRA_ARGS+=(--composer)
 [ "$RESTART_WS" = "1" ] && EXTRA_ARGS+=(--restart-ws)
+[ "$SAFE_PULL" = "1" ] && EXTRA_ARGS+=(--no-reset)
 
 {
     echo ""
-    echo "=== [$(date '+%Y-%m-%d %H:%M:%S')] 队列部署开始: $TARGET_DIR @ $BRANCH ==="
+    MODE_LABEL="强同步(reset)"
+    [ "$SAFE_PULL" = "1" ] && MODE_LABEL="安全pull(--no-reset)"
+    echo "=== [$(date '+%Y-%m-%d %H:%M:%S')] 队列部署开始: $TARGET_DIR @ $BRANCH [$MODE_LABEL] ==="
     bash "$SCRIPT_DIR/deploy.sh" "$TARGET_DIR" "$BRANCH" "$PHP_BIN" "${EXTRA_ARGS[@]}"
     echo "=== [$(date '+%Y-%m-%d %H:%M:%S')] 队列部署结束 ==="
     echo "======================================================================"

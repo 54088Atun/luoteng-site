@@ -35,4 +35,10 @@ return [
 
     // 部署完成后是否重启麻将 WebSocket 服务（ws/ 代码变更时需要）
     'restart_ws' => false,
+
+    // 部署模式（重要）：
+    //   false = 强同步（测试环境）：git reset --hard + git clean，丢弃本地改动，仅限测试！
+    //   true  = 安全 pull（生产环境）：git merge --ff-only，不 reset / 不 clean，
+    //           本地有未提交改动或分支分叉时自动失败中止，绝不覆盖线上文件。
+    'safe_pull' => false,
 ];
