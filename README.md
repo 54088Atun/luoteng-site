@@ -153,3 +153,4 @@ bash scripts/mj_ws.sh restart    # 重启（会中断进行中的牌局，谨慎
 ## License
 
 私有仓库，版权所有 © 陆筒工作室。
+- 自动部署验收: Webhook 链路 2026-08-18
