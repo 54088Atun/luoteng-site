@@ -5,6 +5,9 @@ if (!isset($_SESSION['user_id'])) {
     json_out(['ok' => false, 'msg' => '请先注册/登录后再使用此功能'], 401);
 }
 
+// 防垃圾：每用户每 60 秒最多 5 条心情
+ratelimit('mood_u' . (int)$_SESSION['user_id'], 5, 60);
+
 $data = get_post();
 $content = trim($data['content'] ?? '');
 $mood_type = trim($data['mood_type'] ?? 'calm');

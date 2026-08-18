@@ -59,6 +59,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'read') {
 
 // POST /api/feedback.php — 提交反馈（无需 action 参数）
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === '') {
+    // 防垃圾：每 IP 每 60 秒最多 5 次
+    ratelimit('feedback', 5, 60);
+
     $input = get_post();
     $content = trim($input['content'] ?? '');
     $contact = trim($input['contact'] ?? '');
@@ -69,6 +72,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === '') {
     if (sensitive_words($content)) {
         json_out(['success' => false, 'message' => '内容包含不当词汇'], 400);
     }
+
+    // 验证码校验（一次性，不区分大小写；5 分钟过期）
+    $captcha = trim($input['captcha'] ?? '');
+    $expected = $_SESSION['captcha'] ?? null;
+    $captchaTs = $_SESSION['captcha_ts'] ?? 0;
+    if ($captcha === '' || $expected === null || time() - $captchaTs > 300) {
+        json_out(['success' => false, 'message' => '验证码已过期，请刷新后重试'], 400);
+    }
+    if (strcasecmp($captcha, (string)$expected) !== 0) {
+        json_out(['success' => false, 'message' => '验证码错误'], 400);
+    }
+    unset($_SESSION['captcha'], $_SESSION['captcha_ts']);
 
     $user_id = $_SESSION['user_id'] ?? null;
 

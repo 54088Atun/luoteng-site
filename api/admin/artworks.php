@@ -70,11 +70,12 @@ if ($method === 'GET') {
 }
 
 elseif ($method === 'POST') {
+    require_admin();
+    verify_csrf();
     $data = get_post();
 
     // 排序操作：上移/下移
     if (($data['action'] ?? '') === 'reorder') {
-        require_admin();
         $id = (int)($data['id'] ?? 0);
         $direction = $data['direction'] ?? '';
         if ($id <= 0 || !in_array($direction, ['up', 'down'])) {
@@ -136,6 +137,8 @@ elseif ($method === 'POST') {
 }
 
 elseif ($method === 'PUT') {
+    require_admin();
+    verify_csrf();
     $data = get_post();
     $id = (int)($data['id'] ?? 0);
     if ($id <= 0) json_out(['ok' => false, 'msg' => 'ID无效'], 400);
@@ -171,6 +174,7 @@ elseif ($method === 'PATCH') {
 }
 
 elseif ($method === 'DELETE') {
+    require_admin();
     verify_csrf();
     $id = (int)($_GET['id'] ?? 0);
     if ($id <= 0) json_out(['ok' => false, 'msg' => 'ID无效'], 400);

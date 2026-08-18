@@ -52,6 +52,9 @@ match ($method) {
     'POST' => (function () {
         if (!isset($_SESSION['user_id'])) json_out(data: ['ok' => false, 'msg' => '请先登录'], code: 401);
 
+        // 防垃圾：每用户每 60 秒最多 10 条评论
+        ratelimit('comment_u' . (int)$_SESSION['user_id'], 10, 60);
+
         $data       = get_post();
         $artwork_id = (int)($data['artwork_id'] ?? 0);
         $content    = trim($data['content'] ?? '');

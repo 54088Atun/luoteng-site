@@ -50,9 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 // 执行 SQL 查询（仅超级管理员）
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
-    if ($_SESSION['role'] !== 'super_admin') {
-        json_out(['ok' => false, 'msg' => '仅超级管理员可执行 SQL'], 403);
-    }
+    require_super_admin();
     $body = get_post();
     $sql = trim($body['sql'] ?? '');
 

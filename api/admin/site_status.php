@@ -17,7 +17,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    require_admin();
+    // 全站闭站影响所有用户，仅超级管理员可操作
+    require_super_admin();
     verify_csrf();
     $body = get_post();
     $action = $body['action'] ?? '';
@@ -27,6 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'closed' => true,
             'closed_at' => date('Y-m-d H:i:s')
         ], JSON_UNESCAPED_UNICODE));
+        admin_log('site_close', '全站闭站');
         json_out(['ok' => true, 'closed' => true, 'msg' => '网站已关闭']);
     }
 
@@ -34,6 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (file_exists($flagFile)) {
             unlink($flagFile);
         }
+        admin_log('site_open', '网站重新开放');
         json_out(['ok' => true, 'closed' => false, 'msg' => '网站已开放']);
     }
 

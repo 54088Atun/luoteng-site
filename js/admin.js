@@ -66,9 +66,9 @@ async function fetchUnreadCount() {
     } catch(e) {}
 }
 
-// 一键闭站开关
+// 一键闭站开关（仅超级管理员，与后端 site_status.php 权限一致）
 async function initSiteToggle() {
-    if (myRole === 'observer') return;
+    if (myRole !== 'super_admin') return;
     const toggle = document.getElementById('siteToggle');
     if (!toggle) return;
     try {

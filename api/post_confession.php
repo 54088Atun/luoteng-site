@@ -5,6 +5,9 @@ if (!isset($_SESSION['user_id'])) {
     json_out(['ok' => false, 'msg' => '请先注册/登录后再使用此功能'], 401);
 }
 
+// 防垃圾：每用户每 60 秒最多 3 条告白
+ratelimit('confess_u' . (int)$_SESSION['user_id'], 3, 60);
+
 $data = get_post();
 $content = trim($data['content'] ?? '');
 $nickname = trim($data['nickname'] ?? '');

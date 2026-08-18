@@ -37,8 +37,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         json_out(['ok' => false, 'msg' => '无效请求'], 400);
     }
 
-    // 全站闭站开关 → 操作 site_closed.json
+    // 全站闭站开关 → 操作 site_closed.json（影响所有用户，仅超级管理员）
     if ($target === 'site') {
+        require_super_admin();
         $closed = false;
         if (file_exists($closedFile)) {
             $data = json_decode(file_get_contents($closedFile), true);
@@ -49,6 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (file_exists($closedFile)) {
                 unlink($closedFile);
             }
+            admin_log('site_open', '网站重新开放');
             json_out(['ok' => true, 'site_closed' => false, 'msg' => '网站已开放']);
         } else {
             // 当前开放 → 关闭
@@ -56,6 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'closed' => true,
                 'closed_at' => date('Y-m-d H:i:s')
             ], JSON_UNESCAPED_UNICODE));
+            admin_log('site_close', '全站闭站');
             json_out(['ok' => true, 'site_closed' => true, 'msg' => '网站已关闭']);
         }
     }
@@ -65,6 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $maintenance = loadMaintenance($maintenanceFile);
         $maintenance['gallery'] = !$maintenance['gallery'];
         saveMaintenance($maintenanceFile, $maintenance);
+        admin_log('toggle_gallery', $maintenance['gallery'] ? '开启作品集' : '关闭作品集');
         json_out(['ok' => true, 'gallery' => $maintenance['gallery'], 'msg' => '作品集已' . ($maintenance['gallery'] ? '开启' : '关闭')]);
     }
 
@@ -77,6 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $maintenance['pages'][$pageKey] = !$maintenance['pages'][$pageKey];
         saveMaintenance($maintenanceFile, $maintenance);
+        admin_log('toggle_page', $pageKey . ($maintenance['pages'][$pageKey] ? ' 开启' : ' 关闭'));
         json_out(['ok' => true, 'page' => $pageKey, 'enabled' => $maintenance['pages'][$pageKey], 'msg' => '页面已' . ($maintenance['pages'][$pageKey] ? '开启' : '关闭')]);
     }
 

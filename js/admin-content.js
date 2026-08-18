@@ -271,6 +271,13 @@ async function handleMaintenancePanel() {
         }
     }
 
+    // 全站闭站仅超级管理员可见（后端已强制校验）
+    var siteBox = document.getElementById('toggle-site');
+    if (siteBox) siteBox = siteBox.closest('.section-box');
+    if (siteBox && myRole !== 'super_admin') {
+        siteBox.style.display = 'none';
+    }
+
     var el = document.getElementById('toggle-site');
     setToggleState(el, !state.site_closed, '站点运行中', '站点已关闭');
 

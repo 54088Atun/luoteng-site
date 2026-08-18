@@ -43,12 +43,13 @@ luoteng.top/
 │   └── ...                    # 画廊、留言板、心情墙、个人中心等
 ├── ws/                        # Workerman WebSocket 服务（麻将对局）
 │   └── server.php             # 服务入口，由 scripts/mj_ws.sh 管理
-├── scripts/                   # 运维脚本（WS 服务管理、日志轮转、图片优化）
+├── scripts/                   # 运维脚本（WS 服务管理、日志轮转、图片优化、数据库备份）
 ├── lib/                       # 公共库（RedisCache、图片处理）
 ├── sql/                       # 数据库迁移脚本（add_*.sql，按序执行）
 ├── css/ js/                   # 静态资源
 ├── uploads/                   # 用户上传（不入库，部署时创建空目录）
 ├── vendor/                    # Composer 依赖（不入库，部署时 composer install）
+├── logs/                      # 运行时日志（不入库，需创建且 www 可写）
 └── deploy/                    # Gitee Webhook 自动部署脚本（见下方说明）
 ```
 
@@ -134,6 +135,12 @@ git push
 # WebSocket 服务管理
 bash scripts/mj_ws.sh status     # 查看状态
 bash scripts/mj_ws.sh restart    # 重启（会中断进行中的牌局，谨慎）
+
+# 数据库备份（手动执行；生产建议配置宝塔计划任务每天 03:00）
+/www/server/php/82/bin/php scripts/backup_db.php
+# 宝塔计划任务 → Shell 脚本（每天 03:00）：
+#   /www/server/php/82/bin/php /www/wwwroot/luoteng.top/scripts/backup_db.php >> /www/wwwroot/luoteng.top/logs/backup_db.log 2>&1
+# 备份输出：/www/backup/db/db_YYYYmmdd_HHMMSS.sql.gz（保留最近 7 天）
 ```
 
 ## 环境变量与忽略项

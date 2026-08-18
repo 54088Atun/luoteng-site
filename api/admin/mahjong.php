@@ -113,6 +113,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$roomId) { json_out(['ok' => false, 'msg' => '缺少房间ID'], 400); }
             $stmt = $pdo->prepare("UPDATE game_mj_rooms SET status='finished' WHERE id=?");
             $stmt->execute([$roomId]);
+            admin_log('mj_close_room', '房间 ' . $roomId . ' 强制关闭');
             json_out(['ok' => true, 'msg' => '房间已关闭']);
             break;
 
@@ -125,6 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 VALUES (?, ?, NOW())
                 ON DUPLICATE KEY UPDATE beans=?, last_reset_time=NOW()")
                 ->execute([$uid, $beans, $beans]);
+            admin_log('mj_reset_beans', '用户 ' . $uid . ' 豆子重置为 ' . $beans);
             json_out(['ok' => true, 'msg' => '豆子已重置为 ' . $beans]);
             break;
 
