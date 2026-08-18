@@ -17,7 +17,7 @@
 
     <link rel="stylesheet" href="../css/style.css?v=15">
     <script src="../js/particles.js?v=1" defer></script>
-    <script src="../js/main.js?v=21" defer></script>
+    <script src="../js/main.js?v=22" defer></script>
     <style>
         .profile-container { max-width: 600px; margin: 0 auto; }
         .profile-card {
@@ -153,11 +153,18 @@
 </main>
 <script>
 
-// 需要登录
+// 需要登录：等待 main.js 就绪后先完成会话检查再判定，避免 checkSession 异步未返回时
+// currentUser 仍为 null 被误判未登录而跳转，造成已登录用户“反复登录验证”
 (function(){
+    var tries = 0;
     function doCheck(){
-        if(typeof currentUser==='undefined'){setTimeout(doCheck,200);return;}
-        if(!currentUser){window.location.href='../index.html?action=login';}
+        if (typeof checkSession !== 'function') {
+            if (++tries < 50) setTimeout(doCheck, 100);
+            return;
+        }
+        checkSession().then(function(){
+            if (!currentUser) window.location.href = '../index.html?action=login';
+        });
     }
     doCheck();
 })();

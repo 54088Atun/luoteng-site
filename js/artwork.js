@@ -16,10 +16,10 @@ async function loadArtwork() {
     const images = a.images || [];
     const hasImages = images.length > 0;
 
-    // 登录检查
+    // 登录检查：通过 main.js 暴露的 setCurrentUser 同步登录态，保证与模块级 currentUser 一致
     const sess = await fetch(API + '/check_session.php').then(res => res.json());
     const isLoggedIn = sess.ok && sess.logged_in;
-    if (isLoggedIn) window.currentUser = sess.user;
+    if (isLoggedIn && typeof setCurrentUser === 'function') setCurrentUser(sess.user);
 
     let carouselHTML = '';
     if (hasImages) {

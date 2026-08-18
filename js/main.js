@@ -36,6 +36,13 @@ async function checkSession() {
     }
 }
 
+// 供子页面（artwork/profile 等）同步登录态：artwork.js 等文件无法直接给模块级 let 变量赋值，
+// 统一走此入口，避免 window.currentUser 与模块级 currentUser 双变量不一致导致误判未登录
+window.setCurrentUser = function (u) {
+    currentUser = u;
+    if (typeof updateNav === 'function') updateNav();
+};
+
 function updateNav() {
     const navUser = $('#navUser');
     if (!navUser) return;
