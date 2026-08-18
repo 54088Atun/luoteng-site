@@ -257,14 +257,18 @@ function artworkCardHTML(w, i, icons) {
     const imageHTML = (w.images && w.images.length)
         ? '<img src="' + escapeHtml(w.images[0].image_url) + '" alt="' + escapeHtml(w.title) + '" loading="lazy">'
         : (w.image_url ? '<img src="' + escapeHtml(w.image_url) + '" alt="' + escapeHtml(w.title) + '" loading="lazy">' : icon);
-    return '<div class="gallery-card" onclick="recordVisit(\'' + escapeHtml(w.title) + '\', \'pages/artwork.html?id=' + w.id + '\')">' +
+    const href = 'pages/artwork.html?id=' + w.id;
+    // 卡片为真实链接（可爬取/可键盘访问），下载链接作为兄弟元素避免 a 嵌套
+    return '<div class="gallery-card">' +
+        '<a class="gallery-card-link" href="' + href + '" onclick="recordVisit(\'' + escapeHtml(w.title) + '\', \'' + href + '\')">' +
         '<div class="card-image">' + imageHTML + '</div>' +
         '<div class="card-body">' +
         '<span class="card-tag">' + escapeHtml(w.category) + '</span>' +
         '<h3>' + escapeHtml(w.title) + '</h3>' +
         '<p>' + escapeHtml(w.description) + '</p>' +
-        (w.file_url ? '<a href="' + escapeHtml(w.file_url) + '" class="gallery-download" download onclick="event.stopPropagation()">下载文件</a>' : '') +
-        '</div></div>';
+        '</div></a>' +
+        (w.file_url ? '<a href="' + escapeHtml(w.file_url) + '" class="gallery-download" download>下载文件</a>' : '') +
+        '</div>';
 }
 
 function updatePagination() {
@@ -352,7 +356,7 @@ async function loadArtworks() {
         grid.innerHTML += '<a class="gallery-card gallery-more-card" href="pages/gallery.html" style="display:flex;align-items:center;justify-content:center;flex-direction:column;text-decoration:none;border:2px dashed #d0cbc4;min-height:200px;">' +
             '<div class="page-icon" style="font-size:2.5rem;">📂</div>' +
             '<h4 style="margin-top:0.5rem;color:#6b6058;">查看更多作品</h4>' +
-            '<p style="color:#9E968E;">浏览全部作品 →</p>' +
+            '<p style="color:var(--text-dim);">浏览全部作品 →</p>' +
             '</a>';
     }
 }

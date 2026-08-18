@@ -22,12 +22,12 @@
     <style>
         .gallery-hero { text-align: center; padding: 3rem 0 1rem; }
         .gallery-hero h1 { font-size: 2rem; color: #4A4540; }
-        .gallery-hero p { color: #9E968E; margin-top: 0.5rem; }
+        .gallery-hero p { color: var(--text-dim); margin-top: 0.5rem; }
         .gallery-container { max-width: 1100px; margin: 0 auto; padding: 0 1.5rem 3rem; }
         .gallery-toolbar { display: flex; justify-content: flex-end; max-width: 1100px; margin: 0 auto 1rem; padding: 0 1.5rem; }
-        .gallery-toolbar select { padding: 6px 12px; border: 1px solid #d0cbc4; border-radius: 6px; background: #fff; color: #6b6058; font-size: 0.85rem; cursor: pointer; }
+        .gallery-toolbar select { padding: 10px 14px; min-height: 44px; border: 1px solid #d0cbc4; border-radius: 6px; background: #fff; color: #6b6058; font-size: 0.85rem; cursor: pointer; }
         .gallery-pagination { display: flex; justify-content: center; align-items: center; gap: 0.5rem; padding: 2rem 0 1rem; flex-wrap: wrap; }
-        .gallery-pagination button { padding: 6px 14px; border: 1px solid #d0cbc4; border-radius: 6px; background: #fff; color: #6b6058; cursor: pointer; font-size: 0.85rem; transition: all 0.2s; }
+        .gallery-pagination button { padding: 10px 14px; min-height: 44px; border: 1px solid #d0cbc4; border-radius: 6px; background: #fff; color: #6b6058; cursor: pointer; font-size: 0.85rem; transition: all 0.2s; }
         .gallery-pagination button:hover:not(:disabled) { background: #8CB4C5; color: #fff; border-color: #8CB4C5; }
         .gallery-pagination button:disabled { opacity: 0.4; cursor: default; }
         .gallery-pagination .page-info { color: #6b6058; font-size: 0.85rem; padding: 0 0.5rem; }
@@ -71,6 +71,7 @@
         <p>浏览全部作品</p>
     </div>
     <div class="gallery-toolbar">
+        <label for="perPageSelect" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">每页显示数量</label>
         <select id="perPageSelect" onchange="changePerPage()">
             <option value="9">每页 9 个</option>
             <option value="18">每页 18 个</option>

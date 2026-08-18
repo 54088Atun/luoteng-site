@@ -372,6 +372,8 @@ if ($isLoggedIn) {
 
         // 初始化页面
         function initHomePage() {
+            // 未登录时为登录门禁页，无游戏网格等元素，跳过初始化避免 null 报错
+            if (!document.getElementById('gamesGrid')) return;
             renderGames();
             updateStats();
             updateMahjongScore();

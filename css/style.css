@@ -5,7 +5,7 @@
     --surface: #F5F2EC;
     --surface-hover: #EDE8DE;
     --text: #4A4540;
-    --text-dim: #9E968E;
+    --text-dim: #6D665E;
     --accent: #8CB4C5;
     --accent-glow: rgba(140, 180, 197, 0.3);
     --accent2: #C9A96E;
@@ -284,7 +284,19 @@ a:hover { color: var(--accent2); }
     border-radius: var(--radius); overflow: hidden;
     transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
     cursor: pointer;
+    position: relative;
 }
+.gallery-card-link {
+    display: block; color: inherit; text-decoration: none;
+}
+.gallery-download {
+    position: absolute; top: 10px; right: 10px; z-index: 2;
+    background: rgba(253, 251, 247, 0.92); color: var(--text-dim);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 12px; min-height: 32px; font-size: 0.78rem;
+    text-decoration: none; transition: all 0.2s;
+}
+.gallery-download:hover { color: var(--accent); border-color: var(--accent); }
 .gallery-card:hover {
     border-color: var(--accent);
     transform: translateY(-6px) scale(1.02);
@@ -473,6 +485,8 @@ a:hover { color: var(--accent2); }
     border-radius: 1px;
 }
 .footer .name { color: var(--accent); font-weight: 700; }
+/* 页脚备案链接对比度（覆盖内联 #999，需 ≥4.5:1） */
+.footer a[href] { color: #6D665E !important; }
 
 /* === 自定义滚动条 === */
 ::-webkit-scrollbar { width: 6px; }
