@@ -7,6 +7,7 @@
     --text: #4A4540;
     --text-dim: #6D665E;
     --accent: #8CB4C5;
+    --accent-text: #5F8CA0;
     --accent-glow: rgba(140, 180, 197, 0.3);
     --accent2: #C9A96E;
     --border: #E5E0D8;
@@ -83,10 +84,10 @@ a:hover { color: var(--accent2); }
     display: flex; align-items: center; gap: 0.5rem;
 }
 .nav-logo img { height: 32px; width: 32px; border-radius: 50%; object-fit: cover; }
-.nav-logo span { color: var(--accent); }
+.nav-logo span { color: var(--accent-text); }
 .nav-logo small {
     font-size: 0.6rem; font-weight: 400; letter-spacing: 0.12em;
-    color: var(--text-dim); text-transform: uppercase; opacity: 0.65;
+    color: var(--text-dim); text-transform: uppercase;
 }
 .nav-links { display: flex; gap: 1.5rem; align-items: center; }
 .nav-links a {
@@ -118,9 +119,9 @@ a:hover { color: var(--accent2); }
 }
 .btn-login:hover { border-color: var(--accent) !important; color: var(--accent); }
 .btn-register {
-    background: var(--accent); color: #fff;
+    background: var(--accent-text); color: #fff;
 }
-.btn-register:hover { background: #7BA3B4; }
+.btn-register:hover { background: #4E7588; }
 .btn-logout {
     background: transparent; color: var(--text-dim); border: 1px solid var(--border) !important;
     font-size: 0.8rem; padding: 0.35rem 0.8rem;
@@ -316,7 +317,7 @@ a:hover { color: var(--accent2); }
 .card-body { padding: 1.25rem; }
 .card-body .card-tag {
     display: inline-block; padding: 0.2rem 0.6rem;
-    background: rgba(140,180,197,0.2); color: var(--accent);
+    background: rgba(140,180,197,0.2); color: var(--accent-text);
     border-radius: 4px; font-size: 0.75rem; margin-bottom: 0.5rem;
     transition: all 0.3s;
 }
@@ -485,8 +486,8 @@ a:hover { color: var(--accent2); }
     border-radius: 1px;
 }
 .footer .name { color: var(--accent); font-weight: 700; }
-/* 页脚备案链接对比度（覆盖内联 #999，需 ≥4.5:1） */
-.footer a[href] { color: #6D665E !important; }
+/* 页脚备案链接对比度（覆盖内联 #999，需 ≥4.5:1）+ 触控目标 ≥44px */
+.footer a[href] { color: #6D665E !important; display: inline-block; padding: 8px 4px; min-height: 44px; line-height: 1.4; }
 
 /* === 自定义滚动条 === */
 ::-webkit-scrollbar { width: 6px; }
