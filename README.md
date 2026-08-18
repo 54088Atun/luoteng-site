@@ -141,6 +141,10 @@ bash scripts/mj_ws.sh restart    # 重启（会中断进行中的牌局，谨慎
 # 宝塔计划任务 → Shell 脚本（每天 03:00）：
 #   /www/server/php/82/bin/php /www/wwwroot/luoteng.top/scripts/backup_db.php >> /www/wwwroot/luoteng.top/logs/backup_db.log 2>&1
 # 备份输出：/www/backup/db/db_YYYYmmdd_HHMMSS.sql.gz（保留最近 7 天）
+
+# 健康检查（磁盘/WebSocket/站点/SSL，每 10 分钟）
+/www/server/php/82/bin/php scripts/health_check.php >> /www/wwwroot/luoteng.top/logs/health_check.log 2>&1
+# 可选微信告警：宝塔计划任务环境变量 SERVERCHAN_KEY=sctpxxx（Server酱 SendKey）
 ```
 
 ## 环境变量与忽略项
