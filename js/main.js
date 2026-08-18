@@ -528,10 +528,137 @@ document.addEventListener('click', function(e) {
     }
 });
 
+// === 移动端抽屉导航（全屏滑入，仅 ≤768px 生效） ===
+// 由 JS 注入汉堡按钮 + 抽屉 + 遮罩，克隆导航链接与用户区到抽屉
+function initMobileDrawer() {
+    var navbar = document.querySelector('.navbar');
+    if (!navbar) return;
+
+    // 1. 汉堡按钮（插到 nav-logo 之后，44×44 触控目标）
+    var toggle = document.createElement('button');
+    toggle.className = 'menu-toggle';
+    toggle.setAttribute('aria-label', '打开菜单');
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>';
+    var logo = navbar.querySelector('.nav-logo');
+    if (logo) {
+        logo.parentNode.insertBefore(toggle, logo.nextSibling);
+    } else {
+        navbar.appendChild(toggle);
+    }
+
+    // 2. 抽屉容器 + 遮罩（追加到 body）
+    var drawer = document.createElement('div');
+    drawer.className = 'nav-drawer';
+    drawer.setAttribute('aria-label', '导航菜单');
+    var overlay = document.createElement('div');
+    overlay.className = 'nav-overlay';
+    document.body.appendChild(drawer);
+    document.body.appendChild(overlay);
+
+    // 3. 克隆导航链接与用户区进抽屉（内联 onclick 保留）
+    var links = navbar.querySelector('.nav-links');
+    if (links) {
+        var clone = links.cloneNode(true);
+        clone.classList.remove('nav-links');
+        clone.classList.add('nav-drawer-links');
+        drawer.appendChild(clone);
+    }
+    var navUser = navbar.querySelector('#navUser, .nav-user');
+    if (navUser) {
+        drawer.appendChild(navUser.cloneNode(true));
+    }
+
+    // 4. 打开/关闭逻辑
+    function openDrawer() {
+        document.body.classList.add('nav-open');
+        toggle.setAttribute('aria-expanded', 'true');
+        toggle.setAttribute('aria-label', '关闭菜单');
+        toggle.innerHTML = '<svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+    }
+    function closeDrawer() {
+        document.body.classList.remove('nav-open');
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.setAttribute('aria-label', '打开菜单');
+        toggle.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>';
+    }
+    toggle.addEventListener('click', function() {
+        if (document.body.classList.contains('nav-open')) {
+            closeDrawer();
+        } else {
+            openDrawer();
+        }
+    });
+    overlay.addEventListener('click', closeDrawer);
+    // 点击抽屉内链接/按钮后关闭
+    drawer.addEventListener('click', function(e) {
+        if (e.target.closest('a, button')) closeDrawer();
+    });
+    // Esc 关闭
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closeDrawer();
+    });
+}
+
+// === 移动端底部 Tab 栏（悬浮岛，仅 ≤768px 显示） ===
+// 由 JS 统一注入，覆盖所有引用 main.js 的前台页面（游戏区后续单独接入）
+function initMobileTabbar() {
+    // 图标：Feather 风格内联 SVG（stroke），不依赖外部资源
+    var ICONS = {
+        home: '<svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
+        grid: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>',
+        gamepad: '<svg viewBox="0 0 24 24"><path d="M15 5H9a7 7 0 0 0-7 7v4a3 3 0 0 0 6 0v-1h8v1a3 3 0 0 0 6 0v-4a7 7 0 0 0-7-7z"/><circle cx="7.5" cy="11" r="0.5"/><circle cx="10.5" cy="8.5" r="0.5"/></svg>',
+        user: '<svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'
+    };
+
+    var path = window.location.pathname;
+    var inPages = path.indexOf('/pages/') !== -1;
+    var base = inPages ? '../' : '';
+    var items = [
+        { label: '首页', icon: ICONS.home, href: base + 'index.html', active: path === '/' || path.endsWith('/index.html') || path.endsWith('/index.php') },
+        { label: '作品集', icon: ICONS.grid, href: base + 'pages/gallery.html', active: path.indexOf('/pages/gallery') !== -1 },
+        { label: '游戏', icon: ICONS.gamepad, href: base + 'pages/games/index.php', active: path.indexOf('/pages/games/') !== -1 },
+        { label: '我的', icon: ICONS.user, href: base + 'pages/profile.html', active: path.indexOf('/pages/profile') !== -1 }
+    ];
+
+    var tabbar = document.createElement('nav');
+    tabbar.className = 'mobile-tabbar';
+    tabbar.setAttribute('aria-label', '主导航');
+    var html = '';
+    for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        html += '<a href="' + it.href + '"' + (it.active ? ' class="active" aria-current="page"' : '') + '>' +
+            it.icon + '<span>' + it.label + '</span></a>';
+    }
+    tabbar.innerHTML = html;
+    document.body.appendChild(tabbar);
+    document.body.classList.add('has-mobile-tabbar');
+}
+
 // === 初始化 ===
 document.addEventListener('DOMContentLoaded', () => {
     checkSession();
     loadArtworks();
+    initMobileTabbar();
+    initMobileDrawer();
+
+    // 导航栏滚动阴影：滚动超过 60px 添加 .scrolled（rAF 节流，避免频繁重绘）
+    const navbar = document.querySelector('.navbar');
+    if (navbar) {
+        let ticking = false;
+        const updateNavShadow = () => {
+            navbar.classList.toggle('scrolled', window.scrollY > 60);
+            ticking = false;
+        };
+        window.addEventListener('scroll', () => {
+            if (!ticking) {
+                window.requestAnimationFrame(updateNavShadow);
+                ticking = true;
+            }
+        }, { passive: true });
+        updateNavShadow();
+    }
+
     // 从子页面跳转回来时自动打开登录/注册弹窗
     const params = new URLSearchParams(window.location.search);
     const action = params.get('action');

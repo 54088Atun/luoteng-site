@@ -54,7 +54,10 @@ window.api('/auth_jwt.php').then(function(d) { if (d.ok && d.token) window.setJW
 </script>
 
 <header class="mj-header">
-    <a href="../mahjong.html" class="mj-back-btn">&larr; 大厅</a>
+    <div style="display:flex;align-items:center;gap:8px;">
+        <a href="../mahjong.html" class="mj-back-btn">&larr; 大厅</a>
+        <a href="../../../index.html" class="mj-back-btn">首页</a>
+    </div>
     <h1 class="mj-title" id="roomTitle">房间</h1>
     <div class="mj-beans" id="beansDisplay">加载中...</div>
 </header>
