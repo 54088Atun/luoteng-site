@@ -641,3 +641,33 @@
     color:#666; cursor:pointer; font-size:13px; font-family:inherit;
 }
 .mj-reject-reason-cancel:hover { color:#aaa; }
+
+/* ===== 对局页横屏/竖屏适配（#24） ===== */
+/* 横屏提示：默认隐藏，仅竖屏小屏时显示 */
+.mj-game-landscape-tip {
+    display:none; text-align:center; color:#f39c12;
+    font-size:13px; padding:4px 10px 2px;
+}
+/* 竖屏小屏（手机）：canvas 限高 + 操作栏改底部横向，避免右侧栏挤压 */
+@media (orientation: portrait) and (max-width: 768px) {
+    .mj-game-landscape-tip { display:block; }
+    #gameCanvas { width:100%; max-height: calc(100vh - 180px); }
+    .mj-bottom-bar {
+        top:auto; bottom:8px; right:auto; left:50%; transform:translateX(-50%);
+        flex-direction:row; gap:6px; min-width:0; border-radius:12px;
+        padding:8px 10px; width:max-content; max-width:96vw;
+        box-shadow:0 -4px 20px rgba(0,0,0,0.4);
+    }
+    .mj-bottom-bar button { width:56px; padding:10px 4px; font-size:15px; }
+}
+/* 横屏矮屏（平板/手机横放）：canvas 限高，操作栏底部横向铺开 */
+@media (orientation: landscape) and (max-height: 560px) {
+    .mj-game-landscape-tip { display:none; }
+    #gameCanvas { width:calc(100% - 60px); max-height: calc(100vh - 110px); }
+    .mj-bottom-bar {
+        top:auto; bottom:8px; right:auto; left:50%; transform:translateX(-50%);
+        flex-direction:row; gap:6px; min-width:0; border-radius:12px;
+        padding:8px 10px; width:max-content; max-width:96vw;
+    }
+    .mj-bottom-bar button { width:64px; padding:10px 4px; font-size:15px; }
+}

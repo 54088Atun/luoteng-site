@@ -558,19 +558,26 @@ function initMobileDrawer() {
 
     // 3. 克隆导航链接与用户区进抽屉（内联 onclick 保留）
     var links = navbar.querySelector('.nav-links');
+    var linksContainer = document.createElement('div');
+    linksContainer.className = 'nav-drawer-links';
     if (links) {
-        var clone = links.cloneNode(true);
-        clone.classList.remove('nav-links');
-        clone.classList.add('nav-drawer-links');
-        drawer.appendChild(clone);
+        linksContainer.innerHTML = links.innerHTML;
     }
-    var navUser = navbar.querySelector('#navUser, .nav-user');
-    if (navUser) {
-        drawer.appendChild(navUser.cloneNode(true));
-    }
+    drawer.appendChild(linksContainer);
+
+    // 用户区容器：每次打开时从顶部导航实时同步（克隆当前 DOM 状态，而非初始快照）
+    var drawerUser = document.createElement('div');
+    drawerUser.className = 'nav-user nav-drawer-user';
+    drawer.appendChild(drawerUser);
 
     // 4. 打开/关闭逻辑
+    function syncDrawerUser() {
+        var navUser = navbar.querySelector('#navUser, .nav-user');
+        if (!navUser) return;
+        drawerUser.innerHTML = navUser.innerHTML;
+    }
     function openDrawer() {
+        syncDrawerUser();
         document.body.classList.add('nav-open');
         toggle.setAttribute('aria-expanded', 'true');
         toggle.setAttribute('aria-label', '关闭菜单');
@@ -635,12 +642,55 @@ function initMobileTabbar() {
     document.body.classList.add('has-mobile-tabbar');
 }
 
+// === 前台公共页脚 + 返回顶部（B 项） ===
+// 由 JS 统一注入，避免 10+ 页面重复维护；页面已存在 <footer> 时跳过（index/gallery/extras/wuweiqiyue 自带）
+function initSiteFooter() {
+    if (document.querySelector('footer')) return;
+
+    var footer = document.createElement('footer');
+    footer.className = 'footer';
+    footer.setAttribute('role', 'contentinfo');
+    footer.innerHTML =
+        '<p>© 2026 陆筒工作室 | Luto Studio · 六圆点构筑的私人创作隔间</p>' +
+        '<p><a href="https://beian.miit.gov.cn/" rel="noreferrer" target="_blank">黔ICP备2025046386号-2</a></p>' +
+        '<p><a href="https://beian.mps.gov.cn/#/query/webSearch?code=52012102005239" rel="noreferrer" target="_blank">' +
+        '<img src="/css/images/备案图标.png" alt="备案图标" loading="lazy" style="width:16px;height:16px;vertical-align:middle;margin-right:4px;border:0;">' +
+        '贵公网安备52012102005239号</a></p>';
+    document.body.appendChild(footer);
+
+    // 返回顶部按钮：触控目标 48px，滚动超 400px 显示（rAF 节流）
+    var btn = document.createElement('button');
+    btn.className = 'back-to-top';
+    btn.setAttribute('aria-label', '返回顶部');
+    btn.innerHTML = '↑';
+    btn.addEventListener('click', function() {
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduce) { window.scrollTo(0, 0); return; }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    document.body.appendChild(btn);
+
+    var ticking = false;
+    function updateTopBtn() {
+        btn.classList.toggle('show', window.scrollY > 400);
+        ticking = false;
+    }
+    window.addEventListener('scroll', function() {
+        if (!ticking) {
+            window.requestAnimationFrame(updateTopBtn);
+            ticking = true;
+        }
+    }, { passive: true });
+    updateTopBtn();
+}
+
 // === 初始化 ===
 document.addEventListener('DOMContentLoaded', () => {
     checkSession();
     loadArtworks();
     initMobileTabbar();
     initMobileDrawer();
+    initSiteFooter();
 
     // 导航栏滚动阴影：滚动超过 60px 添加 .scrolled（rAF 节流，避免频繁重绘）
     const navbar = document.querySelector('.navbar');
