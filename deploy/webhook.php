@@ -77,7 +77,9 @@ if (!flock($lockHandle, LOCK_EX | LOCK_NB)) {
     webhook_out(['ok' => false, 'msg' => '已有部署任务进行中，请稍后重试'], 429);
 }
 
-// ==== 5. 执行部署脚本 ====
+// ==== 5. 写入部署队列标记（由计划任务 worker 消费） ====
+// 说明：宝塔 php-fpm 默认禁用 proc_open/shell_exec 等，无法在此直接执行 deploy.sh，
+//       故改为写标记文件，由 deploy-worker.sh（计划任务，CLI 环境）每 30 秒检查并执行。
 $targetDir   = $config['target_dir'] ?? '/www/wwwroot/luoteng.top.test';
 $branch      = $config['branch'] ?? 'master';
 $logFile     = $config['log_file'] ?? sys_get_temp_dir() . '/webhook.log';
@@ -85,64 +87,50 @@ $phpBin      = $config['php_bin'] ?? 'php';
 $runComposer = !empty($config['run_composer']);
 $restartWs   = !empty($config['restart_ws']);
 
-$scriptDir   = __DIR__;
-$command = sprintf(
-    'bash %s/deploy.sh %s %s %s %s %s 2>&1',
-    escapeshellarg($scriptDir),
-    escapeshellarg($targetDir),
-    escapeshellarg($branch),
-    escapeshellarg($phpBin),
-    $runComposer ? '--composer' : '',
-    $restartWs ? '--restart-ws' : ''
-);
-
-// 超时控制：git pull + composer 最长 120 秒
-$descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-$proc = proc_open($command, $descriptors, $pipes);
-if (!is_resource($proc)) {
-    flock($lockHandle, LOCK_UN);
-    fclose($lockHandle);
-    webhook_out(['ok' => false, 'msg' => '无法启动部署进程'], 500);
-}
-
-$output = stream_get_contents($pipes[1]);
-$errors = stream_get_contents($pipes[2]);
-fclose($pipes[1]);
-fclose($pipes[2]);
-$exitCode = proc_close($proc);
-flock($lockHandle, LOCK_UN);
-fclose($lockHandle);
-
-// ==== 6. 记录日志 ====
 $logDir = dirname($logFile);
 if (!is_dir($logDir)) {
     @mkdir($logDir, 0755, true);
 }
+
+$markerFile = $logDir . '/pending-deploy.json';
+$marker = [
+    'target_dir'   => $targetDir,
+    'branch'       => $branch,
+    'php_bin'      => $phpBin,
+    'run_composer' => $runComposer,
+    'restart_ws'   => $restartWs,
+    'repo'         => $repoName,
+    'commit'       => mb_substr($commitMsg, 0, 80),
+    'pusher'       => $pusher,
+    'queued_at'    => date('Y-m-d H:i:s'),
+];
+if (@file_put_contents($markerFile, json_encode($marker, JSON_UNESCAPED_UNICODE), LOCK_EX) === false) {
+    flock($lockHandle, LOCK_UN);
+    fclose($lockHandle);
+    webhook_out(['ok' => false, 'msg' => '无法写入部署标记文件：' . $markerFile], 500);
+}
+
+// ==== 6. 记录入队日志（部署结果由 worker 追加） ====
 $logLine = sprintf(
-    "[%s] repo=%s branch=%s pusher=%s commit=%s exit=%d\n--- output ---\n%s%s%s\n",
+    "[%s] repo=%s branch=%s pusher=%s commit=%s QUEUED (等待计划任务执行)\n",
     date('Y-m-d H:i:s'),
     $repoName,
     $branch,
     $pusher,
-    mb_substr($commitMsg, 0, 80),
-    $exitCode,
-    $output,
-    $errors ? "\n--- stderr ---\n" . $errors : '',
-    str_repeat('=', 60) . "\n"
+    mb_substr($commitMsg, 0, 80)
 );
 @file_put_contents($logFile, $logLine, FILE_APPEND | LOCK_EX);
 
-// ==== 7. 返回结果 ====
-if ($exitCode !== 0) {
-    webhook_out(['ok' => false, 'msg' => '部署失败，详见日志：' . $logFile, 'exit' => $exitCode, 'output' => mb_substr($output . $errors, 0, 500)], 500);
-}
+// 释放入队锁
+flock($lockHandle, LOCK_UN);
+fclose($lockHandle);
 
+// ==== 7. 返回结果 ====
 webhook_out([
-    'ok'      => true,
-    'msg'     => '部署成功',
-    'repo'    => $repoName,
-    'branch'  => $branch,
-    'commit'  => mb_substr($commitMsg, 0, 80),
-    'target'  => $targetDir,
-    'output'  => mb_substr($output, 0, 500),
+    'ok'     => true,
+    'msg'    => '已加入部署队列，30 秒内自动部署',
+    'repo'   => $repoName,
+    'branch' => $branch,
+    'commit' => mb_substr($commitMsg, 0, 80),
+    'target' => $targetDir,
 ]);
