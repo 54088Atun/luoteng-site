@@ -247,6 +247,44 @@ function randomNickname() {
 }
 
 // === 作品集加载 ===
+// #11 骨架屏：数据加载完成前渲染 shimmer 骨架块（对齐卡片尺寸），加载后由真实卡片替换
+function renderGallerySkeleton(grid) {
+    var n = grid.dataset.showAll === 'true' ? 9 : 5;
+    var html = '';
+    for (var i = 0; i < n; i++) {
+        html += '<div class="gallery-skeleton" aria-hidden="true">' +
+            '<div class="sk-img"></div>' +
+            '<div class="sk-line"></div>' +
+            '<div class="sk-line sk-short"></div>' +
+            '</div>';
+    }
+    grid.innerHTML = html;
+}
+
+// #10 图片懒加载渐入：IntersectionObserver 监听 .gallery-card 图片，进入视口加 .fade-in 淡入（保留 loading="lazy"）
+var __galleryImgObserver = null;
+function observeGalleryImages() {
+    var imgs = $$('.gallery-card .card-image img');
+    if (!imgs.length) return;
+    if (typeof IntersectionObserver === 'undefined') {
+        imgs.forEach(function (img) { img.classList.add('fade-in'); });
+        return;
+    }
+    if (!__galleryImgObserver) {
+        __galleryImgObserver = new IntersectionObserver(function (entries) {
+            entries.forEach(function (en) {
+                if (en.isIntersecting) {
+                    en.target.classList.add('fade-in');
+                    __galleryImgObserver.unobserve(en.target);
+                }
+            });
+        }, { rootMargin: '100px 0px' });
+    }
+    imgs.forEach(function (img) {
+        if (!img.classList.contains('fade-in')) __galleryImgObserver.observe(img);
+    });
+}
+
 // Gallery pagination state
 let galleryAllArtworks = [];
 let galleryCurrentPage = 1;
@@ -297,6 +335,7 @@ function renderGalleryPage() {
         return artworkCardHTML(w, start + i, icons);
     }).join('');
     updatePagination();
+    observeGalleryImages();
 }
 
 function goPage(action) {
@@ -322,6 +361,8 @@ function changePerPage() {
 async function loadArtworks() {
     var grid = $('#galleryGrid');
     if (!grid) return;
+    // #11 骨架屏：仅在网格为空（首屏/整页）时显示，避免搜索重载时闪动
+    if (grid.children.length === 0) renderGallerySkeleton(grid);
     var searchInput = $('#gallerySearch');
     var search = searchInput ? searchInput.value.trim() : '';
     var clearBtn = $('#gallerySearchClear');
@@ -351,6 +392,7 @@ async function loadArtworks() {
     grid.innerHTML = displayWorks.map(function(w, i) {
         return artworkCardHTML(w, i, icons);
     }).join('');
+    observeGalleryImages();
 
     if (hasMore) {
         grid.innerHTML += '<a class="gallery-card gallery-more-card" href="pages/gallery.html" style="display:flex;align-items:center;justify-content:center;flex-direction:column;text-decoration:none;border:2px dashed #d0cbc4;min-height:200px;">' +
@@ -703,6 +745,35 @@ function initSiteFooter() {
     updateTopBtn();
 }
 
+// === 阅读进度条（#12）===
+// 长内容页（滚动高度 > 视口 2.5 倍）顶部注入 2px 渐变进度条，滚动 rAF 更新 scaleX
+function initReadingProgress() {
+    var doc = document.documentElement;
+    var threshold = Math.max(window.innerHeight * 2.5, 1600);
+    if (doc.scrollHeight <= threshold) return;
+
+    var bar = document.createElement('div');
+    bar.className = 'reading-progress';
+    bar.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(bar);
+
+    var ticking = false;
+    function update() {
+        var st = window.scrollY || doc.scrollTop;
+        var sh = doc.scrollHeight - window.innerHeight;
+        var p = sh > 0 ? Math.min(1, Math.max(0, st / sh)) : 0;
+        bar.style.transform = 'scaleX(' + p + ')';
+        ticking = false;
+    }
+    window.addEventListener('scroll', function () {
+        if (!ticking) { window.requestAnimationFrame(update); ticking = true; }
+    }, { passive: true });
+    window.addEventListener('resize', function () {
+        if (!ticking) { window.requestAnimationFrame(update); ticking = true; }
+    });
+    update();
+}
+
 // === 初始化 ===
 document.addEventListener('DOMContentLoaded', () => {
     checkSession();
@@ -710,6 +781,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initMobileTabbar();
     initMobileDrawer();
     initSiteFooter();
+    initReadingProgress();
 
     // 导航栏滚动阴影：滚动超过 60px 添加 .scrolled（rAF 节流，避免频繁重绘）
     const navbar = document.querySelector('.navbar');

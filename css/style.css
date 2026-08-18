@@ -290,7 +290,7 @@ a:hover { color: var(--accent2); }
 .gallery-card {
     background: var(--surface); border: 1px solid var(--border);
     border-radius: var(--radius); overflow: hidden;
-    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: transform 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out);
     cursor: pointer;
     position: relative;
 }
@@ -307,8 +307,8 @@ a:hover { color: var(--accent2); }
 .gallery-download:hover { color: var(--accent); border-color: var(--accent); }
 .gallery-card:hover {
     border-color: var(--accent);
-    transform: translateY(-6px) scale(1.02);
-    box-shadow: 0 16px 48px rgba(140,180,197,0.25), 0 0 0 1px rgba(140,180,197,0.3);
+    transform: translateY(-2px);
+    box-shadow: 0 12px 32px rgba(140,180,197,0.28), 0 0 0 1px rgba(140,180,197,0.3);
 }
 .card-image {
     width: 100%; height: 200px; background: var(--surface-hover);
@@ -320,6 +320,11 @@ a:hover { color: var(--accent2); }
 .card-image img {
     width: 100%; height: 100%; object-fit: contain;
 }
+/* #10 图片懒加载渐入：IO 进入视口加 .fade-in 淡入（保留 loading="lazy"） */
+.gallery-card .card-image img {
+    opacity: 0; transition: opacity 0.3s ease;
+}
+.gallery-card .card-image img.fade-in { opacity: 1; }
 .gallery-card:hover .card-image { transform: scale(1.05); }
 .card-body { padding: 1.25rem; }
 .card-body .card-tag {
@@ -333,6 +338,28 @@ a:hover { color: var(--accent2); }
 }
 .card-body h3 { font-size: 1.1rem; margin-bottom: 0.25rem; }
 .card-body p { font-size: 0.85rem; color: var(--text-dim); }
+
+/* === #11 骨架屏：作品列表加载前 shimmer 占位（对齐 .gallery-card 尺寸） === */
+.gallery-skeleton {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden; position: relative;
+}
+.gallery-skeleton .sk-img { height: 200px; background: var(--surface-hover); }
+.gallery-skeleton .sk-line {
+    height: 14px; border-radius: 4px; margin: 0.9rem 1.25rem;
+    background: var(--surface-hover);
+}
+.gallery-skeleton .sk-line.sk-short { width: 40%; }
+/* shimmer 光带：只动 transform，避免重排 */
+.gallery-skeleton::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+    transform: translateX(-100%);
+    animation: skeleton-shimmer 1.2s ease-in-out infinite;
+}
+@keyframes skeleton-shimmer {
+    to { transform: translateX(100%); }
+}
 
 /* === 小页面卡片 === */
 .pages-grid {
@@ -850,6 +877,15 @@ body.has-mobile-tabbar { padding-bottom: 88px; }
     .gallery-grid { grid-template-columns: repeat(3, 1fr); }
 }
 
+/* === #12 阅读进度条：长内容页顶部 2px 渐变进度条（main.js 注入，只动 transform） === */
+.reading-progress {
+    position: fixed; top: 0; left: 0; right: 0;
+    height: 2px; z-index: 200; pointer-events: none;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transform: scaleX(0); transform-origin: left;
+    will-change: transform;
+}
+
 /* === 返回顶部按钮（footer 注入，触控目标 ≥44px）=== */
 .back-to-top {
     position: fixed; right: 20px; bottom: 24px; z-index: 150;
@@ -871,4 +907,6 @@ body.has-mobile-tabbar .back-to-top { bottom: 96px; }
 /* 动效降级：系统要求减少动效时禁用过渡 */
 @media (prefers-reduced-motion: reduce) {
     .back-to-top { transition: none; }
+    /* #10 降级：减少动效时图片直接显示（不依赖渐入动画） */
+    .gallery-card .card-image img { opacity: 1; }
 }
