@@ -615,7 +615,8 @@ function initMobileTabbar() {
         home: '<svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
         grid: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>',
         gamepad: '<svg viewBox="0 0 24 24"><path d="M15 5H9a7 7 0 0 0-7 7v4a3 3 0 0 0 6 0v-1h8v1a3 3 0 0 0 6 0v-4a7 7 0 0 0-7-7z"/><circle cx="7.5" cy="11" r="0.5"/><circle cx="10.5" cy="8.5" r="0.5"/></svg>',
-        user: '<svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'
+        user: '<svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+        layers: '<svg viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>'
     };
 
     var path = window.location.pathname;
@@ -625,7 +626,8 @@ function initMobileTabbar() {
         { label: '首页', icon: ICONS.home, href: base + 'index.html', active: path === '/' || path.endsWith('/index.html') || path.endsWith('/index.php') },
         { label: '作品集', icon: ICONS.grid, href: base + 'pages/gallery.html', active: path.indexOf('/pages/gallery') !== -1 },
         { label: '游戏', icon: ICONS.gamepad, href: base + 'pages/games/index.php', active: path.indexOf('/pages/games/') !== -1 },
-        { label: '我的', icon: ICONS.user, href: base + 'pages/profile.html', active: path.indexOf('/pages/profile') !== -1 }
+        { label: '我的', icon: ICONS.user, href: base + 'pages/profile.html', active: path.indexOf('/pages/profile') !== -1 },
+        { label: '小小众', icon: ICONS.layers, href: base + 'pages/extras.html', active: path.indexOf('/pages/extras') !== -1 }
     ];
 
     var tabbar = document.createElement('nav');
