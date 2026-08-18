@@ -1,0 +1,36 @@
+<?php
+/**
+ * Gitee Webhook 自动部署 —— 配置文件模板
+ *
+ * 使用方法：
+ *   1. 复制本文件为 deploy.config.php：cp deploy.config.example.php deploy.config.php
+ *   2. 修改 secret 为强随机字符串（Gitee Webhook 中填同一个值）
+ *   3. 确认 target_dir 指向测试环境站点目录
+ *
+ * 注意：deploy.config.php 已被 .gitignore 忽略，不会提交到仓库。
+ */
+
+return [
+    // Webhook 密钥：Gitee → 仓库 → 管理 → WebHooks → 密码
+    // 建议用以下命令生成：php -r "echo bin2hex(random_bytes(32));"
+    'secret' => '请修改为强随机字符串',
+
+    // 目标站点目录（测试环境），webhook 触发后在此目录执行 git pull
+    'target_dir' => '/www/wwwroot/luoteng.top.test',
+
+    // 监听的分支
+    'branch' => 'master',
+
+    // 部署日志文件（确保目录可写，如 /www/wwwroot/deploy-logs/）
+    'log_file' => '/www/wwwroot/deploy-logs/webhook.log',
+
+    // PHP 二进制路径（用于 composer / 可选脚本）
+    // 宝塔 PHP 8.2 完整路径；找不到时回退到 PATH 中的 php
+    'php_bin' => '/www/server/php/82/bin/php',
+
+    // 部署完成后是否自动执行 composer install（vendor/ 被 git 忽略时需要）
+    'run_composer' => true,
+
+    // 部署完成后是否重启麻将 WebSocket 服务（ws/ 代码变更时需要）
+    'restart_ws' => false,
+];
