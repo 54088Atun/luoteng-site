@@ -1,0 +1,25 @@
+<?php
+/**
+ * 测试环境 AI 密钥配置 —— 占位模板
+ *
+ * 使用方法：
+ *   cp deploy/test-env/ai-keys.local.php.example api/ai-keys.local.php
+ *   测试环境 key 留空即可，接口不可用时前端会自动降级提示。
+ *
+ * 注意：api/ai-keys.local.php 已被 .gitignore 忽略，不会提交到仓库。
+ */
+
+return [
+    'deepseek' => [
+        'apiKey'   => '',
+        'endpoint' => 'https://api.deepseek.com/v1/chat/completions',
+        'model'    => 'deepseek-chat',
+    ],
+    'gemini' => [
+        'apiKey'   => '',
+        'endpoint' => 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent',
+        'model'    => 'gemini-2.0-flash',
+    ],
+    'default' => 'deepseek',
+    'timeout' => 10,
+];
