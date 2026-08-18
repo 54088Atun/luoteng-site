@@ -1,0 +1,27 @@
+User-agent: *
+Allow: /
+
+# ---- 屏蔽后台与敏感区域 ----
+Disallow: /api/
+Disallow: /config/
+Disallow: /sql/
+Disallow: /scripts/
+Disallow: /ws/
+Disallow: /vendor/
+
+# ---- 屏蔽后台页面（已加 noindex 双保险） ----
+Disallow: /pages/admin.php
+Disallow: /pages/admin_login.html
+Disallow: /pages/admin_announce.php
+Disallow: /pages/admin_feedback.php
+Disallow: /pages/admin_mahjong.php
+Disallow: /pages/admin_maintenance.php
+
+# ---- 屏蔽需登录 / 彩蛋页面 ----
+Disallow: /pages/profile.html
+Disallow: /pages/secret.html
+Disallow: /pages/games/mahjong/room.html
+Disallow: /pages/games/mahjong/game.html
+
+# ---- 站点地图 ----
+Sitemap: https://luoteng.top/sitemap.xml

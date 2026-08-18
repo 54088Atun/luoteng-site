@@ -1,0 +1,359 @@
+<?php
+require_once __DIR__ . '/config/db_config.php';
+require_once __DIR__ . '/lib/image_utils.php';
+
+error_reporting(0);
+ini_set('display_errors', '0');
+header('Content-Type: application/json; charset=utf-8');
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type');
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { exit; }
+
+// === Session Cookie 安全加固（CSRF 浏览器级防御） ===
+// SameSite=Lax：阻止跨站 POST/表单提交携带 Cookie，覆盖前台所有写接口
+// HttpOnly：防止 JS 读取 PHPSESSID，缓解 XSS 窃取会话
+// Secure：全站已强制 HTTPS（第 2 步），仅允许 HTTPS 传输 Cookie
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path'     => '/',
+    'domain'   => '',
+    'secure'   => true,
+    'httponly' => true,
+    'samesite' => 'Lax',
+]);
+session_start();
+
+// === 全局错误处理（生产环境兜底） ===
+// 仅 Web 环境启用；CLI（Workerman 等）保留各自 handler，避免冲突
+if (php_sapi_name() !== 'cli') {
+    // 未捕获异常：记录日志并统一返回 JSON
+    set_exception_handler(function (Throwable $e) {
+        error_log('[FATAL] ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+        if (!headers_sent()) {
+            http_response_code(500);
+            header('Content-Type: application/json; charset=utf-8');
+        }
+        echo json_encode(['ok' => false, 'msg' => '服务器内部错误'], JSON_UNESCAPED_UNICODE);
+        exit;
+    });
+
+    // 致命错误（E_ERROR/E_PARSE 等无法在错误发生时回调）：
+    // 通过 shutdown 函数检查 error_get_last() 兜底
+    register_shutdown_function(function () {
+        $e = error_get_last();
+        if ($e && in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+            error_log('[FATAL] ' . $e['message'] . ' @ ' . $e['file'] . ':' . $e['line']);
+            if (!headers_sent()) {
+                http_response_code(500);
+                header('Content-Type: application/json; charset=utf-8');
+            }
+            echo json_encode(['ok' => false, 'msg' => '服务器内部错误'], JSON_UNESCAPED_UNICODE);
+        }
+    });
+}
+
+// === 会话空闲超时（30 分钟无操作自动失效） ===
+// 记录上次活跃时间，超时则销毁会话并清除登录态
+if (isset($_SESSION['user_id'])) {
+    $now = time();
+    $last = $_SESSION['last_activity'] ?? $now;
+
+    if ($now - $last > 1800) {
+        // 超时：销毁会话，前端检查到未登录会跳转
+        session_unset();
+        session_destroy();
+        // 重建空会话，避免后续代码访问失效的 $_SESSION
+        session_start();
+        $_SESSION = [];
+    } else {
+        $_SESSION['last_activity'] = $now;
+    }
+}
+
+// Redis 初始化（文件存在则加载）
+$redisConfigFile = __DIR__ . '/redis_config.php';
+if (file_exists($redisConfigFile)) {
+    require_once $redisConfigFile;
+    if (function_exists('redis_init')) {
+        redis_init();
+    }
+}
+
+function db(): PDO {
+    static $pdo = null;
+    if ($pdo === null) {
+        $dsn = 'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=' . DB_CHARSET;
+        $pdo = new PDO($dsn, DB_USER, DB_PASS, [
+            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES   => false,
+        ]);
+    }
+    return $pdo;
+}
+
+/**
+ * 分页查询封装
+ * @param string $sql   SQL 查询语句（不含 LIMIT），如 'SELECT * FROM table WHERE status=?'
+ * @param array  $params 绑定参数数组
+ * @param int    $page   页码（1-based）
+ * @param int    $per_page 每页条数，默认 20
+ * @return array ['rows'=>[...], 'total'=>int, 'page'=>int, 'per_page'=>int, 'total_pages'=>int]
+ */
+function db_paginate($sql, $params = [], $page = 1, $per_page = 20) {
+    $pdo = db();
+    $page = max(1, intval($page));
+    $per_page = max(1, intval($per_page));
+
+    // 总数
+    $count_sql = 'SELECT COUNT(*) FROM (' . $sql . ') AS _count_sub';
+    $stmt = $pdo->prepare($count_sql);
+    $stmt->execute($params);
+    $total = (int)$stmt->fetchColumn();
+
+    // 分页查询
+    $offset = ($page - 1) * $per_page;
+    $stmt = $pdo->prepare($sql . ' LIMIT ' . $per_page . ' OFFSET ' . $offset);
+    $stmt->execute($params);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    return [
+        'rows'        => $rows,
+        'total'       => $total,
+        'page'        => $page,
+        'per_page'    => $per_page,
+        'total_pages' => max(1, ceil($total / $per_page)),
+    ];
+}
+
+function json_out(array $data, int $code = 200): void {
+    http_response_code($code);
+    echo json_encode($data, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+function get_post(): array {
+    $raw = file_get_contents('php://input');
+    $decoded = json_decode($raw, true);
+    return match(true) {
+        is_array($decoded) => $decoded,
+        default            => $_POST,
+    };
+}
+
+function h(?string $s): string {
+    return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function safe_error(string $logMsg, string $userMsg = '服务器内部错误'): void {
+    error_log($logMsg);
+    json_out(data: ['ok' => false, 'msg' => $userMsg], code: 500);
+}
+
+function ratelimit(string $action, int $max = 10, int $window = 60): void {
+    $ip  = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+    $key = 'rl_' . $action . '_' . str_replace([':', '.'], '_', $ip);
+    $file = sys_get_temp_dir() . '/rl_' . md5($key) . '.txt';
+    $now  = time();
+    $data = @json_decode(@file_get_contents($file), true) ?: ['ts' => $now, 'count' => 0];
+
+    if ($now - $data['ts'] > $window) {
+        $data = ['ts' => $now, 'count' => 1];
+    } else {
+        $data['count']++;
+    }
+    @file_put_contents($file, json_encode($data), LOCK_EX);
+
+    if ($data['count'] > $max) {
+        json_out(data: ['ok' => false, 'msg' => '操作过于频繁，请稍后再试'], code: 429);
+    }
+}
+
+/**
+ * 检查当前 IP 是否因登录失败过多被锁定
+ * 规则：5 分钟内失败 5 次，锁定 15 分钟
+ */
+function check_login_lock(): void {
+    $ip   = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+    $key  = 'login_fail_' . str_replace([':', '.'], '_', $ip);
+    $file = sys_get_temp_dir() . '/rl_' . md5($key) . '.txt';
+    $now  = time();
+
+    if (!file_exists($file)) {
+        return;
+    }
+
+    $data = @json_decode(@file_get_contents($file), true);
+    if (!$data) {
+        return;
+    }
+
+    // 仍在锁定期内
+    if (!empty($data['locked_until']) && $data['locked_until'] > $now) {
+        $remain = ceil(($data['locked_until'] - $now) / 60);
+        json_out(data: ['ok' => false, 'msg' => "登录尝试次数过多，请 {$remain} 分钟后再试"], code: 429);
+    }
+
+    // 观察窗口已过期，清理旧记录
+    if (!empty($data['window_start']) && ($now - $data['window_start']) > 300) {
+        @unlink($file);
+    }
+}
+
+/**
+ * 记录一次登录失败，达到阈值则锁定 IP
+ */
+function record_login_fail(): void {
+    $ip   = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+    $key  = 'login_fail_' . str_replace([':', '.'], '_', $ip);
+    $file = sys_get_temp_dir() . '/rl_' . md5($key) . '.txt';
+    $now  = time();
+
+    $data = @json_decode(@file_get_contents($file), true) ?: [
+        'window_start' => $now,
+        'count'        => 0,
+        'locked_until' => 0,
+    ];
+
+    // 观察窗口（5 分钟）过期则重置
+    if (($now - $data['window_start']) > 300) {
+        $data = ['window_start' => $now, 'count' => 0, 'locked_until' => 0];
+    }
+
+    $data['count']++;
+
+    // 5 分钟内失败 5 次，锁定 15 分钟
+    if ($data['count'] >= 5) {
+        $data['locked_until'] = $now + 900;
+    }
+
+    @file_put_contents($file, json_encode($data), LOCK_EX);
+}
+
+/**
+ * 登录成功后清理当前 IP 的失败记录
+ */
+function clear_login_fail(): void {
+    $ip   = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+    $key  = 'login_fail_' . str_replace([':', '.'], '_', $ip);
+    $file = sys_get_temp_dir() . '/rl_' . md5($key) . '.txt';
+    @unlink($file);
+}
+
+// Redis 查询缓存辅助（Redis 不可用时静默降级）
+function cache_get(string $key): ?array {
+    if (!class_exists('RedisCache')) return null;
+    $redis = RedisCache::instance();
+    return $redis->isAvailable() ? $redis->get($key) : null;
+}
+
+function cache_set(string $key, array $data, int $ttl = 300): void {
+    if (!class_exists('RedisCache')) return;
+    $redis = RedisCache::instance();
+    if ($redis->isAvailable()) {
+        $redis->set($key, $data, $ttl);
+    }
+}
+
+function cache_delete(string $key): void {
+    if (!class_exists('RedisCache')) return;
+    $redis = RedisCache::instance();
+    if ($redis->isAvailable()) {
+        $redis->delete($key);
+    }
+}
+
+function cache_delete_prefix(string $prefix): void {
+    if (!class_exists('RedisCache')) return;
+    $redis = RedisCache::instance();
+    if ($redis->isAvailable()) {
+        $redis->deleteByPrefix($prefix);
+    }
+}
+
+/**
+ * 记录管理员操作日志
+ * 失败静默不报错，不影响业务流程
+ */
+function admin_log(string $action, string $detail = ''): void {
+    try {
+        $pdo = db();
+        $adminId   = $_SESSION['user_id'] ?? 0;
+        $adminName = $_SESSION['username'] ?? 'unknown';
+        $ip        = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+        $stmt = $pdo->prepare(
+            'INSERT INTO admin_logs (admin_id, admin_name, action, detail, ip) VALUES (?, ?, ?, ?, ?)'
+        );
+        $stmt->execute([$adminId, $adminName, $action, $detail, $ip]);
+    } catch (\Exception $e) {
+        // 静默失败，不报错
+    }
+}
+
+/**
+ * 生成 CSRF Token 并存入 Session
+ */
+function csrf_token(): string {
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+/**
+ * 校验 CSRF Token
+ * 优先从 X-CSRF-Token Header 获取，其次从 POST body / multipart 获取
+ */
+function verify_csrf(): void {
+    $token = null;
+
+    // 1. Header（主要通道，AJAX fetch 附加）
+    if (!empty($_SERVER['HTTP_X_CSRF_TOKEN'])) {
+        $token = $_SERVER['HTTP_X_CSRF_TOKEN'];
+    }
+    // 2. multipart/form-data（文件上传等场景）
+    elseif (!empty($_POST['csrf_token'])) {
+        $token = $_POST['csrf_token'];
+    }
+
+    if (empty($token) || $token !== ($_SESSION['csrf_token'] ?? '')) {
+        json_out(['ok' => false, 'msg' => 'CSRF 验证失败，请刷新页面重试'], 403);
+    }
+}
+
+/**
+ * 敏感词检测
+ * 检查输入文本是否包含敏感词（政治/色情/广告/辱骂类），返回 true 表示命中
+ */
+function sensitive_words(string $text): bool {
+    static $patterns = null;
+    if ($patterns === null) {
+        $raw = [
+            // ========== 政治类 ==========
+            '法轮功', '法轮大法', '李洪志', '六四事件', '天安门事件', '达赖喇嘛',
+            '藏独', '疆独', '台独', '港独', '东突', '反共', '反华',
+            '颠覆国家政权', '煽动颠覆', '分裂国家',
+            // ========== 色情类 ==========
+            '裸聊', '成人网站', '色情', '淫秽', '情色', '黄片', 'AV女优',
+            '一夜情', '约炮', '援交', '卖淫', '嫖娼', '招嫖', '性交',
+            '口交', '肛交', '做爱', '自慰', '手淫', '性虐', 'SM调教',
+            '强奸', '迷奸', '轮奸', '偷拍裙底', '偷拍视频',
+            // ========== 广告/垃圾信息类 ==========
+            '代开发票', '办证', '刻章', '高利贷', '快速贷款', '无抵押贷款',
+            '六合彩', '时时彩', '赌博网站', '澳门赌场', '真人视讯',
+            '加微信', '加扣扣', '免费观看', '点击链接',
+            // ========== 辱骂/攻击类 ==========
+            '操你妈', '去你妈的', 'cnm', '草泥马', '傻逼', '傻叉', '脑残',
+            '婊子', '贱人', '畜生', '人渣', '狗日的', '王八蛋',
+            '龟孙子', '娘炮', '妈的', '他妈的',
+        ];
+        // 构建正则：每个词用 /词/i 匹配
+        $escaped = array_map(function ($w) {
+            return preg_quote($w, '/');
+        }, $raw);
+        $patterns = '/' . implode('|', $escaped) . '/i';
+    }
+    return (bool) preg_match($patterns, $text);
+}

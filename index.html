@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" href="css/images/logo/logo2D.png">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>陆筒工作室 | Luto Studio</title>
+    <meta name="description" content="陆筒工作室（Luto Studio）官网，一处收纳设计、网页实验与零碎灵感的数字自留地，含作品集、互动小页面与经典小游戏合集。">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="陆筒工作室">
+    <meta property="og:title" content="陆筒工作室 | Luto Studio">
+    <meta property="og:description" content="陆筒工作室（Luto Studio）官网，一处收纳设计、网页实验与零碎灵感的数字自留地，含作品集、互动小页面与经典小游戏合集。">
+    <meta property="og:image" content="https://luoteng.top/css/images/logo/logo2D.png">
+    <meta property="og:url" content="https://luoteng.top/">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="陆筒工作室 | Luto Studio">
+    <meta name="twitter:description" content="陆筒工作室（Luto Studio）官网，一处收纳设计、网页实验与零碎灵感的数字自留地，含作品集、互动小页面与经典小游戏合集。">
+    <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
+
+    <link rel="stylesheet" href="css/style.css?v=11">
+    <script src="js/main.js?v=15" defer></script>
+    <script src="js/particles.js?v=1" defer></script>
+    <style>
+        .ann-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); z-index: 10000;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .ann-modal {
+            background: #FDFBF7; border: 1px solid #C9A96E; border-radius: 12px;
+            padding: 30px; max-width: 500px; width: 90%; color: #333;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.12);
+        }
+        .ann-modal h2 {
+            color: #8CB4C5; margin: 0 0 15px; font-size: 22px;
+        }
+        .ann-content { line-height: 1.8; margin-bottom: 20px; }
+        .ann-actions { display: flex; gap: 10px; justify-content: flex-end; }
+        .ann-close, .ann-close-all {
+            padding: 8px 20px; border: none; border-radius: 6px; cursor: pointer;
+        }
+        .ann-close { background: linear-gradient(135deg,#8CB4C5,#7ba8b8); color: #fff; }
+        .ann-close-all { background: #e8e3d8; color: #999; }
+.nav-logo img{width:32px!important;height:32px!important;border-radius:50%!important;object-fit:cover!important;overflow:hidden!important}.hero-logo{border-radius:16px!important}
+    </style>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "陆筒工作室",
+  "alternateName": "Luto Studio",
+  "url": "https://luoteng.top"
+}
+</script>
+</head>
+<body>
+
+<div class="bg-particles"></div>
+
+<!-- 导航栏 -->
+<nav class="navbar">
+    <div class="nav-logo"><img src="css/images/logo/logo2D.png" alt="陆筒工作室"><span>陆筒工作室</span><small>Luto Studio</small></div>
+    <div class="nav-links">
+        <a href="index.html" class="active">首页 <i>Home</i></a>
+        <a href="pages/gallery.html">作品集 <i>Works</i></a>
+        <a href="pages/extras.html">小小众页面 <i>Extras</i></a>
+        <a href="pages/contact.html">联系我们 <i>Contact</i></a>
+    </div>
+    <div class="nav-user" id="navUser">
+        <button class="btn btn-login" onclick="openModal('login')">登录</button>
+        <button class="btn btn-register" onclick="openModal('register')">注册</button>
+    </div>
+</nav>
+
+<!-- 主内容 -->
+<main class="main-content">
+    <section class="hero">
+        <img src="css/images/logo/logo3D.png" alt="陆筒工作室" class="hero-logo">
+        <h1>陆筒<span class="highlight">工作室</span></h1>
+        <p class="hero-en">Luto Studio</p>
+        <p class="subtitle">一处收纳设计、网页实验与零碎灵感的数字自留地。<br>接纳半成品，缓慢创作，永久在建。</p>
+        <p class="hero-tagline">筒间一隅，收容所有未完成。<br><span>A corner to house all the unfinished.</span></p>
+        <div class="hero-actions">
+            <a href="#gallery" class="btn-primary">浏览作品集</a>
+            <a href="#pages" class="btn-secondary">看看小页面</a>
+        </div>
+    </section>
+
+    <!-- 作品集 -->
+    <section id="gallery">
+        <h2 class="section-title">作品集</h2>
+        <div class="gallery-grid" id="galleryGrid"></div>
+    </section>
+
+    <!-- 小页面 -->
+    <section id="pages">
+        <h2 class="section-title">小小众小页面</h2>
+        <div class="pages-grid">
+            <a class="page-card" data-page="fortune" href="pages/fortune.html" onclick="return recordVisit('每日一筒', 'pages/fortune.html')">
+                <div class="page-icon">🀄</div>
+                <h3>每日一筒</h3>
+                <p>抽一张今日麻将签</p>
+            </a>
+            <a class="page-card" data-page="spicy-meter" href="pages/spicy-meter.html" onclick="return recordVisit('牌运测试', 'pages/spicy-meter.html')">
+                <div class="page-icon">🀄</div>
+                <h3>牌运测试</h3>
+                <p>测测你的今日牌运</p>
+            </a>
+            <a class="page-card" data-page="confession" href="pages/confession.html" onclick="return recordVisit('告白墙', 'pages/confession.html')">
+                <div class="page-icon">💌</div>
+                <h3>告白墙</h3>
+                <p>匿名说点什么</p>
+            </a>
+            <a class="page-card" data-page="games" onclick="window.location.href='pages/games/index.php'; return false;">
+                <div class="page-icon">🎮</div>
+                <h3>经典小游戏合集</h3>
+                <p>20款H5小游戏随心玩</p>
+            </a>
+            <a class="page-card" data-page="contact" href="pages/contact.html" onclick="return recordVisit('联系我们', 'pages/contact.html')">
+                <div class="page-icon">📧</div>
+                <h3>联系我们</h3>
+                <p>有问题？发邮件吧</p>
+            </a>
+            <a class="page-card more-card" href="pages/extras.html">
+                <div class="page-icon">🔍</div>
+                <h3>查看更多小页面</h3>
+                <p>发掘更多有趣工具 →</p>
+            </a>
+        </div>
+    </section>
+</main>
+
+<footer class="footer">
+    <p>© 2026 陆筒工作室 | Luto Studio · 六圆点构筑的私人创作隔间</p>
+    <p><a href="https://beian.miit.gov.cn/" rel="noreferrer" target="_blank" style="color:#999;text-decoration:none;">黔ICP备2025046386号-2</a></p>
+    <p>
+        <a href="https://beian.mps.gov.cn/#/query/webSearch?code=52012102005239" rel="noreferrer" target="_blank" style="color:#999;text-decoration:none;">
+            <img src="/css/images/备案图标.png" alt="备案图标" loading="lazy" style="width:16px;height:16px;vertical-align:middle;margin-right:4px;border:0;">
+            贵公网安备52012102005239号
+        </a>
+    </p>
+</footer>
+
+<!-- 登录/注册模态框 -->
+<div class="modal-overlay" id="modalOverlay">
+    <div class="modal-box">
+        <h2 id="modalTitle">登<span>录</span></h2>
+        <form id="modalForm" onsubmit="handleFormSubmit(event)">
+            <div class="form-group" id="modalAccountGroup">
+                <label for="modalAccount">账号</label>
+                <input type="text" id="modalAccount" placeholder="用户名 / 手机号 / 邮箱" maxlength="100" required>
+            </div>
+            <div id="modalExtraGroup" style="display:none;">
+                <div class="form-group">
+                    <label for="modalUsername">用户名</label>
+                    <div class="input-row">
+                        <input type="text" id="modalUsername" placeholder="留空自动生成（不能含中文）" maxlength="30">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="modalNickname">昵称</label>
+                    <div class="input-row">
+                        <input type="text" id="modalNickname" autocomplete="username" placeholder="留空自动生成" maxlength="30">
+                        <button type="button" class="btn-random" onclick="randomNickname()" title="随机生成昵称">🎲</button>
+                    </div>
+                </div>
+                <div class="form-group" id="modalPasswordGroup">
+                    <label for="modalPassword">密码</label>
+                    <div style="position:relative">
+                        <input type="password" id="modalPassword" autocomplete="new-password" placeholder="8-20 位，数字/字母/字符" minlength="8" maxlength="20" required style="padding-right:40px;width:100%">
+                        <span class="pwd-toggle" onclick="togglePwd('modalPassword',this)" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);cursor:pointer;color:#888;user-select:none;font-size:18px">👁</span>
+                    </div>
+                </div>
+                <div class="form-group" id="modalConfirmPasswordGroup">
+                    <label for="modalConfirmPassword">确认密码</label>
+                    <div style="position:relative">
+                        <input type="password" id="modalConfirmPassword" autocomplete="new-password" placeholder="请再次输入密码" minlength="8" style="padding-right:40px;width:100%">
+                        <span class="pwd-toggle" onclick="togglePwd('modalConfirmPassword',this)" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);cursor:pointer;color:#888;user-select:none;font-size:18px">👁</span>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="modalPhone">手机号</label>
+                    <input type="tel" id="modalPhone" placeholder="选填，11位手机号" maxlength="11">
+                </div>
+                <div class="form-group">
+                    <label for="modalEmail">邮箱</label>
+                    <input type="email" id="modalEmail" placeholder="选填" autocomplete="off">
+                </div>
+                <p style="font-size:0.78rem;color:var(--text-dim);margin-bottom:0.75rem;">手机号和邮箱至少填写一项</p>
+            </div>
+            <button type="submit" class="form-submit" id="modalSubmit">登录</button>
+        </form>
+        <div class="form-switch" id="modalSwitch"></div>
+        <div class="modal-msg" id="modalMsg"></div>
+    </div>
+</div>
+
+<script>
+(function(){
+    var p=new URLSearchParams(location.search);
+    if(p.get('action')==='login'){
+        setTimeout(function(){ if(typeof openModal==='function')openModal('login','请登录后访问'); },500);
+    }
+})();
+</script>
+
+<script>
+// 公告弹窗（localStorage 持久化 + 今日不再显示）
+(function() {
+    var container = document.createElement('div');
+    container.id = 'ann-root';
+    document.body.appendChild(container);
+
+    var root = document.getElementById('ann-root');
+
+    function todayStr() {
+        var d = new Date();
+        return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    }
+
+    function showAnnouncement(ann, allData) {
+        var overlay = document.createElement('div');
+        overlay.className = 'ann-overlay';
+        overlay.innerHTML = '<div class="ann-modal">' +
+            '<h2>' + escHtml(ann.title) + '</h2>' +
+            '<div class="ann-content">' + escHtml(ann.content).replace(/\n/g, '<br>') + '</div>' +
+            '<div class="ann-actions">' +
+                '<button class="ann-close">关闭</button>' +
+                '<button class="ann-close-all">今日不再显示</button>' +
+            '</div>' +
+        '</div>';
+        root.appendChild(overlay);
+
+        overlay.querySelector('.ann-close').onclick = function() {
+            var shown = JSON.parse(localStorage.getItem('ann_shown') || '[]');
+            if (shown.indexOf(ann.id) === -1) shown.push(ann.id);
+            localStorage.setItem('ann_shown', JSON.stringify(shown));
+            overlay.remove();
+            var unshown = allData.filter(function(a) { return shown.indexOf(a.id) === -1; });
+            if (unshown.length > 0) {
+                showAnnouncement(unshown[0], allData);
+            }
+        };
+        overlay.querySelector('.ann-close-all').onclick = function() {
+            localStorage.setItem('ann_skip_date', todayStr());
+            overlay.remove();
+        };
+    }
+
+    function escHtml(s) {
+        return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    fetch('/api/announcement.php')
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (!data.success || !data.data || data.data.length === 0) return;
+
+            // 今日已点"今日不再显示"，跳过所有
+            if (localStorage.getItem('ann_skip_date') === todayStr()) return;
+
+            var shown = JSON.parse(localStorage.getItem('ann_shown') || '[]');
+            var unshown = data.data.filter(function(a) { return shown.indexOf(a.id) === -1; });
+            if (unshown.length === 0) return;
+            showAnnouncement(unshown[0], data.data);
+        })
+        .catch(function() {});
+})();
+</script>
+
+<script>
+// 维护状态检查
+(function() {
+    fetch('/api/maintenance.php')
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            window.__maintenance = data;
+
+            // 拦截 .gallery-card 点击
+            document.addEventListener('click', function(e) {
+                var card = e.target.closest('.gallery-card');
+                if (card && window.__maintenance && !window.__maintenance.gallery) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    showMaintenanceOverlay();
+                }
+                var pageCard = e.target.closest('.page-card');
+                if (pageCard && window.__maintenance) {
+                    var pageKey = pageCard.getAttribute('data-page');
+                    if (pageKey && window.__maintenance.pages && window.__maintenance.pages[pageKey] === false) {
+                        e.preventDefault();
+                        e.stopImmediatePropagation();
+                        showMaintenanceOverlay();
+                    }
+                }
+            }, true);
+        })
+        .catch(function() {});
+
+    function showMaintenanceOverlay() {
+        if (document.getElementById('maint-overlay')) return;
+        var overlay = document.createElement('div');
+        overlay.id = 'maint-overlay';
+        overlay.className = 'ann-overlay';
+        overlay.innerHTML =
+            '<div class="ann-modal">' +
+                '<h2>页面正在维护，请耐心等待</h2>' +
+                '<div class="ann-content">该页面暂时关闭维护中，站长正在努力修复，请稍后再来~</div>' +
+                '<div class="ann-actions">' +
+                    '<button class="ann-close">关闭</button>' +
+                '</div>' +
+            '</div>';
+        document.body.appendChild(overlay);
+        overlay.querySelector('.ann-close').onclick = function() {
+            overlay.remove();
+        };
+    }
+})();
+</script>
+
+</body>
+</html>

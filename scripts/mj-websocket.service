@@ -1,0 +1,42 @@
+# ============================================================
+# 麻将 WebSocket 服务 - systemd 守护单元
+# 作用：服务崩溃自动重启（Restart=always），开机自启。
+#
+# 安装步骤（在服务器以 root 执行）：
+#   1. 复制本文件到 /etc/systemd/system/mj-websocket.service
+#   2. systemctl daemon-reload
+#   3. systemctl enable --now mj-websocket
+#
+# 常用命令：
+#   systemctl status mj-websocket     查看状态
+#   systemctl restart mj-websocket    重启
+#   systemctl stop mj-websocket       停止
+#   journalctl -u mj-websocket -f     实时看日志
+#
+# 注意：
+#   - 使用 systemd 托管后，请勿再用 `php server.php start/stop` 手动管理，
+#     否则会出现双进程冲突。二者选其一。
+#   - 本服务为单进程（count=1），reload 会丢内存状态，systemd 的 restart
+#     同样会丢。升级前请先通知在线玩家。
+# ============================================================
+
+[Unit]
+Description=Luto Mahjong WebSocket Server (Workerman)
+After=network.target mysql.service
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/www/wwwroot/luoteng.top/ws
+# 前台运行（不带 -d），交由 systemd 管理生命周期
+ExecStart=/www/server/php/82/bin/php /www/wwwroot/luoteng.top/ws/server.php start
+# 退出后立即重启，覆盖崩溃自愈场景
+Restart=always
+RestartSec=3
+# 优雅停止：先 SIGTERM，10 秒后 SIGKILL
+TimeoutStopSec=10
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=multi-user.target

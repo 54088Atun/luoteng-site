@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小小众页面 - 陆筒工作室</title>
+    <meta name="description" content="陆筒工作室的小小众页面合集：每日一筒、牌运测试、听雨、心情板等趣味工具与互动页面。">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="陆筒工作室">
+    <meta property="og:title" content="小小众页面 - 陆筒工作室">
+    <meta property="og:description" content="陆筒工作室的小小众页面合集：每日一筒、牌运测试、听雨、心情板等趣味工具与互动页面。">
+    <meta property="og:image" content="https://luoteng.top/css/images/logo/logo2D.png">
+    <meta property="og:url" content="https://luoteng.top/pages/extras.html">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="小小众页面 - 陆筒工作室">
+    <meta name="twitter:description" content="陆筒工作室的小小众页面合集：每日一筒、牌运测试、听雨、心情板等趣味工具与互动页面。">
+    <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
+
+    <link rel="stylesheet" href="../css/style.css?v=11">
+    <script src="../js/main.js?v=12" defer></script>
+    <script src="../js/check_closed.js?v=4"></script>
+    <style>
+        .extras-hero { text-align: center; padding: 3rem 0 1rem; }
+        .extras-hero h1 { font-size: 2rem; color: #4A4540; }
+        .extras-hero p { color: #9E968E; margin-top: 0.5rem; }
+        .btn-more { display: inline-block; padding: 10px 28px; background: linear-gradient(135deg, #8CB4C5, #7ba8b8); color: #fff; border-radius: 50px; text-decoration: none; font-size: 0.9rem; transition: all 0.3s; }
+        .btn-more:hover { background: linear-gradient(135deg, #C9A96E, #b8955e); transform: translateY(-2px); box-shadow: 0 4px 16px rgba(201,169,110,0.3); color: #fff; }
+        .extras-footer { text-align: center; padding: 2rem; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar">
+    <div class="nav-logo">
+        <a href="../index.html"><img src="../css/images/logo/logo2D.png" alt="陆筒工作室"></a>
+        <span>陆筒工作室</span><small>Luto Studio</small>
+    </div>
+    <div class="nav-links">
+        <a href="../index.html">首页 <i>Home</i></a>
+        <a href="gallery.html">作品集 <i>Works</i></a>
+        <a href="extras.html" class="active">小小众页面 <i>Extras</i></a>
+        <a href="contact.html">联系我们 <i>Contact</i></a>
+    </div>
+    <div class="nav-user" id="navUser">
+        <button class="btn btn-login" onclick="openModal('login')">登录</button>
+        <button class="btn btn-register" onclick="openModal('register')">注册</button>
+    </div>
+</nav>
+
+<main>
+    <div class="extras-hero">
+        <h1>小小众页面</h1>
+        <p>一些小众但有趣的小工具和小页面</p>
+    </div>
+
+    <div class="gallery-search" style="max-width:400px;margin:0 auto 1.5rem;">
+        <input type="text" id="extrasSearch" placeholder="搜索小页面..." oninput="filterExtras()">
+    </div>
+
+    <div class="extras-grid">
+        <h2 class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">全部小页面</h2>
+        <a class="page-card" href="fortune.html" onclick="return recordVisit('每日一筒', 'pages/fortune.html')">
+            <div class="page-icon">🀄</div>
+            <h3>每日一筒</h3>
+            <p>抽一张今日麻将签</p>
+        </a>
+        <a class="page-card" href="clock.html" onclick="return recordVisit('摸牌倒计时', 'pages/clock.html')">
+            <div class="page-icon">⏰</div>
+            <h3>摸牌倒计时</h3>
+            <p>距离牌局开始还有...</p>
+        </a>
+        <a class="page-card" href="moodboard.html" onclick="return recordVisit('心情板', 'pages/moodboard.html')">
+            <div class="page-icon">📌</div>
+            <h3>心情板</h3>
+            <p>随便贴点什么</p>
+        </a>
+        <a class="page-card" href="spicy-meter.html" onclick="return recordVisit('牌运测试', 'pages/spicy-meter.html')">
+            <div class="page-icon">🀄</div>
+            <h3>牌运测试</h3>
+            <p>测测你的今日牌运</p>
+        </a>
+        <a class="page-card" href="confession.html" onclick="return recordVisit('告白墙', 'pages/confession.html')">
+            <div class="page-icon">💌</div>
+            <h3>告白墙</h3>
+            <p>匿名说点什么</p>
+        </a>
+        <a class="page-card" href="rain.html" onclick="return recordVisit('听雨', 'pages/rain.html')">
+            <div class="page-icon">🌧️</div>
+            <h3>听雨</h3>
+            <p>白噪音放松</p>
+        </a>
+        <a class="page-card" href="wuweiqiyue.html" onclick="return recordVisit('无畏契约准星生成器', 'pages/wuweiqiyue.html')">
+            <div class="page-icon">🎯</div>
+            <h3>无畏契约准星生成器</h3>
+            <p>自定义你的准星</p>
+        </a>
+        <a class="page-card" onclick="window.location.href='games/index.php'; return false;">
+            <div class="page-icon">🎮</div>
+            <h3>经典小游戏合集</h3>
+            <p>21款H5小游戏随心玩</p>
+        </a>
+        <a class="page-card" href="contact.html" onclick="return recordVisit('联系我们', 'pages/contact.html')">
+            <div class="page-icon">📧</div>
+            <h3>联系我们</h3>
+            <p>有问题？发邮件吧</p>
+        </a>
+        <a class="page-card" href="games/mahjong.html" onclick="return recordVisit('麻将游戏', 'pages/games/mahjong.html')">
+            <div class="page-icon">🀄</div>
+            <h3>麻将游戏</h3>
+            <p>贵阳捉鸡·重庆·成都·广东·北方</p>
+        </a>
+    </div>
+
+    <div class="extras-footer">
+        <a href="../index.html" class="btn-more">返回首页</a>
+    </div>
+</main>
+
+<footer class="footer">
+    <p>© 2026 陆筒工作室 | Luto Studio</p>
+    <p><a href="https://beian.miit.gov.cn/" rel="noreferrer" target="_blank" style="color:#999;text-decoration:none;">黔ICP备2025046386号-2</a></p>
+<p>
+    <a href="https://beian.mps.gov.cn/#/query/webSearch?code=52012102005239" rel="noreferrer" target="_blank" style="color:#999;text-decoration:none;">
+        <img src="/css/images/备案图标.png" alt="备案图标" loading="lazy" style="width:16px;height:16px;vertical-align:middle;margin-right:4px;border:0;">
+        贵公网安备52012102005239号
+    </a>
+</p>
+
+</footer>
+
+<script>
+function filterExtras() {
+    var q = document.getElementById('extrasSearch').value.trim().toLowerCase();
+    var cards = document.querySelectorAll('.extras-grid .page-card');
+    cards.forEach(function(card) {
+        var text = (card.textContent || '').toLowerCase();
+        card.style.display = (!q || text.indexOf(q) !== -1) ? '' : 'none';
+    });
+}
+</script>
+
+</body>
+</html>

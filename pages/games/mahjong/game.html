@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>麻将对局 - 陆筒工作室</title>
+    <meta name="description" content="陆筒工作室麻将对局：四人实时在线对战，听牌、碰碰胡、自摸一应俱全。">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="陆筒工作室">
+    <meta property="og:title" content="麻将对局 - 陆筒工作室">
+    <meta property="og:description" content="陆筒工作室麻将对局：四人实时在线对战，听牌、碰碰胡、自摸一应俱全。">
+    <meta property="og:image" content="https://luoteng.top/css/images/logo/logo2D.png">
+    <meta property="og:url" content="https://luoteng.top/pages/games/mahjong/game.html">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="麻将对局 - 陆筒工作室">
+    <meta name="twitter:description" content="陆筒工作室麻将对局：四人实时在线对战，听牌、碰碰胡、自摸一应俱全。">
+    <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
+
+    <link rel="stylesheet" href="../../../css/style.css?v=11">
+    <link rel="stylesheet" href="../../../css/game-mahjong.css?v=14">
+    <style>
+#gameCanvas { display:block; width:calc(100% - 130px); max-width:1100px; height:auto; margin:0 auto; border-radius:16px; background:#0d5e2e; }
+.mj-game-wrap { padding:10px; }
+.mj-bottom-bar { position:fixed; right:0; top:50%; transform:translateY(-50%); background:rgba(0,0,0,0.88); padding:14px 10px; display:flex; flex-direction:column; gap:10px; justify-content:center; align-items:center; z-index:100; border-radius:12px 0 0 12px; min-width:100px; box-shadow:-4px 0 20px rgba(0,0,0,0.4); }
+.mj-bottom-bar button { padding:14px 10px; border-radius:10px; border:none; font-size:17px; font-weight:bold; cursor:pointer; color:#fff; width:90px; }
+.btn-hu { background:#e74c3c; }
+.btn-peng { background:#f39c12; }
+.btn-gang { background:#9b59b6; }
+.btn-pass { background:#7f8c8d; }
+.mj-settle-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.88); display:flex; align-items:center; justify-content:center; z-index:200; backdrop-filter:blur(4px); }
+.mj-settle-card { background:linear-gradient(145deg,#1a1a2e 0%,#252540 100%); border-radius:20px; padding:28px 24px; text-align:center; max-width:480px; width:92%; color:#fff; box-shadow:0 20px 60px rgba(0,0,0,0.6); }
+.mj-settle-title { font-size:26px; margin-bottom:6px; font-weight:bold; }
+.mj-settle-subtitle { font-size:15px; color:#b0b0c8; margin-bottom:18px; }
+.mj-settle-players { margin:16px 0; border-radius:12px; overflow:hidden; background:rgba(0,0,0,0.25); }
+.mj-settle-player { display:flex; align-items:center; justify-content:space-between; padding:12px 14px; border-bottom:1px solid rgba(255,255,255,0.06); }
+.mj-settle-player:last-child { border-bottom:none; }
+.mj-settle-player.me { background:rgba(243,156,18,0.12); }
+.mj-settle-avatar { width:34px; height:34px; border-radius:50%; background:#3a3a55; display:flex; align-items:center; justify-content:center; font-size:18px; margin-right:10px; }
+.mj-settle-name { flex:1; text-align:left; font-size:15px; }
+.mj-settle-name .tag { font-size:11px; color:#888; margin-left:6px; }
+.mj-settle-score-val { font-size:18px; font-weight:bold; font-family:monospace; }
+.mj-settle-score-val.pos { color:#2ecc71; }
+.mj-settle-score-val.neg { color:#e74c3c; }
+.mj-settle-score-val.zero { color:#aaa; }
+.mj-settle-details { font-size:13px; color:#b0b0c8; margin:14px 0; line-height:1.7; text-align:left; max-height:140px; overflow-y:auto; }
+.mj-settle-actions { display:flex; gap:10px; justify-content:center; margin-top:18px; flex-wrap:wrap; }
+.mj-settle-btn { padding:12px 24px; border-radius:10px; border:none; font-size:15px; font-weight:bold; cursor:pointer; color:#fff; min-width:120px; }
+.mj-settle-btn-primary { background:linear-gradient(135deg,#f39c12,#e67e22); }
+.mj-settle-btn-secondary { background:#3a3a55; }
+.mj-info-bar { display:flex; justify-content:space-between; padding:8px 16px; color:#fff; font-size:14px; }
+</style>
+</head>
+<body class="mahjong-page">
+<h1 class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">麻将对局</h1>
+<script>
+(function(){
+    fetch('/api/check_session.php',{credentials:'same-origin'})
+    .then(function(r){return r.json();})
+    .then(function(d){if(!d.ok||!d.logged_in){window.location.href='../../../index.html?action=login';}})
+    .catch(function(){window.location.href='../../../index.html?action=login';});
+})();
+</script>
+<script src="../../../js/api-utils.js?v=4"></script>
+    <script src="../../../js/mahjong-ws-client.js?v=3"></script>
+<script>
+window.setApiBase('/api/mj');
+// JWT fetch 拦截器：所有 fetch 自动注入 Authorization 头
+(function() {
+    var _fetch = window.fetch;
+    window.fetch = function(url, options) {
+        options = options || {};
+        var headers = options.headers || {};
+        var token = window.getJWT();
+        if (token && !headers['Authorization']) {
+            if (headers instanceof Headers) { headers.set('Authorization', 'Bearer ' + token); }
+            else { headers['Authorization'] = 'Bearer ' + token; }
+        }
+        options.headers = headers;
+        return _fetch(url, options);
+    };
+})();
+</script>
+
+<div class="mj-info-bar">
+    <span id="infoBeans">🫘 --</span>
+    <span id="infoRound">第 -- 局</span>
+    <span id="infoTurn">--</span>
+    <span id="infoTimer">⏳ --</span>
+    <span id="infoRemaining">🀄 剩余 --</span>
+    <span id="infoChicken">🐔 --</span>
+    <a href="../mahjong.html" style="color:#f39c12;">退出</a>
+</div>
+
+<div class="mj-game-wrap">
+    <canvas id="gameCanvas" width="1100" height="750"></canvas>
+</div>
+
+<div class="mj-bottom-bar" id="actionBar" style="display:none">
+    <button class="btn-hu" id="btnHu" onclick="doAction('hu')">胡</button>
+    <button class="btn-gang" id="btnGang" onclick="doAction('gang')">杠</button>
+    <button class="btn-peng" id="btnPeng" onclick="doAction('peng')">碰</button>
+    <button class="btn-peng" id="btnTing" style="background:#2ecc71" onclick="doAction('ting')">报听</button>
+    <button class="btn-pass" onclick="doAction('pass')">过</button>
+</div>
+
+<div id="reconnectOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:150;align-items:center;justify-content:center;flex-direction:column;color:#fff;font-size:18px;text-align:center;">
+    <div style="width:48px;height:48px;border:4px solid rgba(255,255,255,0.2);border-top-color:#f39c12;border-radius:50%;animation:spin 1s linear infinite;margin-bottom:16px;"></div>
+    <div>网络已断开，正在重连…</div>
+    <div id="reconnectDetail" style="font-size:13px;color:#bbb;margin-top:8px;"></div>
+</div>
+<style>@keyframes spin { to { transform:rotate(360deg); } }</style>
+
+<div class="mj-settle-overlay" id="settleOverlay" style="display:none">
+    <div class="mj-settle-card">
+        <div class="mj-settle-title" id="settleTitle"></div>
+        <div class="mj-settle-subtitle" id="settleSubtitle"></div>
+        <div class="mj-settle-players" id="settlePlayers"></div>
+        <div class="mj-settle-details" id="settleDetails"></div>
+        <div class="mj-settle-actions">
+            <button class="mj-settle-btn mj-settle-btn-primary" id="btnNextRound" style="display:none" onclick="startNextGame()">再来一局</button>
+            <button class="mj-settle-btn mj-settle-btn-secondary" onclick="window.location.href='../mahjong.html'">返回大厅</button>
+        </div>
+    </div>
+</div>
+
+<script>
+var API_BASE = '/api/mj';
+var params = new URLSearchParams(window.location.search);
+var roomId = params.get('room');
+var gameType = params.get('type') || 'guizhou';
+var wsClient = null;
+var myPos = -1;
+var state = null;
+var players = [];
+var roomStatus = '';
+var roomType = 'private';
+var ownerUid = 0;
+var selectedTileIdx = -1;
+var pendingAction = null;
+var turnDeadline = 0;
+var turnTimerId = null;
+var canvas = document.getElementById('gameCanvas');
+var ctx = canvas.getContext('2d');
+
+// 逻辑画布尺寸（绘制代码统一使用此坐标系）
+var LOGICAL_W = 1100;
+var LOGICAL_H = 750;
+
+/**
+ * 高 DPI / 缩放适配：根据 CSS 尺寸和 devicePixelRatio 设置 canvas 实际像素
+ * 绘制逻辑始终使用 LOGICAL_W x LOGICAL_H，变换矩阵自动映射到实际像素
+ */
+function setupCanvasDPI() {
+    var dpr = window.devicePixelRatio || 1;
+    var rect = canvas.getBoundingClientRect();
+    var cssW = rect.width || LOGICAL_W;
+    var cssH = rect.height || (cssW * LOGICAL_H / LOGICAL_W);
+
+    // 设置实际像素尺寸
+    if (canvas.width !== Math.floor(cssW * dpr) || canvas.height !== Math.floor(cssH * dpr)) {
+        canvas.width = Math.floor(cssW * dpr);
+        canvas.height = Math.floor(cssH * dpr);
+    }
+
+    // 重置变换矩阵，按 CSS 尺寸比例缩放逻辑坐标
+    ctx.setTransform(
+        dpr * (cssW / LOGICAL_W), 0,
+        0, dpr * (cssH / LOGICAL_H),
+        0, 0
+    );
+}
+
+setupCanvasDPI();
+window.addEventListener('resize', function() {
+    setupCanvasDPI();
+    if (state) drawGame();
+});
+
+// ===== 重连提示 =====
+function showReconnect(detail) {
+    var overlay = document.getElementById('reconnectOverlay');
+    var detailEl = document.getElementById('reconnectDetail');
+    if (overlay) {
+        overlay.style.display = 'flex';
+        if (detailEl) detailEl.textContent = detail || '';
+    }
+}
+function hideReconnect() {
+    var overlay = document.getElementById('reconnectOverlay');
+    if (overlay) overlay.style.display = 'none';
+}
+
+// ===== WebSocket 初始化 =====
+function initWS() {
+    if (!roomId) {
+        window.location.href = '../mahjong.html';
+        return;
+    }
+    wsClient = new MahjongWSClient({
+        roomId: roomId,
+        autoJoin: true,
+        autoReconnect: true
+    });
+    wsClient.on('open', function () {
+        document.getElementById('infoTurn').textContent = '连接中...';
+        // 连接已建立，等待认证；若之前显示重连提示则先隐藏
+        hideReconnect();
+    });
+    wsClient.on('auth', function (msg) {
+        // 认证成功，状态即将同步
+        hideReconnect();
+    });
+    wsClient.on('state_sync', function(msg) {
+        // 每次收到状态同步都说明连接正常，隐藏重连提示
+        hideReconnect();
+        onStateSync(msg);
+    });
+    wsClient.on('player_offline', function (msg) {
+        // 玩家离线状态由 state_sync 统一渲染
+    });
+    wsClient.on('player_online', function (msg) {
+        // 玩家上线状态由 state_sync 统一渲染
+    });
+    wsClient.on('error', function (err) {
+        console.error('[WS] error', err);
+        if (err.code === 401) {
+            window.location.href = '../../../index.html?action=login';
+        } else if (err.message && err.message.indexOf('重连') !== -1) {
+            showReconnect(err.message);
+        }
+    });
+    wsClient.on('close', function (info) {
+        var code = info && info.code ? info.code : 'unknown';
+        document.getElementById('infoTurn').textContent = '连接断开(' + code + ')，正在重连...';
+        showReconnect('错误码：' + code + '，正在自动恢复…');
+    });
+}
+
+/**
+ * 前端状态契约校验与规范化
+ * 确保后端下发的 state 字段类型符合绘制与逻辑预期
+ */
+function normalizeClientState(raw) {
+    if (!raw || typeof raw !== 'object') {
+        console.error('[normalizeClientState] state 为空或类型错误');
+        return null;
+    }
+    var playerCount = 4;
+    var state = raw;
+
+    // 核心数组字段：每个玩家位置必须是数组
+    ['hands', 'melds', 'discards'].forEach(function(field) {
+        if (!Array.isArray(state[field])) {
+            console.warn('[normalizeClientState] state.' + field + ' 不是数组，已重置');
+            state[field] = [];
+        }
+        for (var i = 0; i < playerCount; i++) {
+            if (!Array.isArray(state[field][i])) {
+                state[field][i] = [];
+            }
+        }
+    });
+
+    // 其他数组字段
+    state.tingPlayers = Array.isArray(state.tingPlayers) ? state.tingPlayers : [];
+    state.tingTiles   = Array.isArray(state.tingTiles) ? state.tingTiles : [];
+    state.lockedHands = Array.isArray(state.lockedHands) ? state.lockedHands : [];
+    state.rushChickens = Array.isArray(state.rushChickens) ? state.rushChickens : [[], [], [], []];
+    state.gangChickens = Array.isArray(state.gangChickens) ? state.gangChickens : [[], [], [], []];
+    state.firstDiscardTracked = Array.isArray(state.firstDiscardTracked) ? state.firstDiscardTracked : [false, false, false, false];
+    state.invalidGangs = Array.isArray(state.invalidGangs) ? state.invalidGangs : [];
+
+    // 标量字段
+    state.currentPlayer = typeof state.currentPlayer === 'number' ? state.currentPlayer : 0;
+    state.dealerIndex   = typeof state.dealerIndex === 'number' ? state.dealerIndex : 0;
+    state.drawIndex     = typeof state.drawIndex === 'number' ? state.drawIndex : 0;
+    state.turnCount     = typeof state.turnCount === 'number' ? state.turnCount : 0;
+    state.roundNo       = typeof state.roundNo === 'number' ? state.roundNo : 1;
+
+    // 对象/可空字段
+    if (!state.lastDiscard || typeof state.lastDiscard !== 'object') state.lastDiscard = null;
+    if (!state.lastDrawnTile || typeof state.lastDrawnTile !== 'object') state.lastDrawnTile = null;
+    if (!state.lastGang || typeof state.lastGang !== 'object') state.lastGang = null;
+    if (!state.canSelfDrawHu || typeof state.canSelfDrawHu !== 'object') state.canSelfDrawHu = null;
+    if (!state.mustDiscardTile || typeof state.mustDiscardTile !== 'object') state.mustDiscardTile = null;
+    if (!state.activeActions || !Array.isArray(state.activeActions)) state.activeActions = null;
+
+    return state;
+}
+
+function onStateSync(msg) {
+    state = msg.state || state;
+    players = msg.players || players;
+    if (msg.status) roomStatus = msg.status;
+    if (msg.owner_uid) ownerUid = msg.owner_uid;
+    if (msg.room_type) roomType = msg.room_type;
+
+    // 应用前端状态契约校验
+    state = normalizeClientState(state);
+
+    myPos = -1;
+    for (var i = 0; i < players.length; i++) {
+        if (players[i].uid === wsClient.uid) {
+            myPos = (players[i].position !== undefined) ? players[i].position : i;
+            break;
+        }
+    }
+    if (myPos === -1) {
+        console.warn('[WS] 当前用户不在玩家列表中，返回大厅', { uid: wsClient && wsClient.uid, players: players });
+        window.location.href = '../mahjong.html';
+        return;
+    }
+
+    pendingAction = null;
+    selectedTileIdx = -1;
+    updateInfo();
+    drawGame();
+
+    if (state && state.settled) {
+        stopTurnTimer();
+        showSettlement();
+        return;
+    }
+    if (roomStatus === 'finished') {
+        stopTurnTimer();
+        showSettlement();
+        return;
+    }
+
+    // 游戏进行中，隐藏结算窗口
+    document.getElementById('settleOverlay').style.display = 'none';
+
+    handleAutoActions();
+    startTurnTimer();
+}
+
+function updateInfo() {
+    var remaining = 0;
+    if (state && state.deck) {
+        remaining = Math.max(0, state.deck.length - (state.drawIndex || 0));
+    }
+    var roundNo = (state && state.roundNo) ? state.roundNo : 1;
+    document.getElementById('infoRound').textContent = '第 ' + roundNo + ' 局';
+    document.getElementById('infoRemaining').textContent = '🀄 剩余 ' + remaining + ' 张';
+    document.getElementById('infoChicken').textContent = '🐔 翻鸡: ' + (state && state.flippedTile ? formatTile(state.flippedTile) + ' → ' + formatTile(state.chickenTile) : '未翻');
+    fetchBeans().then(function (b) {
+        document.getElementById('infoBeans').textContent = '🫘 ' + (b || '--');
+    });
+}
+
+function startTurnTimer() {
+    if (turnTimerId) clearInterval(turnTimerId);
+    turnDeadline = Date.now() + 20000;
+    turnTimerId = setInterval(updateTimer, 200);
+}
+
+function stopTurnTimer() {
+    if (turnTimerId) { clearInterval(turnTimerId); turnTimerId = null; }
+    document.getElementById('infoTimer').textContent = '⏳ --';
+}
+
+function updateTimer() {
+    var cp = state && state.currentPlayer;
+    var isMyTurn = (cp === myPos && state.turnDrawn && !state.settled && roomStatus === 'playing');
+    var ms = Math.max(0, turnDeadline - Date.now());
+    var sec = Math.ceil(ms / 1000);
+    var el = document.getElementById('infoTimer');
+
+    if (!isMyTurn) {
+        if (cp !== null && cp !== undefined && getPlayerByPosition(cp)) {
+            el.textContent = '⏳ ' + getPlayerName(cp) + ' ' + sec + 's';
+            el.style.color = sec <= 10 ? '#e74c3c' : '#fff';
+        } else {
+            el.textContent = '⏳ --';
+            el.style.color = '#fff';
+        }
+    } else {
+        el.textContent = '⏳ 你的回合 ' + sec + 's';
+        el.style.color = sec <= 10 ? '#e74c3c' : '#fff';
+    }
+
+    if (ms <= 0) {
+        if (turnTimerId) clearInterval(turnTimerId);
+        turnTimerId = null;
+        if (isMyTurn && !pendingAction) {
+            autoDiscard();
+        }
+    }
+}
+
+function autoDiscard() {
+    var hand = state.hands[myPos];
+    if (!hand || !hand.length) return;
+    // 未选择则默认出最右边一张；已选择则直接打出
+    var idx = selectedTileIdx >= 0 ? selectedTileIdx : hand.length - 1;
+    pendingAction = 'discard';
+    wsClient.discard(hand[idx]);
+    selectedTileIdx = -1;
+}
+
+function handleAutoActions() {
+    if (!state) return;
+    if (state.settled || roomStatus !== 'playing') return;
+
+    // 报听后必须自动打出摸到的非胡牌
+    var mustDiscard = state.mustDiscardTile;
+    if (mustDiscard && mustDiscard.player === myPos && state.currentPlayer === myPos && !pendingAction) {
+        pendingAction = 'discard';
+        wsClient.discard(mustDiscard.tile);
+        return;
+    }
+
+    // 自摸胡提示
+    if (state.canSelfDrawHu && state.canSelfDrawHu.player === myPos) {
+        document.getElementById('actionBar').style.display = 'flex';
+        document.getElementById('btnHu').style.display = '';
+        document.getElementById('btnPeng').style.display = 'none';
+        document.getElementById('btnGang').style.display = 'none';
+        document.getElementById('btnTing').style.display = 'none';
+        document.getElementById('infoTurn').textContent = '自摸！请胡牌或出牌';
+        return;
+    }
+
+    // 自己有可响应动作时显示操作栏
+    if (state.activeActions && state.activeActions.length) {
+        var myAction = null;
+        for (var i = 0; i < state.activeActions.length; i++) {
+            if (state.activeActions[i].player === myPos) { myAction = state.activeActions[i]; break; }
+        }
+        if (myAction) {
+            showActions(state.activeActions);
+            return;
+        }
+    }
+
+    // 当前回合且可报听时显示报听按钮
+    var isMyTurn = (state.currentPlayer === myPos && state.turnDrawn);
+    var myTingTiles = (state.tingTiles && state.tingTiles[myPos]) ? state.tingTiles[myPos] : [];
+    var canTing = isMyTurn && myTingTiles.length > 0 && !isPlayerTingReported(myPos);
+    var bugangTile = isMyTurn ? findBuGangTile() : null;
+    if (canTing || bugangTile !== null) {
+        document.getElementById('actionBar').style.display = 'flex';
+        document.getElementById('btnHu').style.display = 'none';
+        document.getElementById('btnPeng').style.display = 'none';
+        document.getElementById('btnGang').style.display = bugangTile !== null ? '' : 'none';
+        document.getElementById('btnGang').textContent = bugangTile !== null ? '补杠' : '杠';
+        document.getElementById('btnTing').style.display = canTing ? '' : 'none';
+        document.getElementById('infoTurn').textContent = bugangTile !== null ? '可补杠 ' + formatTile(bugangTile) : '你已听牌，可报听锁定手牌';
+        return;
+    }
+
+    document.getElementById('actionBar').style.display = 'none';
+
+    // 自动摸牌
+    if (wsClient.canAutoDraw() && !pendingAction) {
+        pendingAction = 'draw';
+        wsClient.draw();
+    } else {
+        updateTurnText();
+    }
+}
+
+function isPlayerTingReported(pos) {
+    var list = state.tingPlayers || [];
+    return list.indexOf(pos) !== -1;
+}
+
+function findBuGangTile() {
+    if (!state || !state.hands || !state.melds) return null;
+    var hand = state.hands[myPos] || [];
+    var handCount = {};
+    for (var i = 0; i < hand.length; i++) {
+        handCount[hand[i]] = (handCount[hand[i]] || 0) + 1;
+    }
+    var melds = state.melds[myPos] || [];
+    for (var j = 0; j < melds.length; j++) {
+        var m = melds[j];
+        if (m.type === 'pong' && m.tiles && m.tiles.length === 3 && handCount[m.tiles[0]]) {
+            return m.tiles[0];
+        }
+    }
+    return null;
+}
+
+function updateTurnText() {
+    var cp = state.currentPlayer;
+    if (state.activeActions && state.activeActions.length) {
+        document.getElementById('infoTurn').textContent = '等待其他玩家操作...';
+        return;
+    }
+    if (cp === myPos) {
+        document.getElementById('infoTurn').textContent = state.turnDrawn ? '你的回合，请出牌' : '你的回合，请摸牌';
+    } else {
+        document.getElementById('infoTurn').textContent = '轮到 ' + getPlayerName(cp);
+    }
+}
+
+function showActions(actions) {
+    document.getElementById('actionBar').style.display = 'flex';
+    var hasHu = false, hasPeng = false, hasGang = false;
+    for (var i = 0; i < actions.length; i++) {
+        var a = actions[i];
+        if (a.player !== myPos) continue;
+        if (a.type === 'hu') hasHu = true;
+        if (a.type === 'pong') hasPeng = true;
+        if (a.type === 'gang') hasGang = true;
+    }
+    document.getElementById('btnHu').style.display = hasHu ? '' : 'none';
+    document.getElementById('btnPeng').style.display = hasPeng ? '' : 'none';
+    document.getElementById('btnGang').style.display = hasGang ? '' : 'none';
+    document.getElementById('btnTing').style.display = 'none';
+    document.getElementById('infoTurn').textContent = '你可以操作：';
+}
+
+function doAction(action) {
+    if (!state) return;
+    var tile = 0;
+    if (state.lastDiscard && (action === 'peng' || action === 'gang' || action === 'hu')) {
+        tile = state.lastDiscard.tile;
+    }
+    if (action === 'hu' && state.canSelfDrawHu && state.canSelfDrawHu.player === myPos) {
+        tile = state.canSelfDrawHu.tile;
+    }
+    // 补杠判定：当前回合、有碰副露、手牌有第四张
+    if (action === 'gang' && state.currentPlayer === myPos && state.turnDrawn) {
+        var bugangTile = findBuGangTile();
+        if (bugangTile !== null) {
+            action = 'bugang';
+            tile = bugangTile;
+        }
+    }
+    pendingAction = action;
+    wsClient.sendAction(action, tile);
+    document.getElementById('actionBar').style.display = 'none';
+}
+
+async function fetchBeans() {
+    try {
+        var res = await fetch(API_BASE + '/getBeans.php', { credentials: 'include' });
+        var data = await res.json();
+        return data.beans;
+    } catch (e) { return null; }
+}
+
+function getPlayerByPosition(pos) {
+    if (!players || !players.length) return null;
+    for (var i = 0; i < players.length; i++) {
+        var pPos = (players[i].position !== undefined) ? players[i].position : i;
+        if (pPos === pos) return players[i];
+    }
+    return players[pos] || null;
+}
+
+function getPlayerName(pos) {
+    var p = getPlayerByPosition(pos);
+    if (p && p.nickname) return p.nickname;
+    var windNames = ['东家','南家','西家','北家'];
+    return windNames[pos] || ('玩家' + (pos + 1));
+}
+
+// ===== Canvas 渲染 =====
+function drawGame() {
+    if (!state || !canvas) return;
+    ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    var W = LOGICAL_W, H = LOGICAL_H;
+
+    // 背景
+    ctx.fillStyle = '#0d5e2e';
+    ctx.fillRect(0, 0, W, H);
+
+    // 桌面中央区域
+    ctx.fillStyle = '#0a3d1e';
+    ctx.fillRect(240, 150, W-480, H-300);
+    ctx.strokeStyle = '#1a6b3a';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(240, 150, W-480, H-300);
+
+    // 四人牌桌（含手牌、副露、弃牌）
+    for (var i = 0; i < 4; i++) {
+        var relPos = (i - myPos + 4) % 4;
+        try {
+            drawPlayerArea(relPos, i);
+        } catch (e) {
+            console.error('[drawGame] 绘制玩家区域失败 relPos=' + relPos + ' actualPos=' + i, e);
+        }
+    }
+
+    // 中央翻鸡牌 / 最后出牌高亮
+    drawCenterInfo();
+}
+
+function drawCenterInfo() {
+    var W = LOGICAL_W, H = LOGICAL_H;
+    var cx = W / 2, cy = H / 2;
+    var tileSize = 42;
+
+    // 翻鸡牌显示
+    if (state.flippedTile) {
+        drawTile(cx - 80, cy - 50, state.flippedTile, tileSize, false, false);
+        ctx.fillStyle = '#f39c12';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('翻鸡', cx - 59, cy + 26);
+        ctx.fillStyle = '#fff';
+        ctx.fillText('鸡牌: ' + formatTile(state.chickenTile), cx - 59, cy + 46);
+    } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.4)';
+        ctx.font = '16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('胡牌后翻鸡', cx - 20, cy);
+    }
+
+    // 最后出的牌高亮
+    if (state.lastDiscard) {
+        var ld = state.lastDiscard;
+        drawTile(cx + 30, cy - 50, ld.tile, tileSize, false, false);
+        ctx.strokeStyle = '#f1c40f';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(cx + 30, cy - 50, tileSize, tileSize * 1.4);
+        ctx.fillStyle = '#f1c40f';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('最新', cx + 51, cy + 28);
+    }
+}
+
+function drawPlayerArea(relPos, actualPos) {
+    var W = LOGICAL_W, H = LOGICAL_H;
+    var hand = (state.hands && Array.isArray(state.hands[actualPos])) ? state.hands[actualPos] : [];
+    var melds = (state.melds && Array.isArray(state.melds[actualPos])) ? state.melds[actualPos] : [];
+    var discards = (state.discards && Array.isArray(state.discards[actualPos])) ? state.discards[actualPos] : [];
+    var isMe = (relPos === 0);
+    var isCurrent = (state.currentPlayer === actualPos);
+
+    switch(relPos) {
+        case 0: // 自己（下方）
+            drawBottomPlayer(actualPos, hand, melds, discards, isCurrent);
+            break;
+        case 1: // 右边
+            drawRightPlayer(actualPos, hand, melds, discards, isCurrent);
+            break;
+        case 2: // 上方
+            drawTopPlayer(actualPos, hand, melds, discards, isCurrent);
+            break;
+        case 3: // 左边
+            drawLeftPlayer(actualPos, hand, melds, discards, isCurrent);
+            break;
+    }
+}
+
+function drawBottomPlayer(actualPos, hand, melds, discards, isCurrent) {
+    var W = LOGICAL_W, H = LOGICAL_H;
+    var tileSize = 48;
+    var spacing = 6;
+    var y = H - 110;
+
+    // 副露区：左下角（远离中央与弃牌区，避免重叠）
+    drawMelds(30, H - 180, melds, 34, false, false);
+
+    // 判断是否有刚摸的牌需要独立展示
+    var drawnIdx = -1;
+    var drawnTile = null;
+    if (state.lastDrawnTile && state.lastDrawnTile.player === actualPos) {
+        drawnTile = state.lastDrawnTile.tile;
+        // 从后往前找最后一张等于摸牌的索引（排序后可能重复）
+        for (var k = hand.length - 1; k >= 0; k--) {
+            if (hand[k] === drawnTile) { drawnIdx = k; break; }
+        }
+    }
+
+    var showCount = hand.length;
+    var gapAfter13 = 0;
+    if (drawnIdx >= 0) {
+        showCount = hand.length - 1;
+        gapAfter13 = tileSize + spacing + 18; // 摸牌与手牌间距
+    }
+
+    var mainWidth = showCount * (tileSize + spacing) - spacing;
+    var startX = W/2 - (mainWidth + gapAfter13) / 2;
+
+    // 绘制13张主手牌
+    for (var i = 0; i < hand.length; i++) {
+        if (i === drawnIdx) continue;
+        var idx = (drawnIdx >= 0 && i > drawnIdx) ? i - 1 : i;
+        var x = startX + idx * (tileSize + spacing);
+        if (drawnIdx >= 0 && i > drawnIdx) x += gapAfter13;
+        var isSelected = (selectedTileIdx === i);
+        drawTile(x, isSelected ? y - 12 : y, hand[i], tileSize, false, isSelected);
+    }
+
+    // 绘制摸到的牌（独立靠右）
+    if (drawnIdx >= 0) {
+        var drawnX = startX + showCount * (tileSize + spacing) + 18;
+        var isSelected = (selectedTileIdx === drawnIdx);
+        drawTile(drawnX, isSelected ? y - 12 : y, hand[drawnIdx], tileSize, false, isSelected);
+        // 高亮摸牌边框
+        ctx.strokeStyle = '#f1c40f';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(drawnX - 2, (isSelected ? y - 12 : y) - 2, tileSize + 4, tileSize * 1.4 + 4);
+    }
+
+    // 弃牌区：底部中间偏上
+    drawDiscardGrid(W/2 - 150, H - 300, discards, 30, 10, 2);
+
+    drawPlayerName(W/2, H - 20, actualPos, isCurrent);
+}
+
+function drawRightPlayer(actualPos, hand, melds, discards, isCurrent) {
+    var W = LOGICAL_W, H = LOGICAL_H;
+    var tileSize = 34;
+    var spacing = 4;
+    var handLen = hand.length;
+    var x = W - 85;
+    var startY = H/2 - (handLen * (tileSize*0.5 + spacing*0.5))/2;
+
+    // 手牌（背面）
+    for (var i = 0; i < handLen; i++) {
+        var y = startY + i * (tileSize*0.5 + spacing*0.5);
+        drawTileBack(x, y, tileSize, tileSize*0.7);
+    }
+
+    // 副露区：右侧中上（靠近手牌但避开中央区域）
+    drawMelds(W - 404, 170, melds, 28, false, false);
+
+    // 弃牌区：右侧中下
+    drawDiscardGrid(W - 225, 430, discards, 28, 6, 2);
+
+    drawPlayerName(W - 50, 140, actualPos, isCurrent);
+}
+
+function drawTopPlayer(actualPos, hand, melds, discards, isCurrent) {
+    var W = LOGICAL_W, H = LOGICAL_H;
+    var tileSize = 34;
+    var spacing = 4;
+    var handLen = hand.length;
+    var y = 40;
+    var startX = W/2 - (handLen * (tileSize*0.65 + spacing))/2;
+
+    // 手牌（背面）
+    for (var i = 0; i < handLen; i++) {
+        var x = startX + i * (tileSize*0.65 + spacing);
+        drawTileBack(x, y, tileSize*0.65, tileSize*0.9);
+    }
+
+    // 副露区：顶部左侧
+    drawMelds(30, 85, melds, 28, false, true);
+
+    // 弃牌区：顶部右侧
+    drawDiscardGrid(W/2 - 20, 85, discards, 28, 8, 2);
+
+    drawPlayerName(W/2, 20, actualPos, isCurrent);
+}
+
+function drawLeftPlayer(actualPos, hand, melds, discards, isCurrent) {
+    var W = LOGICAL_W, H = LOGICAL_H;
+    var tileSize = 34;
+    var spacing = 4;
+    var handLen = hand.length;
+    var x = 45;
+    var cardH = tileSize*0.5 + spacing*0.5;
+    var startY = H/2 - (handLen * cardH)/2;
+    var endY = startY + handLen * cardH;
+
+    // 手牌（背面）——位置保持不变
+    for (var i = 0; i < handLen; i++) {
+        var y = startY + i * cardH;
+        drawTileBack(x, y, tileSize, tileSize*0.7);
+    }
+
+    // 副露区：手牌上方，根据手牌顶部动态留空
+    var meldY = Math.max(85, startY - 65);
+    drawMelds(20, meldY, melds, 28, false, false);
+
+    // 弃牌区：手牌下方，根据手牌底部动态留空
+    var discardY = Math.min(H - 220, endY + 25);
+    drawDiscardGrid(45, discardY, discards, 28, 6, 2);
+
+    drawPlayerName(75, Math.max(35, meldY - 28), actualPos, isCurrent);
+}
+
+function drawPlayerName(x, y, actualPos, isCurrent) {
+    var pName = getPlayerName(actualPos);
+    if (actualPos === myPos) pName += ' (你)';
+    if (isPlayerTingReported(actualPos)) pName += ' [听]';
+
+    var text = (isCurrent ? '▶ ' : '') + pName;
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var metrics = ctx.measureText(text);
+    var pad = 8;
+
+    // 名称背景，提升可读性
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath();
+    ctx.roundRect(x - metrics.width/2 - pad, y - 12, metrics.width + pad*2, 24, 8);
+    ctx.fill();
+
+    ctx.fillStyle = isCurrent ? '#f1c40f' : '#fff';
+    ctx.fillText(text, x, y);
+}
+
+function drawTileBack(x, y, w, h) {
+    ctx.fillStyle = '#1a3c5a';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#0d2a40';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+    ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+}
+
+function drawMelds(x, y, melds, tileSize, vertical, topSide) {
+    if (!melds || !melds.length) return;
+    var groupSpacing = vertical ? tileSize * 4.0 : tileSize * 3.5;
+    for (var i = 0; i < melds.length; i++) {
+        var m = melds[i];
+        var gx = vertical ? x : x + i * groupSpacing;
+        var gy = vertical ? y + i * groupSpacing : y;
+        var tiles = m.tiles || [];
+        var fromPos = (m.from !== undefined && m.from !== null) ? m.from : -1;
+        // 根据玩家相对位置确定“来自别家的牌”在副露中的索引：
+        // 明杠/明碰时，拿来的牌放在副露最左/最上；这里简单用第0张标记
+        var fromIdx = 0;
+        for (var j = 0; j < tiles.length; j++) {
+            var tx = vertical ? gx : gx + j * (tileSize + 2);
+            var ty = vertical ? gy + j * (tileSize * 1.35 + 2) : gy;
+            var isFrom = (j === fromIdx && fromPos >= 0 && fromPos !== myPos);
+            drawTile(tx, ty, tiles[j], tileSize, false, false);
+            if (isFrom) {
+                // 标记来源牌：金色小圆点
+                ctx.fillStyle = '#f1c40f';
+                ctx.beginPath();
+                ctx.arc(tx + tileSize/2, ty + tileSize*0.15, tileSize*0.12, 0, Math.PI*2);
+                ctx.fill();
+            }
+        }
+    }
+}
+
+function drawDiscardGrid(x, y, discards, tileSize, cols, rowsPadding) {
+    if (!discards || !discards.length) return;
+    var cols = cols || 8;
+    for (var i = 0; i < discards.length; i++) {
+        var c = i % cols;
+        var r = Math.floor(i / cols);
+        var dx = x + c * (tileSize + 2);
+        var dy = y + r * (tileSize * 1.35 + 2);
+        drawTile(dx, dy, discards[i], tileSize, false, false);
+    }
+}
+
+function drawTile(x, y, tile, size, flipped, selected) {
+    ctx.fillStyle = selected ? '#ffeaa7' : '#f5f0e8';
+    ctx.fillRect(x, y, size, size * 1.4);
+    ctx.strokeStyle = selected ? '#f39c12' : '#999';
+    ctx.lineWidth = selected ? 2 : 1;
+    ctx.strokeRect(x, y, size, size * 1.4);
+    if (!flipped) drawTileFace(x + size/2, y + size*0.7, tile, size*0.45);
+}
+
+function drawTileFace(cx, cy, tile, fontSize) {
+    if (!tile) return;
+    var suit = Math.floor(tile / 100);
+    var num = tile % 100;
+    var colors = {1:'#e74c3c', 2:'#27ae60', 3:'#3498db'};
+    ctx.fillStyle = colors[suit] || '#000';
+    ctx.font = 'bold ' + fontSize + 'px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var text = (suit===4) ? ['','东','南','西','北','白','发','中'][num] : num;
+    ctx.fillText(text, cx, cy);
+}
+
+function formatTile(tile) {
+    if (!tile) return '--';
+    var suit = Math.floor(tile/100);
+    var num = tile % 100;
+    var suits = {1:'条',2:'筒',3:'万',4:'字'};
+    var texts = {1:'一',2:'二',3:'三',4:'四',5:'五',6:'六',7:'七',8:'八',9:'九'};
+    var zi = {1:'东',2:'南',3:'西',4:'北',5:'白',6:'发',7:'中'};
+    if (suit===4) return zi[num]||num;
+    return (texts[num]||num) + suits[suit];
+}
+
+// ===== Canvas 点击 =====
+canvas.addEventListener('click', function(e) {
+    if (!state || myPos < 0) return;
+    if (state.currentPlayer !== myPos) return;
+    if (state.activeActions && state.activeActions.length) return;
+    if (!state.turnDrawn) return;
+    if (pendingAction) return;
+
+    var rect = canvas.getBoundingClientRect();
+    var scaleX = LOGICAL_W / rect.width;
+    var scaleY = LOGICAL_H / rect.height;
+    var cx = (e.clientX - rect.left) * scaleX;
+    var cy = (e.clientY - rect.top) * scaleY;
+
+    var hand = state.hands[myPos];
+    var tileSize = 48;
+    var spacing = 6;
+    var y = LOGICAL_H - 110;
+
+    // 计算摸牌索引与布局，保持与绘制一致
+    var drawnIdx = -1;
+    if (state.lastDrawnTile && state.lastDrawnTile.player === myPos) {
+        for (var k = hand.length - 1; k >= 0; k--) {
+            if (hand[k] === state.lastDrawnTile.tile) { drawnIdx = k; break; }
+        }
+    }
+    var showCount = hand.length;
+    var gapAfter13 = 0;
+    if (drawnIdx >= 0) {
+        showCount = hand.length - 1;
+        gapAfter13 = tileSize + spacing + 18;
+    }
+    var mainWidth = showCount * (tileSize + spacing) - spacing;
+    var startX = LOGICAL_W/2 - (mainWidth + gapAfter13) / 2;
+
+    for (var i = 0; i < hand.length; i++) {
+        var tx, ty = (selectedTileIdx === i) ? y - 12 : y;
+        if (i === drawnIdx) {
+            tx = startX + showCount * (tileSize + spacing) + 18;
+        } else {
+            var idx = (drawnIdx >= 0 && i > drawnIdx) ? i - 1 : i;
+            tx = startX + idx * (tileSize + spacing);
+            if (drawnIdx >= 0 && i > drawnIdx) tx += gapAfter13;
+        }
+        if (cx >= tx && cx <= tx + tileSize && cy >= ty && cy <= ty + tileSize*1.4) {
+            if (selectedTileIdx === i) {
+                pendingAction = 'discard';
+                wsClient.discard(hand[i]);
+                selectedTileIdx = -1;
+            } else {
+                selectedTileIdx = i;
+            }
+            drawGame();
+            return;
+        }
+    }
+    selectedTileIdx = -1;
+    drawGame();
+});
+
+// ===== 结算 =====
+function showSettlement() {
+    if (!state || !state.settlement) return;
+    var s = state.settlement || {};
+    var isLiuJu = (s.type === 'draw' || state.winner === null || state.winner === undefined);
+    var unit = (roomType === 'match') ? '豆' : '分';
+    var windNames = ['东家','南家','西家','北家'];
+
+    // 统一得分表：荒庄用 scores，胡牌用 scoreDeltas
+    var scoreMap = isLiuJu ? (s.scores || []) : (s.scoreDeltas || []);
+
+    // 标题
+    if (isLiuJu) {
+        document.getElementById('settleTitle').textContent = '荒庄（流局）';
+        document.getElementById('settleSubtitle').textContent = s.allTing ? '全部听牌，庄家连庄' : '未听牌玩家赔付听牌玩家';
+    } else {
+        var isWin = state.winner === myPos;
+        document.getElementById('settleTitle').textContent = isWin ? '🎉 恭喜胡牌！' : '对局结束';
+        document.getElementById('settleSubtitle').textContent = (s.fanType || '-') + ' ×' + (s.fanMultiplier || 0);
+    }
+
+    // 玩家得失列表
+    var playersHtml = '';
+    for (var i = 0; i < 4; i++) {
+        var p = getPlayerByPosition(i);
+        var name = p && p.nickname ? p.nickname : windNames[i] || ('位置' + i);
+        var isMe = (i === myPos);
+        var isTing = isLiuJu ? ((s.tingList || []).indexOf(i) !== -1) : false;
+        var score = (scoreMap && typeof scoreMap[i] === 'number') ? scoreMap[i] : 0;
+        var sign = score > 0 ? '+' : '';
+        var scoreClass = score > 0 ? 'pos' : (score < 0 ? 'neg' : 'zero');
+        var tag = '';
+        if (isMe) tag += '<span class="tag">我</span>';
+        if (isTing) tag += '<span class="tag">听牌</span>';
+        if (state.winner === i) tag += '<span class="tag">胡牌</span>';
+        if (state.dealer === i) tag += '<span class="tag">庄</span>';
+
+        playersHtml += '<div class="mj-settle-player ' + (isMe ? 'me' : '') + '">' +
+            '<div class="mj-settle-avatar">' + (p && p.avatar ? '<img src="' + p.avatar + '" alt="玩家头像" loading="lazy" style="width:100%;height:100%;border-radius:50%;">' : '🀄') + '</div>' +
+            '<div class="mj-settle-name">' + name + tag + '</div>' +
+            '<div class="mj-settle-score-val ' + scoreClass + '">' + sign + score + ' ' + unit + '</div>' +
+            '</div>';
+    }
+    document.getElementById('settlePlayers').innerHTML = playersHtml;
+
+    // 详情文本
+    var details = '';
+    if (!isLiuJu) {
+        details += '鸡牌数: ' + (s.chickenCount || 0) + ' 只';
+        if (s.gangChickenCount) details += '（含杠牌鸡 ' + s.gangChickenCount + ' 只）';
+        details += '\n';
+        details += '鸡倍率: ×' + (s.chickenMultiplier || 1) + '\n';
+        if (s.goldenChicken && s.goldenMultiplier) details += '金鸡: ' + formatTile(s.goldenTile) + '（×' + s.goldenMultiplier + '）\n';
+        if (s.fullHouseChicken) details += '满堂鸡: 是（×2）\n';
+        if (s.flippedTile) details += '翻鸡牌: ' + formatTile(s.flippedTile) + '\n';
+        if (s.chickenTile) details += '鸡牌: ' + formatTile(s.chickenTile) + '\n';
+        if (s.isSelfDraw) details += '自摸: 是\n';
+        if (s.baoJiDetails && s.baoJiDetails.length) {
+            details += '包鸡赔付（未听者→听者）:\n';
+            s.baoJiDetails.forEach(function(bj) {
+                var fromName = getPlayerName(bj.from);
+                details += '  ' + fromName + ' 亮出 ' + (bj.exposed || 0) + ' 只鸡，赔付' + (bj.perTing || 0) + unit + '/听者\n';
+            });
+        }
+        if (s.isHotPao) {
+            var hotName = getPlayerName(s.hotPaoPlayer);
+            details += '放热炮: ' + hotName + ' 杠后点炮，该杠失效\n';
+            details += '额外赔付: 1倍底分\n';
+        }
+        if (s.isRobGang) {
+            var robbedName = getPlayerName(s.robbedPlayer);
+            details += '抢杠胡: ' + robbedName + ' 补杠被抢，该杠失效\n';
+            details += '被抢杠者包三家\n';
+        }
+        if (s.isKillTing) {
+            var killName = getPlayerName(s.killTingPlayer);
+            details += '杀报: ' + killName + ' 报听被杀\n';
+            details += '按报听番数: ' + (s.fanType || '-') + ' ×' + (s.fanMultiplier || 0) + '\n';
+        }
+    } else {
+        details += '荒庄不翻鸡\n';
+    }
+    details += '下局庄家: ' + (windNames[s.nextDealer] || ('位置' + (s.nextDealer !== undefined ? s.nextDealer : '-')));
+    document.getElementById('settleDetails').textContent = details;
+
+    // 再来一局按钮：房间模式下房主可用；匹配模式下所有人都可以返回大厅
+    var btnNext = document.getElementById('btnNextRound');
+    var isOwner = wsClient && wsClient.uid && ownerUid && wsClient.uid === ownerUid;
+    if (roomType === 'private' && isOwner && roomStatus === 'finished') {
+        btnNext.style.display = '';
+        btnNext.disabled = false;
+        btnNext.textContent = '再来一局';
+    } else if (roomType === 'private' && !isOwner) {
+        // 非房主在房间模式下等待房主继续
+        btnNext.style.display = '';
+        btnNext.disabled = true;
+        btnNext.textContent = '等待房主继续';
+    } else {
+        // 匹配模式不显示再来一局
+        btnNext.style.display = 'none';
+    }
+
+    document.getElementById('settleOverlay').style.display = 'flex';
+}
+
+function startNextGame() {
+    if (!wsClient) return;
+    document.getElementById('btnNextRound').disabled = true;
+    wsClient.startGame();
+}
+
+// ===== 初始化 =====
+fetchBeans().then(function(b) { document.getElementById('infoBeans').textContent = '🫘 ' + (b||'--'); });
+window.api('/auth_jwt.php').then(function(d) {
+    if (d.ok && d.token) window.setJWT(d.token);
+    initWS();
+});
+</script>
+</body>
+</html>

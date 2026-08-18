@@ -1,0 +1,170 @@
+<?php
+/**
+ * server.php - WebSocket 服务入口 (Workerman)
+ * 
+ * 启动命令: php server.php [start|stop|restart|status]
+ * 监听地址: websocket://0.0.0.0:8282
+ * 
+ * 前置要求: composer require workerman/workerman
+ */
+
+require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/Connection.php';
+require_once __DIR__ . '/RoomManager.php';
+require_once __DIR__ . '/BotTrigger.php';
+require_once __DIR__ . '/MessageHandler.php';
+
+use Workerman\Worker;
+use Workerman\Connection\TcpConnection;
+use Workerman\Protocols\Http\Request;
+
+// === 日志目录（不存在则自动创建） ===
+if (!is_dir(__DIR__ . '/../logs')) {
+    @mkdir(__DIR__ . '/../logs', 0755, true);
+}
+
+// === 进程管理配置 ===
+// pidFile：start/stop/reload/status 命令据此管理进程
+// logFile：Workerman 自身日志（启动/停止/错误）
+// stdoutFile：daemon 模式下 echo 输出重定向
+Worker::$pidFile    = __DIR__ . '/../logs/mj_ws.pid';
+Worker::$logFile    = __DIR__ . '/../logs/mj_ws.log';
+Worker::$stdoutFile = __DIR__ . '/../logs/mj_ws_stdout.log';
+
+// === 全局异常处理（避免进程退出） ===
+Worker::$onMasterReload = function () {
+    // 平滑重启时清理
+};
+
+// === 创建 WebSocket Worker ===
+$wsWorker = new Worker('websocket://0.0.0.0:8282');
+
+// 单进程（count=1），确保 RoomManager 内存状态一致
+$wsWorker->count = 1;
+$wsWorker->name = 'MJ_WebSocket';
+
+// === 全局对象 ===
+$roomManager = new RoomManager();
+$botTrigger = new BotTrigger($roomManager);
+$messageHandler = new MessageHandler($roomManager, $botTrigger);
+
+// === 连接建立 ===
+$wsWorker->onConnect = function (TcpConnection $rawConnection) {
+    $conn = new Connection($rawConnection);
+    $rawConnection->mjConn = $conn; // 挂载到原生连接上，便于 onMessage/onClose 获取
+};
+
+// === 消息处理 ===
+$wsWorker->onMessage = function (TcpConnection $rawConnection, $data) use ($messageHandler) {
+    /** @var Connection $conn */
+    $conn = $rawConnection->mjConn ?? null;
+    if (!$conn) return;
+
+    // 任何消息都视为心跳活跃
+    $conn->touch();
+
+    try {
+        // 解析 JSON
+        $msg = json_decode($data, true);
+        if (!is_array($msg)) {
+            $conn->send(['type' => 'error', 'code' => 400, 'message' => '消息格式错误']);
+            return;
+        }
+
+        $messageHandler->handle($conn, $msg);
+    } catch (\Throwable $e) {
+        // 异常兜底：打印到终端，并把真实错误回给客户端，避免静默无响应
+        echo sprintf(
+            "[ERROR] %s %s: %s @ %s:%d\n",
+            date('Y-m-d H:i:s'),
+            get_class($e),
+            $e->getMessage(),
+            $e->getFile(),
+            $e->getLine()
+        );
+        try {
+            $conn->send([
+                'type'    => 'error',
+                'code'    => 500,
+                'message' => $e->getMessage(),
+                'detail'  => get_class($e) . ' @ ' . $e->getFile() . ':' . $e->getLine(),
+            ]);
+        } catch (\Throwable $e2) {
+            // 连接可能已断开，忽略
+        }
+    }
+};
+
+// === 连接关闭 ===
+$wsWorker->onClose = function (TcpConnection $rawConnection) use ($roomManager) {
+    /** @var Connection $conn */
+    $conn = $rawConnection->mjConn ?? null;
+    if (!$conn) return;
+
+    // 已被新连接替换的旧连接，不再触发离线/离开逻辑
+    if ($conn->isReplaced()) {
+        return;
+    }
+
+    // 先标记离线（保留短时间重连窗口）
+    $roomManager->setPlayerOffline($conn);
+
+    // 30 秒后若仍未重连，正式离开房间
+    \Workerman\Timer::add(30, function () use ($conn, $roomManager) {
+        if ($conn->isReconnecting()) {
+            $roomManager->leaveRoom($conn);
+        }
+    }, [], false);
+};
+
+// === Worker 启动回调 ===
+$wsWorker->onWorkerStart = function (Worker $worker) use ($roomManager) {
+    echo sprintf(
+        "[%s] WebSocket 服务已启动，监听 websocket://0.0.0.0:8282 (PID: %d)\n",
+        date('Y-m-d H:i:s'),
+        getmypid()
+    );
+
+    // 定时任务：每 60 秒清理空房间
+    \Workerman\Timer::add(60, function () use ($roomManager) {
+        $roomManager->cleanEmptyRooms();
+    });
+
+    // 定时任务：每 30 秒检测心跳超时连接（90 秒无消息则关闭）
+    \Workerman\Timer::add(30, function () use ($roomManager) {
+        $roomManager->closeIdleConnections(90);
+    });
+
+    // 服务端主动心跳：每 25 秒向所有已认证连接发送 ping 探测
+    // 作用：识别 NAT 超时/断网等"半开连接"（客户端已消失但 TCP 未断开），
+    //       避免僵尸连接长期占用资源；Workerman 4.1 无内置 pingInterval，手动实现。
+    \Workerman\Timer::add(25, function () use ($roomManager) {
+        foreach ($roomManager->getAllConnections() as $conn) {
+            if ($conn->isReplaced() || $conn->isReconnecting()) {
+                continue;
+            }
+            try {
+                $conn->send(['type' => 'ping', 'ts' => time()]);
+            } catch (\Throwable $e) {
+                // 发送失败：连接已失效，交给 closeIdleConnections 兜底清理
+            }
+        }
+    });
+};
+
+// === Worker 停止回调（平滑重启前落盘 + 通知在线用户） ===
+$wsWorker->onWorkerStop = function (Worker $worker) use ($roomManager) {
+    echo sprintf("[%s] WebSocket 服务正在停止 (PID: %d)\n", date('Y-m-d H:i:s'), getmypid());
+
+    // 向所有在线用户广播服务重启提示，客户端可提示"房间即将刷新"
+    foreach ($roomManager->getAllConnections() as $conn) {
+        try {
+            $conn->send(['type' => 'server_restart', 'message' => '服务器升级中，即将自动重连']);
+        } catch (\Throwable $e) {
+            // 忽略已断开的连接
+        }
+    }
+};
+
+// === 运行 ===
+Worker::runAll();

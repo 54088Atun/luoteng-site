@@ -1,0 +1,541 @@
+// 她胃痛总吃辣 - 前端主逻辑
+const API_BASE = '/api';
+
+// === 工具函数 ===
+const $ = (s, ctx) => (ctx || document).querySelector(s);
+const $$ = (s, ctx) => (ctx || document).querySelectorAll(s);
+
+async function api(path, data = null) {
+    const opts = {
+        method: data ? 'POST' : 'GET',
+        headers: { 'Content-Type': 'application/json' },
+    };
+    if (data) opts.body = JSON.stringify(data);
+    try {
+        const res = await fetch(API_BASE + path, opts);
+        const result = await res.json().catch(() => ({}));
+        result._status = res.status;
+        if (res.status >= 500) console.error('[api] 服务器错误', path, res.status);
+        return result;
+    } catch (err) {
+        // 网络层失败（断网 / 超时）：统一兜底，避免调用方中断
+        console.error('[api] 请求失败:', path, err);
+        return { ok: false, msg: '网络异常，请稍后重试', _status: 0 };
+    }
+}
+
+// === 会话管理 ===
+let currentUser = null;
+
+async function checkSession() {
+    const r = await api('/check_session.php');
+    if (r.ok && r.logged_in) {
+        currentUser = r.user;
+        updateNav();
+        loadHistory();
+    }
+}
+
+function updateNav() {
+    const navUser = $('#navUser');
+    if (!navUser) return;
+    if (currentUser) {
+        const name = currentUser.nickname || currentUser.username;
+        const adminLink = (currentUser.role === 'super_admin' || currentUser.role === 'admin' || currentUser.role === 'observer')
+            ? '<a href="pages/admin.php" class="admin-link">管理</a>' : '';
+        let avatarHtml = '';
+        if (currentUser.avatar) {
+            const avatarSrc = (currentUser.avatar.startsWith('/') || currentUser.avatar.startsWith('http'))
+                ? currentUser.avatar
+                : (currentUser.avatar.indexOf('/') !== -1
+                    ? '/' + currentUser.avatar
+                    : '/uploads/avatars/' + currentUser.avatar);
+            avatarHtml = '<span class="nav-avatar-wrap">'
+                + '<img class="nav-avatar" src="' + escapeHtml(avatarSrc) + '" alt="" onerror="var s=this.nextElementSibling;this.style.display=\'none\';if(s)s.style.display=\'flex\'">'
+                + '<span class="nav-avatar-fallback" style="display:none">' + escapeHtml(name).charAt(0).toUpperCase() + '</span>'
+                + '</span>';
+        } else {
+            avatarHtml = '<span class="nav-avatar-wrap">'
+                + '<span class="nav-avatar-fallback">' + escapeHtml(name).charAt(0).toUpperCase() + '</span>'
+                + '</span>';
+        }
+        navUser.innerHTML = `
+            ${adminLink}${avatarHtml}<a href="pages/profile.html" class="user-greeting">${escapeHtml(name)} 个人中心</a>
+            <button class="btn btn-logout" onclick="logout()">退出</button>
+        `;
+    } else {
+        navUser.innerHTML = `
+            <button class="btn btn-login" onclick="openModal('login')">登录</button>
+            <button class="btn btn-register" onclick="openModal('register')">注册</button>
+        `;
+    }
+    const deleteArea = $('#deleteArea');
+    if (deleteArea) deleteArea.style.display = currentUser ? 'block' : 'none';
+}
+
+async function logout() {
+    await api('/logout.php');
+    currentUser = null;
+    updateNav();
+    const historyList = $('#historyList');
+    if (historyList) historyList.innerHTML = '<div class="history-empty">已退出登录</div>';
+}
+
+// === 模态框 ===
+let modalMode = 'login';
+
+function openModal(mode, message) {
+    modalMode = mode;
+    const overlay = $('#modalOverlay');
+    // 子页面没有 modal 容器，降级为 toast + 跳转首页
+    if (!overlay) {
+        showToast(message || '请先登录');
+        setTimeout(function() { window.location.href = '../index.html?action=' + mode; }, 800);
+        return;
+    }
+    overlay.classList.add('active');
+    $('#modalTitle').innerHTML = mode === 'login' ? '登<span>录</span>' : '注<span>册</span>';
+    const accountGroup = $('#modalAccountGroup');
+    const extraGroup = $('#modalExtraGroup');
+    const userInput = $('#modalUsername');
+    const nickInput = $('#modalNickname');
+    if (mode === 'login') {
+        accountGroup.style.display = 'block';
+        extraGroup.style.display = 'block';
+        userInput.closest('.form-group').style.display = 'none';
+        nickInput.closest('.form-group').style.display = 'none';
+        $('#modalConfirmPasswordGroup').style.display = 'none';
+        $('#modalPhone').closest('.form-group').style.display = 'none';
+        $('#modalEmail').closest('.form-group').style.display = 'none';
+        extraGroup.querySelector('p').style.display = 'none';
+        userInput.required = false;
+        nickInput.required = false;
+        $('#modalAccount').required = true;
+    } else {
+        accountGroup.style.display = 'none';
+        extraGroup.style.display = 'block';
+        userInput.closest('.form-group').style.display = 'block';
+        nickInput.closest('.form-group').style.display = 'block';
+        $('#modalConfirmPasswordGroup').style.display = 'block';
+        $('#modalPhone').closest('.form-group').style.display = 'block';
+        $('#modalEmail').closest('.form-group').style.display = 'block';
+        extraGroup.querySelector('p').style.display = 'block';
+        userInput.required = false;
+        nickInput.required = false;
+        $('#modalAccount').required = false;
+    }
+    // 登录兼容 6 位旧数字密码，注册要求 8-20 位任意字符
+    const pwdInput = $('#modalPassword');
+    pwdInput.minLength = mode === 'login' ? 6 : 8;
+    pwdInput.maxLength = 20;
+    pwdInput.placeholder = mode === 'login' ? '6 位旧密码或 8-20 位新密码' : '8-20 位，数字/字母/字符';
+
+    $('#modalSubmit').textContent = mode === 'login' ? '登录' : '注册';
+    $('#modalSwitch').innerHTML = mode === 'login'
+        ? '没有账号？<a onclick="openModal(\'register\')">去注册</a>'
+        : '已有账号？<a onclick="openModal(\'login\')">去登录</a>';
+    const msgEl = $('#modalMsg');
+    if (message) {
+        msgEl.style.color = '#ff8c00';
+        msgEl.textContent = message;
+    } else {
+        msgEl.textContent = '';
+    }
+    $('#modalForm').reset();
+    overlay.onclick = e => { if (e.target === overlay) closeModal(); };
+}
+
+function closeModal() {
+    $('#modalOverlay').classList.remove('active');
+}
+
+async function handleFormSubmit(e) {
+    e.preventDefault();
+    const password = $('#modalPassword').value;
+    const msgEl = $('#modalMsg');
+
+    // 密码规则：注册为 8-20 位任意字符；登录额外兼容旧 6 位纯数字密码
+    const isSixDigit = /^\d{6}$/.test(password);
+    const isNewFormat = /^\S{8,20}$/.test(password);
+    const okForLogin = isNewFormat || (modalMode === 'login' && isSixDigit);
+    if (!okForLogin) {
+        msgEl.style.color = '#8CB4C5';
+        msgEl.textContent = modalMode === 'login'
+            ? '密码为 6 位旧数字密码，或 8-20 位不含空格的任意字符'
+            : '密码需为 8-20 位，可使用数字、字母和特殊字符';
+        return;
+    }
+
+    if (modalMode === 'login') {
+        const account = $('#modalAccount').value.trim();
+        if (!account) {
+            msgEl.style.color = '#8CB4C5';
+            msgEl.textContent = '请输入用户名/手机号/邮箱';
+            return;
+        }
+        const r = await api('/login.php', { account, password });
+        if (r.ok) {
+            currentUser = r.user;
+            sessionStorage.removeItem('ann_shown');
+            updateNav();
+            loadHistory();
+            closeModal();
+            // 原 6 位密码用户登录后给出醒目提示
+            if (r.legacy_6digit) {
+                showLegacyPrompt(r.msg || '您的账户仍使用原 6 位密码，系统已自动在末尾补两个 0，建议尽快修改密码。');
+            }
+            if (r.user.role === 'super_admin' || r.user.role === 'admin' || r.user.role === 'observer') {
+                window.location.href = 'pages/admin.php';
+            }
+        } else {
+            // 429 锁定状态用醒目的错误色，其他保持提示色
+            const isLocked = r._status === 429;
+            msgEl.style.color = isLocked ? '#ff6b6b' : '#8CB4C5';
+            msgEl.textContent = r.msg || '登录失败';
+
+            if (isLocked) {
+                const submitBtn = e.target.querySelector('button[type="submit"]');
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    // 15 分钟后自动恢复（与后端锁定时间一致）
+                    setTimeout(() => { submitBtn.disabled = false; }, 15 * 60 * 1000);
+                }
+            }
+        }
+    } else {
+        const confirmPassword = $('#modalConfirmPassword').value;
+        if (password !== confirmPassword) {
+            msgEl.style.color = '#8CB4C5';
+            msgEl.textContent = '两次输入的密码不一致';
+            return;
+        }
+        const username = $('#modalUsername').value.trim();
+        const nickname = $('#modalNickname').value.trim();
+        const phone = $('#modalPhone').value.trim();
+        const email = $('#modalEmail').value.trim();
+        const r = await api('/register.php', { username, nickname, password, confirm_password: confirmPassword, phone, email });
+        if (r.ok) {
+            currentUser = r.user;
+            updateNav();
+            loadHistory();
+            closeModal();
+        } else {
+            msgEl.style.color = '#8CB4C5';
+            msgEl.textContent = r.msg || '注册失败';
+        }
+    }
+}
+
+// === 密码可见性切换 ===
+window.togglePwd = function(inputId, el) {
+    var input = document.getElementById(inputId);
+    if (input.type === 'password') {
+        input.type = 'text';
+        el.textContent = '🙈';
+    } else {
+        input.type = 'password';
+        el.textContent = '👁';
+    }
+};
+
+// === 随机昵称 ===
+function randomNickname() {
+    const adjs = ['清一色','混一色','杠上花','海底捞','自摸','听牌','碰碰胡','十三幺','大四喜','小三元'];
+    const nouns = ['一筒','二筒','三筒','五筒','六筒','七筒','八筒','九筒','红中','发财','白板','幺鸡'];
+    const nick = adjs[Math.floor(Math.random() * adjs.length)] + nouns[Math.floor(Math.random() * nouns.length)] + Math.floor(Math.random() * 90 + 10);
+    $('#modalNickname').value = nick;
+}
+
+// === 作品集加载 ===
+// Gallery pagination state
+let galleryAllArtworks = [];
+let galleryCurrentPage = 1;
+let galleryPerPage = 9;
+
+function artworkCardHTML(w, i, icons) {
+    const icon = icons[i % icons.length];
+    const imageHTML = (w.images && w.images.length)
+        ? '<img src="' + escapeHtml(w.images[0].image_url) + '" alt="' + escapeHtml(w.title) + '" loading="lazy">'
+        : (w.image_url ? '<img src="' + escapeHtml(w.image_url) + '" alt="' + escapeHtml(w.title) + '" loading="lazy">' : icon);
+    return '<div class="gallery-card" onclick="recordVisit(\'' + escapeHtml(w.title) + '\', \'pages/artwork.html?id=' + w.id + '\')">' +
+        '<div class="card-image">' + imageHTML + '</div>' +
+        '<div class="card-body">' +
+        '<span class="card-tag">' + escapeHtml(w.category) + '</span>' +
+        '<h3>' + escapeHtml(w.title) + '</h3>' +
+        '<p>' + escapeHtml(w.description) + '</p>' +
+        (w.file_url ? '<a href="' + escapeHtml(w.file_url) + '" class="gallery-download" download onclick="event.stopPropagation()">下载文件</a>' : '') +
+        '</div></div>';
+}
+
+function updatePagination() {
+    var totalPages = Math.ceil(galleryAllArtworks.length / galleryPerPage);
+    var pagination = $('#galleryPagination');
+    if (!pagination) return;
+    pagination.style.display = totalPages <= 1 ? 'none' : '';
+    var pageInfo = $('#pageInfo');
+    if (pageInfo) pageInfo.textContent = '第 ' + galleryCurrentPage + '/' + totalPages + ' 页';
+    var btns = pagination.querySelectorAll('button');
+    if (btns.length >= 4) {
+        btns[0].disabled = galleryCurrentPage === 1;
+        btns[1].disabled = galleryCurrentPage === 1;
+        btns[2].disabled = galleryCurrentPage === totalPages;
+        btns[3].disabled = galleryCurrentPage === totalPages;
+    }
+}
+
+function renderGalleryPage() {
+    var icons = ['🎨', '📷', '✏️', '🖌️', '📐', '🖊️'];
+    var grid = $('#galleryGrid');
+    var start = (galleryCurrentPage - 1) * galleryPerPage;
+    var end = start + galleryPerPage;
+    var pageItems = galleryAllArtworks.slice(start, end);
+    grid.innerHTML = pageItems.map(function(w, i) {
+        return artworkCardHTML(w, start + i, icons);
+    }).join('');
+    updatePagination();
+}
+
+function goPage(action) {
+    var totalPages = Math.ceil(galleryAllArtworks.length / galleryPerPage);
+    switch (action) {
+        case 'first': galleryCurrentPage = 1; break;
+        case 'prev': if (galleryCurrentPage > 1) galleryCurrentPage--; break;
+        case 'next': if (galleryCurrentPage < totalPages) galleryCurrentPage++; break;
+        case 'last': galleryCurrentPage = totalPages; break;
+    }
+    renderGalleryPage();
+    var grid = $('#galleryGrid');
+    if (grid) window.scrollTo({ top: grid.offsetTop - 100, behavior: 'smooth' });
+}
+
+function changePerPage() {
+    var sel = $('#perPageSelect');
+    galleryPerPage = parseInt(sel.value);
+    galleryCurrentPage = 1;
+    renderGalleryPage();
+}
+
+async function loadArtworks() {
+    var grid = $('#galleryGrid');
+    if (!grid) return;
+    var searchInput = $('#gallerySearch');
+    var search = searchInput ? searchInput.value.trim() : '';
+    var clearBtn = $('#gallerySearchClear');
+    if (clearBtn) clearBtn.classList.toggle('visible', search.length > 0);
+
+    var params = search ? '?search=' + encodeURIComponent(search) : '';
+    var r = await api('/get_artworks.php' + params);
+    if (!r.ok || !r.artworks.length) {
+        grid.innerHTML = '<p style="color:var(--text-dim);text-align:center;grid-column:1/-1;">' + (search ? '未找到匹配作品' : '暂无作品') + '</p>';
+        var pg2 = $('#galleryPagination');
+        if (pg2) pg2.style.display = 'none';
+        return;
+    }
+
+    if (grid.dataset.showAll === 'true' && !search) {
+        galleryAllArtworks = r.artworks;
+        galleryCurrentPage = 1;
+        renderGalleryPage();
+        return;
+    }
+
+    var icons = ['🎨', '📷', '✏️', '🖌️', '📐', '🖊️'];
+    var displayWorks = r.artworks;
+    var hasMore = r.artworks.length > 5 && !search && !grid.dataset.showAll;
+    if (hasMore) displayWorks = r.artworks.slice(0, 5);
+
+    grid.innerHTML = displayWorks.map(function(w, i) {
+        return artworkCardHTML(w, i, icons);
+    }).join('');
+
+    if (hasMore) {
+        grid.innerHTML += '<a class="gallery-card gallery-more-card" href="pages/gallery.html" style="display:flex;align-items:center;justify-content:center;flex-direction:column;text-decoration:none;border:2px dashed #d0cbc4;min-height:200px;">' +
+            '<div class="page-icon" style="font-size:2.5rem;">📂</div>' +
+            '<h4 style="margin-top:0.5rem;color:#6b6058;">查看更多作品</h4>' +
+            '<p style="color:#9E968E;">浏览全部作品 →</p>' +
+            '</a>';
+    }
+}
+
+// === 浏览历史 ===
+async function loadHistory() {
+    const list = $('#historyList');
+    if (!list || !currentUser) return;
+    const r = await api('/get_history.php');
+    if (!r.ok || !r.history.length) {
+        list.innerHTML = '<div class="history-empty">还没有浏览记录，去逛逛吧~</div>';
+        return;
+    }
+    list.innerHTML = r.history.map(h => `
+        <div class="history-item">
+            <a href="${escapeHtml(h.page_url)}">${escapeHtml(h.page_name)}</a>
+            <span class="time">${formatTime(h.visited_at)}</span>
+        </div>
+    `).join('');
+}
+
+async function recordVisit(pageName, pageUrl) {
+    if (!currentUser) {
+        openModal('login', '请先注册/登录后再使用此功能');
+        return false;
+    }
+    if (currentUser) {
+        await api('/save_history.php', { page_name: pageName, page_url: pageUrl });
+    }
+
+    // 维护检查：作品集页面
+    if (window.__maintenance && pageUrl && pageUrl.startsWith('pages/artwork.html') && !window.__maintenance.gallery) {
+        showMaintOverlay();
+        return false;
+    }
+
+    if (pageUrl && !pageUrl.startsWith('#')) {
+        window.location.href = '/' + pageUrl;
+    }
+    return false;
+}
+
+function showMaintOverlay() {
+    if (document.getElementById('maint-overlay')) return;
+    var overlay = document.createElement('div');
+    overlay.id = 'maint-overlay';
+    overlay.className = 'ann-overlay';
+    overlay.innerHTML =
+        '<div class="ann-modal">' +
+            '<h2>页面正在维护，请耐心等待</h2>' +
+            '<div class="ann-content">该页面暂时关闭维护中，站长正在努力修复，请稍后再来~</div>' +
+            '<div class="ann-actions">' +
+                '<button class="ann-close">关闭</button>' +
+            '</div>' +
+        '</div>';
+    document.body.appendChild(overlay);
+    overlay.querySelector('.ann-close').onclick = function() {
+        overlay.remove();
+    };
+}
+
+function formatTime(dt) {
+    const d = new Date(dt);
+    const now = new Date();
+    const diff = now - d;
+    if (diff < 60000) return '刚刚';
+    if (diff < 3600000) return Math.floor(diff / 60000) + '分钟前';
+    if (diff < 86400000) return Math.floor(diff / 3600000) + '小时前';
+    return d.toLocaleDateString('zh-CN');
+}
+
+function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+
+// === 彩蛋: Konami 代码 ===
+let konamiIndex = 0;
+const konamiCode = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
+document.addEventListener('keydown', e => {
+    if (e.key === konamiCode[konamiIndex]) {
+        konamiIndex++;
+        if (konamiIndex === konamiCode.length) {
+            konamiIndex = 0;
+            window.location.href = 'pages/secret.html';
+        }
+    } else {
+        konamiIndex = 0;
+    }
+});
+
+// === 删除记录 ===
+let deleteMenuOpen = false;
+
+function showToast(message, isError) {
+    let toast = $('#toastNotification');
+    if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'toastNotification';
+        toast.style.cssText = 'position:fixed;bottom:2rem;left:50%;transform:translateX(-50%);z-index:300;padding:0.7rem 1.5rem;border-radius:8px;font-size:0.9rem;color:#fff;transition:opacity 0.3s;pointer-events:none;';
+        document.body.appendChild(toast);
+    }
+    toast.style.background = isError ? 'rgba(255,59,59,0.9)' : 'rgba(0,180,100,0.9)';
+    toast.style.opacity = '1';
+    toast.textContent = message;
+    clearTimeout(toast._timeout);
+    toast._timeout = setTimeout(function() { toast.style.opacity = '0'; }, 2500);
+}
+
+/**
+ * 展示原 6 位密码用户的登录提示
+ */
+function showLegacyPrompt(message) {
+    if (document.getElementById('legacy-prompt-overlay')) return;
+    const overlay = document.createElement('div');
+    overlay.id = 'legacy-prompt-overlay';
+    overlay.className = 'ann-overlay';
+    overlay.innerHTML =
+        '<div class="ann-modal">' +
+            '<h2>密码已自动补齐</h2>' +
+            '<div class="ann-content">' + escapeHtml(message) + '</div>' +
+            '<div class="ann-actions">' +
+                '<button class="ann-close">我知道了</button>' +
+            '</div>' +
+        '</div>';
+    document.body.appendChild(overlay);
+    overlay.querySelector('.ann-close').onclick = function() {
+        overlay.remove();
+    };
+    overlay.onclick = function(e) {
+        if (e.target === overlay) overlay.remove();
+    };
+}
+
+function toggleDeleteMenu() {
+    if (!currentUser) {
+        openModal('login', '请先注册/登录后再使用此功能');
+        return;
+    }
+    const menu = $('#deleteMenu');
+    if (!menu) return;
+    deleteMenuOpen = !deleteMenuOpen;
+    menu.style.display = deleteMenuOpen ? 'block' : 'none';
+}
+
+async function deleteRecords(type) {
+    if (!currentUser) return;
+    const labels = { all: '全部记录', visits: '浏览记录', confessions: '告白墙', moods: '心情板' };
+    if (!confirm('确定删除你的「' + (labels[type] || type) + '」吗？此操作不可恢复。')) return;
+    const r = await api('/delete_records.php', { type: type });
+    if (r.ok) {
+        const menu = $('#deleteMenu');
+        if (menu) menu.style.display = 'none';
+        deleteMenuOpen = false;
+        showToast(r.msg);
+        loadHistory();
+    } else {
+        showToast(r.msg || '删除失败', true);
+    }
+}
+
+// 点击其他地方关闭删除菜单
+document.addEventListener('click', function(e) {
+    if (deleteMenuOpen && !e.target.closest('#deleteMenu') && !e.target.closest('#deleteBtn')) {
+        const menu = $('#deleteMenu');
+        if (menu) menu.style.display = 'none';
+        deleteMenuOpen = false;
+    }
+});
+
+// === 初始化 ===
+document.addEventListener('DOMContentLoaded', () => {
+    checkSession();
+    loadArtworks();
+    // 从子页面跳转回来时自动打开登录/注册弹窗
+    const params = new URLSearchParams(window.location.search);
+    const action = params.get('action');
+    if (action === 'login' || action === 'register') {
+        openModal(action, '请先注册/登录后再使用此功能');
+        // 清除 URL 参数，避免刷新后重复弹窗
+        const url = new URL(window.location);
+        url.searchParams.delete('action');
+        window.history.replaceState({}, '', url);
+    }
+});

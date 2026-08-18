@@ -1,0 +1,1080 @@
+﻿<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="../css/style.css?v=11"><script src="../js/particles.js?v=1" defer></script>
+    <script src="../js/main.js?v=4" defer></script><title>VALORANT 准星生成器 Pro - 陆筒工作室</title>
+    <meta name="description" content="VALORANT 准星生成器 Pro：自定义准星参数、测试反应与瞄准精度，一键生成游戏准星代码。">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="陆筒工作室">
+    <meta property="og:title" content="VALORANT 准星生成器 Pro - 陆筒工作室">
+    <meta property="og:description" content="VALORANT 准星生成器 Pro：自定义准星参数、测试反应与瞄准精度，一键生成游戏准星代码。">
+    <meta property="og:image" content="https://luoteng.top/css/images/logo/logo2D.png">
+    <meta property="og:url" content="https://luoteng.top/pages/wuweiqiyue.html">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="VALORANT 准星生成器 Pro - 陆筒工作室">
+    <meta name="twitter:description" content="VALORANT 准星生成器 Pro：自定义准星参数、测试反应与瞄准精度，一键生成游戏准星代码。">
+    <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet"><script src="https://cdn.tailwindcss.com"></script><style>*,::after,::before{box-sizing:border-box}img,video{max-width:100%;height:auto;display:block}body{overflow-wrap:break-word}:root{--val-red:#FF4655;--val-dark:#0F1923;--val-darker:#0A0E13;--val-surface:#1A242D;--val-surface2:#1F2A35;--val-border:#2A3A4A;--val-text:#ECE8E1;--val-muted:#7B8A9A;--val-neon:#00E5FF;--val-purple:#BD7AFF;--val-green:#00FF88;--val-gold:#FFD700}body{font-family:Rajdhani,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--val-darker);color:var(--val-text);min-height:100vh;overflow-x:hidden}::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--val-darker)}::-webkit-scrollbar-thumb{background:var(--val-red);border-radius:3px}.glass{background:rgba(26,36,45,.7);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--val-border);border-radius:12px}.glass-accent{background:rgba(255,70,85,.08);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,70,85,.25);border-radius:12px}.neon-text{text-shadow:0 0 20px rgba(255,70,85,.5)}.neon-blue{text-shadow:0 0 20px rgba(0,229,255,.5)}input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;background:var(--val-border);border-radius:3px;outline:0}input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:20px;height:20px;background:var(--val-red);border-radius:50%;cursor:pointer;box-shadow:0 0 10px rgba(255,70,85,.5);transition:transform .15s}input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.2)}.toggle{position:relative;display:inline-block;width:48px;height:26px}.toggle input{opacity:0;width:0;height:0}.toggle .slider{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:var(--val-border);border-radius:26px;transition:.3s}.toggle .slider::before{content:'';position:absolute;height:20px;width:20px;left:3px;bottom:3px;background:var(--val-text);border-radius:50%;transition:.3s}.toggle input:checked+.slider{background:var(--val-red)}.toggle input:checked+.slider::before{transform:translateX(22px)}@keyframes fadeInUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}@keyframes glowPulse{0%,100%{box-shadow:0 0 5px rgba(255,70,85,.3)}50%{box-shadow:0 0 20px rgba(255,70,85,.6)}}@keyframes countdownPulse{0%{transform:scale(1);opacity:1}50%{transform:scale(1.1);opacity:.7}100%{transform:scale(1);opacity:1}}.animate-fade-in{animation:fadeInUp .5s ease-out forwards}.animate-pulse-slow{animation:pulse 2s ease-in-out infinite}.nav-active{color:var(--val-red)!important;border-bottom:2px solid var(--val-red)}#reaction-area{transition:background-color 50ms ease;user-select:none}#aim-area{cursor:none}#aim-area.active{cursor:none}.crosshair-cursor{position:fixed;pointer-events:none;z-index:9999;transform:translate(-50%,-50%)}.crosshair-cursor .h-line,.crosshair-cursor .v-line{position:absolute;background:var(--val-neon)}.crosshair-cursor .h-line{width:24px;height:2px;top:-1px;left:-12px}.crosshair-cursor .v-line{width:2px;height:24px;top:-12px;left:-1px}.crosshair-cursor .dot{position:absolute;width:4px;height:4px;background:var(--val-neon);border-radius:50%;top:-2px;left:-2px}.aim-target{position:absolute;border-radius:50%;background:radial-gradient(circle,var(--val-red) 0,rgba(255,70,85,.3) 60%,transparent 70%);cursor:none;transition:transform .1s;animation:targetPulse 1.5s ease-in-out infinite}@keyframes targetPulse{0%,100%{box-shadow:0 0 10px rgba(255,70,85,.4)}50%{box-shadow:0 0 25px rgba(255,70,85,.8)}}#crosshair-preview{position:relative;overflow:hidden}.weapon-card{transition:all .2s;cursor:pointer}.weapon-card:hover{border-color:var(--val-red)}.weapon-card.selected{border-color:var(--val-red);background:rgba(255,70,85,.1)}.creative-card{transition:all .2s;cursor:pointer}.creative-card:hover{border-color:var(--val-purple);transform:translateY(-2px)}.creative-card.selected{border-color:var(--val-purple);background:rgba(189,122,255,.1)}.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--val-red);color:#fff;padding:10px 24px;border-radius:8px;font-weight:600;z-index:10000;animation:fadeInUp .3s ease-out;box-shadow:0 4px 20px rgba(255,70,85,.4)}.bg-pattern{background-image:radial-gradient(ellipse at 20% 50%,rgba(255,70,85,.03) 0,transparent 50%),radial-gradient(ellipse at 80% 20%,rgba(0,229,255,.03) 0,transparent 50%),radial-gradient(ellipse at 50% 80%,rgba(189,122,255,.03) 0,transparent 50%)}select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%237B8A9A' d='M6 8L1 3h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}input[type=color]{-webkit-appearance:none;appearance:none;border:2px solid var(--val-border);border-radius:6px;cursor:pointer;background:0 0}input[type=color]::-webkit-color-swatch-wrapper{padding:2px}input[type=color]::-webkit-color-swatch{border-radius:4px;border:none}</style>    <script src="../js/check_closed.js?v=4"></script>
+</head><body class="bg-pattern"><div id="toast-container"></div><div id="crosshair-cursor" class="crosshair-cursor" style="display:none"><div class="h-line"></div><div class="v-line"></div><div class="dot"></div></div><div class="bg-particles"></div><nav class="navbar"><div class="nav-logo"><a href="../index.html" style="color:inherit;text-decoration:none;">陆筒<span>工作室</span></a></div><div class="nav-links"><a href="../index.html">← 返回首页</a></div></nav><main class="main-content"><section id="section-dpi" class="animate-fade-in"><div class="glass p-6 sm:p-8"><div class="flex items-center gap-3 mb-6"><div class="w-10 h-10 rounded-lg bg-[var(--val-red)] bg-opacity-20 flex items-center justify-center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF4655" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div><div><h2 class="text-xl font-bold">DPI 灵敏度设置</h2><p class="text-sm text-[var(--val-muted)]">配置你的鼠标与游戏灵敏度参数</p></div></div><div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6"><div><label class="block text-sm font-semibold text-[var(--val-muted)] mb-2">游戏内灵敏度</label> <input type="number" id="game-sens" value="0.35" step="0.01" min="0.01" max="10" class="w-full bg-[var(--val-darker)] border border-[var(--val-border)] rounded-lg px-4 py-3 text-lg font-bold text-[var(--val-text)] focus:border-[var(--val-red)] focus:outline-none transition-colors" oninput="calcEDPI()"></div><div><label class="block text-sm font-semibold text-[var(--val-muted)] mb-2">鼠标 DPI</label> <input type="number" id="mouse-dpi" value="800" step="50" min="100" max="32000" class="w-full bg-[var(--val-darker)] border border-[var(--val-border)] rounded-lg px-4 py-3 text-lg font-bold text-[var(--val-text)] focus:border-[var(--val-red)] focus:outline-none transition-colors" oninput="calcEDPI()"></div><div><label class="block text-sm font-semibold text-[var(--val-muted)] mb-2">eDPI（有效DPI）</label><div class="w-full bg-[var(--val-darker)] border border-[var(--val-border)] rounded-lg px-4 py-3"><span id="edpi-value" class="text-2xl font-bold text-[var(--val-neon)]">280</span> <span id="edpi-label" class="ml-2 text-sm px-2 py-0.5 rounded-full bg-[var(--val-green)] bg-opacity-20 text-[var(--val-green)]">中等</span></div></div></div><div class="relative h-3 bg-[var(--val-darker)] rounded-full overflow-hidden mb-2"><div class="absolute inset-y-0 left-0 bg-[var(--val-green)] bg-opacity-30 rounded-full" style="width:33%"></div><div class="absolute inset-y-0 bg-[var(--val-gold)] bg-opacity-30 rounded-full" style="left:33%;width:34%"></div><div class="absolute inset-y-0 right-0 bg-[var(--val-red)] bg-opacity-30 rounded-full" style="width:33%"></div><div id="edpi-indicator" class="absolute top-0 w-3 h-3 bg-white rounded-full shadow-lg transform -translate-x-1/2 -translate-y-0.5 transition-all duration-300" style="left:35%"></div></div><div class="flex justify-between text-xs text-[var(--val-muted)]"><span>低灵敏度 (0-250)</span> <span>中等灵敏度 (250-450)</span> <span>高灵敏度 (450+)</span></div></div></section><section id="section-reaction" class="animate-fade-in"><div class="glass p-6 sm:p-8"><div class="flex items-center gap-3 mb-6"><div class="w-10 h-10 rounded-lg bg-[var(--val-neon)] bg-opacity-20 flex items-center justify-center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00E5FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div><div><h2 class="text-xl font-bold">反应速度测试</h2><p class="text-sm text-[var(--val-muted)]">测试你的视觉反应时间，共5轮取平均值</p></div></div><div id="reaction-area" class="relative w-full h-64 sm:h-80 rounded-xl flex items-center justify-center cursor-pointer select-none transition-all duration-200" style="background:var(--val-surface2);border:2px solid var(--val-border)"><div id="reaction-content" class="text-center"><p class="text-lg text-[var(--val-muted)] mb-4">准备好后点击下方按钮开始测试</p><button id="reaction-start-btn" onclick="startReactionTest()" class="px-8 py-3 bg-[var(--val-red)] hover:bg-red-600 text-white font-bold rounded-lg transition-all duration-200 hover:shadow-lg hover:shadow-red-500/25 active:scale-95">开始测试</button></div></div><div id="reaction-results" class="mt-4 space-y-3 hidden"><div class="flex flex-wrap gap-3" id="reaction-rounds"></div><div class="flex items-center gap-4 flex-wrap"><div class="glass-accent px-4 py-2 rounded-lg"><span class="text-sm text-[var(--val-muted)]">平均反应时间</span> <span id="reaction-avg" class="ml-2 text-xl font-bold text-[var(--val-neon)]">-- ms</span></div><div id="reaction-rating" class="px-4 py-2 rounded-lg font-bold text-lg"></div></div></div></div></section><section id="section-aim" class="animate-fade-in"><div class="glass p-6 sm:p-8"><div class="flex items-center gap-3 mb-6"><div class="w-10 h-10 rounded-lg bg-[var(--val-purple)] bg-opacity-20 flex items-center justify-center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#BD7AFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></div><div><h2 class="text-xl font-bold">瞄准精度测试</h2><p class="text-sm text-[var(--val-muted)]">鼠标悬停触碰目标，30秒倒计时挑战</p></div></div><div class="flex flex-wrap items-center gap-4 mb-4"><div class="flex items-center gap-2"><span class="text-sm text-[var(--val-muted)]">目标大小：</span> <button onclick="setAimDifficulty('small')" class="aim-diff-btn px-3 py-1.5 rounded text-sm font-semibold border border-[var(--val-border)] hover:border-[var(--val-purple)] transition-colors" data-diff="small">小</button> <button onclick="setAimDifficulty('medium')" class="aim-diff-btn px-3 py-1.5 rounded text-sm font-semibold border border-[var(--val-purple)] bg-[var(--val-purple)] bg-opacity-20 transition-colors" data-diff="medium">中</button> <button onclick="setAimDifficulty('large')" class="aim-diff-btn px-3 py-1.5 rounded text-sm font-semibold border border-[var(--val-border)] hover:border-[var(--val-purple)] transition-colors" data-diff="large">大</button></div><button id="aim-start-btn" onclick="startAimTest()" class="px-6 py-2 bg-[var(--val-purple)] hover:bg-purple-600 text-white font-bold rounded-lg transition-all duration-200 hover:shadow-lg hover:shadow-purple-500/25 active:scale-95">开始测试</button></div><div id="aim-area" class="relative w-full h-80 sm:h-96 rounded-xl overflow-hidden" style="background:var(--val-darker);border:2px solid var(--val-border)"><div id="aim-overlay" class="absolute inset-0 flex items-center justify-center z-10"><div class="text-center"><p class="text-lg text-[var(--val-muted)]">点击"开始测试"启动30秒瞄准挑战</p><p class="text-sm text-[var(--val-muted)] mt-2">鼠标悬停触碰目标即可命中</p></div></div><div id="aim-hud" class="absolute top-3 left-3 right-3 flex justify-between z-20 hidden"><div class="glass px-3 py-1.5 rounded-lg text-sm font-bold">⏱ <span id="aim-timer">30</span>s</div><div class="glass px-3 py-1.5 rounded-lg text-sm font-bold">🎯 <span id="aim-score">0</span> 命中</div></div></div><div id="aim-results" class="mt-4 hidden"><div class="grid grid-cols-2 sm:grid-cols-4 gap-3"><div class="glass-accent p-3 rounded-lg text-center"><p class="text-xs text-[var(--val-muted)]">命中数</p><p id="aim-result-hits" class="text-xl font-bold text-[var(--val-purple)]">0</p></div><div class="glass-accent p-3 rounded-lg text-center"><p class="text-xs text-[var(--val-muted)]">命中率</p><p id="aim-result-accuracy" class="text-xl font-bold text-[var(--val-neon)]">0%</p></div><div class="glass-accent p-3 rounded-lg text-center"><p class="text-xs text-[var(--val-muted)]">平均命中时间</p><p id="aim-result-avgtime" class="text-xl font-bold text-[var(--val-gold)]">0ms</p></div><div class="glass-accent p-3 rounded-lg text-center"><p class="text-xs text-[var(--val-muted)]">得分</p><p id="aim-result-points" class="text-xl font-bold text-[var(--val-green)]">0</p></div></div></div></div></section><section id="section-crosshair" class="animate-fade-in"><div class="glass p-6 sm:p-8"><div class="flex items-center gap-3 mb-6"><div class="w-10 h-10 rounded-lg bg-[var(--val-gold)] bg-opacity-20 flex items-center justify-center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFD700" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></div><div><h2 class="text-xl font-bold">准星生成器</h2><p class="text-sm text-[var(--val-muted)]">自定义你的专属准星，生成Valorant代码</p></div></div><div class="grid grid-cols-1 lg:grid-cols-3 gap-6"><div class="lg:col-span-2 space-y-6"><div><label class="block text-sm font-semibold text-[var(--val-muted)] mb-3">🔫 枪械选择</label><div class="flex flex-wrap gap-2" id="weapon-list"></div></div><div><label class="block text-sm font-semibold text-[var(--val-muted)] mb-3">🎨 创意准星</label><div class="flex flex-wrap gap-2" id="creative-list"></div></div><div><label class="block text-sm font-semibold text-[var(--val-muted)] mb-3">⭐ 热门准星</label><div class="flex flex-wrap gap-2" id="popular-list"></div></div><div class="flex items-center gap-4 flex-wrap"><div><label class="block text-sm font-semibold text-[var(--val-muted)] mb-2">准星颜色</label> <input type="color" id="crosshair-color" value="#00FF88" onchange="updateCrosshair()" class="w-12 h-10 rounded-lg"></div><div class="flex gap-1.5 flex-wrap"><button onclick="setCrosshairColor('#00FF88')" class="w-7 h-7 rounded-full border-2 border-[var(--val-border)] hover:border-white transition-colors" style="background:#0f8"></button> <button onclick="setCrosshairColor('#FF4655')" class="w-7 h-7 rounded-full border-2 border-[var(--val-border)] hover:border-white transition-colors" style="background:#ff4655"></button> <button onclick="setCrosshairColor('#00E5FF')" class="w-7 h-7 rounded-full border-2 border-[var(--val-border)] hover:border-white transition-colors" style="background:#00e5ff"></button> <button onclick="setCrosshairColor('#BD7AFF')" class="w-7 h-7 rounded-full border-2 border-[var(--val-border)] hover:border-white transition-colors" style="background:#bd7aff"></button> <button onclick="setCrosshairColor('#FFD700')" class="w-7 h-7 rounded-full border-2 border-[var(--val-border)] hover:border-white transition-colors" style="background:gold"></button> <button onclick="setCrosshairColor('#FFFFFF')" class="w-7 h-7 rounded-full border-2 border-[var(--val-border)] hover:border-white transition-colors" style="background:#fff"></button></div></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-4"><div><label class="flex justify-between text-sm font-semibold text-[var(--val-muted)] mb-1"><span>准星大小</span><span id="size-val" class="text-[var(--val-neon)]">4</span></label> <input type="range" id="crosshair-size" min="1" max="10" value="4" oninput="updateCrosshair()"></div><div><label class="flex justify-between text-sm font-semibold text-[var(--val-muted)] mb-1"><span>准星粗细</span><span id="thickness-val" class="text-[var(--val-neon)]">2</span></label> <input type="range" id="crosshair-thickness" min="1" max="5" value="2" oninput="updateCrosshair()"></div><div><label class="flex justify-between text-sm font-semibold text-[var(--val-muted)] mb-1"><span>内线长度</span><span id="inner-length-val" class="text-[var(--val-neon)]">6</span></label> <input type="range" id="inner-length" min="0" max="15" value="6" oninput="updateCrosshair()"></div><div><label class="flex justify-between text-sm font-semibold text-[var(--val-muted)] mb-1"><span>内线偏移</span><span id="inner-offset-val" class="text-[var(--val-neon)]">2</span></label> <input type="range" id="inner-offset" min="0" max="10" value="2" oninput="updateCrosshair()"></div><div><label class="flex justify-between text-sm font-semibold text-[var(--val-muted)] mb-1"><span>外线长度</span><span id="outer-length-val" class="text-[var(--val-neon)]">0</span></label> <input type="range" id="outer-length" min="0" max="15" value="0" oninput="updateCrosshair()"></div><div><label class="flex justify-between text-sm font-semibold text-[var(--val-muted)] mb-1"><span>外线偏移</span><span id="outer-offset-val" class="text-[var(--val-neon)]">0</span></label> <input type="range" id="outer-offset" min="0" max="10" value="0" oninput="updateCrosshair()"></div></div><div class="flex flex-wrap gap-6"><div class="flex items-center gap-3"><span class="text-sm font-semibold text-[var(--val-muted)]">中心点</span> <label class="toggle"><input type="checkbox" id="center-dot" checked="checked" onchange="updateCrosshair()"> <span class="slider"></span></label> <span class="text-xs text-[var(--val-muted)]">大小</span> <input type="range" id="center-dot-size" min="1" max="4" value="2" class="w-16" oninput="updateCrosshair()"></div><div class="flex items-center gap-3"><span class="text-sm font-semibold text-[var(--val-muted)]">轮廓线</span> <label class="toggle"><input type="checkbox" id="outline" onchange="updateCrosshair()"> <span class="slider"></span></label> <span class="text-xs text-[var(--val-muted)]">粗细</span> <input type="range" id="outline-thickness" min="1" max="3" value="1" class="w-16" oninput="updateCrosshair()"></div><div class="flex items-center gap-3"><span class="text-sm font-semibold text-[var(--val-muted)]">射击误差扩散</span> <label class="toggle"><input type="checkbox" id="firing-error" onchange="updateCrosshair()"> <span class="slider"></span></label></div></div><div><button onclick="smartRecommend()" class="px-6 py-2.5 bg-gradient-to-r from-[var(--val-red)] to-[var(--val-purple)] text-white font-bold rounded-lg transition-all duration-200 hover:shadow-lg hover:shadow-purple-500/25 active:scale-95">🤖 智能推荐方案</button> <span class="ml-3 text-xs text-[var(--val-muted)]">根据你的测试结果自动优化准星参数</span></div></div><div class="space-y-4"><div><label class="block text-sm font-semibold text-[var(--val-muted)] mb-2">准星预览</label><div class="flex gap-2 mb-2"><button onclick="setPreviewBg('dark')" class="preview-bg-btn px-3 py-1 rounded text-xs font-semibold border border-[var(--val-border)] hover:border-[var(--val-neon)] transition-colors bg-[var(--val-darker)]" data-bg="dark">深色</button> <button onclick="setPreviewBg('light')" class="preview-bg-btn px-3 py-1 rounded text-xs font-semibold border border-[var(--val-border)] hover:border-[var(--val-neon)] transition-colors" data-bg="light">浅色</button> <button onclick="setPreviewBg('game')" class="preview-bg-btn px-3 py-1 rounded text-xs font-semibold border border-[var(--val-border)] hover:border-[var(--val-neon)] transition-colors" data-bg="game">游戏场景</button></div><canvas id="crosshair-preview" width="280" height="280" class="w-full rounded-xl border border-[var(--val-border)]"></canvas><button onclick="simulateFiring()" class="mt-2 w-full py-2 bg-[var(--val-surface2)] hover:bg-[var(--val-border)] text-sm font-semibold rounded-lg transition-colors border border-[var(--val-border)]">🔫 模拟射击扩散</button></div><div><label class="block text-sm font-semibold text-[var(--val-muted)] mb-2">准星代码</label><div class="relative"><pre id="crosshair-code" class="bg-[var(--val-darker)] border border-[var(--val-border)] rounded-lg p-3 text-xs text-[var(--val-neon)] break-words overflow-x-auto font-mono whitespace-pre-wrap"></pre><button onclick="copyCode()" class="absolute top-2 right-2 px-3 py-1 bg-[var(--val-red)] hover:bg-red-600 text-white text-xs font-bold rounded transition-colors">复制</button></div></div></div></div></div></section></main><footer class="text-center py-6 text-xs text-[var(--val-muted)] border-t border-[var(--val-border)]">VALORANT 准星生成器 Pro · 仅供学习参考 · 非Riot Games官方工具<br><a href="https://beian.miit.gov.cn/" rel="noreferrer" target="_blank" style="color:#7B8A9A;text-decoration:none;">黔ICP备2025046386号-2</a>
+<p>
+    <a href="https://beian.mps.gov.cn/#/query/webSearch?code=52012102005239" rel="noreferrer" target="_blank" style="color:#999;text-decoration:none;">
+        <img src="/css/images/备案图标.png" alt="备案图标" loading="lazy" style="width:16px;height:16px;vertical-align:middle;margin-right:4px;border:0;">
+        贵公网安备52012102005239号
+    </a>
+</p>
+</footer><script>// ==================== GLOBAL STATE ====================
+
+// 需要登录
+(function(){
+    function doCheck(){
+        if(typeof currentUser==='undefined'){setTimeout(doCheck,200);return;}
+        if(!currentUser){window.location.href='../index.html?action=login';}
+    }
+    doCheck();
+})();
+const state = {
+  edpi: 280,
+  reactionTimes: [],
+  reactionAvg: null,
+  aimDifficulty: 'medium',
+  aimRunning: false,
+  aimTimer: 30,
+  aimHits: 0,
+  aimTotalTargets: 0,
+  aimHitTimes: [],
+  aimLastTargetTime: 0,
+  aimTimerInterval: null,
+  selectedWeapon: 'vandal',
+  selectedCreative: null,
+  previewBg: 'dark',
+  crosshair: {
+    color: '#00FF88',
+    size: 4,
+    thickness: 2,
+    innerLength: 6,
+    innerOffset: 2,
+    outerLength: 0,
+    outerOffset: 0,
+    centerDot: true,
+    centerDotSize: 2,
+    outline: false,
+    outlineThickness: 1,
+    firingError: false,
+  },
+  weaponCrosshairs: {},
+};
+
+// ==================== WEAPONS ====================
+const weapons = [
+  { id: 'vandal', name: 'Vandal', cat: '步枪', icon: '🔫' },
+  { id: 'phantom', name: 'Phantom', cat: '步枪', icon: '🔫' },
+  { id: 'bulldog', name: 'Bulldog', cat: '步枪', icon: '🔫' },
+  { id: 'guardian', name: 'Guardian', cat: '步枪', icon: '🔫' },
+  { id: 'ares', name: 'Ares', cat: '步枪', icon: '🔫' },
+  { id: 'odin', name: 'Odin', cat: '步枪', icon: '🔫' },
+  { id: 'spectre', name: 'Spectre', cat: '冲锋枪', icon: '💨' },
+  { id: 'stinger', name: 'Stinger', cat: '冲锋枪', icon: '💨' },
+  { id: 'judge', name: 'Judge', cat: '霰弹枪', icon: '💥' },
+  { id: 'bucky', name: 'Bucky', cat: '霰弹枪', icon: '💥' },
+  { id: 'shorty', name: 'Shorty', cat: '霰弹枪', icon: '💥' },
+  { id: 'operator', name: 'Operator', cat: '狙击枪', icon: '🔭' },
+  { id: 'marshal', name: 'Marshal', cat: '狙击枪', icon: '🔭' },
+  { id: 'sheriff', name: 'Sheriff', cat: '手枪', icon: '🔧' },
+  { id: 'classic', name: 'Classic', cat: '手枪', icon: '🔧' },
+  { id: 'frenzy', name: 'Frenzy', cat: '手枪', icon: '🔧' },
+  { id: 'ghost', name: 'Ghost', cat: '手枪', icon: '🔧' },
+];
+
+const creativeCrosshairs = [
+  { id: 'cat', name: '小猫', icon: '🐱', desc: '猫耳朵形状' },
+  { id: 'heart', name: '爱心', icon: '❤️', desc: '爱心形状' },
+  { id: 'star', name: '星形', icon: '⭐', desc: '星形准星' },
+  { id: 'target', name: '靶心', icon: '🎯', desc: '靶心准星' },
+  { id: 'triangle', name: '三角', icon: '🔺', desc: '三角形准星' },
+  { id: 'diamond', name: '钻石', icon: '💎', desc: '钻石准星' },
+  { id: 'moon', name: '月牙', icon: '🌙', desc: '月牙准星' },
+];
+
+const popularCrosshairs = [
+  {
+    id: 'white-hollow',
+    name: '白色空心十字',
+    icon: '✚',
+    desc: '简洁清晰，不遮挡视野，适合步枪点射与扫射',
+    code: '0;P;h;0;0l;4;0o;2;0a;1;0f;0;1b;0',
+    preset: { color: '#FFFFFF', size: 4, thickness: 2, innerLength: 4, innerOffset: 2, outerLength: 0, outerOffset: 0, centerDot: false, centerDotSize: 2, outline: false, outlineThickness: 1, firingError: false }
+  },
+  {
+    id: 'green-hollow-outline',
+    name: '绿色空心十字(带黑边)',
+    icon: '✚',
+    desc: '醒目清晰，职业选手常用，适合快速锁头',
+    code: '0;P;c;1;o;1;f;0;0l;7;0o;4;0a;1;0f;0;1b;0',
+    preset: { color: '#00FF00', size: 4, thickness: 2, innerLength: 7, innerOffset: 4, outerLength: 0, outerOffset: 0, centerDot: false, centerDotSize: 2, outline: true, outlineThickness: 1, firingError: false }
+  },
+  {
+    id: 'center-dot-only',
+    name: '基础中心点',
+    icon: '●',
+    desc: '极简小点，视觉干扰最小，适合远距离精准定位',
+    code: '0;P;h;0;d;1;0b;0;1b;0',
+    preset: { color: '#FFFFFF', size: 2, thickness: 1, innerLength: 0, innerOffset: 0, outerLength: 0, outerOffset: 0, centerDot: true, centerDotSize: 2, outline: false, outlineThickness: 1, firingError: false }
+  },
+  {
+    id: 'tenz',
+    name: 'TenZ 同款十字',
+    icon: '✦',
+    desc: '职业选手TenZ使用，绿色极简，兼顾点射与扫射',
+    code: '0;s;1;P;c;5;h;0;0l;4;0o;2;0a;1;0f;0;1b;0;S;c;5',
+    preset: { color: '#00FFFF', size: 4, thickness: 2, innerLength: 4, innerOffset: 2, outerLength: 0, outerOffset: 0, centerDot: false, centerDotSize: 2, outline: false, outlineThickness: 1, firingError: false }
+  },
+];
+
+// ==================== INIT ====================
+function init() {
+  calcEDPI();
+  renderWeaponList();
+  renderCreativeList();
+  renderPopularList();
+  updateCrosshair();
+  loadState();
+}
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem('valorant-crosshair-state');
+    if (saved) {
+      const data = JSON.parse(saved);
+      if (data.gameSens) document.getElementById('game-sens').value = data.gameSens;
+      if (data.mouseDpi) document.getElementById('mouse-dpi').value = data.mouseDpi;
+      if (data.crosshair) {
+        Object.assign(state.crosshair, data.crosshair);
+        syncUIFromState();
+      }
+      if (data.weaponCrosshairs) state.weaponCrosshairs = data.weaponCrosshairs;
+      if (data.selectedWeapon) state.selectedWeapon = data.selectedWeapon;
+      if (data.selectedCreative) state.selectedCreative = data.selectedCreative;
+      calcEDPI();
+      updateCrosshair();
+    }
+  } catch(e) {}
+}
+
+function saveState() {
+  try {
+    localStorage.setItem('valorant-crosshair-state', JSON.stringify({
+      gameSens: document.getElementById('game-sens').value,
+      mouseDpi: document.getElementById('mouse-dpi').value,
+      crosshair: state.crosshair,
+      weaponCrosshairs: state.weaponCrosshairs,
+      selectedWeapon: state.selectedWeapon,
+      selectedCreative: state.selectedCreative,
+    }));
+  } catch(e) {}
+}
+
+function syncUIFromState() {
+  const c = state.crosshair;
+  document.getElementById('crosshair-color').value = c.color;
+  document.getElementById('crosshair-size').value = c.size;
+  document.getElementById('crosshair-thickness').value = c.thickness;
+  document.getElementById('inner-length').value = c.innerLength;
+  document.getElementById('inner-offset').value = c.innerOffset;
+  document.getElementById('outer-length').value = c.outerLength;
+  document.getElementById('outer-offset').value = c.outerOffset;
+  document.getElementById('center-dot').checked = c.centerDot;
+  document.getElementById('center-dot-size').value = c.centerDotSize;
+  document.getElementById('outline').checked = c.outline;
+  document.getElementById('outline-thickness').value = c.outlineThickness;
+  document.getElementById('firing-error').checked = c.firingError;
+}
+
+// ==================== NAVIGATION ====================
+function scrollToSection(id) {
+  const el = document.getElementById('section-' + id);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('nav-active'));
+  const btn = document.querySelector(`[data-section="${id}"]`);
+  if (btn) btn.classList.add('nav-active');
+}
+
+// Intersection Observer for nav highlighting
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      const id = entry.target.id.replace('section-', '');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('nav-active'));
+      const btn = document.querySelector(`[data-section="${id}"]`);
+      if (btn) btn.classList.add('nav-active');
+    }
+  });
+}, { threshold: 0.3 });
+
+['dpi','reaction','aim','crosshair'].forEach(id => {
+  const el = document.getElementById('section-' + id);
+  if (el) observer.observe(el);
+});
+
+// ==================== DPI ====================
+function calcEDPI() {
+  const gameSens = parseFloat(document.getElementById('game-sens').value) || 0;
+  const mouseDpi = parseInt(document.getElementById('mouse-dpi').value) || 0;
+  state.edpi = Math.round(gameSens * mouseDpi);
+  document.getElementById('edpi-value').textContent = state.edpi;
+
+  let label, bgColor, textColor, pct;
+  if (state.edpi <= 250) {
+    label = '低灵敏度';
+    bgColor = 'rgba(0,255,136,0.2)';
+    textColor = '#00FF88';
+    pct = Math.max(5, (state.edpi / 250) * 33);
+  } else if (state.edpi <= 450) {
+    label = '中等';
+    bgColor = 'rgba(255,215,0,0.2)';
+    textColor = '#FFD700';
+    pct = 33 + ((state.edpi - 250) / 200) * 34;
+  } else {
+    label = '高灵敏度';
+    bgColor = 'rgba(255,70,85,0.2)';
+    textColor = '#FF4655';
+    pct = Math.min(95, 67 + ((state.edpi - 450) / 550) * 33);
+  }
+
+  const lbl = document.getElementById('edpi-label');
+  lbl.textContent = label;
+  lbl.style.background = bgColor;
+  lbl.style.color = textColor;
+  document.getElementById('edpi-indicator').style.left = pct + '%';
+}
+
+// ==================== REACTION TEST ====================
+let reactionState = {
+  phase: 'idle', // idle | countdown | waiting | react | done
+  round: 0,
+  totalRounds: 5,
+  times: [],
+  countdownValue: 3,
+  timeoutId: null,
+  changeTime: 0,
+  earlyClick: false,
+};
+
+function startReactionTest() {
+  if(typeof currentUser==='undefined'||!currentUser){window.location.href='../index.html?action=login';return;}
+  reactionState = {
+    phase: 'countdown',
+    round: 1,
+    totalRounds: 5,
+    times: [],
+    countdownValue: 3,
+    timeoutId: null,
+    changeTime: 0,
+    earlyClick: false,
+  };
+  document.getElementById('reaction-results').classList.add('hidden');
+  document.getElementById('reaction-rounds').innerHTML = '';
+  document.getElementById('reaction-start-btn').style.display = 'none';
+  runCountdown();
+}
+
+function runCountdown() {
+  const area = document.getElementById('reaction-area');
+  const content = document.getElementById('reaction-content');
+  area.style.background = 'var(--val-surface2)';
+  area.style.borderColor = 'var(--val-border)';
+
+  if (reactionState.countdownValue > 0) {
+    content.innerHTML = `<p class="text-5xl font-bold text-[var(--val-neon)] animate-pulse-slow">${reactionState.countdownValue}</p>`;
+    reactionState.countdownValue--;
+    setTimeout(runCountdown, 1000);
+  } else {
+    // Random delay 1-5 seconds
+    const delay = 1000 + Math.random() * 4000;
+    reactionState.phase = 'waiting';
+    content.innerHTML = `<p class="text-lg text-[var(--val-muted)]">等待颜色变化...</p>`;
+    reactionState.timeoutId = setTimeout(triggerReaction, delay);
+  }
+}
+
+function triggerReaction() {
+  const area = document.getElementById('reaction-area');
+  const content = document.getElementById('reaction-content');
+  reactionState.phase = 'react';
+  reactionState.changeTime = performance.now();
+  // Randomly red or green
+  const isRed = Math.random() > 0.5;
+  area.style.background = isRed ? '#FF4655' : '#00FF88';
+  area.style.borderColor = isRed ? '#FF4655' : '#00FF88';
+  content.innerHTML = `<p class="text-2xl font-bold text-white">点击！</p>`;
+}
+
+function handleReactionClick() {
+  if (reactionState.phase === 'waiting') {
+    // Early click - foul
+    reactionState.earlyClick = true;
+    clearTimeout(reactionState.timeoutId);
+    const area = document.getElementById('reaction-area');
+    const content = document.getElementById('reaction-content');
+    area.style.background = '#FF4655';
+    area.style.borderColor = '#FF4655';
+    content.innerHTML = `<p class="text-xl font-bold text-white mb-2">⚠️ 太早了！</p><p class="text-sm text-white opacity-80">本轮重新测试</p>`;
+    setTimeout(() => {
+      reactionState.earlyClick = false;
+      reactionState.countdownValue = 3;
+      runCountdown();
+    }, 1500);
+    return;
+  }
+
+  if (reactionState.phase !== 'react') return;
+
+  const reactionTime = Math.round(performance.now() - reactionState.changeTime);
+  reactionState.times.push(reactionTime);
+  reactionState.phase = 'done';
+
+  const area = document.getElementById('reaction-area');
+  const content = document.getElementById('reaction-content');
+  area.style.background = 'var(--val-surface2)';
+  area.style.borderColor = 'var(--val-border)';
+  content.innerHTML = `<p class="text-2xl font-bold text-[var(--val-neon)]">${reactionTime} ms</p>`;
+
+  // Show round result
+  addReactionRound(reactionState.round, reactionTime);
+
+  if (reactionState.round < reactionState.totalRounds) {
+    reactionState.round++;
+    setTimeout(() => {
+      reactionState.countdownValue = 3;
+      reactionState.phase = 'countdown';
+      runCountdown();
+    }, 1200);
+  } else {
+    // All done
+    finishReactionTest();
+  }
+}
+
+function addReactionRound(round, time) {
+  const container = document.getElementById('reaction-rounds');
+  let cls = 'bg-[var(--val-green)] bg-opacity-20 text-[var(--val-green)]';
+  if (time > 300) cls = 'bg-[var(--val-red)] bg-opacity-20 text-[var(--val-red)]';
+  else if (time > 220) cls = 'bg-[var(--val-gold)] bg-opacity-20 text-[var(--val-gold)]';
+  container.innerHTML += `<div class="glass-accent px-3 py-1.5 rounded-lg text-sm font-bold ${cls}">R${round}: ${time}ms</div>`;
+}
+
+function finishReactionTest() {
+  const avg = Math.round(reactionState.times.reduce((a,b) => a+b, 0) / reactionState.times.length);
+  state.reactionTimes = reactionState.times;
+  state.reactionAvg = avg;
+
+  document.getElementById('reaction-results').classList.remove('hidden');
+  document.getElementById('reaction-avg').textContent = avg + ' ms';
+  document.getElementById('reaction-start-btn').style.display = 'inline-block';
+
+  let rating, ratingColor, ratingBg;
+  if (avg < 180) { rating = '⚡ 极快'; ratingColor = 'var(--val-neon)'; ratingBg = 'rgba(0,229,255,0.15)'; }
+  else if (avg < 230) { rating = '🔥 快'; ratingColor = 'var(--val-green)'; ratingBg = 'rgba(0,255,136,0.15)'; }
+  else if (avg < 300) { rating = '👍 中等'; ratingColor = 'var(--val-gold)'; ratingBg = 'rgba(255,215,0,0.15)'; }
+  else { rating = '🐢 偏慢'; ratingColor = 'var(--val-red)'; ratingBg = 'rgba(255,70,85,0.15)'; }
+
+  const ratingEl = document.getElementById('reaction-rating');
+  ratingEl.textContent = rating;
+  ratingEl.style.color = ratingColor;
+  ratingEl.style.background = ratingBg;
+  ratingEl.style.borderRadius = '8px';
+  ratingEl.style.padding = '4px 16px';
+
+  const content = document.getElementById('reaction-content');
+  content.innerHTML = `<p class="text-lg text-[var(--val-muted)]">测试完成！平均反应时间：<span class="text-[var(--val-neon)] font-bold">${avg} ms</span></p><p class="text-sm text-[var(--val-muted)] mt-1">点击下方按钮重新测试</p>`;
+  if(currentUser)fetch('/api/save_history.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({page_name:'反应测试',page_url:'/pages/wuweiqiyue.html'})});
+}
+
+document.getElementById('reaction-area').addEventListener('click', handleReactionClick);
+
+// ==================== AIM TEST ====================
+let aimState = {
+  running: false,
+  timer: 30,
+  hits: 0,
+  totalTargets: 0,
+  hitTimes: [],
+  lastTargetTime: 0,
+  timerInterval: null,
+  targetEl: null,
+  difficulty: 'medium',
+};
+
+function setAimDifficulty(diff) {
+  aimState.difficulty = diff;
+  state.aimDifficulty = diff;
+  document.querySelectorAll('.aim-diff-btn').forEach(b => {
+    if (b.dataset.diff === diff) {
+      b.style.borderColor = 'var(--val-purple)';
+      b.style.background = 'rgba(189,122,255,0.2)';
+    } else {
+      b.style.borderColor = 'var(--val-border)';
+      b.style.background = 'transparent';
+    }
+  });
+}
+
+function getTargetSize() {
+  switch(aimState.difficulty) {
+    case 'small': return 30;
+    case 'large': return 60;
+    default: return 44;
+  }
+}
+
+function startAimTest() {
+  if(typeof currentUser==='undefined'||!currentUser){window.location.href='../index.html?action=login';return;}
+  if (aimState.running) return;
+
+  // Clear any existing timer from previous test
+  if (aimState.timerInterval) clearInterval(aimState.timerInterval);
+
+  aimState = {
+    running: true,
+    timer: 30,
+    hits: 0,
+    totalTargets: 0,
+    hitTimes: [],
+    lastTargetTime: performance.now(),
+    timerInterval: null,
+    targetEl: null,
+    difficulty: state.aimDifficulty,
+  };
+
+  document.getElementById('aim-results').classList.add('hidden');
+  document.getElementById('aim-overlay').style.display = 'none';
+  document.getElementById('aim-hud').classList.remove('hidden');
+  document.getElementById('aim-start-btn').disabled = true;
+  document.getElementById('aim-start-btn').textContent = '测试中...';
+  document.getElementById('aim-area').classList.add('active');
+  document.getElementById('crosshair-cursor').style.display = 'block';
+
+  document.getElementById('aim-timer').textContent = '30';
+  document.getElementById('aim-score').textContent = '0';
+
+  // Start timer
+  aimState.timerInterval = setInterval(() => {
+    aimState.timer--;
+    document.getElementById('aim-timer').textContent = aimState.timer;
+    if (aimState.timer <= 0) {
+      endAimTest();
+    }
+  }, 1000);
+
+  // Spawn first target
+  spawnAimTarget();
+
+  // Track mouse for crosshair cursor
+  document.addEventListener('mousemove', moveCrosshairCursor);
+  document.getElementById('aim-area').addEventListener('mousemove', checkAimCollision);
+}
+
+function moveCrosshairCursor(e) {
+  const cursor = document.getElementById('crosshair-cursor');
+  cursor.style.left = e.clientX + 'px';
+  cursor.style.top = e.clientY + 'px';
+}
+
+function spawnAimTarget() {
+  const area = document.getElementById('aim-area');
+  // Remove old target
+  if (aimState.targetEl) {
+    aimState.targetEl.remove();
+  }
+
+  const size = getTargetSize();
+  const areaRect = area.getBoundingClientRect();
+  const maxX = areaRect.width - size - 4;
+  const maxY = areaRect.height - size - 4;
+
+  const target = document.createElement('div');
+  target.className = 'aim-target';
+  target.style.width = size + 'px';
+  target.style.height = size + 'px';
+  target.style.left = (Math.random() * maxX) + 'px';
+  target.style.top = (Math.random() * maxY) + 'px';
+
+  area.appendChild(target);
+  aimState.targetEl = target;
+  aimState.lastTargetTime = performance.now();
+  aimState.totalTargets++;
+}
+
+function checkAimCollision(e) {
+  if (!aimState.running || !aimState.targetEl) return;
+
+  const targetRect = aimState.targetEl.getBoundingClientRect();
+
+  const mx = e.clientX;
+  const my = e.clientY;
+
+  if (mx >= targetRect.left && mx <= targetRect.right &&
+      my >= targetRect.top && my <= targetRect.bottom) {
+    // Hit!
+    const hitTime = performance.now() - aimState.lastTargetTime;
+    aimState.hits++;
+    aimState.hitTimes.push(hitTime);
+    document.getElementById('aim-score').textContent = aimState.hits;
+
+    // Flash effect
+    aimState.targetEl.style.transform = 'scale(1.3)';
+    aimState.targetEl.style.opacity = '0.5';
+    setTimeout(() => {
+      if (aimState.running) spawnAimTarget();
+    }, 50);
+  }
+}
+
+function endAimTest() {
+  aimState.running = false;
+  clearInterval(aimState.timerInterval);
+  document.getElementById('aim-timer').textContent = '0';
+
+  // Cleanup
+  if (aimState.targetEl) aimState.targetEl.remove();
+  document.getElementById('aim-hud').classList.add('hidden');
+  document.getElementById('aim-overlay').style.display = 'flex';
+  document.getElementById('aim-area').classList.remove('active');
+  document.getElementById('crosshair-cursor').style.display = 'none';
+  document.getElementById('aim-start-btn').disabled = false;
+  document.getElementById('aim-start-btn').textContent = '开始测试';
+  document.removeEventListener('mousemove', moveCrosshairCursor);
+  document.getElementById('aim-area').removeEventListener('mousemove', checkAimCollision);
+
+  // Show results
+  const accuracy = aimState.totalTargets > 0 ? Math.round((aimState.hits / aimState.totalTargets) * 100) : 0;
+  const avgTime = aimState.hitTimes.length > 0 ? Math.round(aimState.hitTimes.reduce((a,b)=>a+b,0) / aimState.hitTimes.length) : 0;
+  const points = Math.round(aimState.hits * (accuracy / 100) * 10);
+
+  document.getElementById('aim-results').classList.remove('hidden');
+  document.getElementById('aim-result-hits').textContent = aimState.hits;
+  document.getElementById('aim-result-accuracy').textContent = accuracy + '%';
+  document.getElementById('aim-result-avgtime').textContent = avgTime + 'ms';
+  document.getElementById('aim-result-points').textContent = points;
+
+  // Store for smart recommend
+  state.aimHits = aimState.hits;
+  state.aimAccuracy = accuracy;
+  state.aimAvgTime = avgTime;
+
+  const overlay = document.getElementById('aim-overlay');
+  overlay.innerHTML = `<div class="text-center"><p class="text-lg font-bold text-[var(--val-purple)]">测试完成！</p><p class="text-sm text-[var(--val-muted)] mt-1">命中 ${aimState.hits} 次 · 命中率 ${accuracy}%</p><p class="text-xs text-[var(--val-muted)] mt-2">点击"开始测试"重新挑战</p></div>`;
+  if(currentUser)fetch('/api/save_history.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({page_name:'瞄准测试',page_url:'/pages/wuweiqiyue.html'})});
+}
+
+// ==================== CROSSHAIR ====================
+function renderWeaponList() {
+  const container = document.getElementById('weapon-list');
+  const cats = [...new Set(weapons.map(w => w.cat))];
+  let html = '';
+  cats.forEach(cat => {
+    html += `<div class="w-full text-xs font-bold text-[var(--val-muted)] mt-1 mb-1">${cat}</div>`;
+    weapons.filter(w => w.cat === cat).forEach(w => {
+      const sel = state.selectedWeapon === w.id ? 'selected' : '';
+      html += `<div class="weapon-card glass px-3 py-1.5 rounded-lg text-sm font-semibold ${sel}" onclick="selectWeapon('${w.id}')" data-weapon="${w.id}">
+        <span class="mr-1">${w.icon}</span>${w.name}
+      </div>`;
+    });
+  });
+  container.innerHTML = html;
+}
+
+function selectWeapon(id) {
+  // Save current crosshair for previous weapon
+  state.weaponCrosshairs[state.selectedWeapon] = { ...state.crosshair };
+
+  state.selectedWeapon = id;
+  state.selectedCreative = null;
+
+  // Load weapon crosshair if exists
+  if (state.weaponCrosshairs[id]) {
+    state.crosshair = { ...state.weaponCrosshairs[id] };
+    syncUIFromState();
+  }
+
+  document.querySelectorAll('.weapon-card').forEach(c => c.classList.remove('selected'));
+  document.querySelectorAll('.creative-card').forEach(c => c.classList.remove('selected'));
+  const card = document.querySelector(`[data-weapon="${id}"]`);
+  if (card) card.classList.add('selected');
+
+  updateCrosshair();
+  saveState();
+}
+
+function renderCreativeList() {
+  const container = document.getElementById('creative-list');
+  creativeCrosshairs.forEach(cc => {
+    const sel = state.selectedCreative === cc.id ? 'selected' : '';
+    container.innerHTML += `<div class="creative-card glass px-3 py-1.5 rounded-lg text-sm font-semibold ${sel}" onclick="selectCreative('${cc.id}')" data-creative="${cc.id}">
+      <span class="mr-1">${cc.icon}</span>${cc.name}
+    </div>`;
+  });
+}
+
+function selectCreative(id) {
+  state.selectedCreative = id;
+  state.selectedWeapon = null;
+
+  // Apply creative preset
+  const presets = {
+    cat: { size: 3, thickness: 2, innerLength: 5, innerOffset: 3, outerLength: 0, outerOffset: 0, centerDot: true, centerDotSize: 2, outline: false, outlineThickness: 1, firingError: false },
+    heart: { size: 2, thickness: 3, innerLength: 4, innerOffset: 2, outerLength: 0, outerOffset: 0, centerDot: true, centerDotSize: 3, outline: true, outlineThickness: 1, firingError: false },
+    star: { size: 3, thickness: 1, innerLength: 7, innerOffset: 1, outerLength: 3, outerOffset: 4, centerDot: false, centerDotSize: 1, outline: false, outlineThickness: 1, firingError: false },
+    target: { size: 5, thickness: 2, innerLength: 3, innerOffset: 1, outerLength: 6, outerOffset: 2, centerDot: true, centerDotSize: 2, outline: true, outlineThickness: 2, firingError: false },
+    triangle: { size: 3, thickness: 2, innerLength: 5, innerOffset: 2, outerLength: 0, outerOffset: 0, centerDot: true, centerDotSize: 1, outline: false, outlineThickness: 1, firingError: false },
+    diamond: { size: 4, thickness: 1, innerLength: 6, innerOffset: 1, outerLength: 0, outerOffset: 0, centerDot: true, centerDotSize: 2, outline: true, outlineThickness: 1, firingError: false },
+    moon: { size: 2, thickness: 2, innerLength: 4, innerOffset: 3, outerLength: 0, outerOffset: 0, centerDot: false, centerDotSize: 1, outline: false, outlineThickness: 1, firingError: false },
+  };
+
+  if (presets[id]) {
+    state.crosshair = { ...state.crosshair, ...presets[id] };
+    syncUIFromState();
+  }
+
+  document.querySelectorAll('.weapon-card').forEach(c => c.classList.remove('selected'));
+  document.querySelectorAll('.creative-card').forEach(c => c.classList.remove('selected'));
+  const card = document.querySelector(`[data-creative="${id}"]`);
+  if (card) card.classList.add('selected');
+
+  updateCrosshair();
+  saveState();
+}
+
+function renderPopularList() {
+  const container = document.getElementById('popular-list');
+  popularCrosshairs.forEach(pc => {
+    const btn = document.createElement('button');
+    btn.className = `popular-preset-btn px-3 py-2 rounded-lg border border-[var(--val-border)] bg-[var(--val-surface)] hover:border-[var(--val-red)] hover:bg-[rgba(255,70,85,0.1)] transition-all text-left group`;
+    btn.innerHTML = `
+      <div class="flex items-center gap-1.5 mb-0.5">
+        <span class="text-sm">${pc.icon}</span>
+        <span class="text-xs font-semibold text-[var(--val-text)] group-hover:text-[var(--val-red)]">${pc.name}</span>
+      </div>
+      <div class="text-[10px] text-[var(--val-muted)] leading-tight">${pc.desc}</div>
+      <div class="text-[9px] text-[var(--val-muted)] mt-0.5 font-mono opacity-50 truncate max-w-[200px]">${pc.code}</div>
+    `;
+    btn.title = `${pc.name}\n${pc.code}\n${pc.desc}`;
+    btn.addEventListener('click', () => selectPopularPreset(pc.id));
+    container.appendChild(btn);
+  });
+}
+
+function selectPopularPreset(id) {
+  state.selectedCreative = null;
+  state.selectedWeapon = null;
+  const pc = popularCrosshairs.find(p => p.id === id);
+  if (!pc) return;
+
+  const p = pc.preset;
+  // Set all UI inputs from preset before updateCrosshair reads them
+  document.getElementById('crosshair-color').value = p.color;
+  document.getElementById('crosshair-size').value = p.size;
+  document.getElementById('crosshair-thickness').value = p.thickness;
+  document.getElementById('inner-length').value = p.innerLength;
+  document.getElementById('inner-offset').value = p.innerOffset;
+  document.getElementById('outer-length').value = p.outerLength;
+  document.getElementById('outer-offset').value = p.outerOffset;
+  document.getElementById('center-dot').checked = p.centerDot;
+  document.getElementById('center-dot-size').value = p.centerDotSize;
+  document.getElementById('outline').checked = p.outline;
+  document.getElementById('outline-thickness').value = p.outlineThickness;
+  document.getElementById('firing-error').checked = p.firingError;
+
+  // Clear selections
+  document.querySelectorAll('.popular-preset-btn').forEach(b => b.classList.remove('selected'));
+  document.querySelectorAll('#creative-list button').forEach(b => b.classList.remove('selected'));
+
+  updateCrosshair();
+  saveState();
+}
+
+function setCrosshairColor(color) {
+  state.crosshair.color = color;
+  document.getElementById('crosshair-color').value = color;
+  updateCrosshair();
+  saveState();
+}
+
+function setPreviewBg(bg) {
+  state.previewBg = bg;
+  document.querySelectorAll('.preview-bg-btn').forEach(b => {
+    if (b.dataset.bg === bg) {
+      b.style.borderColor = 'var(--val-neon)';
+      b.style.background = 'var(--val-darker)';
+    } else {
+      b.style.borderColor = 'var(--val-border)';
+      b.style.background = 'transparent';
+    }
+  });
+  updateCrosshair();
+}
+
+function updateCrosshair() {
+  // Read from UI
+  const c = state.crosshair;
+  c.color = document.getElementById('crosshair-color').value;
+  c.size = parseInt(document.getElementById('crosshair-size').value);
+  c.thickness = parseInt(document.getElementById('crosshair-thickness').value);
+  c.innerLength = parseInt(document.getElementById('inner-length').value);
+  c.innerOffset = parseInt(document.getElementById('inner-offset').value);
+  c.outerLength = parseInt(document.getElementById('outer-length').value);
+  c.outerOffset = parseInt(document.getElementById('outer-offset').value);
+  c.centerDot = document.getElementById('center-dot').checked;
+  c.centerDotSize = parseInt(document.getElementById('center-dot-size').value);
+  c.outline = document.getElementById('outline').checked;
+  c.outlineThickness = parseInt(document.getElementById('outline-thickness').value);
+  c.firingError = document.getElementById('firing-error').checked;
+
+  // Update labels
+  document.getElementById('size-val').textContent = c.size;
+  document.getElementById('thickness-val').textContent = c.thickness;
+  document.getElementById('inner-length-val').textContent = c.innerLength;
+  document.getElementById('inner-offset-val').textContent = c.innerOffset;
+  document.getElementById('outer-length-val').textContent = c.outerLength;
+  document.getElementById('outer-offset-val').textContent = c.outerOffset;
+
+  drawCrosshair();
+  generateCode();
+  saveState();
+}
+
+function drawCrosshair(firingSpread = false) {
+  const canvas = document.getElementById('crosshair-preview');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  const cx = w / 2;
+  const cy = h / 2;
+  const c = state.crosshair;
+
+  // Background
+  switch(state.previewBg) {
+    case 'light':
+      ctx.fillStyle = '#D5D5D5';
+      break;
+    case 'game':
+      // Game-like gradient
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, '#1a2a3a');
+      grad.addColorStop(0.5, '#2a3a4a');
+      grad.addColorStop(1, '#1a2a3a');
+      ctx.fillStyle = grad;
+      break;
+    default:
+      ctx.fillStyle = '#0F1923';
+  }
+  ctx.fillRect(0, 0, w, h);
+
+  // Grid lines for reference
+  ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+  ctx.lineWidth = 0.5;
+  for (let i = 0; i < w; i += 20) {
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(w, i); ctx.stroke();
+  }
+
+  const spread = firingSpread ? (Math.random() - 0.5) * 8 : 0;
+  const spreadY = firingSpread ? (Math.random() - 0.5) * 8 : 0;
+
+  const color = c.color;
+  const outlineColor = '#000000';
+
+  function drawLine(x1, y1, x2, y2, thickness, clr) {
+    ctx.strokeStyle = clr;
+    ctx.lineWidth = thickness;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx + x1 + spread, cy + y1 + spreadY);
+    ctx.lineTo(cx + x2 + spread, cy + y2 + spreadY);
+    ctx.stroke();
+  }
+
+  function drawDot(x, y, r, clr) {
+    ctx.fillStyle = clr;
+    ctx.beginPath();
+    ctx.arc(cx + x + spread, cy + y + spreadY, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const thickness = c.thickness;
+  const outlineExtra = c.outline ? c.outlineThickness * 2 : 0;
+
+  // Outer lines
+  if (c.outerLength > 0) {
+    const outerStart = c.outerOffset;
+    const outerEnd = c.outerOffset + c.outerLength;
+    if (c.outline) {
+      drawLine(0, -outerStart, 0, -outerEnd, thickness + outlineExtra, outlineColor);
+      drawLine(0, outerStart, 0, outerEnd, thickness + outlineExtra, outlineColor);
+      drawLine(-outerStart, 0, -outerEnd, 0, thickness + outlineExtra, outlineColor);
+      drawLine(outerStart, 0, outerEnd, 0, thickness + outlineExtra, outlineColor);
+    }
+    drawLine(0, -outerStart, 0, -outerEnd, thickness, color);
+    drawLine(0, outerStart, 0, outerEnd, thickness, color);
+    drawLine(-outerStart, 0, -outerEnd, 0, thickness, color);
+    drawLine(outerStart, 0, outerEnd, 0, thickness, color);
+  }
+
+  // Inner lines
+  if (c.innerLength > 0) {
+    const innerStart = c.innerOffset;
+    const innerEnd = c.innerOffset + c.innerLength;
+    if (c.outline) {
+      drawLine(0, -innerStart, 0, -innerEnd, thickness + outlineExtra, outlineColor);
+      drawLine(0, innerStart, 0, innerEnd, thickness + outlineExtra, outlineColor);
+      drawLine(-innerStart, 0, -innerEnd, 0, thickness + outlineExtra, outlineColor);
+      drawLine(innerStart, 0, innerEnd, 0, thickness + outlineExtra, outlineColor);
+    }
+    drawLine(0, -innerStart, 0, -innerEnd, thickness, color);
+    drawLine(0, innerStart, 0, innerEnd, thickness, color);
+    drawLine(-innerStart, 0, -innerEnd, 0, thickness, color);
+    drawLine(innerStart, 0, innerEnd, 0, thickness, color);
+  }
+
+  // Center dot
+  if (c.centerDot) {
+    const dotR = c.centerDotSize;
+    if (c.outline) {
+      drawDot(0, 0, dotR + 1, outlineColor);
+    }
+    drawDot(0, 0, dotR, color);
+  }
+
+  // Creative overlay
+  if (state.selectedCreative) {
+    drawCreativeOverlay(ctx, cx, cy, spread, spreadY, color, outlineColor, c);
+  }
+}
+
+function drawCreativeOverlay(ctx, cx, cy, sx, sy, color, outlineColor, c) {
+  const id = state.selectedCreative;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = c.thickness;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  const ox = cx + sx;
+  const oy = cy + sy;
+
+  switch(id) {
+    case 'cat':
+      // Cat ears - two triangles
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(ox - 8, oy - 2);
+      ctx.lineTo(ox - 3, oy - 14);
+      ctx.lineTo(ox + 2, oy - 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(ox + 8, oy - 2);
+      ctx.lineTo(ox + 3, oy - 14);
+      ctx.lineTo(ox - 2, oy - 2);
+      ctx.fill();
+      // Inner ear
+      ctx.fillStyle = '#FF69B4';
+      ctx.beginPath();
+      ctx.moveTo(ox - 6, oy - 3);
+      ctx.lineTo(ox - 3, oy - 11);
+      ctx.lineTo(ox + 0, oy - 3);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(ox + 6, oy - 3);
+      ctx.lineTo(ox + 3, oy - 11);
+      ctx.lineTo(ox - 0, oy - 3);
+      ctx.fill();
+      break;
+    case 'heart':
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      const hs = 8;
+      ctx.moveTo(ox, oy + hs * 0.6);
+      ctx.bezierCurveTo(ox - hs, oy - hs * 0.3, ox - hs * 0.5, oy - hs, ox, oy - hs * 0.2);
+      ctx.bezierCurveTo(ox + hs * 0.5, oy - hs, ox + hs, oy - hs * 0.3, ox, oy + hs * 0.6);
+      ctx.fill();
+      break;
+    case 'star':
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      const ss = 10;
+      for (let i = 0; i < 5; i++) {
+        const angle = (i * 72 - 90) * Math.PI / 180;
+        const innerAngle = ((i * 72) + 36 - 90) * Math.PI / 180;
+        if (i === 0) ctx.moveTo(ox + Math.cos(angle) * ss, oy + Math.sin(angle) * ss);
+        else ctx.lineTo(ox + Math.cos(angle) * ss, oy + Math.sin(angle) * ss);
+        ctx.lineTo(ox + Math.cos(innerAngle) * ss * 0.4, oy + Math.sin(innerAngle) * ss * 0.4);
+      }
+      ctx.closePath();
+      ctx.fill();
+      break;
+    case 'target':
+      ctx.strokeStyle = color;
+      ctx.lineWidth = c.thickness;
+      for (let r = 6; r <= 18; r += 6) {
+        ctx.beginPath();
+        ctx.arc(ox, oy, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      break;
+    case 'triangle':
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy - 10);
+      ctx.lineTo(ox - 9, oy + 6);
+      ctx.lineTo(ox + 9, oy + 6);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    case 'diamond':
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy - 10);
+      ctx.lineTo(ox + 8, oy);
+      ctx.lineTo(ox, oy + 10);
+      ctx.lineTo(ox - 8, oy);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    case 'moon':
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(ox, oy, 10, 0, Math.PI * 2);
+      ctx.fill();
+      // Cut out
+      const moonBg = state.previewBg === 'light' ? '#D5D5D5' : state.previewBg === 'game' ? '#1a2a3a' : '#0F1923';
+      ctx.fillStyle = moonBg;
+      ctx.beginPath();
+      ctx.arc(ox + 4, oy - 3, 8, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+  }
+}
+
+function simulateFiring() {
+  drawCrosshair(true);
+  setTimeout(() => drawCrosshair(false), 150);
+}
+
+function generateCode() {
+  const c = state.crosshair;
+  // Valorant crosshair code format:
+  // 0;P;c;COLOR;h;0;0l;INNER_LENGTH;0o;INNER_OFFSET;0a;1;0f;0;1b;0;1t;THICKNESS;...
+  // Simplified standard format
+  const colorMap = {
+    '#FFFFFF': '1', '#00FF00': '2', '#FFFF00': '3', '#0000FF': '4',
+    '#00FFFF': '5', '#FF00FF': '6', '#FF0000': '7', '#000000': '8',
+  };
+
+  // Find closest color or use custom
+  let colorCode = '5'; // default cyan
+  const hex = c.color.toUpperCase();
+  if (colorMap[hex]) colorCode = colorMap[hex];
+
+  const parts = [
+    '0',           // version
+    'P',           // profile
+    'c', colorCode, // color
+    'h', '0',      // highlight
+    '0l', String(c.innerLength),  // inner line length
+    '0o', String(c.innerOffset),  // inner line offset
+    '0a', '1',     // inner line opacity
+    '0f', c.outline ? '1' : '0',  // outline
+    '0t', c.outline ? String(c.outlineThickness) : '1', // outline thickness
+    '0m', '1',     // movement error
+    '0s', String(c.size), // size
+    '1b', c.centerDot ? '1' : '0', // center dot
+    '1t', String(c.thickness), // thickness
+    '1l', String(c.innerLength), // inner line length (1 prefix)
+    '1o', String(c.innerOffset), // inner line offset
+    '1a', '1',     // inner line opacity
+    '1f', c.firingError ? '1' : '0', // firing error
+  ];
+
+  if (c.outerLength > 0) {
+    parts.push('0d', '1');
+    parts.push('0b', String(c.outerLength));
+    parts.push('0g', String(c.outerOffset));
+  }
+
+  const code = parts.join(';');
+  document.getElementById('crosshair-code').textContent = code;
+}
+
+function copyCode() {
+  const code = document.getElementById('crosshair-code').textContent;
+  navigator.clipboard.writeText(code).then(() => {
+    showToast('✅ 准星代码已复制到剪贴板！');
+  }).catch(() => {
+    showToast('❌ 复制失败，请手动选择复制');
+  });
+}
+
+function showToast(msg) {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.textContent = msg;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transition = 'opacity 0.3s';
+    setTimeout(() => toast.remove(), 300);
+  }, 2000);
+}
+
+// ==================== SMART RECOMMEND ====================
+function smartRecommend() {
+  const c = state.crosshair;
+
+  // Based on reaction time
+  if (state.reactionAvg) {
+    if (state.reactionAvg < 180) {
+      // Fast reaction - can use smaller crosshair
+      c.size = Math.max(1, c.size - 1);
+      c.innerLength = Math.max(1, c.innerLength - 1);
+    } else if (state.reactionAvg > 280) {
+      // Slow reaction - larger crosshair helps
+      c.size = Math.min(10, c.size + 2);
+      c.innerLength = Math.min(15, c.innerLength + 2);
+    }
+  }
+
+  // Based on aim accuracy
+  if (state.aimAccuracy !== undefined) {
+    if (state.aimAccuracy > 80) {
+      c.thickness = Math.max(1, c.thickness - 1);
+      c.centerDot = true;
+      c.centerDotSize = 1;
+    } else if (state.aimAccuracy < 50) {
+      c.thickness = Math.min(5, c.thickness + 1);
+      c.centerDot = true;
+      c.centerDotSize = Math.min(4, c.centerDotSize + 1);
+    }
+  }
+
+  // Based on eDPI
+  if (state.edpi > 450) {
+    // High sens - smaller crosshair
+    c.size = Math.max(1, c.size - 1);
+    c.innerOffset = Math.max(0, c.innerOffset - 1);
+  } else if (state.edpi < 200) {
+    // Low sens - slightly larger
+    c.size = Math.min(10, c.size + 1);
+    c.innerOffset = Math.min(10, c.innerOffset + 1);
+  }
+
+  // Apply
+  syncUIFromState();
+  updateCrosshair();
+  showToast('🤖 已根据你的测试数据智能优化准星参数！');
+}
+
+// ==================== INIT ====================
+init();
+</script>
+<script>
+(function waitForAuth(){
+    if(typeof currentUser==='undefined'){setTimeout(waitForAuth,200);return;}
+    if(!currentUser){window.location.href='../index.html?action=login';}
+})();
+</script></body></html>

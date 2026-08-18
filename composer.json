@@ -1,0 +1,8 @@
+{
+    "name": "luoteng/mahjong-ws",
+    "description": "Luoteng Mahjong WebSocket server",
+    "type": "project",
+    "require": {
+        "workerman/workerman": "^4.1"
+    }
+}

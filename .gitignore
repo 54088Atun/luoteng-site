@@ -1,0 +1,67 @@
+# === 操作系统文件 ===
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# === IDE / 编辑器配置 ===
+.idea/
+.vscode/
+*.sublime-project
+*.sublime-workspace
+
+# === 环境配置 ===
+.env
+.env.local
+.env.*.local
+config.local.php
+/api/ai-keys.local.php
+/config/db_config.php
+/db_config.php
+/redis_config.php
+
+# === 日志文件 ===
+*.log
+logs/
+log/
+
+# === 依赖目录 ===
+/vendor/
+node_modules/
+composer.phar
+
+# === 测试与调试 ===
+phpunit.xml
+.phpunit.result.cache
+*.test.php
+*.spec.php
+tests/output/
+tests/coverage/
+
+# === 上传与临时文件 ===
+/uploads/
+/temp/
+/tmp/
+/cache/
+*.tmp
+*.swp
+*.bak
+*.old
+
+# === 前端构建产物 ===
+/dist/
+/build/
+*.map
+
+# === 数据库备份 ===
+# 仅忽略备份文件，保留 sql/ 目录下的迁移脚本（add_*.sql 等）
+*.sql.gz
+*.dump
+/backup/*.sql
+/backups/*.sql
+
+# === 运行时状态 ===
+/maintenance.json
+/site_closed.json
+
+# === 其他 ===
+.well-known/

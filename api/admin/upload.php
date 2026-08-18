@@ -1,0 +1,116 @@
+<?php
+try {
+    require __DIR__ . '/../config.php';
+
+    if (!isset($_SESSION['user_id'])) {
+        json_out(['ok' => false, 'msg' => '请先登录'], 401);
+    }
+
+    $pdo = db();
+    $stmt = $pdo->prepare('SELECT role FROM users WHERE id = ?');
+    $stmt->execute([$_SESSION['user_id']]);
+    $user = $stmt->fetch();
+    if (!$user || !in_array($user['role'], ['super_admin', 'admin'])) {
+        json_out(['ok' => false, 'msg' => '无权访问'], 403);
+    }
+    verify_csrf();
+
+    if (empty($_FILES['file'])) {
+        json_out(['ok' => false, 'msg' => '未收到文件'], 400);
+    }
+
+    $file = $_FILES['file'];
+    if ($file['error'] !== UPLOAD_ERR_OK) {
+        $errMsg = match ($file['error']) {
+            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => '文件过大，请压缩后上传',
+            UPLOAD_ERR_PARTIAL => '文件上传不完整',
+            UPLOAD_ERR_NO_FILE => '未选择文件',
+            UPLOAD_ERR_NO_TMP_DIR => '服务器临时目录缺失',
+            default => '上传异常（错误码 ' . $file['error'] . '）',
+        };
+        json_out(['ok' => false, 'msg' => $errMsg], 400);
+    }
+
+    $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+    $allowedImages = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+    $allowedFiles = ['zip'];
+
+    // 大小限制（显式校验，不依赖 PHP ini 默认值）
+    $maxImageSize = 15 * 1024 * 1024;   // 图片 15MB
+    $maxFileSize  = 50 * 1024 * 1024;   // zip 附件 50MB
+
+    if (in_array($ext, $allowedImages)) {
+        $subdir = 'images';
+        if ($file['size'] > $maxImageSize) {
+            json_out(['ok' => false, 'msg' => '图片不能超过 15MB'], 400);
+        }
+        // MIME 校验：防止扩展名伪造
+        $info = @getimagesize($file['tmp_name']);
+        $allowedMimes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+        if (!$info || !in_array($info['mime'], $allowedMimes)) {
+            json_out(['ok' => false, 'msg' => '文件内容不是有效图片'], 400);
+        }
+    } elseif (in_array($ext, $allowedFiles)) {
+        $subdir = 'files';
+        if ($file['size'] > $maxFileSize) {
+            json_out(['ok' => false, 'msg' => '压缩包不能超过 50MB'], 400);
+        }
+        // ZIP 魔数校验：防止扩展名伪造（PK 头）
+        $fh = @fopen($file['tmp_name'], 'rb');
+        $head = $fh ? fread($fh, 4) : '';
+        if ($fh) fclose($fh);
+        if ($head !== "PK\x03\x04" && $head !== "PK\x05\x06") {
+            json_out(['ok' => false, 'msg' => '文件内容不是有效 ZIP 压缩包'], 400);
+        }
+    } else {
+        json_out(['ok' => false, 'msg' => '不支持的文件类型'], 400);
+    }
+
+    $uploadDir = __DIR__ . '/../../uploads/' . $subdir . '/';
+    if (!is_dir($uploadDir)) {
+        if (!mkdir($uploadDir, 0755, true)) {
+            json_out(['ok' => false, 'msg' => '无法创建上传目录'], 500);
+        }
+    }
+
+    // 加密强度随机文件名，避免可预测/碰撞（uniqid 基于时间戳，随机性不足）
+    $newName = bin2hex(random_bytes(16)) . '.' . $ext;
+    $destPath = $uploadDir . $newName;
+
+    if (!move_uploaded_file($file['tmp_name'], $destPath)) {
+        json_out(['ok' => false, 'msg' => '文件保存失败（磁盘权限/容量）'], 500);
+    }
+
+    // 图片压缩 + 尺寸限制（仅 images 子目录；files 附件不处理）
+    // 失败静默降级，图片原样保留，不影响上传流程
+    if ($subdir === 'images') {
+        @image_shrink_to_width($destPath, IMG_MAX_WIDTH, JPG_QUALITY);
+    }
+
+    $url = '/uploads/' . $subdir . '/' . $newName;
+
+    // 如果传了 artwork_id 且是图片，写入 artwork_images 表
+    $imageId = null;
+    $artworkId = isset($_POST['artwork_id']) ? (int)$_POST['artwork_id'] : 0;
+    if ($artworkId > 0 && $subdir === 'images') {
+        // 计算当前最大 sort_order
+        $stmt = $pdo->prepare('SELECT COALESCE(MAX(sort_order), -1) FROM artwork_images WHERE artwork_id = ?');
+        $stmt->execute([$artworkId]);
+        $nextOrder = (int)$stmt->fetchColumn() + 1;
+
+        $stmt = $pdo->prepare('INSERT INTO artwork_images (artwork_id, image_url, sort_order) VALUES (?, ?, ?)');
+        $stmt->execute([$artworkId, $url, $nextOrder]);
+        $imageId = (int)$pdo->lastInsertId();
+    }
+
+    $result = ['ok' => true, 'url' => $url, 'filename' => $file['name']];
+    if ($imageId) {
+        $result['image_id'] = $imageId;
+        $result['sort_order'] = $nextOrder;
+    }
+    json_out($result);
+} catch (Throwable $e) {
+    http_response_code(500);
+    echo json_encode(['ok' => false, 'msg' => '服务器内部错误'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
