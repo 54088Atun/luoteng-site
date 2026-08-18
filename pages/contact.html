@@ -101,8 +101,20 @@
 <body>
 <div class="bg-particles"></div>
 <nav class="navbar">
-    <div class="nav-logo"><a href="../index.html" style="color:inherit;text-decoration:none;">陆筒<span>工作室</span></a></div>
-    <div class="nav-links"><a href="../index.html">← 返回首页</a></div>
+    <div class="nav-logo">
+        <a href="../index.html"><img src="../css/images/logo/logo2D.png" alt="陆筒工作室"></a>
+        <span>陆筒工作室</span><small>Luto Studio</small>
+    </div>
+    <div class="nav-links">
+        <a href="../index.html">首页 <i>Home</i></a>
+        <a href="gallery.html">作品集 <i>Works</i></a>
+        <a href="extras.html">小小众页面 <i>Extras</i></a>
+        <a href="contact.html" class="active">联系我们 <i>Contact</i></a>
+    </div>
+    <div class="nav-user" id="navUser">
+        <button class="btn btn-login" onclick="openModal('login')">登录</button>
+        <button class="btn btn-register" onclick="openModal('register')">注册</button>
+    </div>
 </nav>
 <main class="main-content">
     <h1 class="section-title">联系我们</h1>
