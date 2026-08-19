@@ -280,10 +280,14 @@ function renderGallerySkeleton(grid) {
     var n = grid.dataset.showAll === 'true' ? 9 : 5;
     var html = '';
     for (var i = 0; i < n; i++) {
+        // 与 .gallery-card 同构（card-image + card-body），保证替换时高度一致，避免 CLS
         html += '<div class="gallery-skeleton" aria-hidden="true">' +
-            '<div class="sk-img"></div>' +
-            '<div class="sk-line"></div>' +
-            '<div class="sk-line sk-short"></div>' +
+            '<div class="card-image"></div>' +
+            '<div class="card-body">' +
+            '<span class="sk-line sk-tag"></span>' +
+            '<span class="sk-line sk-title"></span>' +
+            '<span class="sk-line sk-desc"></span>' +
+            '</div>' +
             '</div>';
     }
     grid.innerHTML = html;

@@ -339,17 +339,19 @@ a:hover { color: var(--accent2); }
 .card-body h3 { font-size: 1.1rem; margin-bottom: 0.25rem; }
 .card-body p { font-size: 0.85rem; color: var(--text-dim); }
 
-/* === #11 骨架屏：作品列表加载前 shimmer 占位（对齐 .gallery-card 尺寸） === */
+/* === #11 骨架屏：作品列表加载前 shimmer 占位（与 .gallery-card 同构，替换时高度一致消除 CLS） === */
 .gallery-skeleton {
     background: var(--surface); border: 1px solid var(--border);
     border-radius: var(--radius); overflow: hidden; position: relative;
 }
-.gallery-skeleton .sk-img { height: 200px; background: var(--surface-hover); }
+.gallery-skeleton .card-image { background: var(--surface-hover); }
 .gallery-skeleton .sk-line {
-    height: 14px; border-radius: 4px; margin: 0.9rem 1.25rem;
+    display: block; height: 14px; border-radius: 4px;
     background: var(--surface-hover);
 }
-.gallery-skeleton .sk-line.sk-short { width: 40%; }
+.gallery-skeleton .sk-tag { width: 48px; margin: 6px 0 14px; }
+.gallery-skeleton .sk-title { width: 60%; margin: 6px 0 12px; }
+.gallery-skeleton .sk-desc { width: 90%; margin: 3px 0 0; }
 /* shimmer 光带：只动 transform，避免重排 */
 .gallery-skeleton::after {
     content: ''; position: absolute; inset: 0; pointer-events: none;

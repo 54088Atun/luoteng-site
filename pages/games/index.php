@@ -205,11 +205,11 @@ if ($isLoggedIn) {
             <h2>登录游戏中心</h2>
             <p class="sub">登录后可访问所有游戏</p>
             <div class="field">
-                <label>账号</label>
+                <label for="loginAccount">账号</label>
                 <input type="text" id="loginAccount" placeholder="请输入账号" autocomplete="username">
             </div>
             <div class="field">
-                <label>密码</label>
+                <label for="loginPassword">密码</label>
                 <input type="password" id="loginPassword" placeholder="请输入密码" autocomplete="current-password">
             </div>
             <div class="err" id="loginErr"></div>
@@ -325,11 +325,11 @@ if ($isLoggedIn) {
             </div>
             <div id="settingsContent">
                 <div style="margin-bottom: 1.5rem;">
-                    <label style="display: block; margin-bottom: 0.5rem;">音效音量: <span id="soundVolumeValue">70</span>%</label>
+                    <label for="soundVolume" style="display: block; margin-bottom: 0.5rem;">音效音量: <span id="soundVolumeValue">70</span>%</label>
                     <input type="range" id="soundVolume" min="0" max="100" value="70" style="width: 100%;">
                 </div>
                 <div style="margin-bottom: 1.5rem;">
-                    <label style="display: block; margin-bottom: 0.5rem;">音乐音量: <span id="musicVolumeValue">50</span>%</label>
+                    <label for="musicVolume" style="display: block; margin-bottom: 0.5rem;">音乐音量: <span id="musicVolumeValue">50</span>%</label>
                     <input type="range" id="musicVolume" min="0" max="100" value="50" style="width: 100%;">
                 </div>
                 <button class="btn btn-danger" id="clearDataBtn">清除所有数据</button>
