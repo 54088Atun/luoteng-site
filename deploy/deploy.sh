@@ -120,7 +120,10 @@ fi
 
 if [ "$RESTART_WS" = true ]; then
     echo "==> [4.5/5] 重启麻将 WebSocket 服务"
-    if [ -f "$TARGET_DIR/scripts/mj_ws.sh" ]; then
+    # 优先走 systemd 前台托管，避免 daemon 模式与 mj-websocket.service 抢端口导致重启循环
+    if systemctl list-unit-files mj-websocket.service >/dev/null 2>&1; then
+        systemctl restart mj-websocket || echo "警告：systemd 重启 WebSocket 服务失败"
+    elif [ -f "$TARGET_DIR/scripts/mj_ws.sh" ]; then
         bash "$TARGET_DIR/scripts/mj_ws.sh" restart || echo "警告：WebSocket 服务重启失败"
     fi
 fi
