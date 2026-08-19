@@ -2,7 +2,9 @@
 .artwork-detail { max-width: 900px; margin: 0 auto; }
 
 .artwork-nav { margin-bottom: 1.5rem; }
-.artwork-nav a { color: var(--text-dim); font-size: 0.9rem; }
+.artwork-nav a { color: var(--text-dim); font-size: 0.9rem;
+    transition: color var(--dur-fast) var(--ease-out);
+}
 .artwork-nav a:hover { color: var(--accent); }
 
 /* 轮播 */
