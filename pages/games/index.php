@@ -39,8 +39,8 @@ if ($isLoggedIn) {
     <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
 
     <link rel="icon" href="../../css/images/logo/logo2D.png">
-    <link rel="stylesheet" href="css/common.css?v=4">
-    <link rel="stylesheet" href="css/homepage.css?v=4">
+    <link rel="stylesheet" href="css/common.css?v=5">
+    <link rel="stylesheet" href="css/homepage.css?v=5">
     <style>
         /* CSS 变量 fallback：依赖 common.css/homepage.css，此处兜底 */
         :root {
@@ -229,6 +229,13 @@ if ($isLoggedIn) {
             </div>
         </div>
 
+        <div class="game-filter" role="group" aria-label="游戏分类筛选">
+            <button class="filter-chip active" data-category="" onclick="audioManager.playSound('click'); filterGames('')">全部</button>
+            <button class="filter-chip" data-category="休闲" onclick="audioManager.playSound('click'); filterGames('休闲')">休闲</button>
+            <button class="filter-chip" data-category="益智" onclick="audioManager.playSound('click'); filterGames('益智')">益智</button>
+            <button class="filter-chip" data-category="动作" onclick="audioManager.playSound('click'); filterGames('动作')">动作</button>
+        </div>
+
         <div class="games-grid grid grid-4" id="gamesGrid">
             <!-- 游戏卡片将通过JavaScript动态生成 -->
         </div>
@@ -358,27 +365,27 @@ if ($isLoggedIn) {
         });
         <?php endif; ?>
 
-        // 游戏列表配置
+        // 游戏列表配置（category: 休闲 / 益智 / 动作，供分类筛选）
         const games = [
-            { id: 'snake', name: '贪吃蛇', icon: '🐍', description: '控制蛇吃食物变长，避免撞墙或自己' },
-            { id: 'tetris', name: '俄罗斯方块', icon: '🧩', description: '旋转下落方块，填满一行消除' },
-            { id: 'tictactoe', name: '井字棋', icon: '⭕', description: '两人轮流下棋，先连成一线获胜' },
-            { id: 'breakout', name: '打砖块', icon: '🎯', description: '移动挡板反弹球，打碎所有砖块' },
-            { id: 'game2048', name: '2048', icon: '🔢', description: '滑动合并相同数字，直到得到2048' },
-            { id: 'flappybird', name: 'Flappy Bird', icon: '🐦', description: '点击让小鸟飞起，避开管道' },
-            { id: 'numberguess', name: '猜数字', icon: '🔍', description: '猜1-100之间的数，提示高低' },
-            { id: 'memorymatch', name: '记忆翻牌', icon: '🎴', description: '翻开卡片找相同图案，限时匹配' },
-            { id: 'pacman', name: '吃豆人', icon: '👾', description: '控制角色吃点，避开敌人' },
-            { id: 'pong', name: '弹球', icon: '🏓', description: '两人或人机对打，用挡板回球' },
-            { id: 'minesweeper', name: '扫雷', icon: '💣', description: '点击格子，避开地雷，标记可疑区' },
-            { id: 'jumpgame', name: '跳一跳', icon: '🦘', description: '点击蓄力跳到下一个平台' },
-            { id: 'mazerunner', name: '迷宫', icon: '🌀', description: '用方向键走出迷宫' },
-            { id: 'racer', name: '赛车', icon: '🏎️', description: '控制小车避开障碍或收集金币' },
-            { id: 'spaceshooter', name: '太空射击', icon: '🚀', description: '控制飞船射击敌人' },
-            { id: 'fruitcatcher', name: '接水果', icon: '🍎', description: '移动篮子接下落水果' },
-            { id: 'slidingpuzzle', name: '拼图游戏', icon: '🧩', description: '拖动方块还原图片' },
-            { id: 'watersort', name: '倒水谜题', icon: '🧪', description: '将同色液体倒入同一试管' },
-            { id: 'rhythmtap', name: '节奏点击', icon: '🎵', description: '跟随节拍点击出现的圆圈' }
+            { id: 'snake', name: '贪吃蛇', icon: '🐍', description: '控制蛇吃食物变长，避免撞墙或自己', category: '休闲' },
+            { id: 'tetris', name: '俄罗斯方块', icon: '🧩', description: '旋转下落方块，填满一行消除', category: '益智' },
+            { id: 'tictactoe', name: '井字棋', icon: '⭕', description: '两人轮流下棋，先连成一线获胜', category: '益智' },
+            { id: 'breakout', name: '打砖块', icon: '🎯', description: '移动挡板反弹球，打碎所有砖块', category: '动作' },
+            { id: 'game2048', name: '2048', icon: '🔢', description: '滑动合并相同数字，直到得到2048', category: '益智' },
+            { id: 'flappybird', name: 'Flappy Bird', icon: '🐦', description: '点击让小鸟飞起，避开管道', category: '动作' },
+            { id: 'numberguess', name: '猜数字', icon: '🔍', description: '猜1-100之间的数，提示高低', category: '益智' },
+            { id: 'memorymatch', name: '记忆翻牌', icon: '🎴', description: '翻开卡片找相同图案，限时匹配', category: '益智' },
+            { id: 'pacman', name: '吃豆人', icon: '👾', description: '控制角色吃点，避开敌人', category: '动作' },
+            { id: 'pong', name: '弹球', icon: '🏓', description: '两人或人机对打，用挡板回球', category: '动作' },
+            { id: 'minesweeper', name: '扫雷', icon: '💣', description: '点击格子，避开地雷，标记可疑区', category: '益智' },
+            { id: 'jumpgame', name: '跳一跳', icon: '🦘', description: '点击蓄力跳到下一个平台', category: '动作' },
+            { id: 'mazerunner', name: '迷宫', icon: '🌀', description: '用方向键走出迷宫', category: '益智' },
+            { id: 'racer', name: '赛车', icon: '🏎️', description: '控制小车避开障碍或收集金币', category: '动作' },
+            { id: 'spaceshooter', name: '太空射击', icon: '🚀', description: '控制飞船射击敌人', category: '动作' },
+            { id: 'fruitcatcher', name: '接水果', icon: '🍎', description: '移动篮子接下落水果', category: '休闲' },
+            { id: 'slidingpuzzle', name: '拼图游戏', icon: '🧩', description: '拖动方块还原图片', category: '益智' },
+            { id: 'watersort', name: '倒水谜题', icon: '🧪', description: '将同色液体倒入同一试管', category: '益智' },
+            { id: 'rhythmtap', name: '节奏点击', icon: '🎵', description: '跟随节拍点击出现的圆圈', category: '休闲' }
         ];
 
         // 初始化页面
@@ -397,10 +404,14 @@ if ($isLoggedIn) {
             }
         }
 
+        // 当前筛选分类（'' 为全部）
+        let currentFilter = '';
+
         // 渲染游戏列表
         function renderGames() {
             const grid = document.getElementById('gamesGrid');
-            grid.innerHTML = games.map(game => {
+            const list = currentFilter ? games.filter(g => g.category === currentFilter) : games;
+            grid.innerHTML = list.map(game => {
                 const highScore = LocalStorageManager.getHighScore(game.id);
                 return `
                     <div class="game-card" data-game-id="${game.id}">
@@ -421,6 +432,15 @@ if ($isLoggedIn) {
                     GameNavigator.navigateToGame(gameId);
                 });
             });
+        }
+
+        // 分类筛选（休闲/益智/动作，'' 为全部）
+        function filterGames(category) {
+            currentFilter = category;
+            document.querySelectorAll('.filter-chip').forEach(chip => {
+                chip.classList.toggle('active', chip.dataset.category === category);
+            });
+            renderGames();
         }
 
         function updateStats() {
@@ -616,5 +636,15 @@ if ($isLoggedIn) {
             initHomePage();
         }
     </script>
+
+<footer class="game-footer">
+    <p>© 2026 陆筒工作室 | Luto Studio · 游戏中心</p>
+    <p><a href="https://beian.miit.gov.cn/" rel="noreferrer" target="_blank">黔ICP备2025046386号-2</a></p>
+    <p><a href="https://beian.mps.gov.cn/#/query/webSearch?code=52012102005239" rel="noreferrer" target="_blank">
+        <img src="/css/images/备案图标.png" alt="备案图标" loading="lazy" style="width:16px;height:16px;vertical-align:middle;margin-right:4px;border:0;">
+        贵公网安备52012102005239号
+    </a></p>
+</footer>
+
 </body>
 </html>

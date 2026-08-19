@@ -69,7 +69,7 @@ body {
     text-decoration: none;
     padding: 0.5rem 1rem;
     border-radius: 4px;
-    transition: all 0.3s ease;
+    transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease, background-color 0.3s ease, color 0.3s ease;
 }
 
 .navbar-nav a:hover {
@@ -86,7 +86,7 @@ body {
     font-size: 1rem;
     font-weight: 500;
     cursor: pointer;
-    transition: all 0.3s ease;
+    transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease, background-color 0.3s ease, color 0.3s ease;
     text-decoration: none;
     text-align: center;
     background: var(--primary-color);
@@ -137,7 +137,7 @@ body {
     border-radius: 12px;
     padding: 1.5rem;
     box-shadow: var(--shadow);
-    transition: all 0.3s ease;
+    transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease, background-color 0.3s ease, color 0.3s ease;
     border: 1px solid var(--border-color);
 }
 
@@ -154,7 +154,7 @@ body {
     padding: 1.5rem;
     text-align: center;
     cursor: pointer;
-    transition: all 0.3s ease;
+    transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease, background-color 0.3s ease, color 0.3s ease;
     border: 2px solid transparent;
     display: flex;
     flex-direction: column;
@@ -466,7 +466,7 @@ body {
     align-items: center;
     justify-content: center;
     border-radius: 4px;
-    transition: all 0.3s ease;
+    transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease, background-color 0.3s ease, color 0.3s ease;
 }
 
 .modal-close:hover {
@@ -487,6 +487,11 @@ body {
 
 @keyframes spin {
     to { transform: rotate(360deg); }
+}
+
+/* 动效降级：系统要求减少动效时关闭动画 */
+@media (prefers-reduced-motion: reduce) {
+    .loading-spinner { animation: none; }
 }
 
 /* 滚动条样式 */

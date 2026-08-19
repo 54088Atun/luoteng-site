@@ -104,12 +104,14 @@
     border-radius: 8px;
     color: var(--text-primary);
     cursor: pointer;
-    transition: all 0.3s ease;
+    transition: transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
 }
 
 .control-btn:hover {
     background: var(--primary-color);
     border-color: var(--primary-color);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
 }
 
 .control-btn.active {
@@ -146,5 +148,53 @@
     .stats-section {
         grid-template-columns: repeat(3, 1fr);
     }
+}
+
+/* === 游戏大厅分类筛选（C 项）=== */
+.game-filter {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+}
+.filter-chip {
+    padding: 0.5rem 1.1rem;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--card-bg);
+    color: var(--text-primary);
+    cursor: pointer;
+    font-size: 0.9rem;
+    min-height: 40px;
+    transition: transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+.filter-chip:hover {
+    transform: translateY(-2px);
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
+.filter-chip.active {
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+    color: #fff;
+}
+
+/* === 游戏大厅 footer（C 项）=== */
+.game-footer {
+    margin-top: 3rem;
+    padding: 1.5rem 1rem;
+    text-align: center;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    border-top: 1px solid var(--border-color);
+}
+.game-footer a { color: var(--text-secondary); text-decoration: none; }
+.game-footer a:hover { color: var(--primary-color); }
+.game-footer p { margin: 0.25rem 0; }
+
+/* 动效降级：系统要求减少动效时禁用过渡 */
+@media (prefers-reduced-motion: reduce) {
+    .game-card, .stat-card, .control-btn, .filter-chip { transition: none; }
 }
 

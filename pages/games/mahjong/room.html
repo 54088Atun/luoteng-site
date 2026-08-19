@@ -17,7 +17,7 @@
     <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
 
     <link rel="stylesheet" href="../../../css/style.css?v=17">
-    <link rel="stylesheet" href="../../../css/game-mahjong.css?v=15">
+    <link rel="stylesheet" href="../../../css/game-mahjong.css?v=16">
 </head>
 <body class="mahjong-page">
 <script>
@@ -82,25 +82,25 @@ window.api('/auth_jwt.php').then(function(d) { if (d.ok && d.token) window.setJW
         <div class="mj-player-slot" data-pos="0" id="slot0">
             <div class="mj-player-avatar">👤</div>
             <div class="mj-player-name">等待加入...</div>
-            <div class="mj-player-status">空位</div>
+            <div class="mj-player-status mj-status-badge mj-status-empty">空位</div>
             <div class="mj-slot-actions" id="slotActions0"></div>
         </div>
         <div class="mj-player-slot" data-pos="1" id="slot1">
             <div class="mj-player-avatar">👤</div>
             <div class="mj-player-name">等待加入...</div>
-            <div class="mj-player-status">空位</div>
+            <div class="mj-player-status mj-status-badge mj-status-empty">空位</div>
             <div class="mj-slot-actions" id="slotActions1"></div>
         </div>
         <div class="mj-player-slot" data-pos="2" id="slot2">
             <div class="mj-player-avatar">👤</div>
             <div class="mj-player-name">等待加入...</div>
-            <div class="mj-player-status">空位</div>
+            <div class="mj-player-status mj-status-badge mj-status-empty">空位</div>
             <div class="mj-slot-actions" id="slotActions2"></div>
         </div>
         <div class="mj-player-slot" data-pos="3" id="slot3">
             <div class="mj-player-avatar">👤</div>
             <div class="mj-player-name">等待加入...</div>
-            <div class="mj-player-status">空位</div>
+            <div class="mj-player-status mj-status-badge mj-status-empty">空位</div>
             <div class="mj-slot-actions" id="slotActions3"></div>
         </div>
     </div>
@@ -273,11 +273,14 @@ function updatePlayerSlots(players, ownerUid, status) {
             }
             slot.querySelector('.mj-player-name').textContent = p.nickname;
             var pstatus = '';
-            if (p.is_ready) pstatus = '✅ 已准备';
-            else if (p.is_online) pstatus = '⏳ 准备中';
-            else pstatus = '🔴 离线';
-            if (p.uid === myUid) pstatus = '⭐ 你 ' + pstatus;
-            slot.querySelector('.mj-player-status').textContent = pstatus;
+            var stCls = '';
+            if (p.is_ready) { pstatus = '✅ 已准备'; stCls = 'mj-status-ready'; }
+            else if (p.is_online) { pstatus = '⏳ 准备中'; stCls = 'mj-status-wait'; }
+            else { pstatus = '🔴 离线'; stCls = 'mj-status-offline'; }
+            if (p.uid === myUid) { pstatus = '⭐ 你 ' + pstatus; stCls += ' mj-status-you'; }
+            var stEl = slot.querySelector('.mj-player-status');
+            stEl.className = 'mj-player-status mj-status-badge ' + stCls;
+            stEl.textContent = pstatus;
             slot.classList.add('filled');
 
             // 好友操作按钮
@@ -296,7 +299,9 @@ function updatePlayerSlots(players, ownerUid, status) {
         } else {
             slot.querySelector('.mj-player-avatar').textContent = '⬜';
             slot.querySelector('.mj-player-name').textContent = '等待加入...';
-            slot.querySelector('.mj-player-status').textContent = '空位';
+            var stEmpty = slot.querySelector('.mj-player-status');
+            stEmpty.className = 'mj-player-status mj-status-badge mj-status-empty';
+            stEmpty.textContent = '空位';
             slot.classList.remove('filled');
             if (isOwner) {
                 actions.innerHTML =
@@ -734,5 +739,10 @@ function markPlayerOnline(uid, online) {
 }
 initWS();
 </script>
+<footer class="mj-footer">
+    <p>© 2026 陆筒工作室 | Luto Studio</p>
+    <p><a href="https://beian.miit.gov.cn" target="_blank" rel="noopener">黔ICP备2025046386号-2</a></p>
+    <p><a href="https://beian.mps.gov.cn/#/query/webSearch?code=52012102005239" target="_blank" rel="noopener"><img src="/css/images/备案图标.png" alt="备案图标" loading="lazy" style="width:16px;height:16px;vertical-align:middle;"> 贵公网安备52012102005239号</a></p>
+</footer>
 </body>
 </html>
