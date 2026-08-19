@@ -871,8 +871,8 @@ body.has-mobile-tabbar { padding-bottom: 88px; }
 /* 后置覆盖上方 480/640 的多列紧凑与 641-1023 双列；769-1023 双列、≥1024 三列不变 */
 @media (max-width: 768px) {
     .gallery-grid { grid-template-columns: 1fr; gap: 1rem; }
-    .gallery-card .card-image { height: auto; aspect-ratio: 4 / 3; }
-    .gallery-card .card-body { padding: 1rem; }
+    .gallery-card .card-image, .gallery-skeleton .card-image { height: auto; aspect-ratio: 4 / 3; }
+    .gallery-card .card-body, .gallery-skeleton .card-body { padding: 1rem; }
     .gallery-card .card-body h3 { font-size: 1.05rem; }
     .gallery-card .card-body p { display: block; font-size: 0.85rem; }
     .gallery-card .card-body .card-tag { font-size: 0.72rem; padding: 0.2rem 0.6rem; }
