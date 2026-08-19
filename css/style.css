@@ -598,7 +598,7 @@ html.theme-transition *::after {
 .mobile-tabbar a svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .mobile-tabbar a span { font-size: 0.7rem; line-height: 1; }
 .mobile-tabbar a.active {
-    color: var(--accent-text); font-weight: 700;
+    color: #356477; font-weight: 700;
     background: rgba(140, 180, 197, 0.18);
 }
 /* 桌面端隐藏 Tab 栏；有 Tab 栏时页面底部留出空间防遮挡 */
