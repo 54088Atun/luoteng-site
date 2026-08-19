@@ -329,7 +329,7 @@ a:hover { color: var(--accent2); }
 .card-body { padding: 1.25rem; }
 .card-body .card-tag {
     display: inline-block; padding: 0.2rem 0.6rem;
-    background: rgba(140,180,197,0.2); color: var(--accent-text);
+    background: rgba(140,180,197,0.2); color: #356477;
     border-radius: 4px; font-size: 0.75rem; margin-bottom: 0.5rem;
     transition: all 0.3s;
 }
