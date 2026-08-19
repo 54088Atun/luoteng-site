@@ -107,6 +107,47 @@ if ($isLoggedIn) {
         #leaderboardContent::-webkit-scrollbar { width: 6px; }
         #leaderboardContent::-webkit-scrollbar-track { background: transparent; }
         #leaderboardContent::-webkit-scrollbar-thumb { background: rgba(140,180,197,0.45); border-radius: 3px; }
+
+        /* #22 排行榜卡片化：≤768px 单列卡片（圆角+留白），桌面（≥768px）回归紧凑分隔线列表 */
+        .lb-list { display: flex; flex-direction: column; }
+        .lb-card {
+            display: flex; align-items: center; gap: 0.75rem;
+            padding: 0.55rem 0.2rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .lb-card:last-child { border-bottom: none; }
+        .lb-rank {
+            width: 26px; height: 26px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(80,200,120,0.15);
+            color: var(--secondary-color, #50c878);
+            font-weight: bold; font-size: 0.8rem; flex-shrink: 0;
+        }
+        .lb-name {
+            flex: 1; min-width: 0;
+            color: var(--text-primary); font-size: 0.9rem;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .lb-score {
+            color: var(--secondary-color, #50c878);
+            font-weight: bold; font-size: 0.9rem; flex-shrink: 0;
+        }
+        @media (max-width: 768px) {
+            .lb-list { gap: 0.5rem; }
+            .lb-card {
+                background: rgba(255,255,255,0.05);
+                border: 1px solid var(--border-color);
+                border-bottom: 1px solid var(--border-color);
+                border-radius: 10px;
+                padding: 0.6rem 0.8rem;
+            }
+            .lb-card:last-child { border-bottom: 1px solid var(--border-color); }
+        }
+        @media (max-width: 480px) {
+            .lb-card { padding: 0.7rem 0.6rem; }
+            .lb-name { font-size: 0.85rem; }
+            .lb-score { font-size: 0.85rem; }
+        }
     </style>
     <style>
         /* 手机端强制四列 —— 内联 !important 确保不被外部 CSS 覆盖 */
@@ -573,24 +614,15 @@ if ($isLoggedIn) {
                     <div style="margin-bottom: 2rem;">
                         <h3 style="margin-bottom: 1rem; color: var(--text-primary);">${game.icon} ${game.name}</h3>
                         ${topScores.length > 0 ? `
-                            <table style="width: 100%; border-collapse: collapse;">
-                                <thead>
-                                    <tr style="border-bottom: 1px solid var(--border-color);">
-                                        <th style="padding: 0.5rem; text-align: left; color: var(--text-secondary);">排名</th>
-                                        <th style="padding: 0.5rem; text-align: left; color: var(--text-secondary);">玩家</th>
-                                        <th style="padding: 0.5rem; text-align: right; color: var(--text-secondary);">分数</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${topScores.map((record, index) => `
-                                        <tr style="border-bottom: 1px solid var(--border-color);">
-                                            <td style="padding: 0.5rem;">${index + 1}</td>
-                                            <td style="padding: 0.5rem;">${record.playerName}</td>
-                                            <td style="padding: 0.5rem; text-align: right; color: var(--secondary-color); font-weight: bold;">${Utils.formatNumber(record.score)}</td>
-                                        </tr>
-                                    `).join('')}
-                                </tbody>
-                            </table>
+                            <div class="lb-list">
+                                ${topScores.map((record, index) => `
+                                    <div class="lb-card">
+                                        <span class="lb-rank">${index + 1}</span>
+                                        <span class="lb-name">${record.playerName}</span>
+                                        <span class="lb-score">${Utils.formatNumber(record.score)}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
                         ` : '<p style="color: var(--text-secondary);">暂无记录</p>'}
                     </div>
                 `;
@@ -600,24 +632,15 @@ if ($isLoggedIn) {
                 <div style="margin-bottom: 2rem;">
                     <h3 style="margin-bottom: 1rem; color: var(--text-primary);">🀄 一键麻将</h3>
                     ${mahjongScores.length > 0 ? `
-                        <table style="width: 100%; border-collapse: collapse;">
-                            <thead>
-                                <tr style="border-bottom: 1px solid var(--border-color);">
-                                    <th style="padding: 0.5rem; text-align: left; color: var(--text-secondary);">排名</th>
-                                    <th style="padding: 0.5rem; text-align: left; color: var(--text-secondary);">玩家</th>
-                                    <th style="padding: 0.5rem; text-align: right; color: var(--text-secondary);">分数</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                ${mahjongScores.map((record, index) => `
-                                    <tr style="border-bottom: 1px solid var(--border-color);">
-                                        <td style="padding: 0.5rem;">${index + 1}</td>
-                                        <td style="padding: 0.5rem;">${record.playerName}</td>
-                                        <td style="padding: 0.5rem; text-align: right; color: var(--secondary-color); font-weight: bold;">${Utils.formatNumber(record.score)}</td>
-                                    </tr>
-                                `).join('')}
-                            </tbody>
-                        </table>
+                        <div class="lb-list">
+                            ${mahjongScores.map((record, index) => `
+                                <div class="lb-card">
+                                    <span class="lb-rank">${index + 1}</span>
+                                    <span class="lb-name">${record.playerName}</span>
+                                    <span class="lb-score">${Utils.formatNumber(record.score)}</span>
+                                </div>
+                            `).join('')}
+                        </div>
                     ` : '<p style="color: var(--text-secondary);">暂无记录</p>'}
                 </div>
             `;

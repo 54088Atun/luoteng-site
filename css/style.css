@@ -846,18 +846,12 @@ body.has-mobile-tabbar { padding-bottom: 88px; }
 }
 
 /* === 断点规范（#20）：640 / 1023 / 1024 / 1280 === */
-/* 手机 ≤640px：网格单列卡片化（#22），覆盖上方 768/480 的多列紧凑布局 */
+/* 手机 ≤640px：页面/小众卡片网格单列 */
 @media (max-width: 640px) {
-    .gallery-grid { grid-template-columns: 1fr; gap: 1rem; }
     .pages-grid { grid-template-columns: 1fr; gap: 0.75rem; }
     .extras-grid { grid-template-columns: 1fr; gap: 0.75rem; }
 
     /* 卡片化：恢复信息密度，避免缩成小格子 */
-    .gallery-card .card-image { height: auto; aspect-ratio: 4 / 3; }
-    .gallery-card .card-body { padding: 1rem; }
-    .gallery-card .card-body h3 { font-size: 1.05rem; }
-    .gallery-card .card-body p { display: block; font-size: 0.85rem; }
-    .gallery-card .card-body .card-tag { font-size: 0.72rem; padding: 0.2rem 0.6rem; }
     .page-card { padding: 1.1rem; }
     .page-card .page-icon { font-size: 2.1rem; margin-bottom: 0.4rem; }
     .page-card h3 { font-size: 1.05rem; margin-bottom: 0.15rem; }
@@ -867,9 +861,19 @@ body.has-mobile-tabbar { padding-bottom: 88px; }
 
 /* 平板横屏 / 中小屏 641-1023px：双列 */
 @media (min-width: 641px) and (max-width: 1023px) {
-    .gallery-grid { grid-template-columns: repeat(2, 1fr); gap: 1rem; }
     .pages-grid { grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
     .extras-grid { grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
+}
+
+/* === #22 作品集移动端卡片化：≤768px 一律单列大卡片（圆角+留白），桌面回归紧凑 === */
+/* 后置覆盖上方 480/640 的多列紧凑与 641-1023 双列；769-1023 双列、≥1024 三列不变 */
+@media (max-width: 768px) {
+    .gallery-grid { grid-template-columns: 1fr; gap: 1rem; }
+    .gallery-card .card-image { height: auto; aspect-ratio: 4 / 3; }
+    .gallery-card .card-body { padding: 1rem; }
+    .gallery-card .card-body h3 { font-size: 1.05rem; }
+    .gallery-card .card-body p { display: block; font-size: 0.85rem; }
+    .gallery-card .card-body .card-tag { font-size: 0.72rem; padding: 0.2rem 0.6rem; }
 }
 
 /* 桌面 ≥1024px：作品集三列 */
