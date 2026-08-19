@@ -180,9 +180,34 @@ function renderComment(c, childReplies, replies) {
         '</div>';
 
     if (childReplies.length) {
-        html += childReplies.map(function(r) { return renderComment(r, replies[r.id] || [], replies); }).join('');
+        var nested = childReplies.map(function(r) { return renderComment(r, replies[r.id] || [], replies); }).join('');
+        if (c.parent_id) {
+            // 嵌套回复保持原有结构直接渲染
+            html += nested;
+        } else {
+            // #14 评论渐进展开：顶层评论的回复默认折叠，点击展开（grid-template-rows 高度过渡，动画仅交互必要）
+            html += '<div class="comment-replies">' +
+                '<button type="button" class="replies-toggle" id="replies-toggle-' + c.id + '" data-count="' + childReplies.length + '" onclick="toggleReplies(' + c.id + ')">展开 ' + childReplies.length + ' 条回复</button>' +
+                '<div class="comment-replies-wrap" id="replies-wrap-' + c.id + '"><div class="comment-replies-inner">' + nested + '</div></div>' +
+                '</div>';
+        }
     }
     return html;
+}
+
+// #14 评论渐进展开：切换回复列表展开/收起
+function toggleReplies(commentId) {
+    var wrap = document.getElementById('replies-wrap-' + commentId);
+    var btn = document.getElementById('replies-toggle-' + commentId);
+    if (!wrap) return;
+    if (wrap.classList.contains('open')) {
+        wrap.classList.remove('open');
+        var n = (btn && btn.dataset.count) ? parseInt(btn.dataset.count, 10) : 0;
+        btn.textContent = '展开 ' + n + ' 条回复';
+    } else {
+        wrap.classList.add('open');
+        if (btn) btn.textContent = '收起回复';
+    }
 }
 
 function showReplyForm(commentId) {

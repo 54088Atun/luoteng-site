@@ -910,3 +910,23 @@ body.has-mobile-tabbar .back-to-top { bottom: 96px; }
     /* #10 降级：减少动效时图片直接显示（不依赖渐入动画） */
     .gallery-card .card-image img { opacity: 1; }
 }
+
+/* === P1批次2 #14 评论渐进展开 === */
+.comment-replies { margin-top: 0.35rem; }
+.replies-toggle {
+    background: none; border: none; cursor: pointer;
+    color: var(--accent); font-size: 0.8rem; font-weight: 600;
+    padding: 4px 0; display: inline-flex; align-items: center; gap: 4px;
+}
+.replies-toggle:hover { text-decoration: underline; }
+.comment-replies-wrap {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.32s ease;
+    overflow: hidden;
+}
+.comment-replies-wrap.open { grid-template-rows: 1fr; }
+.comment-replies-inner { overflow: hidden; min-height: 0; }
+@media (prefers-reduced-motion: reduce) {
+    .comment-replies-wrap { transition: none; }
+}

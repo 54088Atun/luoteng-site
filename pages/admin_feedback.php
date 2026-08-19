@@ -32,7 +32,16 @@
         .empty-state { text-align: center; padding: 4rem 2rem; color: var(--text-dim); }
         .empty-state .empty-icon { font-size: 3rem; margin-bottom: 1rem; }
         .page-title-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
-        .unread-count { font-size: 0.85rem; color: var(--accent); background: rgba(231,76,60,0.15); padding: 4px 12px; border-radius: 20px; }
+        .unread-count { font-size: 0.85rem; color: var(--accent); background: rgba(231,76,60,0.15); padding: 4px 12px; border-radius: 20px; animation: badgePopIn 0.3s ease-out; transform-origin: center; }
+        /* #15 通知徽章 pop-in：未读徽章出现时弹跳进入 */
+        @keyframes badgePopIn {
+            0% { transform: scale(1.3); opacity: 0; }
+            60% { transform: scale(0.95); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .unread-count { animation: none; }
+        }
     </style>
     <script src="../js/check_closed.js?v=4"></script>
 </head>

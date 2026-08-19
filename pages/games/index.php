@@ -96,6 +96,17 @@ if ($isLoggedIn) {
             color: #fff; font-size: 0.9rem; font-weight: bold;
             border: 2px solid #8CB4C5;
         }
+
+        /* #16 排行榜滚动：内容超高时限定高度纵向滚动 */
+        #leaderboardContent {
+            max-height: 55vh;
+            overflow-y: auto;
+            padding-right: 6px;
+            scroll-behavior: auto;
+        }
+        #leaderboardContent::-webkit-scrollbar { width: 6px; }
+        #leaderboardContent::-webkit-scrollbar-track { background: transparent; }
+        #leaderboardContent::-webkit-scrollbar-thumb { background: rgba(140,180,197,0.45); border-radius: 3px; }
     </style>
     <style>
         /* 手机端强制四列 —— 内联 !important 确保不被外部 CSS 覆盖 */
@@ -453,6 +464,7 @@ if ($isLoggedIn) {
             document.getElementById('leaderboardBtn').addEventListener('click', () => showLeaderboard());
             document.getElementById('closeLeaderboard').addEventListener('click', () => {
                 document.getElementById('leaderboardModal').classList.remove('active');
+                stopLeaderboardScroll();
             });
             document.getElementById('settingsBtn').addEventListener('click', () => showSettings());
             document.getElementById('closeSettings').addEventListener('click', () => {
@@ -468,11 +480,14 @@ if ($isLoggedIn) {
                 }
             });
             document.getElementById('leaderboardModal').addEventListener('click', (e) => {
-                if (e.target.id === 'leaderboardModal') e.target.classList.remove('active');
+                if (e.target.id === 'leaderboardModal') { e.target.classList.remove('active'); stopLeaderboardScroll(); }
             });
             document.getElementById('settingsModal').addEventListener('click', (e) => {
                 if (e.target.id === 'settingsModal') e.target.classList.remove('active');
             });
+
+            // #16 绑定排行榜 hover/触摸暂停（仅一次）
+            bindLeaderboardScrollHover();
         }
 
         function updateAudioControls() {
@@ -487,6 +502,46 @@ if ($isLoggedIn) {
             document.getElementById('musicVolume').value = (settings.musicVolume * 100) || 50;
             document.getElementById('soundVolumeValue').textContent = Math.round((settings.soundVolume * 100) || 70);
             document.getElementById('musicVolumeValue').textContent = Math.round((settings.musicVolume * 100) || 50);
+        }
+
+        // #16 排行榜滚动：内容超高时自动缓慢上滚，鼠标悬停/触摸时暂停
+        let lbScrollTimer = null;
+        let lbScroller = null;
+        function lbStep() {
+            const sc = lbScroller;
+            if (!sc) return;
+            if (sc.scrollHeight > sc.clientHeight + 4) {
+                if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4) {
+                    sc.scrollTop = 0;
+                } else {
+                    sc.scrollTop += 1;
+                }
+            }
+            lbScrollTimer = setTimeout(lbStep, 60);
+        }
+        function startLeaderboardScroll() {
+            stopLeaderboardScroll();
+            const sc = document.getElementById('leaderboardContent');
+            if (!sc) return;
+            const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (reduceMotion) return;
+            lbScroller = sc;
+            lbStep();
+        }
+        function stopLeaderboardScroll() {
+            if (lbScrollTimer) { clearTimeout(lbScrollTimer); lbScrollTimer = null; }
+        }
+        function bindLeaderboardScrollHover() {
+            const sc = document.getElementById('leaderboardContent');
+            if (!sc) return;
+            sc.addEventListener('mouseenter', stopLeaderboardScroll);
+            sc.addEventListener('mouseleave', () => {
+                if (document.getElementById('leaderboardModal').classList.contains('active')) startLeaderboardScroll();
+            });
+            sc.addEventListener('touchstart', stopLeaderboardScroll, { passive: true });
+            sc.addEventListener('touchend', () => {
+                if (document.getElementById('leaderboardModal').classList.contains('active')) startLeaderboardScroll();
+            });
         }
 
         function showLeaderboard() {
@@ -548,6 +603,7 @@ if ($isLoggedIn) {
             `;
             content.innerHTML = html;
             document.getElementById('leaderboardModal').classList.add('active');
+            startLeaderboardScroll();
         }
 
         function showSettings() {
