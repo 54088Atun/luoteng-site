@@ -29,7 +29,7 @@ body {
     overflow-x: hidden;
 }
 
-a { color: var(--accent); text-decoration: none; transition: color 0.2s; }
+a { color: var(--accent); text-decoration: none; transition: color var(--dur-fast) var(--ease-out); }
 a:hover { color: var(--accent2); }
 
 /* === 入场动画 === */
@@ -66,7 +66,7 @@ a:hover { color: var(--accent2); }
         radial-gradient(ellipse at 20% 50%, rgba(140,180,197,0.06) 0%, transparent 50%),
         radial-gradient(ellipse at 80% 20%, rgba(201,169,110,0.06) 0%, transparent 50%),
         radial-gradient(ellipse at 50% 80%, rgba(140,180,197,0.04) 0%, transparent 50%);
-    animation: fadeIn 1.5s ease-out;
+    animation: fadeIn var(--dur-slow) var(--ease-out);
 }
 
 /* === 导航栏 === */
@@ -97,13 +97,13 @@ a:hover { color: var(--accent2); }
 .nav-links { display: flex; gap: 1.5rem; align-items: center; }
 .nav-links a {
     color: var(--text-dim); font-size: 0.9rem;
-    transition: color 0.3s; font-weight: 400;
+    transition: color var(--dur-base) var(--ease-out); font-weight: 400;
     position: relative; padding: 0.3rem 0;
 }
 .nav-links a::after {
     content: ''; position: absolute; bottom: 0; left: 0;
     width: 0; height: 2px; background: var(--accent);
-    border-radius: 2px; transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border-radius: 2px; transition: width var(--dur-base) var(--ease-in-out);
 }
 .nav-links a i {
     display: block; font-style: normal; font-size: 0.6rem;
@@ -117,7 +117,7 @@ a:hover { color: var(--accent2); }
 .nav-user .btn {
     padding: 0.4rem 1rem; font-size: 0.85rem;
     border-radius: 6px; cursor: pointer; border: none;
-    transition: all 0.2s;
+    transition: all var(--dur-fast) var(--ease-out);
 }
 .btn-login {
     background: transparent; color: var(--text); border: 1px solid var(--border) !important;
@@ -142,7 +142,7 @@ a:hover { color: var(--accent2); }
 }
 .admin-link {
     font-size: 0.8rem; color: var(--accent2); text-decoration: none;
-    margin-right: 12px; font-weight: 600; transition: opacity 0.2s;
+    margin-right: 12px; font-weight: 600; transition: opacity var(--dur-fast) var(--ease-out);
 }
 .admin-link:hover { opacity: 0.8; }
 
@@ -162,12 +162,12 @@ a:hover { color: var(--accent2); }
 .hero-logo {
     max-width: 200px; height: auto; margin: 0 auto 1.5rem;
     display: block;
-    animation: fadeInUp 0.8s ease-out both;
+    animation: fadeInUp var(--dur-slow) var(--ease-out-soft) both;
 }
 .hero h1 {
     font-size: 3.5rem; font-weight: 900; letter-spacing: 0.06em;
     line-height: 1.2; margin-bottom: 1rem;
-    animation: fadeInUp 0.8s 0.15s ease-out both;
+    animation: fadeInUp var(--dur-slow) 0.15s var(--ease-out-soft) both;
 }
 .hero h1 .highlight { color: var(--accent); position: relative; }
 .hero h1 .highlight::after {
@@ -177,17 +177,17 @@ a:hover { color: var(--accent2); }
 .hero-en {
     font-size: 0.85rem; color: var(--text-dim); letter-spacing: 0.15em;
     text-transform: uppercase; margin-bottom: 1.5rem;
-    animation: fadeInUp 0.8s 0.25s ease-out both;
+    animation: fadeInUp var(--dur-slow) 0.25s var(--ease-out-soft) both;
 }
 .hero .subtitle {
     font-size: 1.1rem; color: var(--text-dim);
     max-width: 500px; margin: 0 auto 1.5rem;
-    animation: fadeInUp 0.8s 0.3s ease-out both;
+    animation: fadeInUp var(--dur-slow) 0.3s var(--ease-out-soft) both;
 }
 .hero-tagline {
     font-size: 0.95rem; color: var(--accent);
     font-style: italic; margin-bottom: 2rem;
-    animation: fadeInUp 0.8s 0.4s ease-out both;
+    animation: fadeInUp var(--dur-slow) 0.4s var(--ease-out-soft) both;
 }
 .hero-tagline span {
     display: block; font-size: 0.75rem; color: var(--text-dim);
@@ -195,7 +195,7 @@ a:hover { color: var(--accent2); }
 }
 .hero-actions {
     display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;
-    animation: fadeInUp 0.8s 0.45s ease-out both;
+    animation: fadeInUp var(--dur-slow) 0.45s var(--ease-out-soft) both;
 }
 
 .btn-primary {
@@ -204,7 +204,7 @@ a:hover { color: var(--accent2); }
     background: linear-gradient(135deg, var(--accent), #7BA3B4);
     color: #fff; font-weight: 700;
     font-size: 1rem; border: none; cursor: pointer;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all var(--dur-base) var(--ease-out);
     text-decoration: none; position: relative; overflow: hidden;
 }
 .btn-primary::before {
@@ -212,7 +212,7 @@ a:hover { color: var(--accent2); }
     width: 100%; height: 100%;
     background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
     transform: translateX(-100%);
-    transition: transform 0.6s;
+    transition: transform var(--dur-slow) var(--ease-out);
 }
 .btn-primary:hover::before { transform: translateX(200%); }
 .btn-primary:hover {
@@ -227,7 +227,7 @@ a:hover { color: var(--accent2); }
     background: transparent; color: var(--text);
     border: 2px solid var(--border); font-weight: 700;
     font-size: 1rem; cursor: pointer;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all var(--dur-base) var(--ease-out);
     text-decoration: none;
 }
 .btn-secondary:hover {
@@ -240,13 +240,13 @@ a:hover { color: var(--accent2); }
 .section-title {
     font-size: 1.8rem; font-weight: 900; margin-bottom: 2rem;
     display: flex; align-items: center; gap: 0.75rem;
-    animation: fadeInUp 0.6s ease-out both;
+    animation: fadeInUp var(--dur-slow) var(--ease-out-soft) both;
 }
 .section-title::before {
     content: ''; display: inline-block;
     width: 4px; height: 28px; background: var(--accent); border-radius: 2px;
     transform-origin: center;
-    transition: transform 0.3s;
+    transition: transform var(--dur-base) var(--ease-out);
 }
 .section-title:hover::before { transform: scaleY(1.29); }
 
@@ -265,13 +265,13 @@ a:hover { color: var(--accent2); }
     color: var(--text);
     font-size: 0.95rem;
     outline: none;
-    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all var(--dur-base) var(--ease-out);
     font-family: inherit;
 }
 .gallery-search::before {
     content: '🔍'; position: absolute; left: 16px; top: 50%;
     transform: translateY(-50%); font-size: 0.9rem; z-index: 2;
-    transition: transform 0.3s;
+    transition: transform var(--dur-base) var(--ease-out);
 }
 .gallery-search:focus-within::before { transform: translateY(-50%) scale(1.15); }
 .gallery-search input:focus {
@@ -290,7 +290,7 @@ a:hover { color: var(--accent2); }
 .gallery-card {
     background: var(--surface); border: 1px solid var(--border);
     border-radius: var(--radius); overflow: hidden;
-    transition: transform 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out);
+    transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
     cursor: pointer;
     position: relative;
 }
@@ -302,7 +302,7 @@ a:hover { color: var(--accent2); }
     background: rgba(253, 251, 247, 0.92); color: var(--text-dim);
     border: 1px solid var(--border); border-radius: 6px;
     padding: 6px 12px; min-height: 44px; font-size: 0.78rem;
-    text-decoration: none; transition: all 0.2s;
+    text-decoration: none; transition: all var(--dur-fast) var(--ease-out);
 }
 .gallery-download:hover { color: var(--accent); border-color: var(--accent); }
 .gallery-card:hover {
@@ -314,7 +314,7 @@ a:hover { color: var(--accent2); }
     width: 100%; height: 200px; background: var(--surface-hover);
     display: flex; align-items: center; justify-content: center;
     font-size: 3rem; color: var(--text-dim);
-    transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: transform var(--dur-slow) var(--ease-out-soft);
     overflow: hidden;
 }
 .card-image img {
@@ -322,7 +322,7 @@ a:hover { color: var(--accent2); }
 }
 /* #10 图片懒加载渐入：IO 进入视口加 .fade-in 淡入（保留 loading="lazy"） */
 .gallery-card .card-image img {
-    opacity: 0; transition: opacity 0.3s ease;
+    opacity: 0; transition: opacity var(--dur-base) var(--ease-out);
 }
 .gallery-card .card-image img.fade-in { opacity: 1; }
 .gallery-card:hover .card-image { transform: scale(1.05); }
@@ -331,7 +331,7 @@ a:hover { color: var(--accent2); }
     display: inline-block; padding: 0.2rem 0.6rem;
     background: rgba(140,180,197,0.2); color: #356477;
     border-radius: 4px; font-size: 0.75rem; margin-bottom: 0.5rem;
-    transition: all 0.3s;
+    transition: all var(--dur-base) var(--ease-out);
 }
 .gallery-card:hover .card-tag {
     background: rgba(140,180,197,0.35);
@@ -374,7 +374,7 @@ a:hover { color: var(--accent2); }
     background: var(--surface); border: 1px solid var(--border);
     border-radius: var(--radius); padding: 1.5rem;
     text-align: center;
-    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all var(--dur-base) var(--ease-out);
     cursor: pointer;
     text-decoration: none; color: var(--text);
 }
@@ -385,7 +385,7 @@ a:hover { color: var(--accent2); }
 }
 .page-card .page-icon {
     font-size: 2.5rem; margin-bottom: 0.75rem;
-    transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: transform var(--dur-base) var(--ease-out);
 }
 .page-card:hover .page-icon { transform: scale(1.15); }
 .page-card h3 { font-size: 1rem; margin-bottom: 0.25rem; }
@@ -411,7 +411,7 @@ a:hover { color: var(--accent2); }
     position: fixed; top: 0; left: 0; width: 100%; height: 100%;
     background: rgba(74,69,64,0.5); backdrop-filter: blur(4px);
     display: flex; align-items: center; justify-content: center;
-    z-index: 200; opacity: 0; pointer-events: none; transition: opacity 0.3s;
+    z-index: 200; opacity: 0; pointer-events: none; transition: opacity var(--dur-base) var(--ease-out);
 }
 .modal-overlay.active { opacity: 1; pointer-events: all; }
 .modal-box {
@@ -420,7 +420,7 @@ a:hover { color: var(--accent2); }
     width: 100%; max-width: 400px;
     box-shadow: var(--shadow);
     transform: translateY(20px) scale(0.97);
-    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: transform var(--dur-base) var(--ease-out);
 }
 .modal-overlay.active .modal-box {
     transform: translateY(0) scale(1);
@@ -437,7 +437,7 @@ a:hover { color: var(--accent2); }
     width: 100%; padding: 0.7rem 0.9rem; border-radius: 8px;
     background: var(--bg); border: 2px solid transparent;
     color: var(--text); font-size: 0.95rem; outline: none;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all var(--dur-base) var(--ease-out);
     font-family: inherit;
 }
 .form-group input:focus {
@@ -451,16 +451,17 @@ a:hover { color: var(--accent2); }
     color: #fff; font-weight: 700;
     font-size: 1rem; border: none; cursor: pointer;
     margin-top: 0.5rem;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all var(--dur-base) var(--ease-out);
     position: relative; overflow: hidden;
 }
 .form-submit::before {
-    content: ''; position: absolute; top: 0; left: -100%;
+    content: ''; position: absolute; top: 0; left: 0;
     width: 100%; height: 100%;
     background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
-    transition: left 0.6s;
+    transform: translateX(-100%);
+    transition: transform var(--dur-slow) var(--ease-out);
 }
-.form-submit:hover::before { left: 100%; }
+.form-submit:hover::before { transform: translateX(100%); }
 .form-submit:hover {
     box-shadow: 0 6px 24px rgba(140,180,197,0.4);
     transform: translateY(-2px);
@@ -469,7 +470,7 @@ a:hover { color: var(--accent2); }
 .input-row input { flex: 1; }
 .btn-random {
     background: var(--surface); border: 1px solid var(--border); color: var(--text);
-    padding: 0 12px; border-radius: 8px; cursor: pointer; font-size: 1.1rem; transition: all 0.2s; flex-shrink: 0;
+    padding: 0 12px; border-radius: 8px; cursor: pointer; font-size: 1.1rem; transition: all var(--dur-fast) var(--ease-out); flex-shrink: 0;
 }
 .btn-random:hover { border-color: var(--accent); background: var(--accent-glow); }
 .form-switch {
@@ -490,7 +491,7 @@ a:hover { color: var(--accent2); }
 .btn-delete-records {
     background: transparent; color: var(--text-dim); border: 1px solid var(--border);
     padding: 0.4rem 1rem; border-radius: 6px; cursor: pointer; font-size: 0.8rem;
-    transition: all 0.2s;
+    transition: all var(--dur-fast) var(--ease-out);
 }
 .btn-delete-records:hover { border-color: var(--accent); color: var(--accent); }
 .delete-menu {
@@ -501,7 +502,7 @@ a:hover { color: var(--accent2); }
 }
 .delete-menu a {
     display: block; padding: 0.55rem 1rem; font-size: 0.85rem;
-    color: var(--text-dim); cursor: pointer; transition: all 0.15s;
+    color: var(--text-dim); cursor: pointer; transition: all var(--dur-fast) var(--ease-out);
     border-bottom: 1px solid var(--border);
 }
 .delete-menu a:last-child { border-bottom: none; }
@@ -530,7 +531,7 @@ a:hover { color: var(--accent2); }
 ::-webkit-scrollbar-track { background: var(--bg); }
 ::-webkit-scrollbar-thumb {
     background: var(--border); border-radius: 3px;
-    transition: background 0.3s;
+    transition: background var(--dur-base) var(--ease-out);
 }
 ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
 
@@ -540,16 +541,24 @@ a:hover { color: var(--accent2); }
 }
 
 /* === 动效规范（遵循 Primer 原则：元素出现而非表演） ===
- * 1. 时长：微交互 100-150ms（--dur-fast），简单过渡 150-300ms（--dur-base）
- * 2. 只动 transform / opacity / box-shadow，避免触发重排的属性动画
- * 3. 所有动效必须兼容 prefers-reduced-motion 降级（见下方媒体查询）
- * 4. 主题切换过渡预留：切换时给 <html> 加 .theme-transition 类（切换后移除）
+ * 1. 时长：微交互 150ms（--dur-fast）、简单过渡 250ms（--dur-base）、
+ *    大动效/入场 400ms（--dur-slow）；禁止散落魔法数字
+ * 2. 曲线：交互反馈（hover/active）用 --ease-out；出现/入场用 --ease-out-soft；
+ *    关闭用 --ease-in；往返（指示条/手风琴/shimmer）用 --ease-in-out；
+ *    弹窗回弹用 --ease-spring
+ * 3. 只动 transform / opacity / box-shadow，避免触发重排的属性动画
+ * 4. 所有动效必须兼容 prefers-reduced-motion 降级（见下方媒体查询）
+ * 5. 主题切换过渡预留：切换时给 <html> 加 .theme-transition 类（切换后移除）
  */
 :root {
     --dur-fast: 0.15s;
     --dur-base: 0.25s;
+    --dur-slow: 0.4s;
     --ease-out: cubic-bezier(0.25, 0.1, 0.25, 1);
+    --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
     --ease-in:  cubic-bezier(0.55, 0.06, 0.68, 0.19);
+    --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 /* 主题切换时颜色平滑过渡（需 JS 在切换前后短暂添加 .theme-transition） */
@@ -671,7 +680,7 @@ body.has-mobile-tabbar { padding-bottom: 88px; }
         padding: 5rem 1rem 2rem;
         display: flex; flex-direction: column; gap: 0.25rem;
         transform: translateX(100%);
-        transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+        transition: transform var(--dur-base) var(--ease-out-soft);
         visibility: hidden;
         overflow-y: auto;
         box-shadow: -8px 0 24px rgba(30, 28, 25, 0.08);
@@ -708,7 +717,7 @@ body.has-mobile-tabbar { padding-bottom: 88px; }
         position: fixed; inset: 0; z-index: 190;
         background: rgba(30, 28, 25, 0.45);
         opacity: 0; visibility: hidden;
-        transition: opacity 0.25s ease;
+        transition: opacity var(--dur-base) var(--ease-out);
     }
     body.nav-open .nav-overlay { opacity: 1; visibility: visible; }
     /* 打开抽屉时锁定页面滚动 */
@@ -901,7 +910,7 @@ body.has-mobile-tabbar { padding-bottom: 88px; }
     display: flex; align-items: center; justify-content: center;
     box-shadow: 0 6px 20px rgba(30, 28, 25, 0.14);
     opacity: 0; visibility: hidden; transform: translateY(8px);
-    transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s;
+    transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out), visibility var(--dur-base);
 }
 .back-to-top.show {
     opacity: 1; visibility: visible; transform: translateY(0);
@@ -929,7 +938,7 @@ body.has-mobile-tabbar .back-to-top { bottom: 96px; }
     border: 1px solid var(--accent); background: transparent; color: #356477;
     font-size: 0.95rem; cursor: pointer; display: inline-flex;
     align-items: center; justify-content: center; gap: 0.5rem;
-    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+    transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 .load-more-btn:hover { background: var(--accent-glow); border-color: var(--accent); }
 .load-more-btn:active { transform: translateY(1px); }
@@ -966,7 +975,7 @@ body.has-mobile-tabbar .back-to-top { bottom: 96px; }
 .comment-replies-wrap {
     display: grid;
     grid-template-rows: 0fr;
-    transition: grid-template-rows 0.32s ease;
+    transition: grid-template-rows var(--dur-base) var(--ease-in-out);
     overflow: hidden;
 }
 .comment-replies-wrap.open { grid-template-rows: 1fr; }
@@ -985,12 +994,12 @@ body.has-mobile-tabbar .back-to-top { bottom: 96px; }
     border-radius: 999px;
     color: var(--text-dim); font-size: 0.78rem; line-height: 1;
     cursor: pointer; user-select: none;
-    transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+    transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 .like-btn:hover { color: #e25555; border-color: #e25555; background: rgba(226, 85, 85, 0.08); }
 .like-btn.liked { color: #e25555; border-color: #e25555; background: rgba(226, 85, 85, 0.1); }
 .like-btn .like-heart { display: inline-block; font-size: 0.85rem; }
-.like-pop { animation: likePop 0.35s ease; }
+.like-pop { animation: likePop 0.35s var(--ease-out); }
 @keyframes likePop {
     0%   { transform: scale(1); }
     40%  { transform: scale(1.5); }

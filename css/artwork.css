@@ -21,7 +21,7 @@
     background: rgba(0,0,0,0.5); color: #fff; border: none;
     width: 44px; height: 44px; border-radius: 50%;
     font-size: 1.4rem; cursor: pointer; z-index: 2;
-    transition: background 0.2s; display: flex; align-items: center; justify-content: center;
+    transition: background var(--dur-fast) var(--ease-out); display: flex; align-items: center; justify-content: center;
 }
 .carousel-btn:hover { background: rgba(0,0,0,0.8); }
 .carousel-btn.prev { left: 16px; }
@@ -33,7 +33,7 @@
 .carousel-dot {
     width: 10px; height: 10px; border-radius: 50%;
     background: rgba(255,255,255,0.4); cursor: pointer; border: none;
-    transition: background 0.2s;
+    transition: background var(--dur-fast) var(--ease-out);
 }
 .carousel-dot.active { background: var(--accent); }
 
@@ -58,7 +58,7 @@
     display: inline-flex; align-items: center; gap: 0.5rem;
     padding: 0.75rem 2rem; border-radius: 8px;
     background: var(--accent); color: #fff; font-weight: 700;
-    font-size: 1rem; cursor: pointer; transition: all 0.2s;
+    font-size: 1rem; cursor: pointer; transition: all var(--dur-fast) var(--ease-out);
     border: none; text-decoration: none;
 }
 .btn-download:hover { background: #7BA3B4; color: #fff; }
@@ -74,7 +74,7 @@
     display: inline-block; padding: 0.6rem 2rem;
     background: var(--accent); color: #fff; border-radius: 8px;
     font-weight: 700; cursor: pointer; border: none; font-size: 0.95rem;
-    transition: background 0.2s;
+    transition: background var(--dur-fast) var(--ease-out);
 }
 .login-gate .btn-login-gate:hover { background: #7BA3B4; }
 
@@ -109,7 +109,7 @@
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 1.25rem;
-    transition: box-shadow 0.2s;
+    transition: box-shadow var(--dur-fast) var(--ease-out);
 }
 .comment-form:focus-within {
     box-shadow: 0 0 0 3px rgba(140,180,197,0.15);
@@ -126,7 +126,7 @@
     line-height: 1.6;
     resize: vertical;
     font-family: inherit;
-    transition: border-color 0.2s, box-shadow 0.2s;
+    transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 .comment-form textarea::placeholder {
     color: #BFB8A8;
@@ -153,7 +153,7 @@
     cursor: pointer;
     font-weight: 700;
     letter-spacing: 0.02em;
-    transition: background 0.2s, transform 0.15s, box-shadow 0.15s;
+    transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 .comment-form .btn-submit:hover {
     background: #7BA3B4;
@@ -168,7 +168,7 @@
     border-radius: 10px;
     font-size: 0.85rem;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: all var(--dur-fast) var(--ease-out);
 }
 .comment-form .btn-cancel:hover {
     background: var(--surface-hover);
@@ -179,7 +179,7 @@
 .comment-item {
     padding: 1.2rem 0;
     border-bottom: 1px solid var(--border);
-    transition: background 0.15s;
+    transition: background var(--dur-fast) var(--ease-out);
 }
 .comment-item:last-child {
     border-bottom: none;
@@ -235,7 +235,7 @@
     align-items: center;
     gap: 0.25rem;
     opacity: 0;
-    transition: opacity 0.2s;
+    transition: opacity var(--dur-fast) var(--ease-out);
 }
 .comment-item:hover .comment-header .comment-actions {
     opacity: 1;
@@ -249,7 +249,7 @@
     color: var(--text-dim);
     padding: 0.2rem 0.5rem;
     border-radius: 4px;
-    transition: color 0.15s, background 0.15s;
+    transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 .comment-header .btn-reply:hover {
     color: var(--accent);
@@ -288,7 +288,7 @@
     line-height: 1.5;
     resize: vertical;
     font-family: inherit;
-    transition: border-color 0.2s;
+    transition: border-color var(--dur-fast) var(--ease-out);
 }
 .comment-reply-form textarea::placeholder {
     color: #BFB8A8;
@@ -313,7 +313,7 @@
     font-size: 0.82rem;
     cursor: pointer;
     font-weight: 700;
-    transition: background 0.2s, transform 0.15s;
+    transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 .comment-reply-form .btn-submit:hover {
     background: #7BA3B4;
@@ -327,7 +327,7 @@
     border-radius: 8px;
     font-size: 0.8rem;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: all var(--dur-fast) var(--ease-out);
 }
 .comment-reply-form .btn-cancel:hover {
     background: var(--surface-hover);

@@ -4,6 +4,18 @@
  * v2 - 大厅重构版
  */
 
+/* 动效规范变量（与 style.css 值一致；页面未引 style.css 时自给自足） */
+:root {
+    --dur-fast: 0.15s;
+    --dur-base: 0.25s;
+    --dur-slow: 0.4s;
+    --ease-out: cubic-bezier(0.25, 0.1, 0.25, 1);
+    --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-in:  cubic-bezier(0.55, 0.06, 0.68, 0.19);
+    --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
 .mahjong-page {
     margin:0; padding:0; min-height:100vh;
     background: linear-gradient(135deg, #0a1628 0%, #1a1a2e 50%, #16213e 100%);
@@ -23,7 +35,7 @@
     color:#aaa; text-decoration:none; font-size:15px;
     padding:6px 12px; border-radius:8px;
     background:rgba(255,255,255,0.06);
-    transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s;
+    transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 .mj-back-btn:hover { color:#fff; background:rgba(255,255,255,0.12); }
 
@@ -40,13 +52,13 @@
     background:rgba(255,255,255,0.05);
     border:1px solid rgba(255,255,255,0.1);
     border-radius:16px; padding:28px 20px; text-align:center;
-    cursor:pointer; transition:transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease, background-color 0.25s ease, opacity 0.25s ease;
+    cursor:pointer; transition:transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), background-color var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out);
     position:relative; overflow:hidden;
 }
 .mj-region-card::before {
     content:''; position:absolute; inset:0;
     background:linear-gradient(135deg, rgba(243,156,18,0.15), rgba(231,76,60,0.05));
-    opacity:0; transition:opacity 0.25s;
+    opacity:0; transition:opacity var(--dur-base) var(--ease-out);
 }
 .mj-region-card:hover {
     transform:translateY(-4px);
@@ -73,7 +85,7 @@
     flex:1; padding:20px 16px; border-radius:14px;
     border:1px solid rgba(255,255,255,0.12);
     background:rgba(255,255,255,0.04); color:#fff; cursor:pointer;
-    transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s; font-family:inherit;
+    transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); font-family:inherit;
 }
 .mj-mode-btn:hover { border-color:rgba(243,156,18,0.5); background:rgba(243,156,18,0.08); }
 .mj-mode-icon { font-size:32px; margin-bottom:8px; }
@@ -115,7 +127,7 @@
 .mj-player-slot {
     background:rgba(255,255,255,0.04);
     border:1px solid rgba(255,255,255,0.08);
-    border-radius:12px; padding:16px; text-align:center; transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s;
+    border-radius:12px; padding:16px; text-align:center; transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 .mj-player-slot.filled { border-color:rgba(39,174,96,0.3); background:rgba(39,174,96,0.06); }
 .mj-player-avatar { font-size:32px; margin-bottom:6px; }
@@ -128,7 +140,7 @@
 .mj-slot-btn {
     padding:5px 14px; border-radius:6px; border:none;
     font-size:12px; cursor:pointer; font-family:inherit;
-    transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s;
+    transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 .mj-slot-add {
     background:linear-gradient(135deg, #27ae60, #2ecc71);
@@ -156,7 +168,7 @@
 .mj-btn {
     padding:12px 24px; border-radius:10px; border:none;
     font-size:15px; font-weight:bold; cursor:pointer;
-    color:#fff; font-family:inherit; transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s;
+    color:#fff; font-family:inherit; transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 .mj-btn:disabled { opacity:0.4; cursor:not-allowed; }
 .mj-btn-copy { background:#3498db; }
@@ -255,7 +267,7 @@
     padding:6px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.15);
     background:rgba(255,255,255,0.06); color:#ccc;
     cursor:pointer; font-size:13px; font-family:inherit; white-space:nowrap;
-    transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s;
+    transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 .mj-hdr-btn:hover { background:rgba(255,255,255,0.12); color:#fff; }
 .mj-hdr-btn-sign {
@@ -303,7 +315,7 @@
 .mj-cal-nav {
     background:rgba(255,255,255,0.08); border:none; color:#ccc;
     width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:14px;
-    transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s;
+    transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 .mj-cal-nav:hover { background:rgba(255,255,255,0.15); color:#fff; }
 .mj-cal-month { font-size:16px; font-weight:bold; color:#f39c12; }
@@ -342,7 +354,7 @@
     padding:10px 40px; border-radius:10px; border:none;
     background:linear-gradient(135deg, #f39c12, #e67e22);
     color:#fff; font-size:16px; font-weight:bold; cursor:pointer;
-    transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s; font-family:inherit;
+    transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); font-family:inherit;
 }
 .mj-signin-btn:hover:not(:disabled) { transform:translateY(-1px); box-shadow:0 4px 16px rgba(243,156,18,0.3); }
 .mj-signin-btn:disabled { opacity:0.5; cursor:not-allowed; }
@@ -359,7 +371,7 @@
     padding:10px 12px; border-radius:10px;
     border:1px solid rgba(255,255,255,0.06);
     background:rgba(255,255,255,0.03);
-    transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s;
+    transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 .mj-milestone-info {
     display:flex; flex-direction:column; gap:2px;
@@ -384,7 +396,7 @@
     padding:5px 14px; border-radius:6px; border:none;
     background:linear-gradient(135deg, #f39c12, #e67e22);
     color:#fff; font-size:12px; font-weight:bold; cursor:pointer;
-    font-family:inherit; transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s; white-space:nowrap;
+    font-family:inherit; transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); white-space:nowrap;
 }
 .mj-milestone-btn:hover { transform:translateY(-1px); box-shadow:0 2px 8px rgba(243,156,18,0.3); }
 
@@ -404,7 +416,7 @@
 .mj-friend-tab {
     flex:1; padding:8px 0; border:none; background:none;
     color:#888; font-size:14px; cursor:pointer; font-family:inherit;
-    border-bottom:2px solid transparent; transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s;
+    border-bottom:2px solid transparent; transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
     position:relative;
 }
 .mj-friend-tab:hover { color:#ccc; }
@@ -435,7 +447,7 @@
     padding:4px 12px; border-radius:6px; border:none;
     background:rgba(231,76,60,0.15); color:#e74c3c;
     font-size:12px; cursor:pointer; font-family:inherit;
-    transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s;
+    transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 .mj-friend-remove:hover { background:rgba(231,76,60,0.3); }
 
@@ -444,7 +456,7 @@
     padding:4px 12px; border-radius:6px; border:none;
     background:rgba(39,174,96,0.2); color:#2ecc71;
     font-size:12px; cursor:pointer; font-family:inherit;
-    transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s;
+    transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 .mj-friend-accept:hover { background:rgba(39,174,96,0.35); }
 
@@ -452,7 +464,7 @@
     padding:4px 12px; border-radius:6px; border:none;
     background:rgba(255,255,255,0.08); color:#888;
     font-size:12px; cursor:pointer; font-family:inherit;
-    transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s;
+    transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 .mj-friend-reject:hover { background:rgba(255,255,255,0.15); color:#ccc; }
 
@@ -471,7 +483,7 @@
 .mj-friend-search-btn {
     padding:8px 16px; border-radius:8px; border:none;
     background:#3498db; color:#fff; font-size:14px;
-    cursor:pointer; font-family:inherit; transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s;
+    cursor:pointer; font-family:inherit; transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 .mj-friend-search-btn:hover { background:#2980b9; }
 
@@ -479,7 +491,7 @@
     padding:4px 14px; border-radius:6px; border:none;
     background:linear-gradient(135deg, #3498db, #2980b9);
     color:#fff; font-size:12px; cursor:pointer;
-    font-family:inherit; transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s;
+    font-family:inherit; transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 .mj-friend-add:hover { transform:translateY(-1px); box-shadow:0 2px 8px rgba(52,152,219,0.3); }
 
@@ -511,7 +523,7 @@
     display:block; margin:24px auto 0; padding:12px 40px;
     border:2px dashed #aaa; border-radius:12px;
     background:rgba(255,255,255,0.05); color:#ccc;
-    font-size:15px; cursor:pointer; transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s;
+    font-size:15px; cursor:pointer; transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
     font-family:inherit;
 }
 .mj-join-room-btn:hover {
@@ -529,7 +541,7 @@
     color:#fff; font-size:22px; text-align:center;
     letter-spacing:6px; font-family:'Courier New',monospace;
     box-sizing:border-box; outline:none;
-    transition:border-color 0.2s;
+    transition:border-color var(--dur-fast) var(--ease-out);
 }
 .mj-join-input:focus { border-color:#3498db; }
 .mj-join-input::placeholder { color:#666; letter-spacing:2px; font-size:16px; }
@@ -539,7 +551,7 @@
 .mj-btn-join {
     margin-top:16px; width:100%; padding:12px;
     border:none; border-radius:10px; font-size:16px; font-weight:bold;
-    cursor:pointer; transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s; font-family:inherit;
+    cursor:pointer; transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); font-family:inherit;
     background:linear-gradient(135deg, #3498db, #2980b9);
     color:#fff;
 }
@@ -556,7 +568,7 @@
     border:2px solid #3498db; border-radius:18px;
     padding:32px 28px; width:400px; max-width:90vw;
     text-align:center; box-shadow:0 8px 48px rgba(52,152,219,0.3);
-    animation:mjInviteIn 0.35s cubic-bezier(0.34,1.56,0.64,1);
+    animation:mjInviteIn var(--dur-slow) var(--ease-spring);
 }
 @keyframes mjInviteIn {
     from { transform:scale(0.8); opacity:0; }
@@ -594,7 +606,7 @@
 .mj-invite-btn {
     flex:1; padding:12px 0; border:none; border-radius:10px;
     font-size:16px; font-weight:bold; cursor:pointer;
-    transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s; font-family:inherit;
+    transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); font-family:inherit;
 }
 .mj-invite-btn-accept {
     background:linear-gradient(135deg, #2ecc71, #27ae60);
@@ -630,7 +642,7 @@
 .mj-reject-reason-item {
     padding:10px 16px; border-radius:8px; border:1px solid #333;
     background:rgba(255,255,255,0.04); color:#ccc;
-    cursor:pointer; font-size:14px; transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s;
+    cursor:pointer; font-size:14px; transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
     font-family:inherit;
 }
 .mj-reject-reason-item:hover {
@@ -686,7 +698,7 @@
 .mj-status-badge {
     display:inline-block; padding:2px 10px; border-radius:999px;
     font-size:11px; font-weight:600; line-height:1.6;
-    transition:transform 0.2s, background-color 0.2s, border-color 0.2s, opacity 0.2s;
+    transition:transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 .mj-status-ready   { background:rgba(39,174,96,0.18);  color:#7ee2a8; border:1px solid rgba(39,174,96,0.5); }
 .mj-status-wait    { background:rgba(243,156,18,0.16); color:#f7c873; border:1px solid rgba(243,156,18,0.45); }

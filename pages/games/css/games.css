@@ -133,7 +133,7 @@
     cursor: pointer;
     user-select: none;
     touch-action: manipulation;
-    transition: all 0.2s ease;
+    transition: all var(--dur-fast) var(--ease-out);
 }
 
 .touch-btn:active {
@@ -284,7 +284,7 @@
     color: var(--text-primary);
     cursor: pointer;
     border-radius: 4px;
-    transition: background 0.15s;
+    transition: background var(--dur-fast) var(--ease-out);
     min-height: 60px;
     user-select: none;
 }
@@ -335,7 +335,7 @@
     font-weight: bold;
     color: #776e65;
     aspect-ratio: 1;
-    transition: transform 0.15s;
+    transition: transform var(--dur-fast) var(--ease-out);
 }
 
 .tile[data-value="2"]   { background: #eee4da; }
@@ -377,7 +377,7 @@
     border-radius: 8px;
     font-size: 1.5rem;
     backface-visibility: hidden;
-    transition: transform 0.4s;
+    transition: transform var(--dur-slow) var(--ease-out-soft);
 }
 
 .memory-card .card-back {
@@ -449,7 +449,7 @@
     cursor: pointer;
     border-radius: 3px;
     user-select: none;
-    transition: background 0.15s;
+    transition: background var(--dur-fast) var(--ease-out);
     color: #fff;
     width: auto;
     height: auto;
@@ -510,7 +510,7 @@
     left: 50%;
     transform: translateX(-50%);
     font-size: 4.2rem;
-    transition: bottom 0.15s ease;
+    transition: bottom var(--dur-fast) var(--ease-out);
     z-index: 1;
 }
 
@@ -548,7 +548,7 @@
     width: 100%;
     aspect-ratio: 1;
     cursor: default;
-    transition: transform 0.15s, background 0.15s;
+    transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 
 .puzzle-piece:hover:not(.empty) {
@@ -583,7 +583,7 @@
     flex-direction: column-reverse;
     cursor: pointer;
     position: relative;
-    transition: border-color 0.2s, box-shadow 0.2s;
+    transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .tube:hover {
@@ -655,7 +655,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    animation: modalFadeIn 0.25s ease-out;
+    animation: modalFadeIn var(--dur-base) var(--ease-out);
 }
 
 .game-modal {
@@ -666,7 +666,7 @@
     width: 90%;
     text-align: center;
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
-    animation: modalScaleIn 0.3s ease-out;
+    animation: modalScaleIn var(--dur-base) var(--ease-out-soft);
     border: 2px solid var(--border-color);
 }
 
@@ -723,7 +723,7 @@
     border: none;
     border-radius: 10px;
     cursor: pointer;
-    transition: transform 0.15s, box-shadow 0.15s;
+    transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
     background: var(--primary-color, #4a90e2);
 }
 
