@@ -221,6 +221,7 @@ function cancelReply(commentId) {
 }
 
 async function submitComment(parentId) {
+    var btn = null; // #19 提交按钮（统一加载态）
     try {
         console.log('[submitComment] called, parentId=' + parentId);
         var input;
@@ -237,11 +238,18 @@ async function submitComment(parentId) {
         var body = { artwork_id: parseInt(id), content: content };
         if (parentId) body.parent_id = parentId;
 
+        // #19 统一按钮加载态：定位评论/回复按钮
+        btn = parentId
+            ? document.querySelector('#replyForm-' + parentId + ' button')
+            : document.querySelector('#commentForm button');
+        if (btn) setBtnLoading(btn, '提交中...');
+
         var r = await fetch(API + '/comments.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body)
         }).then(function(res) { return res.json(); });
+        if (btn) resetBtnLoading(btn);
         console.log('[submitComment] API response ok=' + r.ok + ' msg=' + (r.msg || ''));
 
         if (r.ok) {
@@ -255,6 +263,7 @@ async function submitComment(parentId) {
         }
     } catch(e) {
         console.error('[submitComment] error:', e);
+        if (btn) resetBtnLoading(btn);
         alert('提交失败：' + e.message);
     }
 }

@@ -15,9 +15,9 @@
     <meta name="twitter:description" content="陆筒工作室个人中心：管理个人资料、头像、浏览记录，并可修改账号密码。">
     <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
 
-    <link rel="stylesheet" href="../css/style.css?v=17">
+    <link rel="stylesheet" href="../css/style.css?v=18">
     <script src="../js/particles.js?v=1" defer></script>
-    <script src="../js/main.js?v=22" defer></script>
+    <script src="../js/main.js?v=23" defer></script>
     <style>
         .profile-container { max-width: 600px; margin: 0 auto; }
         .profile-card {
@@ -246,7 +246,7 @@ function renderProfile() {
                 </div>
             </div>
             <div class="profile-actions">
-                <button class="btn-save" onclick="saveProfile()">保存修改</button>
+                <button id="btnSaveProfile" class="btn-save" onclick="saveProfile()">保存修改</button>
             </div>
             <div class="profile-msg" id="profileMsg"></div>
         </div>
@@ -369,11 +369,13 @@ async function changePassword() {
     }
 
     msgEl.textContent = '提交中...';
+    setBtnLoading(document.getElementById('btnChangePwd'), '修改中...');
     const r = await api('/change_password.php', {
         old_password: oldPassword,
         new_password: newPassword,
         confirm_password: confirmPassword
     });
+    resetBtnLoading(document.getElementById('btnChangePwd'));
 
     if (r.ok) {
         msgEl.className = 'password-msg ok';

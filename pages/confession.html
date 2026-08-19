@@ -15,9 +15,9 @@
     <meta name="twitter:description" content="陆筒工作室告白墙：匿名写下想说又不敢说的话，把心意留在墙上的每一个角落。">
     <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
 
-    <link rel="stylesheet" href="../css/style.css?v=17">
+    <link rel="stylesheet" href="../css/style.css?v=18">
     <script src="../js/particles.js?v=1" defer></script>
-    <script src="../js/main.js?v=22" defer></script>
+    <script src="../js/main.js?v=23" defer></script>
     <style>
         .wall-container { max-width: 600px; margin: 0 auto; }
         .wall-input-area { display: flex; gap: 0.75rem; margin-bottom: 1.5rem; }
@@ -62,7 +62,7 @@
         <div class="wall-input-area">
             <label class="wall-anon"><input type="checkbox" id="wallAnonymous" checked> 匿名</label>
             <input type="text" id="wallText" placeholder="写点什么..." maxlength="140" onkeydown="if(event.key==='Enter')postMessage()">
-            <button onclick="postMessage()">发送</button>
+            <button id="wallSubmit" onclick="postMessage()">发送</button>
         </div>
         <div class="wall-items" id="wallItems"></div>
         <div style="text-align:center;margin-top:1.5rem;">
@@ -139,7 +139,9 @@ async function postMessage() {
 
     const isAnonymous = document.getElementById('wallAnonymous').checked;
     const nickname = isAnonymous ? '' : (currentUser.nickname || '');
+    setBtnLoading(document.getElementById('wallSubmit'), '发布中...');
     const r = await api('/post_confession.php', { content: text, nickname: nickname });
+    resetBtnLoading(document.getElementById('wallSubmit'));
     if (r.ok) {
         document.getElementById('wallText').value = '';
         await loadConfessions();

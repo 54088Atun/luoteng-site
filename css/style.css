@@ -909,7 +909,45 @@ body.has-mobile-tabbar .back-to-top { bottom: 96px; }
     .back-to-top { transition: none; }
     /* #10 降级：减少动效时图片直接显示（不依赖渐入动画） */
     .gallery-card .card-image img { opacity: 1; }
+    /* #19 降级：减少动效时加载 spinner 停止旋转 */
+    .btn-loading::before { animation: none; }
 }
+
+/* === #18 作品集「加载更多」按钮 === */
+.gallery-loadmore {
+    display: flex; flex-direction: column; align-items: center; gap: 0.75rem;
+    padding: 1.5rem 0 0.5rem;
+}
+.load-more-btn {
+    min-height: 44px; padding: 0.65rem 2.5rem; border-radius: 999px;
+    border: 1px solid var(--accent); background: transparent; color: var(--accent-text);
+    font-size: 0.95rem; cursor: pointer; display: inline-flex;
+    align-items: center; justify-content: center; gap: 0.5rem;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+.load-more-btn:hover { background: var(--accent-glow); border-color: var(--accent); }
+.load-more-btn:active { transform: translateY(1px); }
+.load-more-done { color: var(--text-dim); font-size: 0.85rem; margin: 0; }
+
+/* === #19 统一按钮加载态（内嵌 spinner + 文案变化，transform-only 旋转）
+ * 用法：btn.classList.add('btn-loading') 并将文案置为「提交中...」；
+ * 完成后移除类并还原文案（可配合 main.js 全局工具 setBtnLoading / resetBtnLoading） */
+.btn-loading {
+    position: relative;
+    color: transparent !important;
+    pointer-events: none;
+    opacity: 0.85;
+}
+.btn-loading::before {
+    content: '';
+    position: absolute; left: 50%; top: 50%;
+    width: 16px; height: 16px; margin: -8px 0 0 -8px;
+    border: 2px solid rgba(127, 127, 127, 0.35);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: btn-spin 0.7s linear infinite;
+}
+@keyframes btn-spin { to { transform: rotate(360deg); } }
 
 /* === P1批次2 #14 评论渐进展开 === */
 .comment-replies { margin-top: 0.35rem; }

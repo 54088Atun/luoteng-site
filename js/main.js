@@ -156,6 +156,23 @@ function closeModal() {
     $('#modalOverlay').classList.remove('active');
 }
 
+// === #19 统一按钮加载态工具 ===
+// 提交中：加 .btn-loading（CSS 内嵌 spinner）+ 文案变化；完成后 reset 还原文案
+function setBtnLoading(btn, label) {
+    if (!btn) return;
+    btn.dataset.origLabel = btn.textContent;
+    btn.classList.add('btn-loading');
+    btn.setAttribute('aria-label', label || '提交中');
+    btn.textContent = label || '提交中...';
+}
+function resetBtnLoading(btn) {
+    if (!btn) return;
+    btn.classList.remove('btn-loading');
+    btn.removeAttribute('aria-label');
+    btn.textContent = btn.dataset.origLabel || btn.textContent;
+    delete btn.dataset.origLabel;
+}
+
 async function handleFormSubmit(e) {
     e.preventDefault();
     const password = $('#modalPassword').value;
@@ -180,7 +197,9 @@ async function handleFormSubmit(e) {
             msgEl.textContent = '请输入用户名/手机号/邮箱';
             return;
         }
+        setBtnLoading($('#modalSubmit'), '登录中...');
         const r = await api('/login.php', { account, password });
+        resetBtnLoading($('#modalSubmit'));
         if (r.ok) {
             currentUser = r.user;
             sessionStorage.removeItem('ann_shown');
@@ -220,7 +239,9 @@ async function handleFormSubmit(e) {
         const nickname = $('#modalNickname').value.trim();
         const phone = $('#modalPhone').value.trim();
         const email = $('#modalEmail').value.trim();
+        setBtnLoading($('#modalSubmit'), '注册中...');
         const r = await api('/register.php', { username, nickname, password, confirm_password: confirmPassword, phone, email });
+        resetBtnLoading($('#modalSubmit'));
         if (r.ok) {
             currentUser = r.user;
             updateNav();
@@ -292,9 +313,9 @@ function observeGalleryImages() {
     });
 }
 
-// Gallery pagination state
+// Gallery state（#18 加载更多：首屏渲染 galleryPerPage 条，点击「加载更多」逐步追加）
 let galleryAllArtworks = [];
-let galleryCurrentPage = 1;
+let galleryLoadedCount = 9;
 let galleryPerPage = 9;
 
 function artworkCardHTML(w, i, icons) {
@@ -316,52 +337,35 @@ function artworkCardHTML(w, i, icons) {
         '</div>';
 }
 
-function updatePagination() {
-    var totalPages = Math.ceil(galleryAllArtworks.length / galleryPerPage);
-    var pagination = $('#galleryPagination');
-    if (!pagination) return;
-    pagination.style.display = totalPages <= 1 ? 'none' : '';
-    var pageInfo = $('#pageInfo');
-    if (pageInfo) pageInfo.textContent = '第 ' + galleryCurrentPage + '/' + totalPages + ' 页';
-    var btns = pagination.querySelectorAll('button');
-    if (btns.length >= 4) {
-        btns[0].disabled = galleryCurrentPage === 1;
-        btns[1].disabled = galleryCurrentPage === 1;
-        btns[2].disabled = galleryCurrentPage === totalPages;
-        btns[3].disabled = galleryCurrentPage === totalPages;
-    }
-}
-
+// #18 加载更多：渲染已加载条数，更新「加载更多」按钮状态
 function renderGalleryPage() {
     var icons = ['🎨', '📷', '✏️', '🖌️', '📐', '🖊️'];
     var grid = $('#galleryGrid');
-    var start = (galleryCurrentPage - 1) * galleryPerPage;
-    var end = start + galleryPerPage;
-    var pageItems = galleryAllArtworks.slice(start, end);
-    grid.innerHTML = pageItems.map(function(w, i) {
-        return artworkCardHTML(w, start + i, icons);
+    if (!grid) return;
+    var items = galleryAllArtworks.slice(0, galleryLoadedCount);
+    grid.innerHTML = items.map(function(w, i) {
+        return artworkCardHTML(w, i, icons);
     }).join('');
-    updatePagination();
+    updateLoadMore();
     observeGalleryImages();
 }
 
-function goPage(action) {
-    var totalPages = Math.ceil(galleryAllArtworks.length / galleryPerPage);
-    switch (action) {
-        case 'first': galleryCurrentPage = 1; break;
-        case 'prev': if (galleryCurrentPage > 1) galleryCurrentPage--; break;
-        case 'next': if (galleryCurrentPage < totalPages) galleryCurrentPage++; break;
-        case 'last': galleryCurrentPage = totalPages; break;
+function updateLoadMore() {
+    var btn = $('#loadMoreBtn');
+    if (!btn) return;
+    var total = galleryAllArtworks.length;
+    var done = $('#loadMoreDone');
+    if (total > 0 && galleryLoadedCount >= total) {
+        btn.style.display = 'none';
+        if (done) done.style.display = '';
+    } else {
+        btn.style.display = total > 0 ? '' : 'none';
+        if (done) done.style.display = 'none';
     }
-    renderGalleryPage();
-    var grid = $('#galleryGrid');
-    if (grid) window.scrollTo({ top: grid.offsetTop - 100, behavior: 'smooth' });
 }
 
-function changePerPage() {
-    var sel = $('#perPageSelect');
-    galleryPerPage = parseInt(sel.value);
-    galleryCurrentPage = 1;
+function loadMoreGallery() {
+    galleryLoadedCount += galleryPerPage;
     renderGalleryPage();
 }
 
@@ -379,14 +383,12 @@ async function loadArtworks() {
     var r = await api('/get_artworks.php' + params);
     if (!r.ok || !r.artworks.length) {
         grid.innerHTML = '<p style="color:var(--text-dim);text-align:center;grid-column:1/-1;">' + (search ? '未找到匹配作品' : '暂无作品') + '</p>';
-        var pg2 = $('#galleryPagination');
-        if (pg2) pg2.style.display = 'none';
         return;
     }
 
     if (grid.dataset.showAll === 'true' && !search) {
         galleryAllArtworks = r.artworks;
-        galleryCurrentPage = 1;
+        galleryLoadedCount = Math.min(galleryPerPage, r.artworks.length);
         renderGalleryPage();
         return;
     }
@@ -400,6 +402,12 @@ async function loadArtworks() {
         return artworkCardHTML(w, i, icons);
     }).join('');
     observeGalleryImages();
+
+    // #18 搜索/首页场景不显示「加载更多」按钮（搜索展示全部匹配，首页为"查看更多"卡片）
+    var lmBtn = $('#loadMoreBtn');
+    if (lmBtn) lmBtn.style.display = 'none';
+    var lmDone = $('#loadMoreDone');
+    if (lmDone) lmDone.style.display = 'none';
 
     if (hasMore) {
         grid.innerHTML += '<a class="gallery-card gallery-more-card" href="pages/gallery.html" style="display:flex;align-items:center;justify-content:center;flex-direction:column;text-decoration:none;border:2px dashed #d0cbc4;min-height:200px;">' +
@@ -725,7 +733,11 @@ function initSiteFooter() {
         '<img src="/css/images/备案图标.png" alt="备案图标" loading="lazy" style="width:16px;height:16px;vertical-align:middle;margin-right:4px;border:0;">' +
         '贵公网安备52012102005239号</a></p>';
     document.body.appendChild(footer);
+}
 
+// === 返回顶部（#17）===
+// 独立注入，覆盖所有引用 main.js 的页面（含自带 footer 的 index/gallery/extras/wuweiqiyue），滚动超 400px 显示（rAF 节流）
+function initBackToTop() {
     // 返回顶部按钮：触控目标 48px，滚动超 400px 显示（rAF 节流）
     var btn = document.createElement('button');
     btn.className = 'back-to-top';
@@ -788,6 +800,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initMobileTabbar();
     initMobileDrawer();
     initSiteFooter();
+    initBackToTop();
     initReadingProgress();
 
     // 导航栏滚动阴影：滚动超过 60px 添加 .scrolled（rAF 节流，避免频繁重绘）

@@ -16,21 +16,14 @@
     <meta name="twitter:description" content="浏览陆筒工作室的全部作品，涵盖设计、插画、摄影等分类，支持搜索筛选，随时发现新的创意作品。">
     <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
 
-    <link rel="stylesheet" href="../css/style.css?v=17">
-    <script src="../js/main.js?v=22" defer></script>
+    <link rel="stylesheet" href="../css/style.css?v=18">
+    <script src="../js/main.js?v=23" defer></script>
     <script src="../js/check_closed.js?v=4"></script>
     <style>
         .gallery-hero { text-align: center; padding: 3rem 0 1rem; }
         .gallery-hero h1 { font-size: 2rem; color: #4A4540; }
         .gallery-hero p { color: var(--text-dim); margin-top: 0.5rem; }
         .gallery-container { max-width: 1100px; margin: 0 auto; padding: 0 1.5rem 3rem; }
-        .gallery-toolbar { display: flex; justify-content: flex-end; max-width: 1100px; margin: 0 auto 1rem; padding: 0 1.5rem; }
-        .gallery-toolbar select { padding: 10px 14px; min-height: 44px; border: 1px solid #d0cbc4; border-radius: 6px; background: #fff; color: #6b6058; font-size: 0.85rem; cursor: pointer; }
-        .gallery-pagination { display: flex; justify-content: center; align-items: center; gap: 0.5rem; padding: 2rem 0 1rem; flex-wrap: wrap; }
-        .gallery-pagination button { padding: 10px 14px; min-height: 44px; border: 1px solid #d0cbc4; border-radius: 6px; background: #fff; color: #6b6058; cursor: pointer; font-size: 0.85rem; transition: all 0.2s; }
-        .gallery-pagination button:hover:not(:disabled) { background: #8CB4C5; color: #fff; border-color: #8CB4C5; }
-        .gallery-pagination button:disabled { opacity: 0.4; cursor: default; }
-        .gallery-pagination .page-info { color: #6b6058; font-size: 0.85rem; padding: 0 0.5rem; }
     </style>
 <script type="application/ld+json">
 {
@@ -70,26 +63,15 @@
         <h1>作品集</h1>
         <p>浏览全部作品</p>
     </div>
-    <div class="gallery-toolbar">
-        <label for="perPageSelect" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">每页显示数量</label>
-        <select id="perPageSelect" onchange="changePerPage()">
-            <option value="9">每页 9 个</option>
-            <option value="18">每页 18 个</option>
-            <option value="27">每页 27 个</option>
-        </select>
-    </div>
     <div class="gallery-container">
         <h2 class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">全部作品</h2>
         <div class="gallery-search">
             <input type="text" id="gallerySearch" placeholder="搜索作品..." oninput="loadArtworks()">
         </div>
         <div class="gallery-grid" id="galleryGrid" data-show-all="true"></div>
-        <div class="gallery-pagination" id="galleryPagination" style="display:none;">
-            <button onclick="goPage('first')">最前页</button>
-            <button onclick="goPage('prev')">上一页</button>
-            <span class="page-info" id="pageInfo">第 1/1 页</span>
-            <button onclick="goPage('next')">下一页</button>
-            <button onclick="goPage('last')">最后页</button>
+        <div class="gallery-loadmore" id="loadMoreWrap">
+            <button id="loadMoreBtn" class="load-more-btn" onclick="loadMoreGallery()">加载更多</button>
+            <p class="load-more-done" id="loadMoreDone" style="display:none;">已加载全部作品</p>
         </div>
     </div>
 </main>
