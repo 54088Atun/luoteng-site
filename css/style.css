@@ -930,3 +930,30 @@ body.has-mobile-tabbar .back-to-top { bottom: 96px; }
 @media (prefers-reduced-motion: reduce) {
     .comment-replies-wrap { transition: none; }
 }
+
+/* === #13 点赞按钮：告白墙 / 心情板 === */
+.wall-actions { display: flex; margin-top: 0.6rem; }
+.mood-actions { display: flex; margin-top: 0.6rem; }
+.like-btn {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 0.25rem 0.7rem;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--text-dim); font-size: 0.78rem; line-height: 1;
+    cursor: pointer; user-select: none;
+    transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+.like-btn:hover { color: #e25555; border-color: #e25555; background: rgba(226, 85, 85, 0.08); }
+.like-btn.liked { color: #e25555; border-color: #e25555; background: rgba(226, 85, 85, 0.1); }
+.like-btn .like-heart { display: inline-block; font-size: 0.85rem; }
+.like-pop { animation: likePop 0.35s ease; }
+@keyframes likePop {
+    0%   { transform: scale(1); }
+    40%  { transform: scale(1.5); }
+    100% { transform: scale(1); }
+}
+/* 动效降级：系统要求减少动效时禁用点赞弹跳 */
+@media (prefers-reduced-motion: reduce) {
+    .like-btn { transition: none; }
+    .like-pop { animation: none; }
+}

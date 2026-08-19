@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15,7 +15,7 @@
     <meta name="twitter:description" content="陆筒工作室告白墙：匿名写下想说又不敢说的话，把心意留在墙上的每一个角落。">
     <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
 
-    <link rel="stylesheet" href="../css/style.css?v=16">
+    <link rel="stylesheet" href="../css/style.css?v=17">
     <script src="../js/particles.js?v=1" defer></script>
     <script src="../js/main.js?v=22" defer></script>
     <style>
@@ -116,6 +116,11 @@ function renderConfessions() {
                     ${canDelete ? '<span style="float:right;color:var(--text-dim);cursor:pointer;font-size:0.75rem;" onclick="delConfession('+m.id+')">删除</span>' : ''}
                 </div>
                 <div class="wall-text">${escapeHtml(m.content)}</div>
+                <div class="wall-actions">
+                    <button class="like-btn${m.liked ? ' liked' : ''}" data-id="${m.id}" data-type="confession" onclick="toggleLike(this)">
+                        <span class="like-heart">♥</span><span class="like-count">${m.like_count || 0}</span>
+                    </button>
+                </div>
             </div>
         `;
     }).join('');
@@ -156,6 +161,25 @@ async function delConfession(id) {
         await loadConfessions();
     } else {
         showToast(r.msg || '删除失败', true);
+    }
+}
+
+async function toggleLike(btn) {
+    if (typeof currentUser === 'undefined' || !currentUser) {
+        openModal('login', '请先注册/登录后再使用此功能');
+        return;
+    }
+    const heart = btn.querySelector('.like-heart');
+    const r = await api('/toggle_like.php', { target_type: btn.dataset.type, target_id: btn.dataset.id });
+    if (r.ok) {
+        btn.classList.toggle('liked', r.liked);
+        btn.querySelector('.like-count').textContent = r.like_count;
+        // 弹跳动画：每次点击重放
+        heart.classList.remove('like-pop');
+        void heart.offsetWidth;
+        heart.classList.add('like-pop');
+    } else {
+        showToast(r.msg || '操作失败', true);
     }
 }
 
