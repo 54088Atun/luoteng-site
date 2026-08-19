@@ -926,7 +926,7 @@ body.has-mobile-tabbar .back-to-top { bottom: 96px; }
 }
 .load-more-btn {
     min-height: 44px; padding: 0.65rem 2.5rem; border-radius: 999px;
-    border: 1px solid var(--accent); background: transparent; color: var(--accent-text);
+    border: 1px solid var(--accent); background: transparent; color: #356477;
     font-size: 0.95rem; cursor: pointer; display: inline-flex;
     align-items: center; justify-content: center; gap: 0.5rem;
     transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
