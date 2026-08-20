@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 session_start();
 require_once __DIR__ . '/../../api/config.php';
 header('Content-Type: text/html; charset=utf-8');
@@ -39,8 +39,8 @@ if ($isLoggedIn) {
     <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
 
     <link rel="icon" href="../../css/images/logo/logo2D.png">
-    <link rel="stylesheet" href="css/common.css?v=5">
-    <link rel="stylesheet" href="css/homepage.css?v=5">
+    <link rel="stylesheet" href="css/common.css?v=9">
+    <link rel="stylesheet" href="css/homepage.css?v=6">
     <style>
         /* CSS 变量 fallback：依赖 common.css/homepage.css，此处兜底 */
         :root {
