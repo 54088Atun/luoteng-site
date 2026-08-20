@@ -105,14 +105,14 @@ a:hover { color: var(--accent2); }
 .nav-links { display: flex; gap: 1.5rem; align-items: center; }
 .nav-links a {
     color: var(--text-dim); font-size: 0.9rem;
-    transition: color var(--dur-base) var(--ease-out); font-weight: 400;
+    transition: color var(--dur-slow) var(--ease-out-soft); font-weight: 400;
     position: relative; padding: 0.3rem 0;
 }
 .nav-links a::after {
     content: ''; position: absolute; bottom: 0; left: 50%;
     width: 100%; height: 2px; background: var(--accent);
-    border-radius: 2px; transform: scaleX(0); transform-origin: center;
-    transition: transform var(--dur-base) var(--ease-in-out);
+    border-radius: 2px; transform: scaleX(0); opacity: 0; transform-origin: center;
+    transition: transform var(--dur-slow) var(--ease-out-soft), opacity var(--dur-slow) var(--ease-out-soft);
 }
 .nav-links a i {
     display: block; font-style: normal; font-size: 0.6rem;
@@ -220,7 +220,7 @@ a:hover { color: var(--accent2); }
     background: linear-gradient(135deg, var(--accent), #7BA3B4);
     color: #fff; font-weight: 700;
     font-size: 1rem; border: none; cursor: pointer;
-    transition: all var(--dur-base) var(--ease-out-soft);
+    transition: all var(--dur-slow) var(--ease-out-soft);
     text-decoration: none; position: relative; overflow: hidden;
 }
 /* 扫光仅桌面可感知，触屏不误伤 */
@@ -250,7 +250,7 @@ a:hover { color: var(--accent2); }
     background: transparent; color: var(--text);
     border: 2px solid var(--border); font-weight: 700;
     font-size: 1rem; cursor: pointer;
-    transition: all var(--dur-base) var(--ease-out-soft);
+    transition: all var(--dur-slow) var(--ease-out-soft);
     text-decoration: none;
 }
 .btn-secondary:hover {
@@ -273,7 +273,7 @@ a:hover { color: var(--accent2); }
     content: ''; display: inline-block;
     width: 4px; height: 28px; background: var(--accent); border-radius: 2px;
     transform-origin: center;
-    transition: transform var(--dur-base) var(--ease-out);
+    transition: transform var(--dur-slow) var(--ease-out-soft);
 }
 .section-title:hover::before { transform: scaleY(1.29); }
 
@@ -292,13 +292,13 @@ a:hover { color: var(--accent2); }
     color: var(--text);
     font-size: 0.95rem;
     outline: none;
-    transition: all var(--dur-base) var(--ease-out);
+    transition: all var(--dur-slow) var(--ease-out-soft);
     font-family: inherit;
 }
 .gallery-search::before {
     content: '🔍'; position: absolute; left: 16px; top: 50%;
     transform: translateY(-50%); font-size: 0.9rem; z-index: 2;
-    transition: transform var(--dur-base) var(--ease-out);
+    transition: transform var(--dur-slow) var(--ease-out-soft);
 }
 .gallery-search:focus-within::before { transform: translateY(-50%) scale(1.15); }
 .gallery-search input:focus {
@@ -317,7 +317,7 @@ a:hover { color: var(--accent2); }
 .gallery-card {
     background: var(--surface); border: 1px solid var(--border);
     border-radius: var(--radius); overflow: hidden;
-    transition: transform var(--dur-base) var(--ease-out-soft), box-shadow var(--dur-base) var(--ease-out-soft), border-color var(--dur-base) var(--ease-out-soft);
+    transition: transform var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft), border-color var(--dur-slow) var(--ease-out-soft);
     cursor: pointer;
     position: relative;
 }
@@ -329,7 +329,7 @@ a:hover { color: var(--accent2); }
     background: rgba(253, 251, 247, 0.92); color: var(--text-dim);
     border: 1px solid var(--border); border-radius: 6px;
     padding: 6px 12px; min-height: 44px; font-size: 0.78rem;
-    text-decoration: none; transition: all var(--dur-fast) var(--ease-out);
+    text-decoration: none; transition: all var(--dur-slow) var(--ease-out-soft);
 }
 .gallery-download:hover { color: var(--accent); border-color: var(--accent); }
 .gallery-card:hover {
@@ -358,7 +358,7 @@ a:hover { color: var(--accent2); }
     display: inline-block; padding: 0.2rem 0.6rem;
     background: rgba(140,180,197,0.2); color: #356477;
     border-radius: 4px; font-size: 0.75rem; margin-bottom: 0.5rem;
-    transition: all var(--dur-base) var(--ease-out);
+    transition: all var(--dur-slow) var(--ease-out-soft);
 }
 .gallery-card:hover .card-tag {
     background: rgba(140,180,197,0.35);
@@ -401,7 +401,7 @@ a:hover { color: var(--accent2); }
     background: var(--surface); border: 1px solid var(--border);
     border-radius: var(--radius); padding: 1.5rem;
     text-align: center;
-    transition: all var(--dur-base) var(--ease-out);
+    transition: all var(--dur-slow) var(--ease-out-soft);
     cursor: pointer;
     text-decoration: none; color: var(--text);
 }
@@ -412,7 +412,7 @@ a:hover { color: var(--accent2); }
 }
 .page-card .page-icon {
     font-size: 2.5rem; margin-bottom: 0.75rem;
-    transition: transform var(--dur-base) var(--ease-out-soft);
+    transition: transform var(--dur-slow) var(--ease-out-soft);
 }
 .page-card:hover .page-icon { transform: scale(1.15); }
 .page-card h3 { font-size: 1rem; margin-bottom: 0.25rem; }
@@ -478,7 +478,7 @@ a:hover { color: var(--accent2); }
     color: #fff; font-weight: 700;
     font-size: 1rem; border: none; cursor: pointer;
     margin-top: 0.5rem;
-    transition: all var(--dur-base) var(--ease-out);
+    transition: all var(--dur-slow) var(--ease-out-soft);
     position: relative; overflow: hidden;
 }
 /* 扫光效果仅桌面可感知 */
@@ -488,7 +488,7 @@ a:hover { color: var(--accent2); }
         width: 100%; height: 100%;
         background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
         transform: translateX(-100%);
-        transition: transform var(--dur-slow) var(--ease-out);
+        transition: transform var(--dur-slow) var(--ease-out-soft);
     }
     .form-submit:hover::before { transform: translateX(100%); }
 }
@@ -496,12 +496,12 @@ a:hover { color: var(--accent2); }
     box-shadow: 0 6px 24px rgba(140,180,197,0.4);
     transform: translateY(-2px);
 }
-.form-submit:active { transform: scale(0.96); }
+.form-submit:active { transition: transform var(--dur-fast) var(--ease-out); transform: scale(0.96); }
 .input-row { display: flex; gap: 8px; }
 .input-row input { flex: 1; }
 .btn-random {
     background: var(--surface); border: 1px solid var(--border); color: var(--text);
-    padding: 0 12px; border-radius: 8px; cursor: pointer; font-size: 1.1rem; transition: all var(--dur-fast) var(--ease-out); flex-shrink: 0;
+    padding: 0 12px; border-radius: 8px; cursor: pointer; font-size: 1.1rem; transition: all var(--dur-slow) var(--ease-out-soft); flex-shrink: 0;
 }
 .btn-random:hover { border-color: var(--accent); background: var(--accent-glow); }
 .form-switch {
@@ -522,7 +522,7 @@ a:hover { color: var(--accent2); }
 .btn-delete-records {
     background: transparent; color: var(--text-dim); border: 1px solid var(--border);
     padding: 0.4rem 1rem; border-radius: 6px; cursor: pointer; font-size: 0.8rem;
-    transition: all var(--dur-fast) var(--ease-out);
+    transition: all var(--dur-slow) var(--ease-out-soft);
 }
 .btn-delete-records:hover { border-color: var(--accent); color: var(--accent); }
 .delete-menu {
@@ -533,7 +533,7 @@ a:hover { color: var(--accent2); }
 }
 .delete-menu a {
     display: block; padding: 0.55rem 1rem; font-size: 0.85rem;
-    color: var(--text-dim); cursor: pointer; transition: all var(--dur-fast) var(--ease-out);
+    color: var(--text-dim); cursor: pointer; transition: all var(--dur-slow) var(--ease-out-soft);
     border-bottom: 1px solid var(--border);
 }
 .delete-menu a:last-child { border-bottom: none; }
@@ -941,7 +941,7 @@ body.has-mobile-tabbar { padding-bottom: 88px; }
     display: flex; align-items: center; justify-content: center;
     box-shadow: 0 6px 20px rgba(30, 28, 25, 0.14);
     opacity: 0; visibility: hidden; transform: translateY(8px);
-    transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out), visibility var(--dur-base), color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
+    transition: opacity var(--dur-slow) var(--ease-out-soft), transform var(--dur-slow) var(--ease-out-soft), visibility var(--dur-slow), color var(--dur-slow) var(--ease-out-soft), border-color var(--dur-slow) var(--ease-out-soft);
 }
 .back-to-top.show {
     opacity: 1; visibility: visible; transform: translateY(0);
@@ -969,10 +969,10 @@ body.has-mobile-tabbar .back-to-top { bottom: 96px; }
     border: 1px solid var(--accent); background: transparent; color: #356477;
     font-size: 0.95rem; cursor: pointer; display: inline-flex;
     align-items: center; justify-content: center; gap: 0.5rem;
-    transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+    transition: background var(--dur-slow) var(--ease-out-soft), color var(--dur-slow) var(--ease-out-soft), border-color var(--dur-slow) var(--ease-out-soft), transform var(--dur-slow) var(--ease-out-soft);
 }
 .load-more-btn:hover { background: var(--accent-glow); border-color: var(--accent); }
-.load-more-btn:active { transform: translateY(1px); }
+.load-more-btn:active { transition: transform var(--dur-fast) var(--ease-out); transform: translateY(1px); }
 .load-more-done { color: var(--text-dim); font-size: 0.85rem; margin: 0; }
 
 /* === #19 统一按钮加载态（内嵌 spinner + 文案变化，transform-only 旋转）
@@ -1026,7 +1026,7 @@ body.has-mobile-tabbar .back-to-top { bottom: 96px; }
     border-radius: 999px;
     color: var(--text-dim); font-size: 0.78rem; line-height: 1;
     cursor: pointer; user-select: none;
-    transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+    transition: color var(--dur-slow) var(--ease-out-soft), border-color var(--dur-slow) var(--ease-out-soft), background var(--dur-slow) var(--ease-out-soft);
 }
 .like-btn:hover { color: #e25555; border-color: #e25555; background: rgba(226, 85, 85, 0.08); }
 .like-btn.liked { color: #e25555; border-color: #e25555; background: rgba(226, 85, 85, 0.1); }

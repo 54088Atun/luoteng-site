@@ -723,7 +723,7 @@
     border: none;
     border-radius: 10px;
     cursor: pointer;
-    transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+    transition: transform var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft);
     background: var(--primary-color, #4a90e2);
 }
 

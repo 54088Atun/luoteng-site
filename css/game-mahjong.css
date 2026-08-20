@@ -53,13 +53,13 @@
     background:rgba(255,255,255,0.05);
     border:1px solid rgba(255,255,255,0.1);
     border-radius:16px; padding:28px 20px; text-align:center;
-    cursor:pointer; transition:transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), background-color var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out);
+    cursor:pointer; transition:transform var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft), border-color var(--dur-slow) var(--ease-out-soft), background-color var(--dur-slow) var(--ease-out-soft), opacity var(--dur-slow) var(--ease-out-soft);
     position:relative; overflow:hidden;
 }
 .mj-region-card::before {
     content:''; position:absolute; inset:0;
     background:linear-gradient(135deg, rgba(243,156,18,0.15), rgba(231,76,60,0.05));
-    opacity:0; transition:opacity var(--dur-base) var(--ease-out-soft);
+    opacity:0; transition:opacity var(--dur-slow) var(--ease-out-soft);
 }
 .mj-region-card:hover {
     transform:translateY(-4px);
@@ -67,7 +67,7 @@
     box-shadow:0 8px 32px rgba(0,0,0,0.4);
 }
 .mj-region-card:hover::before { opacity:1; }
-.mj-region-card:active { transform:scale(0.97); }
+.mj-region-card:active { transition:transform var(--dur-fast) var(--ease-out); transform:scale(0.97); }
 .mj-region-icon { font-size:48px; margin-bottom:12px; }
 .mj-region-name { font-size:20px; font-weight:bold; color:#fff; margin-bottom:8px; position:relative; z-index:1; }
 .mj-region-desc { font-size:13px; color:#aaa; margin-bottom:6px; position:relative; z-index:1; }

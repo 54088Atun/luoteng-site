@@ -39,8 +39,8 @@ if ($isLoggedIn) {
     <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
 
     <link rel="icon" href="../../css/images/logo/logo2D.png">
-    <link rel="stylesheet" href="css/common.css?v=9">
-    <link rel="stylesheet" href="css/homepage.css?v=6">
+    <link rel="stylesheet" href="css/common.css?v=10">
+    <link rel="stylesheet" href="css/homepage.css?v=7">
     <style>
         /* CSS 变量 fallback：依赖 common.css/homepage.css，此处兜底 */
         :root {

@@ -3,7 +3,7 @@
 
 .artwork-nav { margin-bottom: 1.5rem; }
 .artwork-nav a { color: var(--text-dim); font-size: 0.9rem;
-    transition: color var(--dur-fast) var(--ease-out);
+    transition: color var(--dur-slow) var(--ease-out-soft);
 }
 .artwork-nav a:hover { color: var(--accent); }
 
@@ -23,10 +23,10 @@
     background: rgba(0,0,0,0.5); color: #fff; border: none;
     width: 44px; height: 44px; border-radius: 50%;
     font-size: 1.4rem; cursor: pointer; z-index: 2;
-    transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); display: flex; align-items: center; justify-content: center;
+    transition: background var(--dur-slow) var(--ease-out-soft), transform var(--dur-slow) var(--ease-out-soft); display: flex; align-items: center; justify-content: center;
 }
 .carousel-btn:hover { background: rgba(0,0,0,0.8); }
-.carousel-btn:active { transform: translateY(-50%) scale(0.92); }
+.carousel-btn:active { transition: transform var(--dur-fast) var(--ease-out); transform: translateY(-50%) scale(0.92); }
 .carousel-btn.prev { left: 16px; }
 .carousel-btn.next { right: 16px; }
 .carousel-dots {
@@ -36,10 +36,10 @@
 .carousel-dot {
     width: 10px; height: 10px; border-radius: 50%;
     background: rgba(255,255,255,0.4); cursor: pointer; border: none;
-    transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+    transition: background var(--dur-slow) var(--ease-out-soft), transform var(--dur-slow) var(--ease-out-soft);
 }
 .carousel-dot.active { background: var(--accent); }
-.carousel-dot:active { transform: scale(0.8); }
+.carousel-dot:active { transition: transform var(--dur-fast) var(--ease-out); transform: scale(0.8); }
 
 /* 作品信息 */
 .artwork-info { margin-bottom: 2rem; }
@@ -62,11 +62,11 @@
     display: inline-flex; align-items: center; gap: 0.5rem;
     padding: 0.75rem 2rem; border-radius: 8px;
     background: var(--accent); color: #fff; font-weight: 700;
-    font-size: 1rem; cursor: pointer; transition: all var(--dur-fast) var(--ease-out);
+    font-size: 1rem; cursor: pointer; transition: all var(--dur-slow) var(--ease-out-soft);
     border: none; text-decoration: none;
 }
 .btn-download:hover { background: #7BA3B4; color: #fff; }
-.btn-download:active { transform: scale(0.96); }
+.btn-download:active { transition: transform var(--dur-fast) var(--ease-out); transform: scale(0.96); }
 
 /* 登录提示 */
 .login-gate {
@@ -79,10 +79,10 @@
     display: inline-block; padding: 0.6rem 2rem;
     background: var(--accent); color: #fff; border-radius: 8px;
     font-weight: 700; cursor: pointer; border: none; font-size: 0.95rem;
-    transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+    transition: background var(--dur-slow) var(--ease-out-soft), transform var(--dur-slow) var(--ease-out-soft);
 }
 .login-gate .btn-login-gate:hover { background: #7BA3B4; }
-.login-gate .btn-login-gate:active { transform: scale(0.96); }
+.login-gate .btn-login-gate:active { transition: transform var(--dur-fast) var(--ease-out); transform: scale(0.96); }
 
 /* === 评论区 === */
 .comments-section {
@@ -115,7 +115,7 @@
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 1.25rem;
-    transition: box-shadow var(--dur-fast) var(--ease-out);
+    transition: box-shadow var(--dur-slow) var(--ease-out-soft);
 }
 .comment-form:focus-within {
     box-shadow: 0 0 0 3px rgba(140,180,197,0.15);
@@ -132,7 +132,7 @@
     line-height: 1.6;
     resize: vertical;
     font-family: inherit;
-    transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+    transition: border-color var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft);
 }
 .comment-form textarea::placeholder {
     color: #BFB8A8;
@@ -159,14 +159,14 @@
     cursor: pointer;
     font-weight: 700;
     letter-spacing: 0.02em;
-    transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+    transition: background var(--dur-slow) var(--ease-out-soft), transform var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft);
 }
 .comment-form .btn-submit:hover {
     background: #7BA3B4;
     transform: translateY(-1px);
     box-shadow: 0 2px 8px rgba(140,180,197,0.3);
 }
-.comment-form .btn-submit:active { transform: scale(0.96); }
+.comment-form .btn-submit:active { transition: transform var(--dur-fast) var(--ease-out); transform: scale(0.96); }
 .comment-form .btn-cancel {
     padding: 0.55rem 1.2rem;
     background: transparent;
@@ -175,19 +175,19 @@
     border-radius: 10px;
     font-size: 0.85rem;
     cursor: pointer;
-    transition: all var(--dur-fast) var(--ease-out);
+    transition: all var(--dur-slow) var(--ease-out-soft);
 }
 .comment-form .btn-cancel:hover {
     background: var(--surface-hover);
     color: var(--text);
 }
-.comment-form .btn-cancel:active { transform: scale(0.96); }
+.comment-form .btn-cancel:active { transition: transform var(--dur-fast) var(--ease-out); transform: scale(0.96); }
 
 /* 评论列表 */
 .comment-item {
     padding: 1.2rem 0;
     border-bottom: 1px solid var(--border);
-    transition: background var(--dur-fast) var(--ease-out);
+    transition: background var(--dur-slow) var(--ease-out-soft);
 }
 .comment-item:last-child {
     border-bottom: none;
@@ -257,7 +257,7 @@
     color: var(--text-dim);
     padding: 0.2rem 0.5rem;
     border-radius: 4px;
-    transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+    transition: color var(--dur-slow) var(--ease-out-soft), background var(--dur-slow) var(--ease-out-soft), transform var(--dur-slow) var(--ease-out-soft);
 }
 .comment-header .btn-reply:hover {
     color: var(--accent);
@@ -268,7 +268,7 @@
     background: rgba(192,57,43,0.08);
 }
 .comment-header .btn-reply:active,
-.comment-header .btn-delete:active { transform: scale(0.9); }
+.comment-header .btn-delete:active { transition: transform var(--dur-fast) var(--ease-out); transform: scale(0.9); }
 
 /* 评论正文 */
 .comment-body {
@@ -298,7 +298,7 @@
     line-height: 1.5;
     resize: vertical;
     font-family: inherit;
-    transition: border-color var(--dur-fast) var(--ease-out);
+    transition: border-color var(--dur-slow) var(--ease-out-soft);
 }
 .comment-reply-form textarea::placeholder {
     color: #BFB8A8;
@@ -323,13 +323,13 @@
     font-size: 0.82rem;
     cursor: pointer;
     font-weight: 700;
-    transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+    transition: background var(--dur-slow) var(--ease-out-soft), transform var(--dur-slow) var(--ease-out-soft);
 }
 .comment-reply-form .btn-submit:hover {
     background: #7BA3B4;
     transform: translateY(-1px);
 }
-.comment-reply-form .btn-submit:active { transform: scale(0.96); }
+.comment-reply-form .btn-submit:active { transition: transform var(--dur-fast) var(--ease-out); transform: scale(0.96); }
 .comment-reply-form .btn-cancel {
     padding: 0.45rem 1rem;
     background: transparent;
@@ -338,13 +338,13 @@
     border-radius: 8px;
     font-size: 0.8rem;
     cursor: pointer;
-    transition: all var(--dur-fast) var(--ease-out);
+    transition: all var(--dur-slow) var(--ease-out-soft);
 }
 .comment-reply-form .btn-cancel:hover {
     background: var(--surface-hover);
     color: var(--text);
 }
-.comment-reply-form .btn-cancel:active { transform: scale(0.96); }
+.comment-reply-form .btn-cancel:active { transition: transform var(--dur-fast) var(--ease-out); transform: scale(0.96); }
 
 /* 空状态 */
 .no-comments {
