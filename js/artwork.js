@@ -52,12 +52,26 @@ async function loadArtwork() {
             </div>`;
     }
 
+    let aiTagsHTML = '';
+    if (a.ai_style || a.ai_tags || a.is_ai) {
+        let tags = [];
+        if (a.is_ai == 1) tags.push('AI 辅助/生成');
+        if (a.ai_style) tags.push(a.ai_style);
+        if (a.ai_tags) tags = tags.concat(String(a.ai_tags).split(',').map(function (t) { return t.trim(); }).filter(Boolean));
+        if (tags.length) {
+            aiTagsHTML = '<div class="artwork-ai-tags">' + tags.map(function (t) {
+                return '<span class="artwork-ai-tag">' + esc(t) + '</span>';
+            }).join('') + '</div>';
+        }
+    }
+
     container.innerHTML = `
         <div class="artwork-nav"><a href="../index.html">首页</a> / <a href="gallery.html">作品集</a> / ${esc(a.title)}</div>
         ${carouselHTML}
         <div class="artwork-info">
             <span class="tag">${esc(a.category)}</span>
             <h1>${esc(a.title)}</h1>
+            ${aiTagsHTML}
             ${a.description ? '<p class="desc">' + esc(a.description) + '</p>' : ''}
             ${contentBlock}
             <div class="artwork-actions">

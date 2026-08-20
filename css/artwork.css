@@ -419,7 +419,120 @@
     .comment-header .btn-delete,
     .carousel-btn,
     .carousel-dot,
-    .artwork-nav a {
+    .artwork-nav a,
+    .gallery-hot-card {
         transition: none;
     }
+}
+
+/* === 本周热度榜 + 历史对比（创新模块2）=== */
+.gallery-hot {
+    margin-bottom: 2rem;
+    padding: 1.25rem 1.5rem;
+    border: 1px solid #ece7e0;
+    border-radius: 16px;
+    background: #fbf9f6;
+}
+.gallery-hot-title {
+    margin: 0 0 0.75rem;
+    font-size: 1.15rem;
+    color: #4A4540;
+}
+.gallery-hot-loading { color: var(--text-dim); font-size: 0.9rem; }
+.gallery-hot-empty { color: var(--text-dim); font-size: 0.9rem; margin: 0; }
+
+.gallery-hot-trend {
+    margin-bottom: 1rem;
+    padding: 0.75rem 0.25rem 0;
+}
+.gallery-hot-trend h3 { margin: 0 0 6px; font-size: 0.95rem; color: #6b6058; font-weight: 600; }
+.gallery-trend-svg { width: 100%; height: auto; display: block; }
+
+.gallery-hot-list {
+    list-style: none; margin: 0; padding: 0;
+}
+.gallery-hot-item { margin-bottom: 6px; }
+.gallery-hot-card {
+    display: flex; align-items: center; gap: 12px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    text-decoration: none;
+    transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+@media (hover: hover) {
+    .gallery-hot-card:hover {
+        transform: translateY(-2px);
+        background: #fff;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.06);
+    }
+}
+.gallery-hot-rank {
+    flex: 0 0 22px; text-align: center;
+    font-size: 1rem; font-weight: 700; color: #d9d2c8;
+}
+.gallery-hot-item:nth-child(-n+3) .gallery-hot-rank { color: #e88946; }
+.gallery-hot-thumb {
+    flex: 0 0 52px; width: 52px; height: 52px;
+    border-radius: 8px; overflow: hidden; background: #efeae3;
+    display: flex; align-items: center; justify-content: center;
+}
+.gallery-hot-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gallery-hot-noimg { font-size: 1.3rem; }
+.gallery-hot-info {
+    flex: 1 1 auto; min-width: 0;
+    display: flex; flex-direction: column; gap: 3px;
+}
+.gallery-hot-name {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 0.95rem; font-weight: 600; color: #4A4540;
+}
+.gallery-hot-meta { font-size: 0.8rem; color: var(--text-dim); }
+.gallery-hot-arrow {
+    flex: 0 0 auto;
+    font-size: 0.8rem; font-weight: 600; white-space: nowrap;
+    padding: 2px 8px; border-radius: 999px;
+}
+.gallery-hot-arrow.up   { color: #2f9e62; background: rgba(47,158,98,0.1); }
+.gallery-hot-arrow.down { color: #d65b5b; background: rgba(214,91,91,0.1); }
+.gallery-hot-arrow.eq   { color: #8a8278; background: rgba(138,130,120,0.12); }
+
+@media (max-width: 640px) {
+    .gallery-hot { padding: 1rem 0.9rem; }
+    .gallery-hot-thumb { flex-basis: 44px; width: 44px; height: 44px; }
+}
+
+/* === 工作室 AI 赋能点（创新模块3）=== */
+.ai-stats {
+    margin-bottom: 2rem;
+    padding: 1.25rem 1.5rem;
+    border: 1px solid #ece7e0;
+    border-radius: 16px;
+    background: #fbf9f6;
+}
+.ai-stats-grid {
+    display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: center;
+}
+.ai-stats-item { text-align: center; min-width: 108px; }
+.ai-stats-num { font-size: 1.7rem; font-weight: 800; color: #e88946; line-height: 1.2; }
+.ai-stats-label { font-size: 0.82rem; color: #6b6058; }
+.ai-stats-more { margin: 0.9rem 0 0; }
+.ai-stats-more a { color: #e88946; font-size: 0.9rem; font-weight: 600; text-decoration: none; }
+@media (hover: hover) {
+    .ai-stats-more a:hover { text-decoration: underline; }
+}
+@media (max-width: 640px) {
+    .ai-stats { padding: 1rem 0.9rem; }
+    .ai-stats-grid { gap: 0.9rem; }
+    .ai-stats-item { min-width: 88px; }
+    .ai-stats-num { font-size: 1.45rem; }
+}
+
+/* === 作品详情 AI 标签（创新模块3）=== */
+.artwork-ai-tags {
+    display: flex; flex-wrap: wrap; gap: 6px; margin: 0.6rem 0;
+}
+.artwork-ai-tag {
+    display: inline-block; padding: 2px 10px;
+    font-size: 0.78rem; font-weight: 600; color: #fff;
+    background: #e88946; border-radius: 999px;
 }

@@ -32,6 +32,9 @@ if ($nickname !== '' && $nickname !== $current['nickname']) {
     if (mb_strlen($nickname) > 30) {
         json_out(['ok' => false, 'msg' => '昵称不能超过 30 个字符'], 400);
     }
+    if (sensitive_words($nickname)) {
+        json_out(['ok' => false, 'msg' => '昵称包含不当词汇'], 400);
+    }
     $stmt = $pdo->prepare('SELECT id FROM users WHERE nickname = ? AND id != ?');
     $stmt->execute([$nickname, $_SESSION['user_id']]);
     if ($stmt->fetch()) {

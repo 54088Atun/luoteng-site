@@ -780,3 +780,110 @@
         transition-duration: 0.01ms !important;
     }
 }
+
+/* === 战绩周榜 + 变化趋势（创新模块1）=== */
+.mj-stats-section {
+    margin-top: 34px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255,255,255,0.1);
+}
+.mj-stats-title {
+    font-size: 19px; color: #ffb56b; margin: 0 0 14px;
+    font-weight: 700;
+}
+.mj-stats-loading { color: rgba(255,255,255,0.5); font-size: 14px; padding: 8px 0; }
+.mj-stats-body {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+}
+.mj-stat-card {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 14px;
+    padding: 16px 18px;
+    min-width: 0;
+}
+.mj-stat-card h4 {
+    margin: 0 0 10px; font-size: 14px; color: #ffd9a8; font-weight: 600;
+}
+.mj-trend-card { grid-column: 1 / -1; }
+.mj-trend-svg { width: 100%; height: auto; display: block; }
+.mj-rank-list, .mj-streak-list, .mj-hot-list {
+    list-style: none; margin: 0; padding: 0;
+}
+.mj-rank-list li, .mj-streak-list li, .mj-hot-list li {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 0;
+    border-bottom: 1px dashed rgba(255,255,255,0.08);
+    font-size: 13.5px;
+}
+.mj-rank-list li:last-child, .mj-streak-list li:last-child, .mj-hot-list li:last-child {
+    border-bottom: none;
+}
+.mj-rank-name {
+    flex: 1 1 auto; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: #eee; font-weight: 500;
+}
+.mj-rank-count, .mj-streak-count, .mj-hot-fan { color: #ffb56b; font-weight: 600; white-space: nowrap; }
+.mj-trend-up   { color: #6fe3a0; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.mj-trend-down { color: #f08a8a; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.mj-trend-eq   { color: rgba(255,255,255,0.45); font-size: 12px; white-space: nowrap; }
+.mj-hot-time   { color: rgba(255,255,255,0.4); font-size: 12px; white-space: nowrap; }
+.mj-stats-empty { color: rgba(255,255,255,0.5); font-size: 14px; }
+
+/* === 牌谱数据分析（创新模块4）=== */
+.mj-stat-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.mj-stat-summary-item {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 12px 8px;
+    text-align: center;
+}
+.mj-stat-summary-num {
+    font-size: 22px; font-weight: 800; color: #ffb56b; line-height: 1.2;
+}
+.mj-stat-summary-label {
+    font-size: 12px; color: rgba(255,255,255,0.55); margin-top: 4px;
+}
+.mj-donut-wrap {
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+}
+.mj-donut-wrap svg { flex: 0 0 auto; }
+.mj-donut-legend { font-size: 13px; color: #ddd; line-height: 2; }
+.mj-legend-dot {
+    display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 6px; vertical-align: middle;
+}
+.mj-bar-chart { display: flex; flex-direction: column; gap: 8px; }
+.mj-bar-row {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 13px; color: #eee;
+}
+.mj-bar-label {
+    flex: 0 0 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: rgba(255,255,255,0.85);
+}
+.mj-bar-track {
+    flex: 1 1 auto; height: 18px;
+    background: rgba(255,255,255,0.07);
+    border-radius: 9px; overflow: hidden;
+}
+.mj-bar-fill {
+    height: 100%; min-width: 20px;
+    background: linear-gradient(90deg, #ff9c3c, #ffb56b);
+    border-radius: 9px;
+    display: flex; align-items: center; justify-content: flex-end;
+    padding-right: 8px; color: #fff; font-size: 11px; font-weight: 700;
+}
+@media (max-width: 480px) {
+    .mj-bar-label { flex-basis: 70px; }
+    .mj-donut-wrap { flex-direction: column; align-items: flex-start; }
+}

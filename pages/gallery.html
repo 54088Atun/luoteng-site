@@ -17,6 +17,7 @@
     <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
 
     <link rel="stylesheet" href="../css/style.css?v=27">
+    <link rel="stylesheet" href="../css/artwork.css?v=11">
     <script src="../js/main.js?v=24" defer></script>
     <script src="../js/check_closed.js?v=4"></script>
     <style>
@@ -65,6 +66,16 @@
     </div>
     <div class="gallery-container">
         <h2 class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">全部作品</h2>
+        <section class="gallery-hot" id="galleryHot" aria-label="本周热度榜">
+            <h2 class="gallery-hot-title">本周热度榜</h2>
+            <div class="gallery-hot-loading" id="galleryHotLoading">热度榜加载中...</div>
+            <div class="gallery-hot-body" id="galleryHotBody" hidden></div>
+        </section>
+        <section class="ai-stats" id="aiStats" aria-label="工作室 AI 赋能点">
+            <h2 class="gallery-hot-title">工作室 AI 赋能点</h2>
+            <div class="gallery-hot-loading" id="aiStatsLoading">AI 数据加载中...</div>
+            <div class="ai-stats-body" id="aiStatsBody" hidden></div>
+        </section>
         <div class="gallery-search">
             <input type="text" id="gallerySearch" placeholder="搜索作品..." oninput="loadArtworks()">
         </div>
@@ -101,7 +112,110 @@
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     loadArtworks();
+    loadGalleryHot();
+    loadAiStats();
 });
+
+// 工作室 AI 赋能点（创新模块3）
+async function loadAiStats() {
+    var body = document.getElementById('aiStatsBody');
+    var loading = document.getElementById('aiStatsLoading');
+    if (!body || !loading) return;
+    try {
+        var res = await fetch('/api/artwork_styles.php');
+        var data = await res.json();
+        if (!data.ok) {
+            loading.textContent = 'AI 数据暂不可用';
+            return;
+        }
+        loading.style.display = 'none';
+        body.hidden = false;
+        var items = [
+            { num: data.aiCount, label: 'AI 辅助/生成作品' },
+            { num: data.total, label: '已发布作品' },
+            { num: data.styles.length, label: '覆盖风格' }
+        ];
+        body.innerHTML = '<div class="ai-stats-grid">' + items.map(function (it) {
+            return '<div class="ai-stats-item"><div class="ai-stats-num">' + it.num + '</div><div class="ai-stats-label">' + it.label + '</div></div>';
+        }).join('') + '</div>'
+        + '<p class="ai-stats-more"><a href="styles.html">查看 AI 风格图谱 →</a></p>';
+    } catch (e) {
+        loading.textContent = 'AI 数据加载失败';
+    }
+}
+
+// 本周热度榜 + 历史对比（创新模块2）
+async function loadGalleryHot() {
+    var body = document.getElementById('galleryHotBody');
+    var loading = document.getElementById('galleryHotLoading');
+    if (!body || !loading) return;
+    try {
+        var res = await fetch('/api/artwork_stats.php');
+        var data = await res.json();
+        if (!data.ok) {
+            loading.textContent = '热度榜暂不可用';
+            return;
+        }
+        loading.style.display = 'none';
+        body.hidden = false;
+        renderGalleryHot(data);
+    } catch(e) {
+        loading.textContent = '热度榜加载失败';
+    }
+}
+
+function renderGalleryHot(data) {
+    var list = data.hotList || [];
+    var html = '';
+    if (!list.length) {
+        html = '<p class="gallery-hot-empty">本周暂无热度数据</p>';
+        body.innerHTML = html;
+        return;
+    }
+    // 趋势小图（SVG 折线，近7天全站浏览）
+    var daily = data.dailyViews || [];
+    var maxC = 1;
+    daily.forEach(function(d){ if(d.count > maxC) maxC = d.count; });
+    var W = 640, H = 130, padL = 8, padR = 8, padT = 14, padB = 20;
+    var iw = W - padL - padR, ih = H - padT - padB;
+    var pts = daily.map(function(d, i) {
+        var x = padL + (daily.length === 1 ? iw / 2 : (iw * i) / (daily.length - 1));
+        var y = padT + ih - (ih * d.count / maxC);
+        return [x, y];
+    });
+    var area = pts.length ? padL + ',' + (padT + ih) + ' L' + pts.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1);}).join(' L') + ' L' + (padL + iw) + ',' + (padT + ih) + ' Z' : '';
+    html += '<div class="gallery-hot-trend"><h3>近7天全站浏览趋势</h3>';
+    html += '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="近7天作品浏览趋势图" class="gallery-trend-svg">';
+    html += '<defs><linearGradient id="gHotFill" x1="0" y1="0" x2="0" y2="1">';
+    html += '<stop offset="0%" stop-color="rgba(232,137,70,0.32)"/><stop offset="100%" stop-color="rgba(232,137,70,0.02)"/></linearGradient></defs>';
+    if (area) html += '<path d="' + area + '" fill="url(#gHotFill)"/>';
+    if (pts.length) html += '<polyline points="' + pts.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1);}).join(' ') + '" fill="none" stroke="#e88946" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
+    pts.forEach(function(p, i) {
+        html += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3.2" fill="#e88946"/>';
+        html += '<text x="' + p[0].toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10" fill="#a0968c">' + daily[i].date.slice(5) + '</text>';
+    });
+    html += '</svg></div>';
+
+    // 热度榜列表（含与上周对比标识）
+    html += '<ol class="gallery-hot-list">';
+    list.forEach(function(item, i) {
+        var arrow = item.trend === 'up' ? '<span class="gallery-hot-arrow up" title="较上周上升">↑ +' + item.diff + '</span>'
+            : (item.trend === 'down' ? '<span class="gallery-hot-arrow down" title="较上周下降">↓ ' + item.diff + '</span>'
+            : '<span class="gallery-hot-arrow eq" title="较上周持平">— 0</span>');
+        var img = item.image ? '<img src="' + item.image.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '" alt="" loading="lazy">' : '<span class="gallery-hot-noimg">🎨</span>';
+        html += '<li class="gallery-hot-item">'
+            + '<a class="gallery-hot-card" href="artwork.html?id=' + item.id + '" onclick="recordVisit(\'' + String(item.title).replace(/'/g, "\\'") + '\', \'pages/artwork.html?id=' + item.id + '\')">'
+            + '<span class="gallery-hot-rank">' + (i + 1) + '</span>'
+            + '<span class="gallery-hot-thumb">' + img + '</span>'
+            + '<span class="gallery-hot-info">'
+            + '<span class="gallery-hot-name">' + String(item.title).replace(/[&<>"']/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}) + '</span>'
+            + '<span class="gallery-hot-meta">' + item.views + ' 浏览 · ' + item.likes + ' 赞</span>'
+            + '</span>' + arrow
+            + '</a></li>';
+    });
+    html += '</ol>';
+    body.innerHTML = html;
+}
 </script>
 
 </body>
