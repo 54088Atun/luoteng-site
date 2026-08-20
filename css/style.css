@@ -109,16 +109,19 @@ a:hover { color: var(--accent2); }
     position: relative; padding: 0.3rem 0;
 }
 .nav-links a::after {
-    content: ''; position: absolute; bottom: 0; left: 0;
-    width: 0; height: 2px; background: var(--accent);
-    border-radius: 2px; transition: width var(--dur-base) var(--ease-in-out);
+    content: ''; position: absolute; bottom: 0; left: 50%;
+    width: 100%; height: 2px; background: var(--accent);
+    border-radius: 2px; transform: scaleX(0); transform-origin: center;
+    transition: transform var(--dur-base) var(--ease-in-out);
 }
 .nav-links a i {
     display: block; font-style: normal; font-size: 0.6rem;
     letter-spacing: 0.08em; opacity: 0.5; margin-top: 1px;
 }
-.nav-links a:hover::after,
-.nav-links a.active::after { width: 100%; }
+.nav-links a.active::after { transform: scaleX(1); }
+@media (hover: hover) {
+    .nav-links a:hover::after { transform: scaleX(1); }
+}
 .nav-links a:hover,
 .nav-links a.active { color: var(--text); }
 .nav-user { display: flex; align-items: center; gap: 0.75rem; }
@@ -132,6 +135,7 @@ a:hover { color: var(--accent2); }
     transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
 }
 .btn-login:hover { border-color: var(--accent) !important; color: var(--accent); }
+.btn-login:active { transform: scale(0.96); }
 .btn-register {
     background: var(--accent-text); color: #fff;
     transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
@@ -143,6 +147,7 @@ a:hover { color: var(--accent2); }
     transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
 }
 .btn-logout:hover { border-color: var(--accent) !important; color: var(--accent); }
+.btn-logout:active { transform: scale(0.96); }
 .user-greeting { font-size: 0.85rem; color: var(--text-dim); }
 .nav-avatar-wrap { display: inline-flex; align-items: center; vertical-align: middle; }
 .nav-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
@@ -218,20 +223,27 @@ a:hover { color: var(--accent2); }
     transition: all var(--dur-base) var(--ease-out);
     text-decoration: none; position: relative; overflow: hidden;
 }
-.btn-primary::before {
-    content: ''; position: absolute; top: 0; left: 0;
-    width: 100%; height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
-    transform: translateX(-100%);
-    transition: transform var(--dur-slow) var(--ease-out);
+/* 扫光仅桌面可感知，触屏不误伤 */
+@media (hover: hover) {
+    .btn-primary::before {
+        content: ''; position: absolute; top: 0; left: 0;
+        width: 100%; height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+        transform: translateX(-100%);
+        transition: transform var(--dur-slow) var(--ease-out);
+    }
+    .btn-primary:hover::before { transform: translateX(200%); }
+    .btn-primary:hover {
+        color: #fff;
+        box-shadow: 0 8px 32px rgba(140,180,197,0.45);
+        transform: translateY(-3px);
+    }
 }
-.btn-primary:hover::before { transform: translateX(200%); }
-.btn-primary:hover {
-    color: #fff;
-    box-shadow: 0 8px 32px rgba(140,180,197,0.45);
-    transform: translateY(-3px);
+/* 按压反馈：按下瞬间 scale(0.96)，快速回弹模拟物理感 */
+.btn-primary:active {
+    transform: scale(0.96);
+    transition: transform var(--dur-fast) var(--ease-out);
 }
-.btn-primary:active { transform: translateY(-1px); }
 .btn-secondary {
     display: inline-flex; align-items: center; gap: 0.5rem;
     padding: 0.75rem 2rem; border-radius: 8px;
@@ -245,6 +257,10 @@ a:hover { color: var(--accent2); }
     border-color: var(--accent); color: var(--accent);
     transform: translateY(-2px);
     box-shadow: 0 4px 16px rgba(140,180,197,0.15);
+}
+.btn-secondary:active {
+    transform: translateY(-1px) scale(0.96);
+    transition: transform var(--dur-fast) var(--ease-out);
 }
 
 /* === 区块标题 === */
@@ -465,18 +481,22 @@ a:hover { color: var(--accent2); }
     transition: all var(--dur-base) var(--ease-out);
     position: relative; overflow: hidden;
 }
-.form-submit::before {
-    content: ''; position: absolute; top: 0; left: 0;
-    width: 100%; height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
-    transform: translateX(-100%);
-    transition: transform var(--dur-slow) var(--ease-out);
+/* 扫光效果仅桌面可感知 */
+@media (hover: hover) {
+    .form-submit::before {
+        content: ''; position: absolute; top: 0; left: 0;
+        width: 100%; height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+        transform: translateX(-100%);
+        transition: transform var(--dur-slow) var(--ease-out);
+    }
+    .form-submit:hover::before { transform: translateX(100%); }
 }
-.form-submit:hover::before { transform: translateX(100%); }
 .form-submit:hover {
     box-shadow: 0 6px 24px rgba(140,180,197,0.4);
     transform: translateY(-2px);
 }
+.form-submit:active { transform: scale(0.96); }
 .input-row { display: flex; gap: 8px; }
 .input-row input { flex: 1; }
 .btn-random {

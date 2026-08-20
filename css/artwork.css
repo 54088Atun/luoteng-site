@@ -23,9 +23,10 @@
     background: rgba(0,0,0,0.5); color: #fff; border: none;
     width: 44px; height: 44px; border-radius: 50%;
     font-size: 1.4rem; cursor: pointer; z-index: 2;
-    transition: background var(--dur-fast) var(--ease-out); display: flex; align-items: center; justify-content: center;
+    transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); display: flex; align-items: center; justify-content: center;
 }
 .carousel-btn:hover { background: rgba(0,0,0,0.8); }
+.carousel-btn:active { transform: translateY(-50%) scale(0.92); }
 .carousel-btn.prev { left: 16px; }
 .carousel-btn.next { right: 16px; }
 .carousel-dots {
@@ -35,9 +36,10 @@
 .carousel-dot {
     width: 10px; height: 10px; border-radius: 50%;
     background: rgba(255,255,255,0.4); cursor: pointer; border: none;
-    transition: background var(--dur-fast) var(--ease-out);
+    transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 .carousel-dot.active { background: var(--accent); }
+.carousel-dot:active { transform: scale(0.8); }
 
 /* 作品信息 */
 .artwork-info { margin-bottom: 2rem; }
@@ -64,6 +66,7 @@
     border: none; text-decoration: none;
 }
 .btn-download:hover { background: #7BA3B4; color: #fff; }
+.btn-download:active { transform: scale(0.96); }
 
 /* 登录提示 */
 .login-gate {
@@ -76,9 +79,10 @@
     display: inline-block; padding: 0.6rem 2rem;
     background: var(--accent); color: #fff; border-radius: 8px;
     font-weight: 700; cursor: pointer; border: none; font-size: 0.95rem;
-    transition: background var(--dur-fast) var(--ease-out);
+    transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 .login-gate .btn-login-gate:hover { background: #7BA3B4; }
+.login-gate .btn-login-gate:active { transform: scale(0.96); }
 
 /* === 评论区 === */
 .comments-section {
@@ -162,6 +166,7 @@
     transform: translateY(-1px);
     box-shadow: 0 2px 8px rgba(140,180,197,0.3);
 }
+.comment-form .btn-submit:active { transform: scale(0.96); }
 .comment-form .btn-cancel {
     padding: 0.55rem 1.2rem;
     background: transparent;
@@ -176,6 +181,7 @@
     background: var(--surface-hover);
     color: var(--text);
 }
+.comment-form .btn-cancel:active { transform: scale(0.96); }
 
 /* 评论列表 */
 .comment-item {
@@ -251,7 +257,7 @@
     color: var(--text-dim);
     padding: 0.2rem 0.5rem;
     border-radius: 4px;
-    transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+    transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 .comment-header .btn-reply:hover {
     color: var(--accent);
@@ -261,6 +267,8 @@
     color: #c0392b;
     background: rgba(192,57,43,0.08);
 }
+.comment-header .btn-reply:active,
+.comment-header .btn-delete:active { transform: scale(0.9); }
 
 /* 评论正文 */
 .comment-body {
@@ -321,6 +329,7 @@
     background: #7BA3B4;
     transform: translateY(-1px);
 }
+.comment-reply-form .btn-submit:active { transform: scale(0.96); }
 .comment-reply-form .btn-cancel {
     padding: 0.45rem 1rem;
     background: transparent;
@@ -335,6 +344,7 @@
     background: var(--surface-hover);
     color: var(--text);
 }
+.comment-reply-form .btn-cancel:active { transform: scale(0.96); }
 
 /* 空状态 */
 .no-comments {
@@ -395,4 +405,21 @@
     .artwork-actions { flex-direction: column; }
     .btn-download { width: 100%; justify-content: center; text-align: center; }
     .login-gate { padding: 2rem 1rem; }
+}
+
+/* 动效降级：禁用作品页新增按压/悬停过渡 */
+@media (prefers-reduced-motion: reduce) {
+    .btn-download,
+    .login-gate .btn-login-gate,
+    .comment-form .btn-submit,
+    .comment-form .btn-cancel,
+    .comment-reply-form .btn-submit,
+    .comment-reply-form .btn-cancel,
+    .comment-header .btn-reply,
+    .comment-header .btn-delete,
+    .carousel-btn,
+    .carousel-dot,
+    .artwork-nav a {
+        transition: none;
+    }
 }

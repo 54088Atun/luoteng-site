@@ -744,6 +744,11 @@
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
 }
 
+.game-modal-btn:active {
+    transform: scale(0.96);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
 @keyframes modalFadeIn {
     from { opacity: 0; }
     to { opacity: 1; }
@@ -798,6 +803,7 @@
 /* 动效降级：横屏容器只做尺寸/布局调整，不涉及 transform/opacity 动画 */
 @media (prefers-reduced-motion: reduce) {
     .game-canvas-container canvas,
-    .game-canvas { transition: none; }
+    .game-canvas,
+    .game-modal-btn { transition: none; }
 }
 

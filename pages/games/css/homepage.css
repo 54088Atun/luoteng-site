@@ -114,6 +114,10 @@
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
 }
 
+.control-btn:active {
+    transform: scale(0.96);
+}
+
 .control-btn.active {
     background: var(--secondary-color);
     border-color: var(--secondary-color);
@@ -173,6 +177,10 @@
     transform: translateY(-2px);
     border-color: var(--primary-color);
     color: var(--primary-color);
+}
+
+.filter-chip:active {
+    transform: scale(0.96);
 }
 .filter-chip.active {
     background: var(--primary-color);
