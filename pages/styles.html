@@ -12,8 +12,8 @@
     <meta property="og:image" content="https://luoteng.top/css/images/logo/logo2D.png">
     <meta property="og:url" content="https://luoteng.top/pages/styles.html">
 
-    <link rel="stylesheet" href="../css/style.css?v=28">
-    <link rel="stylesheet" href="../css/artwork.css?v=11">
+    <link rel="stylesheet" href="../css/style.css?v=29">
+    <link rel="stylesheet" href="../css/artwork.css?v=12">
     <script src="../js/main.js?v=25" defer></script>
     <script src="../js/check_closed.js?v=4"></script>
     <style>
@@ -41,16 +41,29 @@
         .style-card {
             position: relative; display: block; border-radius: 12px; overflow: hidden;
             background: #efeae3; text-decoration: none;
-            transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+            transition:
+                transform var(--dur-slow) var(--ease-out-soft),
+                box-shadow var(--dur-slow) var(--ease-out-soft),
+                border-color var(--dur-slow) var(--ease-out-soft);
         }
         @media (hover: hover) {
-            .style-card:hover { transform: translateY(-3px); }
+            .style-card:hover {
+                transform: translateY(-3px);
+                box-shadow: 0 8px 20px rgba(74, 69, 64, 0.12);
+            }
+            .style-card:hover img { transform: scale(1.05); }
+            .style-card:hover .style-card-name { background: linear-gradient(0deg, rgba(0,0,0,0.78), rgba(0,0,0,0.08)); }
         }
-        .style-card img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; }
+        .style-card:focus-visible { outline: 2px solid #e88946; outline-offset: 2px; }
+        .style-card img {
+            width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block;
+            transition: transform var(--dur-slow) var(--ease-out-soft);
+        }
         .style-card-name {
             position: absolute; left: 0; right: 0; bottom: 0;
             padding: 0.55rem 0.7rem; font-size: 0.9rem; font-weight: 600; color: #fff;
             background: linear-gradient(0deg, rgba(0,0,0,0.62), rgba(0,0,0,0));
+            transition: background var(--dur-slow) var(--ease-out-soft);
         }
         .style-loading { color: var(--text-dim); }
         .style-empty { color: var(--text-dim); }
@@ -66,7 +79,7 @@
             .style-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.75rem; }
         }
         @media (prefers-reduced-motion: reduce) {
-            .style-card { transition: none; }
+            .style-card, .style-card img, .style-card-name { transition: none; }
         }
     </style>
 </head>

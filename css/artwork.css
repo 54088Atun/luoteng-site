@@ -457,7 +457,7 @@
     padding: 8px 10px;
     border-radius: 10px;
     text-decoration: none;
-    transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+    transition: transform var(--dur-slow) var(--ease-out-soft), background-color var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft);
 }
 @media (hover: hover) {
     .gallery-hot-card:hover {
@@ -516,9 +516,16 @@
 .ai-stats-num { font-size: 1.7rem; font-weight: 800; color: #e88946; line-height: 1.2; }
 .ai-stats-label { font-size: 0.82rem; color: #6b6058; }
 .ai-stats-more { margin: 0.9rem 0 0; }
-.ai-stats-more a { color: #e88946; font-size: 0.9rem; font-weight: 600; text-decoration: none; }
+.ai-stats-more a {
+    color: #e88946; font-size: 0.9rem; font-weight: 600; text-decoration: none;
+    background-image: linear-gradient(currentColor, currentColor);
+    background-repeat: no-repeat;
+    background-position: 0 100%;
+    background-size: 0% 1.5px;
+    transition: color var(--dur-slow) var(--ease-out-soft), background-size var(--dur-slow) var(--ease-out-soft);
+}
 @media (hover: hover) {
-    .ai-stats-more a:hover { text-decoration: underline; }
+    .ai-stats-more a:hover { color: #c96f2a; background-size: 100% 1.5px; }
 }
 @media (max-width: 640px) {
     .ai-stats { padding: 1rem 0.9rem; }

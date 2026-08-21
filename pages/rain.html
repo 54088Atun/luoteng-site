@@ -15,7 +15,7 @@
     <meta name="twitter:description" content="听雨：在陆筒工作室的听雨小页里静下来，看雨落屏间，让心情慢半拍。">
     <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
 
-    <link rel="stylesheet" href="../css/style.css?v=28">
+    <link rel="stylesheet" href="../css/style.css?v=29">
     <script src="../js/particles.js?v=1" defer></script>
     <script src="../js/main.js?v=25" defer></script>
     <style>
@@ -24,7 +24,7 @@
             background: var(--surface); border: 1px solid var(--border);
             border-radius: var(--radius); padding: 3rem 2rem;
         }
-        .rain-icon { font-size: 5rem; margin-bottom: 1rem; transition: transform 0.3s; }
+        .rain-icon { font-size: 5rem; margin-bottom: 1rem; transition: transform var(--dur-slow) var(--ease-out-soft); }
         .rain-icon.playing { animation: float 3s ease-in-out infinite; }
         @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
         .rain-title { font-size: 1.3rem; font-weight: 700; margin-bottom: 0.25rem; }
@@ -34,7 +34,7 @@
             padding: 0.8rem 2.5rem; border-radius: 50px;
             background: var(--accent); color: #fff; border: none;
             font-size: 1.1rem; font-weight: 700; cursor: pointer;
-            transition: all 0.3s;
+            transition: box-shadow var(--dur-slow) var(--ease-out-soft), transform var(--dur-slow) var(--ease-out-soft), background-color var(--dur-slow) var(--ease-out-soft), color var(--dur-slow) var(--ease-out-soft), border-color var(--dur-slow) var(--ease-out-soft);
         }
         .rain-btn:hover { box-shadow: 0 0 30px var(--accent-glow); transform: translateY(-2px); }
         .rain-btn.playing { background: var(--surface-hover); color: var(--text); border: 1px solid var(--border); }
@@ -46,7 +46,7 @@
         .rain-preset {
             padding: 0.6rem 1.2rem; border-radius: 20px; border: 1px solid var(--border);
             background: transparent; color: var(--text-dim); cursor: pointer;
-            font-size: 0.85rem; transition: all 0.2s;
+            font-size: 0.85rem; transition: border-color var(--dur-slow) var(--ease-out-soft), color var(--dur-slow) var(--ease-out-soft), background-color var(--dur-slow) var(--ease-out-soft);
         }
         .rain-preset:hover, .rain-preset.active { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
         .rain-message { margin-top: 1.5rem; font-size: 0.85rem; color: var(--text-dim); font-style: italic; }

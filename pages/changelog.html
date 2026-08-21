@@ -12,7 +12,7 @@
     <meta property="og:image" content="https://luoteng.top/css/images/logo/logo2D.png">
     <meta property="og:url" content="https://luoteng.top/pages/changelog.html">
 
-    <link rel="stylesheet" href="../css/style.css?v=28">
+    <link rel="stylesheet" href="../css/style.css?v=29">
     <script src="../js/main.js?v=25" defer></script>
     <script src="../js/check_closed.js?v=4"></script>
     <style>
@@ -29,21 +29,36 @@
             position: relative; margin-bottom: 1.4rem;
             padding: 1rem 1.2rem; border: 1px solid #ece7e0; border-radius: 14px;
             background: #fbf9f6;
-            transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+            transition:
+                transform var(--dur-slow) var(--ease-out-soft),
+                opacity var(--dur-slow) var(--ease-out-soft),
+                border-color var(--dur-slow) var(--ease-out-soft),
+                box-shadow var(--dur-slow) var(--ease-out-soft),
+                background-color var(--dur-slow) var(--ease-out-soft);
         }
         @media (hover: hover) {
-            .cl-item:hover { transform: translateY(-2px); }
+            .cl-item:hover {
+                transform: translateY(-2px);
+                border-color: #e5d6c6;
+                background: #fffdf9;
+                box-shadow: 0 6px 18px rgba(74, 69, 64, 0.08);
+            }
+            .cl-item:hover .cl-version { background: #e88946; }
+            .cl-item:hover::before { transform: translateX(-50%) scale(1.25); background: #d97a35; }
         }
         .cl-item::before {
             content: ""; position: absolute; left: -1.4rem; top: 1.35rem;
             width: 10px; height: 10px; border-radius: 50%;
             background: #e88946; border: 2px solid #fbf9f6;
             transform: translateX(-50%);
+            transition: transform var(--dur-slow) var(--ease-out-soft), background-color var(--dur-slow) var(--ease-out-soft);
         }
+        .cl-item:focus-visible { outline: 2px solid #e88946; outline-offset: 2px; }
         .cl-item-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
         .cl-version {
             font-size: 0.78rem; font-weight: 700; color: #fff;
             background: #4A4540; border-radius: 999px; padding: 2px 10px;
+            transition: background-color var(--dur-slow) var(--ease-out-soft);
         }
         .cl-item h2 { font-size: 1.08rem; color: #4A4540; margin: 0; }
         .cl-date { font-size: 0.78rem; color: var(--text-dim); margin-left: auto; }
@@ -56,7 +71,7 @@
             .cl-date { margin-left: 0; width: 100%; }
         }
         @media (prefers-reduced-motion: reduce) {
-            .cl-item { transition: none; }
+            .cl-item, .cl-version, .cl-item::before { transition: none; }
         }
     </style>
 </head>
@@ -127,7 +142,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         list.forEach(function (item) {
             var ver = item.version ? '<span class="cl-version">' + clEsc(item.version) + '</span>' : '';
             var date = item.created_at ? new Date(item.created_at).toISOString().slice(0, 10) : '';
-            html += '<article class="cl-item"><div class="cl-item-head">' + ver
+            html += '<article class="cl-item" tabindex="0"><div class="cl-item-head">' + ver
                 + '<h2>' + clEsc(item.title) + '</h2>'
                 + '<span class="cl-date">' + clEsc(date) + '</span></div>'
                 + '<pre class="cl-content">' + clEsc(item.content) + '</pre></article>';

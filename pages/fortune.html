@@ -15,17 +15,19 @@
     <meta name="twitter:description" content="每日一筒：抽一张今日麻将签，看看今天的手气与运势，给平凡的一天添点小乐趣。">
     <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
 
-    <link rel="stylesheet" href="../css/style.css?v=28">
+    <link rel="stylesheet" href="../css/style.css?v=29">
     <script src="../js/particles.js?v=1" defer></script>
     <script src="../js/main.js?v=25" defer></script>
     <style>
         .fortune-container { max-width: 500px; margin: 0 auto; text-align: center; }
         .fortune-box {
             background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-            padding: 3rem 2rem; cursor: pointer; transition: all 0.3s; user-select: none;
+            padding: 3rem 2rem; cursor: pointer; transition: border-color var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft), transform var(--dur-slow) var(--ease-out-soft); user-select: none;
         }
-        .fortune-box:hover { border-color: var(--accent); box-shadow: 0 0 40px var(--accent-glow); }
-        .fortune-emoji { font-size: 5rem; margin-bottom: 1rem; transition: transform 0.5s; }
+        @media (hover: hover) {
+            .fortune-box:hover { border-color: var(--accent); box-shadow: 0 0 40px var(--accent-glow); transform: translateY(-2px); }
+        }
+        .fortune-emoji { font-size: 5rem; margin-bottom: 1rem; transition: transform var(--dur-slow) var(--ease-out-soft); }
         .fortune-box:active .fortune-emoji { transform: scale(0.9) rotate(10deg); }
         .fortune-result { font-size: 1.4rem; font-weight: 700; margin-top: 1rem; line-height: 1.8; }
         .fortune-level { display: inline-block; padding: 0.3rem 1rem; border-radius: 20px; font-size: 0.9rem; margin-bottom: 0.75rem; }

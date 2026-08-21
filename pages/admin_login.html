@@ -45,7 +45,7 @@ h1{font-size:1.5rem;font-weight:700;color:#333;margin-bottom:6px}
     border:1px solid #e0e0e0;
     border-radius:8px;
     font-size:0.95rem;
-    transition:border-color 0.3s;
+    transition:border-color 0.4s cubic-bezier(0.16,1,0.3,1);
     outline:none;
     background:#fafafa;
 }
@@ -59,11 +59,11 @@ h1{font-size:1.5rem;font-weight:700;color:#333;margin-bottom:6px}
     border:none;
     border-radius:8px;
     cursor:pointer;
-    transition:0.3s;
+    transition:transform 0.4s cubic-bezier(0.16,1,0.3,1),box-shadow 0.4s cubic-bezier(0.16,1,0.3,1),filter 0.4s cubic-bezier(0.16,1,0.3,1);
     margin-top:8px;
     font-weight:600;
 }
-.btn-login:hover{background:linear-gradient(135deg,#C9A96E,#b8943f);transform:scale(1.02)}
+.btn-login:hover{transform:scale(1.02);box-shadow:0 6px 16px rgba(140,180,197,0.35);filter:brightness(1.06)}
 .btn-login:disabled{opacity:0.6;cursor:not-allowed;transform:none}
 .error-msg{
     color:#d9534f;
@@ -77,7 +77,7 @@ h1{font-size:1.5rem;font-weight:700;color:#333;margin-bottom:6px}
     color:#C9A96E;
     font-size:0.85rem;
     text-decoration:none;
-    transition:0.3s;
+    transition:color 0.4s cubic-bezier(0.16,1,0.3,1);
 }
 .back-link:hover{color:#8CB4C5}
 .loading{display:none;margin-top:28px;color:#999;font-size:0.85rem}
@@ -92,6 +92,10 @@ h1{font-size:1.5rem;font-weight:700;color:#333;margin-bottom:6px}
     .form-group input { padding: 12px 14px; font-size: 16px; min-height: 44px; }
     .btn-login { padding: 14px 12px; font-size: 1rem; min-height: 44px; }
     .back-link { font-size: 0.8rem; margin-top: 16px; }
+}
+@media (prefers-reduced-motion: reduce){
+    .form-group input,.btn-login,.back-link{transition:none!important}
+    .btn-login:hover{transform:none;box-shadow:none;filter:none}
 }
 </style>
 </head>

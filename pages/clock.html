@@ -15,7 +15,7 @@
     <meta name="twitter:description" content="摸牌倒计时：麻将对局计时小工具，帮助你在牌桌上把握每一局的节奏。">
     <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
 
-    <link rel="stylesheet" href="../css/style.css?v=28">
+    <link rel="stylesheet" href="../css/style.css?v=29">
     <script src="../js/particles.js?v=1" defer></script>
     <script src="../js/main.js?v=25" defer></script>
     <style>
@@ -30,7 +30,7 @@
         .clock-controls button {
             padding: 0.6rem 1.5rem; border-radius: 8px; border: 1px solid var(--border);
             background: var(--surface); color: var(--text); cursor: pointer;
-            font-size: 0.9rem; transition: all 0.2s;
+            font-size: 0.9rem; transition: border-color var(--dur-slow) var(--ease-out-soft), color var(--dur-slow) var(--ease-out-soft), background-color var(--dur-slow) var(--ease-out-soft);
         }
         .clock-controls button:hover { border-color: var(--accent); color: var(--accent); }
         .clock-controls button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -39,7 +39,7 @@
         .preset-buttons button {
             padding: 0.4rem 1rem; border-radius: 20px; font-size: 0.8rem;
             border: 1px solid var(--border); background: transparent; color: var(--text-dim); cursor: pointer;
-            transition: all 0.2s;
+            transition: border-color var(--dur-slow) var(--ease-out-soft), color var(--dur-slow) var(--ease-out-soft), background-color var(--dur-slow) var(--ease-out-soft);
         }
         .preset-buttons button:hover { border-color: var(--accent); color: var(--accent); }
         .mahjong-joke { margin-top: 2rem; padding: 1rem; background: var(--surface); border-radius: var(--radius);
