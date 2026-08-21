@@ -110,7 +110,7 @@ a:hover { color: var(--accent2); }
 }
 .nav-links a::after {
     content: ''; position: absolute; bottom: 0; left: 50%;
-    width: 100%; height: 2px; background: var(--accent);
+    width: 100%; height: 2px; background: var(--accent-line);
     border-radius: 2px; transform: scaleX(0); opacity: 0; transform-origin: center;
     transition: transform var(--dur-slow) var(--ease-out-soft), opacity var(--dur-slow) var(--ease-out-soft);
 }
