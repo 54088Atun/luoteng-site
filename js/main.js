@@ -327,10 +327,11 @@ function artworkCardHTML(w, i, icons) {
     const imageHTML = (w.images && w.images.length)
         ? '<img src="' + escapeHtml(w.images[0].image_url) + '" alt="' + escapeHtml(w.title) + '" loading="lazy">'
         : (w.image_url ? '<img src="' + escapeHtml(w.image_url) + '" alt="' + escapeHtml(w.title) + '" loading="lazy">' : icon);
-    const href = 'pages/artwork.html?id=' + w.id;
+    // 站点根绝对路径：兼容首页(index.html 根目录)与画廊页(/pages/gallery.html)两种入口，避免 pages/ 下解析成 /pages/pages/artwork.html 404
+    const href = '/pages/artwork.html?id=' + w.id;
     // 卡片为真实链接（可爬取/可键盘访问），下载链接作为兄弟元素避免 a 嵌套
     return '<div class="gallery-card">' +
-        '<a class="gallery-card-link" href="' + href + '" onclick="recordVisit(\'' + escapeHtml(w.title) + '\', \'' + href + '\')">' +
+        '<a class="gallery-card-link" href="' + href + '" onclick="recordVisit(\'' + escapeHtml(w.title) + '\', \'pages/artwork.html?id=' + w.id + '\')">' +
         '<div class="card-image">' + imageHTML + '</div>' +
         '<div class="card-body">' +
         '<span class="card-tag">' + escapeHtml(w.category) + '</span>' +
