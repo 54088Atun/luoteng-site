@@ -40,6 +40,30 @@ body {
 a { color: var(--accent); text-decoration: none; transition: color var(--dur-fast) var(--ease-out); }
 a:hover { color: var(--accent2); }
 
+/* 正文链接下划线从点展开到线：仅对段落/卡片正文/页面内容中的链接生效，避免污染导航、按钮 */
+p a, .card-body a, .section-intro a, .page-content a, .detail-content a {
+    position: relative;
+}
+p a::after, .card-body a::after, .section-intro a::after, .page-content a::after, .detail-content a::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: -2px;
+    width: 100%;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: center;
+    transition: transform var(--dur-base) var(--ease-out);
+    pointer-events: none;
+}
+@media (hover: hover) {
+    p a:hover::after, .card-body a:hover::after, .section-intro a:hover::after, .page-content a:hover::after, .detail-content a:hover::after {
+        transform: scaleX(1);
+    }
+}
+
 /* === 入场动画 === */
 @keyframes fadeInUp {
     from { opacity: 0; transform: translateY(30px); }
@@ -105,22 +129,22 @@ a:hover { color: var(--accent2); }
 .nav-links { display: flex; gap: 1.5rem; align-items: center; }
 .nav-links a {
     color: var(--text-dim); font-size: 0.9rem;
-    transition: color var(--dur-slow) var(--ease-out-soft); font-weight: 400;
+    transition: color var(--dur-base) var(--ease-out); font-weight: 400;
     position: relative; padding: 0.3rem 0;
 }
 .nav-links a::after {
-    content: ''; position: absolute; bottom: 0; left: 50%;
+    content: ''; position: absolute; bottom: 0; left: 0;
     width: 100%; height: 2px; background: var(--accent-line);
-    border-radius: 2px; transform: scaleX(0); opacity: 0; transform-origin: center;
-    transition: transform var(--dur-slow) var(--ease-out-soft), opacity var(--dur-slow) var(--ease-out-soft);
+    border-radius: 2px; transform: scaleX(0); transform-origin: center;
+    transition: transform var(--dur-slow) var(--ease-out-soft);
 }
 .nav-links a i {
     display: block; font-style: normal; font-size: 0.6rem;
     letter-spacing: 0.08em; opacity: 0.5; margin-top: 1px;
 }
-.nav-links a.active::after { transform: scaleX(1); opacity: 1; }
+.nav-links a.active::after { transform: scaleX(1); }
 @media (hover: hover) {
-    .nav-links a:hover::after { transform: scaleX(1); opacity: 1; }
+    .nav-links a:hover::after { transform: scaleX(1); }
 }
 .nav-links a:hover,
 .nav-links a.active { color: var(--text); }
@@ -128,7 +152,7 @@ a:hover { color: var(--accent2); }
 .nav-user .btn {
     padding: 0.4rem 1rem; font-size: 0.85rem;
     border-radius: 6px; cursor: pointer; border: none;
-    transition: all var(--dur-fast) var(--ease-out);
+    transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 .btn-login {
     background: transparent; color: var(--text); border: 1px solid var(--border) !important;
@@ -213,6 +237,15 @@ a:hover { color: var(--accent2); }
     display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;
     animation: fadeInUp var(--dur-slow) 0.45s var(--ease-out-soft) both;
 }
+/* 磁吸按钮：JS 更新 --magnet-x/--magnet-y，鼠标靠近时朝光标方向微位移（仅桌面 hover 设备） */
+.hero-actions .btn-primary {
+    transform: translate(var(--magnet-x, 0px), var(--magnet-y, 0px));
+}
+@media (hover: hover) {
+    .hero-actions .btn-primary:hover {
+        transform: translate(var(--magnet-x, 0px), calc(var(--magnet-y, 0px) - 3px));
+    }
+}
 
 .btn-primary {
     display: inline-flex; align-items: center; gap: 0.5rem;
@@ -220,7 +253,8 @@ a:hover { color: var(--accent2); }
     background: linear-gradient(135deg, var(--accent), #7BA3B4);
     color: #fff; font-weight: 700;
     font-size: 1rem; border: none; cursor: pointer;
-    transition: all var(--dur-slow) var(--ease-out-soft);
+    box-shadow: 0 2px 6px rgba(74,111,165,0.18);
+    transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
     text-decoration: none; position: relative; overflow: hidden;
 }
 /* 扫光仅桌面可感知，触屏不误伤 */
@@ -230,13 +264,28 @@ a:hover { color: var(--accent2); }
         width: 100%; height: 100%;
         background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
         transform: translateX(-100%); opacity: 0;
-        transition: transform var(--dur-slow) var(--ease-out-soft), opacity var(--dur-slow) var(--ease-out-soft);
+        will-change: transform;
+        transition: transform var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out);
     }
     .btn-primary:hover::before { transform: translateX(200%); opacity: 1; }
     .btn-primary:hover {
         color: #fff;
         box-shadow: 0 8px 32px rgba(140,180,197,0.45);
         transform: translateY(-3px);
+    }
+    /* 按钮涟漪：伪元素从中心 scale(0) 扩散到 scale(2) 后淡出 */
+    .btn-primary::after {
+        content: ''; position: absolute; top: 50%; left: 50%;
+        width: 100%; padding-top: 100%; border-radius: 50%;
+        background: rgba(255,255,255,0.18);
+        transform: translate(-50%, -50%) scale(0);
+        opacity: 0;
+        transition: transform var(--dur-slow) var(--ease-out-soft), opacity var(--dur-slow) var(--ease-out-soft);
+        pointer-events: none;
+    }
+    .btn-primary:hover::after {
+        transform: translate(-50%, -50%) scale(2);
+        opacity: 1;
     }
 }
 /* 按压反馈：按下瞬间 scale(0.96)，快速回弹模拟物理感 */
@@ -250,7 +299,8 @@ a:hover { color: var(--accent2); }
     background: transparent; color: var(--text);
     border: 2px solid var(--border); font-weight: 700;
     font-size: 1rem; cursor: pointer;
-    transition: all var(--dur-slow) var(--ease-out-soft);
+    box-shadow: 0 1px 4px rgba(74,111,165,0.08);
+    transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out);
     text-decoration: none;
 }
 .btn-secondary:hover {
@@ -273,9 +323,11 @@ a:hover { color: var(--accent2); }
     content: ''; display: inline-block;
     width: 4px; height: 28px; background: var(--accent); border-radius: 2px;
     transform-origin: center;
-    transition: transform var(--dur-slow) var(--ease-out-soft);
+    transition: transform var(--dur-base) var(--ease-out);
 }
-.section-title:hover::before { transform: scaleY(1.29); }
+@media (hover: hover) {
+    .section-title:hover::before { transform: scaleY(1.1); }
+}
 
 /* === 作品集搜索 === */
 .gallery-search {
@@ -292,7 +344,7 @@ a:hover { color: var(--accent2); }
     color: var(--text);
     font-size: 0.95rem;
     outline: none;
-    transition: all var(--dur-slow) var(--ease-out-soft);
+    transition: border-color var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft), background-color var(--dur-slow) var(--ease-out-soft);
     font-family: inherit;
 }
 .gallery-search::before {
@@ -317,7 +369,10 @@ a:hover { color: var(--accent2); }
 .gallery-card {
     background: var(--surface); border: 1px solid var(--border);
     border-radius: var(--radius); overflow: hidden;
-    transition: transform var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft), border-color var(--dur-slow) var(--ease-out-soft);
+    /* 3D 倾斜：JS 更新 --tilt-x/--tilt-y，仅桌面 hover 设备生效；transform 过渡用 base 保证倾斜跟手 */
+    transform: perspective(900px) translateY(0) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+    box-shadow: 0 1px 3px rgba(140,180,197,0.12);
+    transition: transform var(--dur-base) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft), border-color var(--dur-slow) var(--ease-out-soft);
     cursor: pointer;
     position: relative;
 }
@@ -329,13 +384,7 @@ a:hover { color: var(--accent2); }
     background: rgba(253, 251, 247, 0.92); color: var(--text-dim);
     border: 1px solid var(--border); border-radius: 6px;
     padding: 6px 12px; min-height: 44px; font-size: 0.78rem;
-    text-decoration: none; transition: all var(--dur-slow) var(--ease-out-soft);
-}
-.gallery-download:hover { color: var(--accent); border-color: var(--accent); }
-.gallery-card:hover {
-    border-color: var(--accent);
-    transform: translateY(-2px);
-    box-shadow: 0 12px 32px rgba(140,180,197,0.28), 0 0 0 1px rgba(140,180,197,0.3);
+    text-decoration: none; transition: color var(--dur-slow) var(--ease-out-soft), border-color var(--dur-slow) var(--ease-out-soft), background-color var(--dur-slow) var(--ease-out-soft);
 }
 .card-image {
     width: 100%; height: 200px; background: var(--surface-hover);
@@ -347,18 +396,33 @@ a:hover { color: var(--accent2); }
 .card-image img {
     width: 100%; height: 100%; object-fit: contain;
 }
+/* 桌面端 hover 反馈（避免触屏点击后状态粘滞） */
+@media (hover: hover) {
+    .gallery-download:hover { color: var(--accent); border-color: var(--accent); }
+    .gallery-card:hover {
+        border-color: var(--accent);
+        transform: perspective(900px) translateY(-2px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+        box-shadow: 0 12px 32px rgba(140,180,197,0.28), 0 0 0 1px rgba(140,180,197,0.3);
+    }
+    .gallery-card:hover .card-image { transform: scale(1.05); }
+    .gallery-card:hover .card-tag { background: rgba(140,180,197,0.35); }
+}
 /* #10 图片懒加载渐入：IO 进入视口加 .fade-in 淡入（保留 loading="lazy"） */
 .gallery-card .card-image img {
-    opacity: 0; transition: opacity var(--dur-base) var(--ease-out);
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
 }
-.gallery-card .card-image img.fade-in { opacity: 1; }
-.gallery-card:hover .card-image { transform: scale(1.05); }
+.gallery-card .card-image img.fade-in {
+    opacity: 1;
+    transform: translateY(0);
+}
 .card-body { padding: 1.25rem; }
 .card-body .card-tag {
     display: inline-block; padding: 0.2rem 0.6rem;
     background: rgba(140,180,197,0.2); color: #356477;
     border-radius: 4px; font-size: 0.75rem; margin-bottom: 0.5rem;
-    transition: all var(--dur-slow) var(--ease-out-soft);
+    transition: background-color var(--dur-slow) var(--ease-out-soft);
 }
 .gallery-card:hover .card-tag {
     background: rgba(140,180,197,0.35);
@@ -367,6 +431,14 @@ a:hover { color: var(--accent2); }
 .card-body p { font-size: 0.85rem; color: var(--text-dim); }
 
 /* === #11 骨架屏：作品列表加载前 shimmer 占位（与 .gallery-card 同构，替换时高度一致消除 CLS） === */
+/* 骨架屏收尾：数据加载完成后加 .is-done → shimmer 停止 + 整体淡出，再替换为真实卡片 */
+.gallery-skeleton.is-done {
+    opacity: 0;
+    transition: opacity var(--dur-base) var(--ease-out);
+}
+.gallery-skeleton.is-done::after {
+    animation: none;
+}
 .gallery-skeleton {
     background: var(--surface); border: 1px solid var(--border);
     border-radius: var(--radius); overflow: hidden; position: relative;
@@ -379,11 +451,12 @@ a:hover { color: var(--accent2); }
 .gallery-skeleton .sk-tag { width: 48px; margin: 6px 0 14px; }
 .gallery-skeleton .sk-title { width: 60%; margin: 6px 0 12px; }
 .gallery-skeleton .sk-desc { width: 90%; margin: 3px 0 0; }
-/* shimmer 光带：只动 transform，避免重排 */
+/* shimmer 光带：只动 transform，避免重排；will-change 提前合成层，高频动画避免抖动 */
 .gallery-skeleton::after {
     content: ''; position: absolute; inset: 0; pointer-events: none;
     background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
     transform: translateX(-100%);
+    will-change: transform;
     animation: skeleton-shimmer 1.2s ease-in-out infinite;
 }
 @keyframes skeleton-shimmer {
@@ -401,20 +474,32 @@ a:hover { color: var(--accent2); }
     background: var(--surface); border: 1px solid var(--border);
     border-radius: var(--radius); padding: 1.5rem;
     text-align: center;
-    transition: all var(--dur-slow) var(--ease-out-soft);
+    transform: perspective(900px) translateY(0) scale(1) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+    box-shadow: 0 1px 3px rgba(201,169,110,0.12);
+    transition: transform var(--dur-base) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft), border-color var(--dur-slow) var(--ease-out-soft);
     cursor: pointer;
     text-decoration: none; color: var(--text);
 }
-.page-card:hover {
-    border-color: var(--accent2);
-    transform: translateY(-4px) scale(1.03);
-    box-shadow: 0 8px 32px rgba(201,169,110,0.2), 0 0 0 1px rgba(201,169,110,0.15);
+/* 桌面端 hover 反馈 */
+@media (hover: hover) {
+    .page-card:hover {
+        border-color: var(--accent2);
+        transform: perspective(900px) translateY(-4px) scale(1.03) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+        box-shadow: 0 8px 32px rgba(201,169,110,0.2), 0 0 0 1px rgba(201,169,110,0.15);
+    }
+    .page-card:hover .page-icon { transform: scale(1.15); }
+}
+/* 移动端缩放降级：小屏下 hover 反馈减弱，避免视觉上贴近边界 */
+@media (max-width: 768px) {
+    .gallery-card:hover .card-image { transform: scale(1.02); }
+    .page-card:hover {
+        transform: perspective(900px) translateY(-2px) scale(1.02) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+    }
 }
 .page-card .page-icon {
     font-size: 2.5rem; margin-bottom: 0.75rem;
     transition: transform var(--dur-slow) var(--ease-out-soft);
 }
-.page-card:hover .page-icon { transform: scale(1.15); }
 .page-card h3 { font-size: 1rem; margin-bottom: 0.25rem; }
 .page-card p { font-size: 0.8rem; color: var(--text-dim); }
 
@@ -464,7 +549,7 @@ a:hover { color: var(--accent2); }
     width: 100%; padding: 0.7rem 0.9rem; border-radius: 8px;
     background: var(--bg); border: 2px solid transparent;
     color: var(--text); font-size: 0.95rem; outline: none;
-    transition: all var(--dur-base) var(--ease-out);
+    transition: border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), background-color var(--dur-base) var(--ease-out);
     font-family: inherit;
 }
 .form-group input:focus {
@@ -478,7 +563,7 @@ a:hover { color: var(--accent2); }
     color: #fff; font-weight: 700;
     font-size: 1rem; border: none; cursor: pointer;
     margin-top: 0.5rem;
-    transition: all var(--dur-slow) var(--ease-out-soft);
+    transition: transform var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft);
     position: relative; overflow: hidden;
 }
 /* 扫光效果仅桌面可感知 */
@@ -491,6 +576,20 @@ a:hover { color: var(--accent2); }
         transition: transform var(--dur-slow) var(--ease-out-soft);
     }
     .form-submit:hover::before { transform: translateX(100%); }
+    /* 按钮涟漪 */
+    .form-submit::after {
+        content: ''; position: absolute; top: 50%; left: 50%;
+        width: 100%; padding-top: 100%; border-radius: 50%;
+        background: rgba(255,255,255,0.18);
+        transform: translate(-50%, -50%) scale(0);
+        opacity: 0;
+        transition: transform var(--dur-slow) var(--ease-out-soft), opacity var(--dur-slow) var(--ease-out-soft);
+        pointer-events: none;
+    }
+    .form-submit:hover::after {
+        transform: translate(-50%, -50%) scale(2);
+        opacity: 1;
+    }
 }
 .form-submit:hover {
     box-shadow: 0 6px 24px rgba(140,180,197,0.4);
@@ -501,7 +600,7 @@ a:hover { color: var(--accent2); }
 .input-row input { flex: 1; }
 .btn-random {
     background: var(--surface); border: 1px solid var(--border); color: var(--text);
-    padding: 0 12px; border-radius: 8px; cursor: pointer; font-size: 1.1rem; transition: all var(--dur-slow) var(--ease-out-soft); flex-shrink: 0;
+    padding: 0 12px; border-radius: 8px; cursor: pointer; font-size: 1.1rem; transition: border-color var(--dur-slow) var(--ease-out-soft), background-color var(--dur-slow) var(--ease-out-soft); flex-shrink: 0;
 }
 .btn-random:hover { border-color: var(--accent); background: var(--accent-glow); }
 .form-switch {
@@ -522,7 +621,7 @@ a:hover { color: var(--accent2); }
 .btn-delete-records {
     background: transparent; color: var(--text-dim); border: 1px solid var(--border);
     padding: 0.4rem 1rem; border-radius: 6px; cursor: pointer; font-size: 0.8rem;
-    transition: all var(--dur-slow) var(--ease-out-soft);
+    transition: color var(--dur-slow) var(--ease-out-soft), border-color var(--dur-slow) var(--ease-out-soft);
 }
 .btn-delete-records:hover { border-color: var(--accent); color: var(--accent); }
 .delete-menu {
@@ -533,7 +632,7 @@ a:hover { color: var(--accent2); }
 }
 .delete-menu a {
     display: block; padding: 0.55rem 1rem; font-size: 0.85rem;
-    color: var(--text-dim); cursor: pointer; transition: all var(--dur-slow) var(--ease-out-soft);
+    color: var(--text-dim); cursor: pointer; transition: background-color var(--dur-slow) var(--ease-out-soft), color var(--dur-slow) var(--ease-out-soft);
     border-bottom: 1px solid var(--border);
 }
 .delete-menu a:last-child { border-bottom: none; }
@@ -842,7 +941,6 @@ body.has-mobile-tabbar { padding-bottom: 88px; }
 
     .section-title { font-size: 1.4rem; }
     .section-title::before { height: 22px; width: 3px; }
-    .section-title:hover::before { transform: scaleY(1.64); }
 
     .pages-grid { grid-template-columns: repeat(5, 1fr); gap: 0.3rem; }
     .page-card { padding: 0.35rem; }
