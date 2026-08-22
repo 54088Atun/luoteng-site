@@ -216,12 +216,27 @@ async function submitArtwork(e) {
 }
 
 async function uploadFile(formData) {
-    const resp = await fetch('../api/admin/upload.php', {
-        method: 'POST',
-        credentials: 'same-origin',
-        body: formData
-    });
-    return await resp.json();
+    let resp;
+    try {
+        resp = await fetch('../api/admin/upload.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'X-CSRF-Token': window.CSRF_TOKEN || '' },
+            body: formData
+        });
+    } catch (e) {
+        return { ok: false, msg: '网络异常，请稍后重试', code: 'NETWORK_ERROR' };
+    }
+    const text = await resp.text();
+    try {
+        return JSON.parse(text);
+    } catch (e) {
+        // 非 JSON 响应：请求体在到达 PHP 前已被服务器/Nginx 拦截（如 413），返回的是 HTML 错误页
+        if (resp.status === 413) {
+            return { ok: false, msg: '文件过大，超出服务器上传限制，请压缩后重试或调整服务器配置', code: 'REQUEST_TOO_LARGE' };
+        }
+        return { ok: false, msg: '上传失败（服务器错误 HTTP ' + resp.status + '）', code: 'HTTP_' + resp.status };
+    }
 }
 
 // 多图上传

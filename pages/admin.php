@@ -156,7 +156,7 @@
     <script src="../js/admin-core.js?v=2" defer></script>
     <script src="../js/admin-dashboard.js?v=1" defer></script>
     <script src="../js/admin-users.js?v=1" defer></script>
-    <script src="../js/admin-artworks.js?v=1" defer></script>
+    <script src="../js/admin-artworks.js?v=2" defer></script>
     <script src="../js/admin-comments.js?v=1" defer></script>
     <script src="../js/admin-logs.js?v=1" defer></script>
     <script src="../js/admin-content.js?v=1" defer></script>
