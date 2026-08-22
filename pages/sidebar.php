@@ -9,6 +9,7 @@
             <a class="nav-item<?php echo $active_page==='logs'?' active':''; ?>" data-page="logs">操作日志</a>
             <a class="nav-item<?php echo $active_page==='feedback'?' active':''; ?>" data-page="feedback">反馈管理<span class="unread-badge" id="unreadBadge" style="display:none;"></span></a>
             <a class="nav-item<?php echo $active_page==='announce'?' active':''; ?>" data-page="announce">公告管理</a>
+            <a class="nav-item<?php echo $active_page==='changelog'?' active':''; ?>" data-page="changelog">日志管理</a>
             <a class="nav-item<?php echo $active_page==='maintenance'?' active':''; ?>" data-page="maintenance">维护管理</a>
             <a class="nav-item<?php echo $active_page==='mahjong'?' active':''; ?>" data-page="mahjong">麻将管理</a>
             <a class="nav-item<?php echo $active_page==='mysql'?' active':''; ?>" data-page="mysql" style="display:none;">MySQL管理</a>
