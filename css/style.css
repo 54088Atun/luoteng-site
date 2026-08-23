@@ -14,6 +14,7 @@
     --radius: 12px;
     --shadow: 0 4px 24px rgba(74, 69, 64, 0.12);
     --nav-bg: rgba(253, 251, 247, 0.92);
+    --accent-line: #A67C3D;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
