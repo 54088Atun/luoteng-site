@@ -1,0 +1,190 @@
+<template>
+  <el-container class="admin-layout">
+    <el-aside width="220px" class="admin-sidebar">
+      <div class="sidebar-brand">
+        管理<span>后台</span>
+      </div>
+      <el-menu
+        :default-active="activeMenu"
+        router
+        class="admin-menu"
+        background-color="transparent"
+        text-color="#b0c4d0"
+        active-text-color="#8CB4C5"
+      >
+        <el-menu-item index="/admin/dashboard">
+          <el-icon><DataLine /></el-icon>
+          <span>数据概览</span>
+        </el-menu-item>
+        <el-menu-item v-if="!isObserver" index="/admin/users">
+          <el-icon><User /></el-icon>
+          <span>用户管理</span>
+        </el-menu-item>
+        <el-menu-item index="/admin/artworks">
+          <el-icon><Picture /></el-icon>
+          <span>作品管理</span>
+        </el-menu-item>
+        <el-menu-item index="/admin/comments">
+          <el-icon><ChatDotRound /></el-icon>
+          <span>评论管理</span>
+        </el-menu-item>
+        <el-menu-item index="/admin/logs">
+          <el-icon><Document /></el-icon>
+          <span>操作日志</span>
+        </el-menu-item>
+        <el-menu-item index="/admin/feedback">
+          <el-icon><Message /></el-icon>
+          <span>反馈管理</span>
+        </el-menu-item>
+        <el-menu-item index="/admin/announcement">
+          <el-icon><Bell /></el-icon>
+          <span>公告管理</span>
+        </el-menu-item>
+        <el-menu-item index="/admin/changelog">
+          <el-icon><EditPen /></el-icon>
+          <span>日志管理</span>
+        </el-menu-item>
+        <el-menu-item index="/admin/maintenance">
+          <el-icon><Tools /></el-icon>
+          <span>维护管理</span>
+        </el-menu-item>
+        <el-menu-item index="/admin/mahjong">
+          <el-icon><Grid /></el-icon>
+          <span>麻将管理</span>
+        </el-menu-item>
+      </el-menu>
+      <div class="sidebar-footer">
+        <span>{{ roleDisplay }}</span>
+        <router-link to="/" class="back-link">返回前台</router-link>
+      </div>
+    </el-aside>
+
+    <el-container>
+      <el-header class="admin-header">
+        <div class="header-title">{{ pageTitle }}</div>
+        <div class="header-actions">
+          <span class="text-sm text-gray-400">{{ auth.user?.nickname || auth.user?.username }}</span>
+          <el-button type="danger" size="small" plain @click="logout">退出</el-button>
+        </div>
+      </el-header>
+      <el-main class="admin-main">
+        <slot />
+      </el-main>
+    </el-container>
+  </el-container>
+</template>
+
+<script setup>
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth.js'
+import {
+  DataLine, User, Picture, ChatDotRound, Document,
+  Message, Bell, EditPen, Tools, Grid
+} from '@element-plus/icons-vue'
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+
+const activeMenu = computed(() => route.path)
+
+const roleDisplay = computed(() => {
+  const role = auth.user?.role
+  if (role === 'super_admin') return '超级管理员'
+  if (role === 'observer') return '观察者'
+  return '管理员'
+})
+
+const isObserver = computed(() => auth.user?.role === 'observer')
+
+const pageTitle = computed(() => route.meta.title || '管理后台')
+
+async function logout() {
+  await auth.logout()
+  router.push('/admin/login')
+}
+</script>
+
+<style scoped>
+.admin-layout {
+  min-height: 100vh;
+  background: #0d1117;
+}
+
+.admin-sidebar {
+  background: #0a0e13;
+  border-right: 1px solid rgba(140, 180, 197, 0.12);
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-brand {
+  padding: 20px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #e8f1f5;
+  border-bottom: 1px solid rgba(140, 180, 197, 0.12);
+}
+
+.sidebar-brand span {
+  color: #8CB4C5;
+}
+
+.admin-menu {
+  flex: 1;
+  border-right: none;
+}
+
+.admin-menu :deep(.el-menu-item) {
+  gap: 10px;
+}
+
+.admin-menu :deep(.el-menu-item.is-active) {
+  background: rgba(140, 180, 197, 0.08) !important;
+}
+
+.sidebar-footer {
+  padding: 16px;
+  border-top: 1px solid rgba(140, 180, 197, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: #8a9ba8;
+}
+
+.back-link {
+  color: #8CB4C5;
+  text-decoration: none;
+}
+
+.back-link:hover {
+  text-decoration: underline;
+}
+
+.admin-header {
+  background: #0a0e13;
+  border-bottom: 1px solid rgba(140, 180, 197, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #e8f1f5;
+}
+
+.header-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-main {
+  background: #0d1117;
+  color: #e8f1f5;
+}
+</style>

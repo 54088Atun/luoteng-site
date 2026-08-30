@@ -1,0 +1,95 @@
+<template>
+  <div class="admin-login-page">
+    <div class="login-box">
+      <h2>管理后台登录</h2>
+      <el-form :model="form" :rules="rules" ref="formRef" @submit.prevent="submit">
+        <el-form-item prop="account">
+          <el-input v-model="form.account" placeholder="用户名 / 邮箱 / 手机" size="large" />
+        </el-form-item>
+        <el-form-item prop="password">
+          <el-input v-model="form.password" type="password" placeholder="密码" size="large" show-password />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" size="large" :loading="loading" class="w-full" @click="submit">
+            登录
+          </el-button>
+        </el-form-item>
+      </el-form>
+      <p v-if="error" class="error-msg">{{ error }}</p>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { useAuthApi } from '@/api/auth.js'
+import { useAuthStore } from '@/stores/auth.js'
+
+const router = useRouter()
+const auth = useAuthStore()
+const { login: apiLogin } = useAuthApi()
+
+const form = reactive({ account: '', password: '' })
+const loading = ref(false)
+const error = ref('')
+const formRef = ref(null)
+
+const rules = {
+  account: [{ required: true, message: '请输入账号', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
+}
+
+async function submit() {
+  error.value = ''
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) return
+
+  loading.value = true
+  const res = await apiLogin(form.account, form.password)
+  loading.value = false
+
+  if (!res.success) {
+    error.value = res.message || '登录失败'
+    return
+  }
+
+  auth.setUser(res.user)
+  router.push('/admin/maintenance')
+}
+</script>
+
+<style scoped>
+.admin-login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0d1117;
+}
+
+.login-box {
+  width: 360px;
+  padding: 32px;
+  background: #151b23;
+  border: 1px solid rgba(140, 180, 197, 0.15);
+  border-radius: 12px;
+}
+
+.login-box h2 {
+  color: #e8f1f5;
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.error-msg {
+  color: #e74c3c;
+  text-align: center;
+  font-size: 0.85rem;
+  margin-top: 8px;
+}
+
+.w-full {
+  width: 100%;
+}
+</style>

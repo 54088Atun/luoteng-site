@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '@/stores/auth.js'
 import HomeView from '@/views/HomeView.vue'
 import GalleryView from '@/views/GalleryView.vue'
 import ArtworkDetailView from '@/views/ArtworkDetailView.vue'
@@ -10,6 +11,10 @@ import ProfileView from '@/views/ProfileView.vue'
 import GameCenterView from '@/views/GameCenterView.vue'
 import GamePlayerView from '@/views/GamePlayerView.vue'
 import ChangelogView from '@/views/ChangelogView.vue'
+import AdminLayout from '@/layouts/AdminLayout.vue'
+import AdminLoginView from '@/views/admin/AdminLoginView.vue'
+import AdminDashboardView from '@/views/admin/AdminDashboardView.vue'
+import AdminMaintenanceView from '@/views/admin/AdminMaintenanceView.vue'
 
 const routes = [
   {
@@ -79,12 +84,33 @@ const routes = [
     meta: { title: '更新日志 - 陆筒工作室' }
   },
   {
-    path: '/admin',
-    redirect: '/'
+    path: '/admin/login',
+    name: 'AdminLogin',
+    component: AdminLoginView,
+    meta: { title: '管理后台登录 - 陆筒工作室', layout: null }
   },
   {
-    path: '/profile',
-    redirect: '/'
+    path: '/admin',
+    component: AdminLayout,
+    meta: { requiresAdmin: true, layout: null, title: '管理后台 - 陆筒工作室' },
+    children: [
+      {
+        path: '',
+        redirect: '/admin/dashboard'
+      },
+      {
+        path: 'dashboard',
+        name: 'AdminDashboard',
+        component: AdminDashboardView,
+        meta: { title: '数据概览 - 管理后台' }
+      },
+      {
+        path: 'maintenance',
+        name: 'AdminMaintenance',
+        component: AdminMaintenanceView,
+        meta: { title: '维护管理 - 管理后台' }
+      }
+    ]
   },
   // 兜底：未匹配路由回首页
   {
@@ -102,8 +128,18 @@ const router = createRouter({
 })
 
 // 根据路由元信息动态设置页面标题
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   document.title = to.meta.title || '陆筒工作室 | Luto Studio'
+
+  const auth = useAuthStore()
+
+  // 后台路由需要管理员权限
+  if (to.meta.requiresAdmin) {
+    await auth.checkSession()
+    if (!auth.isAdmin) {
+      return { path: '/admin/login', query: { redirect: to.fullPath } }
+    }
+  }
 })
 
 export default router
