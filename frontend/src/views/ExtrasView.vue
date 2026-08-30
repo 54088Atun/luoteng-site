@@ -22,6 +22,11 @@
         <h3>告白墙</h3>
         <p>匿名说点什么</p>
       </router-link>
+      <router-link to="/extras/moodboard" class="page-card">
+        <div class="page-icon">📝</div>
+        <h3>心情板</h3>
+        <p>记录此刻心情</p>
+      </router-link>
     </section>
   </div>
 </template>

@@ -5,6 +5,7 @@ import ArtworkDetailView from '@/views/ArtworkDetailView.vue'
 import ContactView from '@/views/ContactView.vue'
 import ExtrasView from '@/views/ExtrasView.vue'
 import ConfessionView from '@/views/ConfessionView.vue'
+import MoodboardView from '@/views/MoodboardView.vue'
 import ChangelogView from '@/views/ChangelogView.vue'
 
 const routes = [
@@ -43,6 +44,12 @@ const routes = [
     name: 'Confession',
     component: ConfessionView,
     meta: { title: '告白墙 - 陆筒工作室' }
+  },
+  {
+    path: '/extras/moodboard',
+    name: 'Moodboard',
+    component: MoodboardView,
+    meta: { title: '心情板 - 陆筒工作室' }
   },
   {
     path: '/changelog',
