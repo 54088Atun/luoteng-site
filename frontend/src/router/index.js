@@ -6,6 +6,7 @@ import ContactView from '@/views/ContactView.vue'
 import ExtrasView from '@/views/ExtrasView.vue'
 import ConfessionView from '@/views/ConfessionView.vue'
 import MoodboardView from '@/views/MoodboardView.vue'
+import ProfileView from '@/views/ProfileView.vue'
 import ChangelogView from '@/views/ChangelogView.vue'
 
 const routes = [
@@ -50,6 +51,12 @@ const routes = [
     name: 'Moodboard',
     component: MoodboardView,
     meta: { title: '心情板 - 陆筒工作室' }
+  },
+  {
+    path: '/profile',
+    name: 'Profile',
+    component: ProfileView,
+    meta: { title: '个人中心 - 陆筒工作室' }
   },
   {
     path: '/changelog',
