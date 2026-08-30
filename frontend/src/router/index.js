@@ -7,6 +7,8 @@ import ExtrasView from '@/views/ExtrasView.vue'
 import ConfessionView from '@/views/ConfessionView.vue'
 import MoodboardView from '@/views/MoodboardView.vue'
 import ProfileView from '@/views/ProfileView.vue'
+import GameCenterView from '@/views/GameCenterView.vue'
+import GamePlayerView from '@/views/GamePlayerView.vue'
 import ChangelogView from '@/views/ChangelogView.vue'
 
 const routes = [
@@ -57,6 +59,18 @@ const routes = [
     name: 'Profile',
     component: ProfileView,
     meta: { title: '个人中心 - 陆筒工作室' }
+  },
+  {
+    path: '/games',
+    name: 'Games',
+    component: GameCenterView,
+    meta: { title: '小游戏合集 - 陆筒工作室' }
+  },
+  {
+    path: '/games/:id',
+    name: 'GamePlayer',
+    component: GamePlayerView,
+    meta: { title: '游戏中 - 陆筒工作室' }
   },
   {
     path: '/changelog',

@@ -27,6 +27,11 @@
         <h3>心情板</h3>
         <p>记录此刻心情</p>
       </router-link>
+      <router-link to="/games" class="page-card">
+        <div class="page-icon">🎮</div>
+        <h3>经典小游戏合集</h3>
+        <p>20 款 H5 小游戏随心玩</p>
+      </router-link>
     </section>
   </div>
 </template>

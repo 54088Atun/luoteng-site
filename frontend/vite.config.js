@@ -38,6 +38,11 @@ export default defineConfig(({ mode }) => {
           target: proxyTarget,
           changeOrigin: true,
           secure: false
+        },
+        '/pages': {
+          target: proxyTarget,
+          changeOrigin: true,
+          secure: false
         }
       }
     },
