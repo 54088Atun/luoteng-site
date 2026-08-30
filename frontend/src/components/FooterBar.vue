@@ -5,8 +5,8 @@
       <a href="https://beian.miit.gov.cn/" rel="noreferrer" target="_blank">黔ICP备2025046386号-2</a>
     </p>
     <p>
-      <a href="https://beian.mps.gov.cn/#/query/webSearch?code=52012102005239" rel="noreferrer" target="_blank">
-        <img src="/css/images/备案图标.png" alt="备案图标" loading="lazy" />
+      <a class="beian-link" href="https://beian.mps.gov.cn/#/query/webSearch?code=52012102005239" rel="noreferrer" target="_blank">
+        <img src="/images/beian.png" alt="备案图标" loading="lazy" />
         贵公网安备52012102005239号
       </a>
     </p>
@@ -32,11 +32,16 @@
   color: var(--accent);
 }
 
+.beian-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
 .footer img {
   width: 16px;
   height: 16px;
-  vertical-align: middle;
-  margin-right: 4px;
   border: 0;
 }
 </style>

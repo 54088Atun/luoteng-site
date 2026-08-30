@@ -55,6 +55,14 @@
         <p v-if="message" class="fb-msg" :class="messageType">{{ message }}</p>
       </div>
     </div>
+
+    <div class="related-section">
+      <h2>相关页面</h2>
+      <router-link to="/changelog" class="related-card">
+        <span class="related-icon">📋</span>
+        <span>更新日志</span>
+      </router-link>
+    </div>
   </div>
 </template>
 
@@ -351,6 +359,40 @@ function showMessage(text, type) {
 
 .fb-msg.error {
   color: #f66;
+}
+
+.related-section {
+  max-width: 500px;
+  margin: 2.5rem auto 0;
+}
+
+.related-section h2 {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+
+.related-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  text-decoration: none;
+  transition: all 0.3s;
+}
+
+.related-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 24px var(--accent-glow);
+  color: var(--accent);
+}
+
+.related-icon {
+  font-size: 1.4rem;
 }
 
 @media (max-width: 768px) {

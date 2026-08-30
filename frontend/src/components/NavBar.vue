@@ -1,7 +1,7 @@
 <template>
   <nav class="navbar">
     <router-link to="/" class="nav-logo">
-      <img src="/css/images/logo/logo2D.png" alt="陆筒工作室" />
+      <img src="/images/logo2D.png" alt="陆筒工作室" />
       <span>陆筒工作室</span>
       <small>Luto Studio</small>
     </router-link>
@@ -36,10 +36,11 @@
 
 <script setup>
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
 
 const auth = useAuthStore()
+const route = useRoute()
 const router = useRouter()
 
 const displayName = computed(() => auth.user?.nickname || auth.user?.username || '用户')
@@ -57,12 +58,11 @@ function onAvatarError(e) {
 }
 
 function openLogin() {
-  // 第二阶段占位：跳转首页并带登录标记，后续改为弹窗
-  router.push('/?action=login')
+  router.push({ query: { ...route.query, action: 'login' } })
 }
 
 function openRegister() {
-  router.push('/?action=register')
+  router.push({ query: { ...route.query, action: 'register' } })
 }
 
 async function logout() {
