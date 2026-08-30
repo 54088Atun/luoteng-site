@@ -43,6 +43,7 @@ let myRole = '';
             if (restorePage === 'logs') loadLogs();
             if (restorePage === 'feedback') handleFeedbackPanel();
             if (restorePage === 'announce') handleAnnouncePanel();
+            if (restorePage === 'changelog') handleChangelogPanel();
             if (restorePage === 'maintenance') handleMaintenancePanel();
             if (restorePage === 'mahjong') handleMahjongPanel();
         }
@@ -115,6 +116,7 @@ document.querySelectorAll('.nav-item').forEach(el => {
         if (el.dataset.page === 'logs') loadLogs();
         if (el.dataset.page === 'feedback') handleFeedbackPanel();
         if (el.dataset.page === 'announce') handleAnnouncePanel();
+        if (el.dataset.page === 'changelog') handleChangelogPanel();
         if (el.dataset.page === 'maintenance') handleMaintenancePanel();
         if (el.dataset.page === 'mahjong') handleMahjongPanel();
         if (el.dataset.page === 'mysql') handleMysqlPanel();

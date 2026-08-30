@@ -3,22 +3,30 @@
 # Gitee Webhook 自动部署脚本
 #
 # 用法：
-#   bash deploy/deploy.sh <目标目录> <分支> [--composer] [--restart-ws]
+#   bash deploy/deploy.sh <目标目录> <分支> [--composer] [--restart-ws] [--no-reset]
 #
 # 参数：
-#   <目标目录>   测试环境站点目录（必填）
+#   <目标目录>   站点目录（必填）
 #   <分支>       要同步的分支，默认 master
 #   --composer   同步后执行 composer install（vendor/ 被 git 忽略时需要）
 #   --restart-ws 同步后重启麻将 WebSocket 服务（ws/ 代码变更时需要）
+#   --no-reset   安全模式（生产环境）：仅快进合并，不 reset / 不 clean
 #
 # 行为：
-#   1. git fetch + reset --hard 强制对齐远端（测试环境，允许强同步）
-#   2. 清理多余文件，但保留敏感配置与上传目录
-#   3. 可选：composer install --no-dev
-#   4. 可选：重启 WebSocket 服务
+#   【默认：强同步模式（测试环境）】
+#     1. git fetch + reset --hard 强制对齐远端（允许丢弃本地改动）
+#     2. git clean 清理多余文件，但保留敏感配置与上传目录
+#     3. 可选：composer install --no-dev
+#     4. 可选：重启 WebSocket 服务
+#
+#   【--no-reset：安全模式（生产环境）】
+#     1. git fetch + merge --ff-only 快进合并（安全 pull）
+#     2. 本地存在未提交改动 / 分支分叉时直接失败中止，绝不覆盖线上文件
+#     3. 不执行 git clean，未跟踪文件（上传、运行数据等）一律保留
+#     4. 可选：composer install --no-dev / 重启 WebSocket 服务
 #
 # 注意：
-#   - 本脚本会丢弃测试环境目录内所有未提交改动，请勿在生产环境使用！
+#   - 强同步模式会丢弃目录内所有未提交改动，仅限测试环境！
 #   - 敏感文件（config/db_config.php、api/ai-keys.local.php、uploads/ 等）
 #     不在仓库中，--keep 列表保证它们不被 git clean 删除。
 # ============================================================
@@ -32,10 +40,12 @@ shift 3 || true
 
 RUN_COMPOSER=false
 RESTART_WS=false
+NO_RESET=false
 for arg in "$@"; do
     case "$arg" in
         --composer)   RUN_COMPOSER=true ;;
         --restart-ws) RESTART_WS=true ;;
+        --no-reset)   NO_RESET=true ;;
     esac
 done
 
@@ -52,7 +62,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # ---------- 参数校验 ----------
 if [ -z "$TARGET_DIR" ]; then
     echo "错误：缺少目标目录参数"
-    echo "用法：bash deploy/deploy.sh <目标目录> <分支> [--composer] [--restart-ws]"
+    echo "用法：bash deploy/deploy.sh <目标目录> <分支> [--composer] [--restart-ws] [--no-reset]"
     exit 1
 fi
 if [ ! -d "$TARGET_DIR/.git" ]; then
@@ -66,20 +76,33 @@ cd "$TARGET_DIR"
 echo "==> [2/5] 拉取远端分支：$BRANCH"
 git fetch origin "$BRANCH"
 
-echo "==> [3/5] 强制对齐远端（丢弃本地未提交改动）"
-git reset --hard "origin/$BRANCH"
+if [ "$NO_RESET" = true ]; then
+    # ========== 安全模式（生产环境）：仅快进合并，绝不覆盖 ==========
+    # 本地存在未提交改动 / 分支分叉时 ff-only 会失败并中止，保护线上文件；
+    # 不执行 git clean，未跟踪文件（上传、运行数据等）一律保留。
+    echo "==> [3/5] 安全快进合并（保留本地改动，失败即中止）"
+    if ! git merge --ff-only "origin/$BRANCH"; then
+        echo "❌ 安全合并失败：本地存在未提交改动或分支分叉，部署已中止。"
+        echo "   请人工检查后再处理，如需强制对齐可手动执行：git reset --hard origin/$BRANCH"
+        exit 1
+    fi
+else
+    # ========== 强同步模式（测试环境）：允许丢弃本地改动 ==========
+    echo "==> [3/5] 强制对齐远端（丢弃本地未提交改动）"
+    git reset --hard "origin/$BRANCH"
 
-# git clean 会删除未跟踪文件，用 --keep 保护敏感配置和运行数据
-echo "==> [3.5/5] 清理多余文件（保护敏感配置与上传目录）"
-git clean -fd \
-    --exclude=config/db_config.php \
-    --exclude=api/ai-keys.local.php \
-    --exclude=redis_config.php \
-    --exclude=uploads \
-    --exclude=deploy/deploy.config.php \
-    --exclude=maintenance.json \
-    --exclude=site_closed.json \
-    || true
+    # git clean 会删除未跟踪文件，用 --keep 保护敏感配置和运行数据
+    echo "==> [3.5/5] 清理多余文件（保护敏感配置与上传目录）"
+    git clean -fd \
+        --exclude=config/db_config.php \
+        --exclude=api/ai-keys.local.php \
+        --exclude=redis_config.php \
+        --exclude=uploads \
+        --exclude=deploy/deploy.config.php \
+        --exclude=maintenance.json \
+        --exclude=site_closed.json \
+        || true
+fi
 
 # ---------- 可选步骤 ----------
 if [ "$RUN_COMPOSER" = true ]; then
@@ -97,7 +120,10 @@ fi
 
 if [ "$RESTART_WS" = true ]; then
     echo "==> [4.5/5] 重启麻将 WebSocket 服务"
-    if [ -f "$TARGET_DIR/scripts/mj_ws.sh" ]; then
+    # 优先走 systemd 前台托管，避免 daemon 模式与 mj-websocket.service 抢端口导致重启循环
+    if systemctl list-unit-files mj-websocket.service >/dev/null 2>&1; then
+        systemctl restart mj-websocket || echo "警告：systemd 重启 WebSocket 服务失败"
+    elif [ -f "$TARGET_DIR/scripts/mj_ws.sh" ]; then
         bash "$TARGET_DIR/scripts/mj_ws.sh" restart || echo "警告：WebSocket 服务重启失败"
     fi
 fi

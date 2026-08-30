@@ -39,8 +39,8 @@ if ($isLoggedIn) {
     <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
 
     <link rel="icon" href="../../css/images/logo/logo2D.png">
-    <link rel="stylesheet" href="css/common.css?v=4">
-    <link rel="stylesheet" href="css/homepage.css?v=4">
+    <link rel="stylesheet" href="css/common.css?v=11">
+    <link rel="stylesheet" href="css/homepage.css?v=7">
     <style>
         /* CSS 变量 fallback：依赖 common.css/homepage.css，此处兜底 */
         :root {
@@ -95,6 +95,58 @@ if ($isLoggedIn) {
             background: linear-gradient(135deg, #8CB4C5, #6a9aaa);
             color: #fff; font-size: 0.9rem; font-weight: bold;
             border: 2px solid #8CB4C5;
+        }
+
+        /* #16 排行榜滚动：内容超高时限定高度纵向滚动 */
+        #leaderboardContent {
+            max-height: 55vh;
+            overflow-y: auto;
+            padding-right: 6px;
+            scroll-behavior: auto;
+        }
+        #leaderboardContent::-webkit-scrollbar { width: 6px; }
+        #leaderboardContent::-webkit-scrollbar-track { background: transparent; }
+        #leaderboardContent::-webkit-scrollbar-thumb { background: rgba(140,180,197,0.45); border-radius: 3px; }
+
+        /* #22 排行榜卡片化：≤768px 单列卡片（圆角+留白），桌面（≥768px）回归紧凑分隔线列表 */
+        .lb-list { display: flex; flex-direction: column; }
+        .lb-card {
+            display: flex; align-items: center; gap: 0.75rem;
+            padding: 0.55rem 0.2rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .lb-card:last-child { border-bottom: none; }
+        .lb-rank {
+            width: 26px; height: 26px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(80,200,120,0.15);
+            color: var(--secondary-color, #50c878);
+            font-weight: bold; font-size: 0.8rem; flex-shrink: 0;
+        }
+        .lb-name {
+            flex: 1; min-width: 0;
+            color: var(--text-primary); font-size: 0.9rem;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .lb-score {
+            color: var(--secondary-color, #50c878);
+            font-weight: bold; font-size: 0.9rem; flex-shrink: 0;
+        }
+        @media (max-width: 768px) {
+            .lb-list { gap: 0.5rem; }
+            .lb-card {
+                background: rgba(255,255,255,0.05);
+                border: 1px solid var(--border-color);
+                border-bottom: 1px solid var(--border-color);
+                border-radius: 10px;
+                padding: 0.6rem 0.8rem;
+            }
+            .lb-card:last-child { border-bottom: 1px solid var(--border-color); }
+        }
+        @media (max-width: 480px) {
+            .lb-card { padding: 0.7rem 0.6rem; }
+            .lb-name { font-size: 0.85rem; }
+            .lb-score { font-size: 0.85rem; }
         }
     </style>
     <style>
@@ -153,11 +205,11 @@ if ($isLoggedIn) {
             <h2>登录游戏中心</h2>
             <p class="sub">登录后可访问所有游戏</p>
             <div class="field">
-                <label>账号</label>
+                <label for="loginAccount">账号</label>
                 <input type="text" id="loginAccount" placeholder="请输入账号" autocomplete="username">
             </div>
             <div class="field">
-                <label>密码</label>
+                <label for="loginPassword">密码</label>
                 <input type="password" id="loginPassword" placeholder="请输入密码" autocomplete="current-password">
             </div>
             <div class="err" id="loginErr"></div>
@@ -218,6 +270,13 @@ if ($isLoggedIn) {
             </div>
         </div>
 
+        <div class="game-filter" role="group" aria-label="游戏分类筛选">
+            <button class="filter-chip active" data-category="" onclick="audioManager.playSound('click'); filterGames('')">全部</button>
+            <button class="filter-chip" data-category="休闲" onclick="audioManager.playSound('click'); filterGames('休闲')">休闲</button>
+            <button class="filter-chip" data-category="益智" onclick="audioManager.playSound('click'); filterGames('益智')">益智</button>
+            <button class="filter-chip" data-category="动作" onclick="audioManager.playSound('click'); filterGames('动作')">动作</button>
+        </div>
+
         <div class="games-grid grid grid-4" id="gamesGrid">
             <!-- 游戏卡片将通过JavaScript动态生成 -->
         </div>
@@ -266,11 +325,11 @@ if ($isLoggedIn) {
             </div>
             <div id="settingsContent">
                 <div style="margin-bottom: 1.5rem;">
-                    <label style="display: block; margin-bottom: 0.5rem;">音效音量: <span id="soundVolumeValue">70</span>%</label>
+                    <label for="soundVolume" style="display: block; margin-bottom: 0.5rem;">音效音量: <span id="soundVolumeValue">70</span>%</label>
                     <input type="range" id="soundVolume" min="0" max="100" value="70" style="width: 100%;">
                 </div>
                 <div style="margin-bottom: 1.5rem;">
-                    <label style="display: block; margin-bottom: 0.5rem;">音乐音量: <span id="musicVolumeValue">50</span>%</label>
+                    <label for="musicVolume" style="display: block; margin-bottom: 0.5rem;">音乐音量: <span id="musicVolumeValue">50</span>%</label>
                     <input type="range" id="musicVolume" min="0" max="100" value="50" style="width: 100%;">
                 </div>
                 <button class="btn btn-danger" id="clearDataBtn">清除所有数据</button>
@@ -347,31 +406,33 @@ if ($isLoggedIn) {
         });
         <?php endif; ?>
 
-        // 游戏列表配置
+        // 游戏列表配置（category: 休闲 / 益智 / 动作，供分类筛选）
         const games = [
-            { id: 'snake', name: '贪吃蛇', icon: '🐍', description: '控制蛇吃食物变长，避免撞墙或自己' },
-            { id: 'tetris', name: '俄罗斯方块', icon: '🧩', description: '旋转下落方块，填满一行消除' },
-            { id: 'tictactoe', name: '井字棋', icon: '⭕', description: '两人轮流下棋，先连成一线获胜' },
-            { id: 'breakout', name: '打砖块', icon: '🎯', description: '移动挡板反弹球，打碎所有砖块' },
-            { id: 'game2048', name: '2048', icon: '🔢', description: '滑动合并相同数字，直到得到2048' },
-            { id: 'flappybird', name: 'Flappy Bird', icon: '🐦', description: '点击让小鸟飞起，避开管道' },
-            { id: 'numberguess', name: '猜数字', icon: '🔍', description: '猜1-100之间的数，提示高低' },
-            { id: 'memorymatch', name: '记忆翻牌', icon: '🎴', description: '翻开卡片找相同图案，限时匹配' },
-            { id: 'pacman', name: '吃豆人', icon: '👾', description: '控制角色吃点，避开敌人' },
-            { id: 'pong', name: '弹球', icon: '🏓', description: '两人或人机对打，用挡板回球' },
-            { id: 'minesweeper', name: '扫雷', icon: '💣', description: '点击格子，避开地雷，标记可疑区' },
-            { id: 'jumpgame', name: '跳一跳', icon: '🦘', description: '点击蓄力跳到下一个平台' },
-            { id: 'mazerunner', name: '迷宫', icon: '🌀', description: '用方向键走出迷宫' },
-            { id: 'racer', name: '赛车', icon: '🏎️', description: '控制小车避开障碍或收集金币' },
-            { id: 'spaceshooter', name: '太空射击', icon: '🚀', description: '控制飞船射击敌人' },
-            { id: 'fruitcatcher', name: '接水果', icon: '🍎', description: '移动篮子接下落水果' },
-            { id: 'slidingpuzzle', name: '拼图游戏', icon: '🧩', description: '拖动方块还原图片' },
-            { id: 'watersort', name: '倒水谜题', icon: '🧪', description: '将同色液体倒入同一试管' },
-            { id: 'rhythmtap', name: '节奏点击', icon: '🎵', description: '跟随节拍点击出现的圆圈' }
+            { id: 'snake', name: '贪吃蛇', icon: '🐍', description: '控制蛇吃食物变长，避免撞墙或自己', category: '休闲' },
+            { id: 'tetris', name: '俄罗斯方块', icon: '🧩', description: '旋转下落方块，填满一行消除', category: '益智' },
+            { id: 'tictactoe', name: '井字棋', icon: '⭕', description: '两人轮流下棋，先连成一线获胜', category: '益智' },
+            { id: 'breakout', name: '打砖块', icon: '🎯', description: '移动挡板反弹球，打碎所有砖块', category: '动作' },
+            { id: 'game2048', name: '2048', icon: '🔢', description: '滑动合并相同数字，直到得到2048', category: '益智' },
+            { id: 'flappybird', name: 'Flappy Bird', icon: '🐦', description: '点击让小鸟飞起，避开管道', category: '动作' },
+            { id: 'numberguess', name: '猜数字', icon: '🔍', description: '猜1-100之间的数，提示高低', category: '益智' },
+            { id: 'memorymatch', name: '记忆翻牌', icon: '🎴', description: '翻开卡片找相同图案，限时匹配', category: '益智' },
+            { id: 'pacman', name: '吃豆人', icon: '👾', description: '控制角色吃点，避开敌人', category: '动作' },
+            { id: 'pong', name: '弹球', icon: '🏓', description: '两人或人机对打，用挡板回球', category: '动作' },
+            { id: 'minesweeper', name: '扫雷', icon: '💣', description: '点击格子，避开地雷，标记可疑区', category: '益智' },
+            { id: 'jumpgame', name: '跳一跳', icon: '🦘', description: '点击蓄力跳到下一个平台', category: '动作' },
+            { id: 'mazerunner', name: '迷宫', icon: '🌀', description: '用方向键走出迷宫', category: '益智' },
+            { id: 'racer', name: '赛车', icon: '🏎️', description: '控制小车避开障碍或收集金币', category: '动作' },
+            { id: 'spaceshooter', name: '太空射击', icon: '🚀', description: '控制飞船射击敌人', category: '动作' },
+            { id: 'fruitcatcher', name: '接水果', icon: '🍎', description: '移动篮子接下落水果', category: '休闲' },
+            { id: 'slidingpuzzle', name: '拼图游戏', icon: '🧩', description: '拖动方块还原图片', category: '益智' },
+            { id: 'watersort', name: '倒水谜题', icon: '🧪', description: '将同色液体倒入同一试管', category: '益智' },
+            { id: 'rhythmtap', name: '节奏点击', icon: '🎵', description: '跟随节拍点击出现的圆圈', category: '休闲' }
         ];
 
         // 初始化页面
         function initHomePage() {
+            // 未登录时为登录门禁页，无游戏网格等元素，跳过初始化避免 null 报错
+            if (!document.getElementById('gamesGrid')) return;
             renderGames();
             updateStats();
             updateMahjongScore();
@@ -384,10 +445,14 @@ if ($isLoggedIn) {
             }
         }
 
+        // 当前筛选分类（'' 为全部）
+        let currentFilter = '';
+
         // 渲染游戏列表
         function renderGames() {
             const grid = document.getElementById('gamesGrid');
-            grid.innerHTML = games.map(game => {
+            const list = currentFilter ? games.filter(g => g.category === currentFilter) : games;
+            grid.innerHTML = list.map(game => {
                 const highScore = LocalStorageManager.getHighScore(game.id);
                 return `
                     <div class="game-card" data-game-id="${game.id}">
@@ -408,6 +473,15 @@ if ($isLoggedIn) {
                     GameNavigator.navigateToGame(gameId);
                 });
             });
+        }
+
+        // 分类筛选（休闲/益智/动作，'' 为全部）
+        function filterGames(category) {
+            currentFilter = category;
+            document.querySelectorAll('.filter-chip').forEach(chip => {
+                chip.classList.toggle('active', chip.dataset.category === category);
+            });
+            renderGames();
         }
 
         function updateStats() {
@@ -451,6 +525,7 @@ if ($isLoggedIn) {
             document.getElementById('leaderboardBtn').addEventListener('click', () => showLeaderboard());
             document.getElementById('closeLeaderboard').addEventListener('click', () => {
                 document.getElementById('leaderboardModal').classList.remove('active');
+                stopLeaderboardScroll();
             });
             document.getElementById('settingsBtn').addEventListener('click', () => showSettings());
             document.getElementById('closeSettings').addEventListener('click', () => {
@@ -466,11 +541,14 @@ if ($isLoggedIn) {
                 }
             });
             document.getElementById('leaderboardModal').addEventListener('click', (e) => {
-                if (e.target.id === 'leaderboardModal') e.target.classList.remove('active');
+                if (e.target.id === 'leaderboardModal') { e.target.classList.remove('active'); stopLeaderboardScroll(); }
             });
             document.getElementById('settingsModal').addEventListener('click', (e) => {
                 if (e.target.id === 'settingsModal') e.target.classList.remove('active');
             });
+
+            // #16 绑定排行榜 hover/触摸暂停（仅一次）
+            bindLeaderboardScrollHover();
         }
 
         function updateAudioControls() {
@@ -487,6 +565,46 @@ if ($isLoggedIn) {
             document.getElementById('musicVolumeValue').textContent = Math.round((settings.musicVolume * 100) || 50);
         }
 
+        // #16 排行榜滚动：内容超高时自动缓慢上滚，鼠标悬停/触摸时暂停
+        let lbScrollTimer = null;
+        let lbScroller = null;
+        function lbStep() {
+            const sc = lbScroller;
+            if (!sc) return;
+            if (sc.scrollHeight > sc.clientHeight + 4) {
+                if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4) {
+                    sc.scrollTop = 0;
+                } else {
+                    sc.scrollTop += 1;
+                }
+            }
+            lbScrollTimer = setTimeout(lbStep, 60);
+        }
+        function startLeaderboardScroll() {
+            stopLeaderboardScroll();
+            const sc = document.getElementById('leaderboardContent');
+            if (!sc) return;
+            const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (reduceMotion) return;
+            lbScroller = sc;
+            lbStep();
+        }
+        function stopLeaderboardScroll() {
+            if (lbScrollTimer) { clearTimeout(lbScrollTimer); lbScrollTimer = null; }
+        }
+        function bindLeaderboardScrollHover() {
+            const sc = document.getElementById('leaderboardContent');
+            if (!sc) return;
+            sc.addEventListener('mouseenter', stopLeaderboardScroll);
+            sc.addEventListener('mouseleave', () => {
+                if (document.getElementById('leaderboardModal').classList.contains('active')) startLeaderboardScroll();
+            });
+            sc.addEventListener('touchstart', stopLeaderboardScroll, { passive: true });
+            sc.addEventListener('touchend', () => {
+                if (document.getElementById('leaderboardModal').classList.contains('active')) startLeaderboardScroll();
+            });
+        }
+
         function showLeaderboard() {
             const content = document.getElementById('leaderboardContent');
             let html = '';
@@ -496,24 +614,15 @@ if ($isLoggedIn) {
                     <div style="margin-bottom: 2rem;">
                         <h3 style="margin-bottom: 1rem; color: var(--text-primary);">${game.icon} ${game.name}</h3>
                         ${topScores.length > 0 ? `
-                            <table style="width: 100%; border-collapse: collapse;">
-                                <thead>
-                                    <tr style="border-bottom: 1px solid var(--border-color);">
-                                        <th style="padding: 0.5rem; text-align: left; color: var(--text-secondary);">排名</th>
-                                        <th style="padding: 0.5rem; text-align: left; color: var(--text-secondary);">玩家</th>
-                                        <th style="padding: 0.5rem; text-align: right; color: var(--text-secondary);">分数</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${topScores.map((record, index) => `
-                                        <tr style="border-bottom: 1px solid var(--border-color);">
-                                            <td style="padding: 0.5rem;">${index + 1}</td>
-                                            <td style="padding: 0.5rem;">${record.playerName}</td>
-                                            <td style="padding: 0.5rem; text-align: right; color: var(--secondary-color); font-weight: bold;">${Utils.formatNumber(record.score)}</td>
-                                        </tr>
-                                    `).join('')}
-                                </tbody>
-                            </table>
+                            <div class="lb-list">
+                                ${topScores.map((record, index) => `
+                                    <div class="lb-card">
+                                        <span class="lb-rank">${index + 1}</span>
+                                        <span class="lb-name">${record.playerName}</span>
+                                        <span class="lb-score">${Utils.formatNumber(record.score)}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
                         ` : '<p style="color: var(--text-secondary);">暂无记录</p>'}
                     </div>
                 `;
@@ -523,29 +632,21 @@ if ($isLoggedIn) {
                 <div style="margin-bottom: 2rem;">
                     <h3 style="margin-bottom: 1rem; color: var(--text-primary);">🀄 一键麻将</h3>
                     ${mahjongScores.length > 0 ? `
-                        <table style="width: 100%; border-collapse: collapse;">
-                            <thead>
-                                <tr style="border-bottom: 1px solid var(--border-color);">
-                                    <th style="padding: 0.5rem; text-align: left; color: var(--text-secondary);">排名</th>
-                                    <th style="padding: 0.5rem; text-align: left; color: var(--text-secondary);">玩家</th>
-                                    <th style="padding: 0.5rem; text-align: right; color: var(--text-secondary);">分数</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                ${mahjongScores.map((record, index) => `
-                                    <tr style="border-bottom: 1px solid var(--border-color);">
-                                        <td style="padding: 0.5rem;">${index + 1}</td>
-                                        <td style="padding: 0.5rem;">${record.playerName}</td>
-                                        <td style="padding: 0.5rem; text-align: right; color: var(--secondary-color); font-weight: bold;">${Utils.formatNumber(record.score)}</td>
-                                    </tr>
-                                `).join('')}
-                            </tbody>
-                        </table>
+                        <div class="lb-list">
+                            ${mahjongScores.map((record, index) => `
+                                <div class="lb-card">
+                                    <span class="lb-rank">${index + 1}</span>
+                                    <span class="lb-name">${record.playerName}</span>
+                                    <span class="lb-score">${Utils.formatNumber(record.score)}</span>
+                                </div>
+                            `).join('')}
+                        </div>
                     ` : '<p style="color: var(--text-secondary);">暂无记录</p>'}
                 </div>
             `;
             content.innerHTML = html;
             document.getElementById('leaderboardModal').classList.add('active');
+            startLeaderboardScroll();
         }
 
         function showSettings() {
@@ -558,5 +659,15 @@ if ($isLoggedIn) {
             initHomePage();
         }
     </script>
+
+<footer class="game-footer">
+    <p>© 2026 陆筒工作室 | Luto Studio · 游戏中心</p>
+    <p><a href="https://beian.miit.gov.cn/" rel="noreferrer" target="_blank">黔ICP备2025046386号-2</a></p>
+    <p><a href="https://beian.mps.gov.cn/#/query/webSearch?code=52012102005239" rel="noreferrer" target="_blank">
+        <img src="/css/images/备案图标.png" alt="备案图标" loading="lazy" style="width:16px;height:16px;vertical-align:middle;margin-right:4px;border:0;">
+        贵公网安备52012102005239号
+    </a></p>
+</footer>
+
 </body>
 </html>

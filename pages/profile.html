@@ -15,9 +15,9 @@
     <meta name="twitter:description" content="陆筒工作室个人中心：管理个人资料、头像、浏览记录，并可修改账号密码。">
     <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
 
-    <link rel="stylesheet" href="../css/style.css?v=11">
+    <link rel="stylesheet" href="../css/style.css?v=31">
     <script src="../js/particles.js?v=1" defer></script>
-    <script src="../js/main.js?v=3" defer></script>
+    <script src="../js/main.js?v=25" defer></script>
     <style>
         .profile-container { max-width: 600px; margin: 0 auto; }
         .profile-card {
@@ -30,9 +30,11 @@
             display: flex; align-items: center; justify-content: center;
             font-size: 2rem; font-weight: 900; margin: 0 auto 1.5rem;
             position: relative; cursor: pointer; overflow: hidden;
-            transition: transform 0.2s;
+            transition: transform var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft);
         }
-        .profile-avatar:hover { transform: scale(1.05); }
+        @media (hover: hover) {
+            .profile-avatar:hover { transform: scale(1.05); box-shadow: 0 8px 20px rgba(74,69,64,0.18); }
+        }
         .profile-avatar img {
             width: 100%; height: 100%; object-fit: cover; border-radius: 50%;
         }
@@ -41,7 +43,7 @@
             background: rgba(0,0,0,0.45); color: #fff;
             display: flex; align-items: center; justify-content: center;
             font-size: 0.75rem; font-weight: 600; opacity: 0;
-            transition: opacity 0.2s;
+            transition: opacity var(--dur-slow) var(--ease-out-soft);
         }
         .profile-avatar:hover .avatar-overlay { opacity: 1; }
         .profile-avatar .avatar-initial { font-size: 2rem; font-weight: 900; }
@@ -60,7 +62,7 @@
             width: 100%; padding: 0.5rem 0.7rem; border-radius: 6px;
             background: var(--bg); border: 1px solid var(--border);
             color: var(--text); font-size: 0.95rem; outline: none;
-            transition: border-color 0.2s;
+            transition: border-color var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft);
         }
         .profile-value input:focus { border-color: var(--accent); }
         .profile-value.readonly { color: var(--text-dim); }
@@ -69,9 +71,12 @@
             padding: 0.7rem 2rem; border-radius: 8px;
             background: var(--accent); color: #fff; border: none;
             font-weight: 700; cursor: pointer; font-size: 0.95rem;
-            transition: all 0.2s;
+            transition: transform var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft), background-color var(--dur-slow) var(--ease-out-soft);
         }
-        .profile-actions .btn-save:hover { background: #7BA3B4; }
+        @media (hover: hover) {
+            .profile-actions .btn-save:hover { background: #7BA3B4; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(74,69,64,0.15); }
+        }
+        .profile-actions .btn-save:active { transform: translateY(0) scale(0.97); }
         .profile-msg {
             text-align: center; margin-top: 0.75rem;
             font-size: 0.85rem; min-height: 20px;
@@ -98,7 +103,7 @@
             width: 100%; padding: 0.5rem 0.7rem; border-radius: 6px;
             background: var(--bg); border: 1px solid var(--border);
             color: var(--text); font-size: 0.95rem; outline: none;
-            transition: border-color 0.2s;
+            transition: border-color var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft);
         }
         .password-value input:focus { border-color: var(--accent); }
         .password-hint { font-size: 0.78rem; color: var(--text-dim); margin-top: 0.5rem; }
@@ -107,9 +112,12 @@
             padding: 0.7rem 2rem; border-radius: 8px;
             background: var(--accent); color: #fff; border: none;
             font-weight: 700; cursor: pointer; font-size: 0.95rem;
-            transition: all 0.2s;
+            transition: transform var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft), background-color var(--dur-slow) var(--ease-out-soft);
         }
-        .password-actions .btn-save:hover { background: #7BA3B4; }
+        @media (hover: hover) {
+            .password-actions .btn-save:hover { background: #7BA3B4; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(74,69,64,0.15); }
+        }
+        .password-actions .btn-save:active { transform: translateY(0) scale(0.97); }
         .password-msg {
             text-align: center; margin-top: 0.75rem;
             font-size: 0.85rem; min-height: 20px;
@@ -153,11 +161,18 @@
 </main>
 <script>
 
-// 需要登录
+// 需要登录：等待 main.js 就绪后先完成会话检查再判定，避免 checkSession 异步未返回时
+// currentUser 仍为 null 被误判未登录而跳转，造成已登录用户“反复登录验证”
 (function(){
+    var tries = 0;
     function doCheck(){
-        if(typeof currentUser==='undefined'){setTimeout(doCheck,200);return;}
-        if(!currentUser){window.location.href='../index.html?action=login';}
+        if (typeof checkSession !== 'function') {
+            if (++tries < 50) setTimeout(doCheck, 100);
+            return;
+        }
+        checkSession().then(function(){
+            if (!currentUser) window.location.href = '../index.html?action=login';
+        });
     }
     doCheck();
 })();
@@ -239,7 +254,7 @@ function renderProfile() {
                 </div>
             </div>
             <div class="profile-actions">
-                <button class="btn-save" onclick="saveProfile()">保存修改</button>
+                <button id="btnSaveProfile" class="btn-save" onclick="saveProfile()">保存修改</button>
             </div>
             <div class="profile-msg" id="profileMsg"></div>
         </div>
@@ -362,11 +377,13 @@ async function changePassword() {
     }
 
     msgEl.textContent = '提交中...';
+    setBtnLoading(document.getElementById('btnChangePwd'), '修改中...');
     const r = await api('/change_password.php', {
         old_password: oldPassword,
         new_password: newPassword,
         confirm_password: confirmPassword
     });
+    resetBtnLoading(document.getElementById('btnChangePwd'));
 
     if (r.ok) {
         msgEl.className = 'password-msg ok';

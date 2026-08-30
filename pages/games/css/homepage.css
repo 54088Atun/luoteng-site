@@ -47,7 +47,7 @@
     bottom: 0;
     background: linear-gradient(135deg, rgba(74, 144, 226, 0.1) 0%, rgba(80, 200, 120, 0.1) 100%);
     opacity: 0;
-    transition: opacity 0.3s ease;
+    transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .game-card:hover::before {
@@ -104,12 +104,19 @@
     border-radius: 8px;
     color: var(--text-primary);
     cursor: pointer;
-    transition: all 0.3s ease;
+    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.4s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.4s cubic-bezier(0.16, 1, 0.3, 1), color 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .control-btn:hover {
     background: var(--primary-color);
     border-color: var(--primary-color);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+}
+
+.control-btn:active {
+    transition: transform 0.15s ease-out;
+    transform: scale(0.96);
 }
 
 .control-btn.active {
@@ -146,5 +153,58 @@
     .stats-section {
         grid-template-columns: repeat(3, 1fr);
     }
+}
+
+/* === 游戏大厅分类筛选（C 项）=== */
+.game-filter {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+}
+.filter-chip {
+    padding: 0.5rem 1.1rem;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--card-bg);
+    color: var(--text-primary);
+    cursor: pointer;
+    font-size: 0.9rem;
+    min-height: 40px;
+    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.4s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.4s cubic-bezier(0.16, 1, 0.3, 1), color 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.filter-chip:hover {
+    transform: translateY(-2px);
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
+
+.filter-chip:active {
+    transition: transform 0.15s ease-out;
+    transform: scale(0.96);
+}
+.filter-chip.active {
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+    color: #fff;
+}
+
+/* === 游戏大厅 footer（C 项）=== */
+.game-footer {
+    margin-top: 3rem;
+    padding: 1.5rem 1rem;
+    text-align: center;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    border-top: 1px solid var(--border-color);
+}
+.game-footer a { color: var(--text-secondary); text-decoration: none; }
+.game-footer a:hover { color: var(--primary-color); }
+.game-footer p { margin: 0.25rem 0; }
+
+/* 动效降级：系统要求减少动效时禁用过渡 */
+@media (prefers-reduced-motion: reduce) {
+    .game-card, .stat-card, .control-btn, .filter-chip { transition: none; }
 }
 

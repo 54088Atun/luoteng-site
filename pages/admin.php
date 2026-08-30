@@ -153,14 +153,15 @@
     <script>window.CSRF_TOKEN = '<?php if(empty($_SESSION["csrf_token"])) $_SESSION["csrf_token"]=bin2hex(random_bytes(32)); echo $_SESSION["csrf_token"]; ?>';</script>
     <script src="../js/echarts.min.js" defer></script>
     <script src="../js/api-utils.js?v=3"></script>
-    <script src="../js/admin-core.js?v=1" defer></script>
+    <script src="../js/admin-core.js?v=2" defer></script>
     <script src="../js/admin-dashboard.js?v=1" defer></script>
     <script src="../js/admin-users.js?v=1" defer></script>
-    <script src="../js/admin-artworks.js?v=1" defer></script>
+    <script src="../js/admin-artworks.js?v=2" defer></script>
     <script src="../js/admin-comments.js?v=1" defer></script>
     <script src="../js/admin-logs.js?v=1" defer></script>
     <script src="../js/admin-content.js?v=1" defer></script>
     <script src="../js/admin-game.js?v=1" defer></script>
+    <script src="../js/admin-changelog.js?v=1" defer></script>
     <script src="../js/check_closed.js?v=4"></script>
 </head>
 <body>
@@ -343,6 +344,42 @@
             </div>
         </div>
 
+        <!-- 日志管理 -->
+        <div id="page-changelog" class="page">
+            <div class="page-title-row">
+                <h1 class="page-title" style="margin-bottom:0;">日志管理</h1>
+                <button class="btn btn-primary" id="clAddBtn" onclick="clShowCreate()">新增日志</button>
+            </div>
+            <div class="toolbar" style="margin-bottom:14px;">
+                <input type="text" id="clSearch" placeholder="搜索版本号/标题/内容...">
+                <select id="clStatusFilter">
+                    <option value="">全部状态</option>
+                    <option value="active">激活</option>
+                    <option value="inactive">关闭</option>
+                </select>
+                <button class="btn" onclick="loadChangelog(1)">搜索</button>
+            </div>
+            <table class="data-table" id="clTable" style="display:none;">
+                <thead>
+                    <tr>
+                        <th style="width:50px;">ID</th>
+                        <th style="width:90px;">版本号</th>
+                        <th>标题</th>
+                        <th style="width:280px;">内容摘要</th>
+                        <th style="width:70px;">状态</th>
+                        <th style="width:140px;">时间</th>
+                        <th style="width:190px;">操作</th>
+                    </tr>
+                </thead>
+                <tbody id="clBody"></tbody>
+            </table>
+            <div id="clEmpty" class="empty-state" style="display:block;">
+                <div class="empty-icon">&#128203;</div>
+                <p>暂无日志，点击"新增日志"发布第一条</p>
+            </div>
+            <div class="pagination" id="clPagination"></div>
+        </div>
+
         <!-- 维护管理 -->
         <div id="page-maintenance" class="page">
             <h1 class="page-title">维护管理</h1>
@@ -494,6 +531,44 @@
             </div>
         </form>
         <div id="annMsg" style="margin-top:8px;font-size:0.82rem;"></div>
+    </div>
+</div>
+
+<!-- 日志编辑模态框 -->
+<div class="modal-overlay" id="clModal">
+    <div class="modal-box" style="width:560px;max-width:92%;">
+        <h3 id="clModalTitle">新增日志</h3>
+        <form id="clForm" onsubmit="clSubmit(event)">
+            <input type="hidden" id="clId">
+            <div class="form-group">
+                <label>版本号 *</label>
+                <input type="text" id="clVersion" required maxlength="20" placeholder="如 v2.10">
+            </div>
+            <div class="form-group">
+                <label>标题 *</label>
+                <input type="text" id="clTitle" required maxlength="100" placeholder="如 新增日志管理功能">
+            </div>
+            <div class="form-group">
+                <label>内容 *（支持多行）</label>
+                <textarea id="clContent" required maxlength="5000" placeholder="请输入更新明细，每行一条"></textarea>
+            </div>
+            <div class="form-group">
+                <label>状态</label>
+                <select id="clActive">
+                    <option value="1">激活（前台可见）</option>
+                    <option value="0">关闭（前台隐藏）</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>时间（留空使用当前时间）</label>
+                <input type="datetime-local" id="clCreatedAt">
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn" onclick="clCloseModal()" style="background:#333;">取消</button>
+                <button type="submit" class="btn btn-primary">保存</button>
+            </div>
+        </form>
+        <div id="clMsg" style="margin-top:8px;font-size:0.82rem;"></div>
     </div>
 </div>
 

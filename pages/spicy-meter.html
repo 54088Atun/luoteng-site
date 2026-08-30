@@ -15,9 +15,9 @@
     <meta name="twitter:description" content="牌运测试：测测你的今日牌运指数，看看今天适合摸牌还是适合围观。">
     <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
 
-    <link rel="stylesheet" href="../css/style.css?v=11">
+    <link rel="stylesheet" href="../css/style.css?v=31">
     <script src="../js/particles.js?v=1" defer></script>
-    <script src="../js/main.js?v=3" defer></script>
+    <script src="../js/main.js?v=25" defer></script>
     <style>
         .meter-container { max-width: 550px; margin: 0 auto; }
         .quiz-card {
@@ -29,7 +29,7 @@
         .quiz-option {
             padding: 0.8rem 1rem; border-radius: 8px; border: 1px solid var(--border);
             background: transparent; color: var(--text); cursor: pointer;
-            text-align: left; font-size: 0.95rem; transition: all 0.2s;
+            text-align: left; font-size: 0.95rem; transition: border-color var(--dur-slow) var(--ease-out-soft), background-color var(--dur-slow) var(--ease-out-soft), color var(--dur-slow) var(--ease-out-soft);
         }
         .quiz-option:hover { border-color: var(--accent); background: rgba(140,180,197,0.08); }
         .quiz-option.selected { border-color: var(--accent); background: rgba(140,180,197,0.15); color: var(--accent); }
@@ -38,7 +38,7 @@
             overflow: hidden; margin-top: 1rem;
         }
         .result-fill {
-            height: 100%; border-radius: 6px; transition: width 0.8s ease;
+            height: 100%; border-radius: 6px; transition: width 0.8s var(--ease-out-soft);
             background: linear-gradient(90deg, #ffc800, #ff8c00, #ff3b3b, #b40000);
         }
         .result-text { margin-top: 1rem; font-size: 1.1rem; line-height: 1.8; }

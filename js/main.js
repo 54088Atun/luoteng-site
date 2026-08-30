@@ -36,6 +36,13 @@ async function checkSession() {
     }
 }
 
+// 供子页面（artwork/profile 等）同步登录态：artwork.js 等文件无法直接给模块级 let 变量赋值，
+// 统一走此入口，避免 window.currentUser 与模块级 currentUser 双变量不一致导致误判未登录
+window.setCurrentUser = function (u) {
+    currentUser = u;
+    if (typeof updateNav === 'function') updateNav();
+};
+
 function updateNav() {
     const navUser = $('#navUser');
     if (!navUser) return;
@@ -149,6 +156,23 @@ function closeModal() {
     $('#modalOverlay').classList.remove('active');
 }
 
+// === #19 统一按钮加载态工具 ===
+// 提交中：加 .btn-loading（CSS 内嵌 spinner）+ 文案变化；完成后 reset 还原文案
+function setBtnLoading(btn, label) {
+    if (!btn) return;
+    btn.dataset.origLabel = btn.textContent;
+    btn.classList.add('btn-loading');
+    btn.setAttribute('aria-label', label || '提交中');
+    btn.textContent = label || '提交中...';
+}
+function resetBtnLoading(btn) {
+    if (!btn) return;
+    btn.classList.remove('btn-loading');
+    btn.removeAttribute('aria-label');
+    btn.textContent = btn.dataset.origLabel || btn.textContent;
+    delete btn.dataset.origLabel;
+}
+
 async function handleFormSubmit(e) {
     e.preventDefault();
     const password = $('#modalPassword').value;
@@ -173,7 +197,9 @@ async function handleFormSubmit(e) {
             msgEl.textContent = '请输入用户名/手机号/邮箱';
             return;
         }
+        setBtnLoading($('#modalSubmit'), '登录中...');
         const r = await api('/login.php', { account, password });
+        resetBtnLoading($('#modalSubmit'));
         if (r.ok) {
             currentUser = r.user;
             sessionStorage.removeItem('ann_shown');
@@ -213,7 +239,9 @@ async function handleFormSubmit(e) {
         const nickname = $('#modalNickname').value.trim();
         const phone = $('#modalPhone').value.trim();
         const email = $('#modalEmail').value.trim();
+        setBtnLoading($('#modalSubmit'), '注册中...');
         const r = await api('/register.php', { username, nickname, password, confirm_password: confirmPassword, phone, email });
+        resetBtnLoading($('#modalSubmit'));
         if (r.ok) {
             currentUser = r.user;
             updateNav();
@@ -247,9 +275,51 @@ function randomNickname() {
 }
 
 // === 作品集加载 ===
-// Gallery pagination state
+// #11 骨架屏：数据加载完成前渲染 shimmer 骨架块（对齐卡片尺寸），加载后由真实卡片替换
+function renderGallerySkeleton(grid) {
+    var n = grid.dataset.showAll === 'true' ? 9 : 5;
+    var html = '';
+    for (var i = 0; i < n; i++) {
+        // 与 .gallery-card 同构（card-image + card-body），保证替换时高度一致，避免 CLS
+        html += '<div class="gallery-skeleton" aria-hidden="true">' +
+            '<div class="card-image"></div>' +
+            '<div class="card-body">' +
+            '<span class="sk-line sk-tag"></span>' +
+            '<span class="sk-line sk-title"></span>' +
+            '<span class="sk-line sk-desc"></span>' +
+            '</div>' +
+            '</div>';
+    }
+    grid.innerHTML = html;
+}
+
+// #10 图片懒加载渐入：IntersectionObserver 监听 .gallery-card 图片，进入视口加 .fade-in 淡入（保留 loading="lazy"）
+var __galleryImgObserver = null;
+function observeGalleryImages() {
+    var imgs = $$('.gallery-card .card-image img');
+    if (!imgs.length) return;
+    if (typeof IntersectionObserver === 'undefined') {
+        imgs.forEach(function (img) { img.classList.add('fade-in'); });
+        return;
+    }
+    if (!__galleryImgObserver) {
+        __galleryImgObserver = new IntersectionObserver(function (entries) {
+            entries.forEach(function (en) {
+                if (en.isIntersecting) {
+                    en.target.classList.add('fade-in');
+                    __galleryImgObserver.unobserve(en.target);
+                }
+            });
+        }, { rootMargin: '100px 0px' });
+    }
+    imgs.forEach(function (img) {
+        if (!img.classList.contains('fade-in')) __galleryImgObserver.observe(img);
+    });
+}
+
+// Gallery state（#18 加载更多：首屏渲染 galleryPerPage 条，点击「加载更多」逐步追加）
 let galleryAllArtworks = [];
-let galleryCurrentPage = 1;
+let galleryLoadedCount = 9;
 let galleryPerPage = 9;
 
 function artworkCardHTML(w, i, icons) {
@@ -257,67 +327,73 @@ function artworkCardHTML(w, i, icons) {
     const imageHTML = (w.images && w.images.length)
         ? '<img src="' + escapeHtml(w.images[0].image_url) + '" alt="' + escapeHtml(w.title) + '" loading="lazy">'
         : (w.image_url ? '<img src="' + escapeHtml(w.image_url) + '" alt="' + escapeHtml(w.title) + '" loading="lazy">' : icon);
-    return '<div class="gallery-card" onclick="recordVisit(\'' + escapeHtml(w.title) + '\', \'pages/artwork.html?id=' + w.id + '\')">' +
+    // 站点根绝对路径：兼容首页(index.html 根目录)与画廊页(/pages/gallery.html)两种入口，避免 pages/ 下解析成 /pages/pages/artwork.html 404
+    const href = '/pages/artwork.html?id=' + w.id;
+    // 卡片为真实链接（可爬取/可键盘访问），下载链接作为兄弟元素避免 a 嵌套
+    return '<div class="gallery-card">' +
+        '<a class="gallery-card-link" href="' + href + '" onclick="recordVisit(\'' + escapeHtml(w.title) + '\', \'pages/artwork.html?id=' + w.id + '\')">' +
         '<div class="card-image">' + imageHTML + '</div>' +
         '<div class="card-body">' +
         '<span class="card-tag">' + escapeHtml(w.category) + '</span>' +
         '<h3>' + escapeHtml(w.title) + '</h3>' +
         '<p>' + escapeHtml(w.description) + '</p>' +
-        (w.file_url ? '<a href="' + escapeHtml(w.file_url) + '" class="gallery-download" download onclick="event.stopPropagation()">下载文件</a>' : '') +
-        '</div></div>';
+        '</div></a>' +
+        (w.file_url ? '<a href="' + escapeHtml(w.file_url) + '" class="gallery-download" download>下载文件</a>' : '') +
+        '</div>';
 }
 
-function updatePagination() {
-    var totalPages = Math.ceil(galleryAllArtworks.length / galleryPerPage);
-    var pagination = $('#galleryPagination');
-    if (!pagination) return;
-    pagination.style.display = totalPages <= 1 ? 'none' : '';
-    var pageInfo = $('#pageInfo');
-    if (pageInfo) pageInfo.textContent = '第 ' + galleryCurrentPage + '/' + totalPages + ' 页';
-    var btns = pagination.querySelectorAll('button');
-    if (btns.length >= 4) {
-        btns[0].disabled = galleryCurrentPage === 1;
-        btns[1].disabled = galleryCurrentPage === 1;
-        btns[2].disabled = galleryCurrentPage === totalPages;
-        btns[3].disabled = galleryCurrentPage === totalPages;
+// #11 骨架屏收尾：数据加载完成后先让骨架 shimmer 停止并淡出，再替换为真实卡片（避免闪动）
+var __galleryPaintToken = 0;
+function paintGallery(grid, html) {
+    var skeletons = grid.querySelectorAll('.gallery-skeleton');
+    if (!skeletons.length) {
+        grid.innerHTML = html;
+        return;
     }
+    var token = ++__galleryPaintToken;
+    skeletons.forEach(function (s) { s.classList.add('is-done'); });
+    setTimeout(function () {
+        if (token !== __galleryPaintToken) return; // 期间有新的渲染请求，放弃本次延迟替换
+        grid.innerHTML = html;
+    }, 200);
 }
 
+// #18 加载更多：渲染已加载条数，更新「加载更多」按钮状态
 function renderGalleryPage() {
     var icons = ['🎨', '📷', '✏️', '🖌️', '📐', '🖊️'];
     var grid = $('#galleryGrid');
-    var start = (galleryCurrentPage - 1) * galleryPerPage;
-    var end = start + galleryPerPage;
-    var pageItems = galleryAllArtworks.slice(start, end);
-    grid.innerHTML = pageItems.map(function(w, i) {
-        return artworkCardHTML(w, start + i, icons);
-    }).join('');
-    updatePagination();
+    if (!grid) return;
+    var items = galleryAllArtworks.slice(0, galleryLoadedCount);
+    paintGallery(grid, items.map(function(w, i) {
+        return artworkCardHTML(w, i, icons);
+    }).join(''));
+    updateLoadMore();
+    observeGalleryImages();
 }
-
-function goPage(action) {
-    var totalPages = Math.ceil(galleryAllArtworks.length / galleryPerPage);
-    switch (action) {
-        case 'first': galleryCurrentPage = 1; break;
-        case 'prev': if (galleryCurrentPage > 1) galleryCurrentPage--; break;
-        case 'next': if (galleryCurrentPage < totalPages) galleryCurrentPage++; break;
-        case 'last': galleryCurrentPage = totalPages; break;
+function updateLoadMore() {
+    var btn = $('#loadMoreBtn');
+    if (!btn) return;
+    var total = galleryAllArtworks.length;
+    var done = $('#loadMoreDone');
+    if (total > 0 && galleryLoadedCount >= total) {
+        btn.style.display = 'none';
+        if (done) done.style.display = '';
+    } else {
+        btn.style.display = total > 0 ? '' : 'none';
+        if (done) done.style.display = 'none';
     }
-    renderGalleryPage();
-    var grid = $('#galleryGrid');
-    if (grid) window.scrollTo({ top: grid.offsetTop - 100, behavior: 'smooth' });
 }
 
-function changePerPage() {
-    var sel = $('#perPageSelect');
-    galleryPerPage = parseInt(sel.value);
-    galleryCurrentPage = 1;
+function loadMoreGallery() {
+    galleryLoadedCount += galleryPerPage;
     renderGalleryPage();
 }
 
 async function loadArtworks() {
     var grid = $('#galleryGrid');
     if (!grid) return;
+    // #11 骨架屏：仅在网格为空（首屏/整页）时显示，避免搜索重载时闪动
+    if (grid.children.length === 0) renderGallerySkeleton(grid);
     var searchInput = $('#gallerySearch');
     var search = searchInput ? searchInput.value.trim() : '';
     var clearBtn = $('#gallerySearchClear');
@@ -326,15 +402,13 @@ async function loadArtworks() {
     var params = search ? '?search=' + encodeURIComponent(search) : '';
     var r = await api('/get_artworks.php' + params);
     if (!r.ok || !r.artworks.length) {
-        grid.innerHTML = '<p style="color:var(--text-dim);text-align:center;grid-column:1/-1;">' + (search ? '未找到匹配作品' : '暂无作品') + '</p>';
-        var pg2 = $('#galleryPagination');
-        if (pg2) pg2.style.display = 'none';
+        paintGallery(grid, '<p style="color:var(--text-dim);text-align:center;grid-column:1/-1;">' + (search ? '未找到匹配作品' : '暂无作品') + '</p>');
         return;
     }
 
     if (grid.dataset.showAll === 'true' && !search) {
         galleryAllArtworks = r.artworks;
-        galleryCurrentPage = 1;
+        galleryLoadedCount = Math.min(galleryPerPage, r.artworks.length);
         renderGalleryPage();
         return;
     }
@@ -344,15 +418,22 @@ async function loadArtworks() {
     var hasMore = r.artworks.length > 5 && !search && !grid.dataset.showAll;
     if (hasMore) displayWorks = r.artworks.slice(0, 5);
 
-    grid.innerHTML = displayWorks.map(function(w, i) {
+    paintGallery(grid, displayWorks.map(function(w, i) {
         return artworkCardHTML(w, i, icons);
-    }).join('');
+    }).join(''));
+    observeGalleryImages();
+
+    // #18 搜索/首页场景不显示「加载更多」按钮（搜索展示全部匹配，首页为"查看更多"卡片）
+    var lmBtn = $('#loadMoreBtn');
+    if (lmBtn) lmBtn.style.display = 'none';
+    var lmDone = $('#loadMoreDone');
+    if (lmDone) lmDone.style.display = 'none';
 
     if (hasMore) {
         grid.innerHTML += '<a class="gallery-card gallery-more-card" href="pages/gallery.html" style="display:flex;align-items:center;justify-content:center;flex-direction:column;text-decoration:none;border:2px dashed #d0cbc4;min-height:200px;">' +
             '<div class="page-icon" style="font-size:2.5rem;">📂</div>' +
             '<h4 style="margin-top:0.5rem;color:#6b6058;">查看更多作品</h4>' +
-            '<p style="color:#9E968E;">浏览全部作品 →</p>' +
+            '<p style="color:var(--text-dim);">浏览全部作品 →</p>' +
             '</a>';
     }
 }
@@ -524,10 +605,314 @@ document.addEventListener('click', function(e) {
     }
 });
 
+// === 移动端抽屉导航（全屏滑入，仅 ≤768px 生效） ===
+// 由 JS 注入汉堡按钮 + 抽屉 + 遮罩，克隆导航链接与用户区到抽屉
+function initMobileDrawer() {
+    var navbar = document.querySelector('.navbar');
+    if (!navbar) return;
+
+    // 1. 汉堡按钮（插到 nav-logo 之后，44×44 触控目标）
+    var toggle = document.createElement('button');
+    toggle.className = 'menu-toggle';
+    toggle.setAttribute('aria-label', '打开菜单');
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>';
+    var logo = navbar.querySelector('.nav-logo');
+    if (logo) {
+        logo.parentNode.insertBefore(toggle, logo.nextSibling);
+    } else {
+        navbar.appendChild(toggle);
+    }
+
+    // 2. 抽屉容器 + 遮罩（追加到 body）
+    var drawer = document.createElement('div');
+    drawer.className = 'nav-drawer';
+    drawer.setAttribute('aria-label', '导航菜单');
+    var overlay = document.createElement('div');
+    overlay.className = 'nav-overlay';
+    document.body.appendChild(drawer);
+    document.body.appendChild(overlay);
+
+    // 3. 克隆导航链接与用户区进抽屉（内联 onclick 保留）
+    var links = navbar.querySelector('.nav-links');
+    var linksContainer = document.createElement('div');
+    linksContainer.className = 'nav-drawer-links';
+    if (links) {
+        linksContainer.innerHTML = links.innerHTML;
+    }
+    drawer.appendChild(linksContainer);
+
+    // 用户区容器：每次打开时从顶部导航实时同步（克隆当前 DOM 状态，而非初始快照）
+    var drawerUser = document.createElement('div');
+    drawerUser.className = 'nav-user nav-drawer-user';
+    drawer.appendChild(drawerUser);
+
+    // 4. 打开/关闭逻辑
+    function syncDrawerUser() {
+        var navUser = navbar.querySelector('#navUser, .nav-user');
+        if (!navUser) return;
+        drawerUser.innerHTML = navUser.innerHTML;
+    }
+    function openDrawer() {
+        syncDrawerUser();
+        document.body.classList.add('nav-open');
+        toggle.setAttribute('aria-expanded', 'true');
+        toggle.setAttribute('aria-label', '关闭菜单');
+        toggle.innerHTML = '<svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+    }
+    function closeDrawer() {
+        document.body.classList.remove('nav-open');
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.setAttribute('aria-label', '打开菜单');
+        toggle.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>';
+    }
+    toggle.addEventListener('click', function() {
+        if (document.body.classList.contains('nav-open')) {
+            closeDrawer();
+        } else {
+            openDrawer();
+        }
+    });
+    overlay.addEventListener('click', closeDrawer);
+    // 点击抽屉内链接/按钮后关闭
+    drawer.addEventListener('click', function(e) {
+        if (e.target.closest('a, button')) closeDrawer();
+    });
+    // Esc 关闭
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closeDrawer();
+    });
+}
+
+// === 移动端底部 Tab 栏（悬浮岛，仅 ≤768px 显示） ===
+// 由 JS 统一注入，覆盖所有引用 main.js 的前台页面（游戏区后续单独接入）
+function initMobileTabbar() {
+    // 图标：Feather 风格内联 SVG（stroke），不依赖外部资源
+    var ICONS = {
+        home: '<svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
+        grid: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>',
+        gamepad: '<svg viewBox="0 0 24 24"><path d="M15 5H9a7 7 0 0 0-7 7v4a3 3 0 0 0 6 0v-1h8v1a3 3 0 0 0 6 0v-4a7 7 0 0 0-7-7z"/><circle cx="7.5" cy="11" r="0.5"/><circle cx="10.5" cy="8.5" r="0.5"/></svg>',
+        user: '<svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+        layers: '<svg viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>'
+    };
+
+    var path = window.location.pathname;
+    var inPages = path.indexOf('/pages/') !== -1;
+    var base = inPages ? '../' : '';
+    var items = [
+        { label: '首页', icon: ICONS.home, href: base + 'index.html', active: path === '/' || path.endsWith('/index.html') || path.endsWith('/index.php') },
+        { label: '作品集', icon: ICONS.grid, href: base + 'pages/gallery.html', active: path.indexOf('/pages/gallery') !== -1 },
+        { label: '游戏', icon: ICONS.gamepad, href: base + 'pages/games/index.php', active: path.indexOf('/pages/games/') !== -1 },
+        { label: '小小众', icon: ICONS.layers, href: base + 'pages/extras.html', active: path.indexOf('/pages/extras') !== -1 },
+        { label: '我的', icon: ICONS.user, href: base + 'pages/profile.html', active: path.indexOf('/pages/profile') !== -1 }
+    ];
+
+    var tabbar = document.createElement('nav');
+    tabbar.className = 'mobile-tabbar';
+    tabbar.setAttribute('aria-label', '主导航');
+    var html = '';
+    for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        html += '<a href="' + it.href + '"' + (it.active ? ' class="active" aria-current="page"' : '') + '>' +
+            it.icon + '<span>' + it.label + '</span></a>';
+    }
+    tabbar.innerHTML = html;
+    document.body.appendChild(tabbar);
+    document.body.classList.add('has-mobile-tabbar');
+}
+
+// === 主题切换过渡接线（#4） ===
+// CSS 规则 html.theme-transition * 已就绪（style.css），此处接线使其可被触发：
+// 主题切换时给 <html> 短暂添加 .theme-transition 类，过渡结束后移除。
+// 站点暂未实现主题切换 UI，暴露全局 hook + 监听自定义 themechange 事件供未来接入。
+window.addThemeTransition = function (duration) {
+    var d = duration || 300;
+    var html = document.documentElement;
+    html.classList.add('theme-transition');
+    clearTimeout(window.__themeTransitionTimer);
+    window.__themeTransitionTimer = setTimeout(function () {
+        html.classList.remove('theme-transition');
+    }, d + 50);
+};
+document.addEventListener('themechange', function (e) {
+    window.addThemeTransition(e && e.detail && e.detail.duration);
+});
+
+// === 前台公共页脚 + 返回顶部（B 项） ===
+// 由 JS 统一注入，避免 10+ 页面重复维护；页面已存在 <footer> 时跳过（index/gallery/extras/wuweiqiyue 自带）
+function initSiteFooter() {
+    if (document.querySelector('footer')) return;
+
+    var footer = document.createElement('footer');
+    footer.className = 'footer';
+    footer.setAttribute('role', 'contentinfo');
+    footer.innerHTML =
+        '<p>© 2026 陆筒工作室 | Luto Studio · 六圆点构筑的私人创作隔间</p>' +
+        '<p><a href="https://beian.miit.gov.cn/" rel="noreferrer" target="_blank">黔ICP备2025046386号-2</a></p>' +
+        '<p><a href="https://beian.mps.gov.cn/#/query/webSearch?code=52012102005239" rel="noreferrer" target="_blank">' +
+        '<img src="/css/images/备案图标.png" alt="备案图标" loading="lazy" style="width:16px;height:16px;vertical-align:middle;margin-right:4px;border:0;">' +
+        '贵公网安备52012102005239号</a></p>';
+    document.body.appendChild(footer);
+}
+
+// === 返回顶部（#17）===
+// 独立注入，覆盖所有引用 main.js 的页面（含自带 footer 的 index/gallery/extras/wuweiqiyue），滚动超 400px 显示（rAF 节流）
+function initBackToTop() {
+    // 返回顶部按钮：触控目标 48px，滚动超 400px 显示（rAF 节流）
+    var btn = document.createElement('button');
+    btn.className = 'back-to-top';
+    btn.setAttribute('aria-label', '返回顶部');
+    btn.innerHTML = '↑';
+    btn.addEventListener('click', function() {
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduce) { window.scrollTo(0, 0); return; }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    document.body.appendChild(btn);
+
+    var ticking = false;
+    function updateTopBtn() {
+        btn.classList.toggle('show', window.scrollY > 400);
+        ticking = false;
+    }
+    window.addEventListener('scroll', function() {
+        if (!ticking) {
+            window.requestAnimationFrame(updateTopBtn);
+            ticking = true;
+        }
+    }, { passive: true });
+    updateTopBtn();
+}
+
+// === 阅读进度条（#12）===
+// 长内容页（滚动高度 > 视口 2.5 倍）顶部注入 2px 渐变进度条，滚动 rAF 更新 scaleX
+function initReadingProgress() {
+    var doc = document.documentElement;
+    var threshold = Math.max(window.innerHeight * 2.5, 1600);
+    if (doc.scrollHeight <= threshold) return;
+
+    var bar = document.createElement('div');
+    bar.className = 'reading-progress';
+    bar.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(bar);
+
+    var ticking = false;
+    function update() {
+        var st = window.scrollY || doc.scrollTop;
+        var sh = doc.scrollHeight - window.innerHeight;
+        var p = sh > 0 ? Math.min(1, Math.max(0, st / sh)) : 0;
+        bar.style.transform = 'scaleX(' + p + ')';
+        ticking = false;
+    }
+    window.addEventListener('scroll', function () {
+        if (!ticking) { window.requestAnimationFrame(update); ticking = true; }
+    }, { passive: true });
+    window.addEventListener('resize', function () {
+        if (!ticking) { window.requestAnimationFrame(update); ticking = true; }
+    });
+    update();
+}
+
+// === 磁吸按钮（#20）===
+// 鼠标靠近 hero CTA 时，按钮朝光标方向小幅位移（≤6px），离开回弹；仅桌面精确指针设备启用
+function initMagnetButtons() {
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    var btns = $$('.hero-actions .btn-primary');
+    if (!btns.length) return;
+    var MAX = 6;
+    btns.forEach(function (btn) {
+        var raf = null;
+        var pending = null;
+        function apply() {
+            var p = pending; pending = null;
+            if (p) {
+                btn.style.setProperty('--magnet-x', p.x + 'px');
+                btn.style.setProperty('--magnet-y', p.y + 'px');
+            }
+            raf = null;
+        }
+        btn.addEventListener('mousemove', function (e) {
+            var r = btn.getBoundingClientRect();
+            var hx = Math.max(r.width / 2, 1);
+            var hy = Math.max(r.height / 2, 1);
+            var nx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / hx));
+            var ny = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / hy));
+            pending = { x: (nx * MAX).toFixed(1), y: (ny * MAX).toFixed(1) };
+            if (!raf) raf = window.requestAnimationFrame(apply);
+        }, { passive: true });
+        btn.addEventListener('mouseleave', function () {
+            if (raf) window.cancelAnimationFrame(raf);
+            raf = null; pending = null;
+            btn.style.setProperty('--magnet-x', '0px');
+            btn.style.setProperty('--magnet-y', '0px');
+        });
+    });
+}
+
+// === 卡片 3D 倾斜（#21）===
+// 鼠标在卡片内移动时按位置旋转 rotateX/rotateY（≤8°），离开回弹；仅桌面精确指针设备启用
+function initCardTilt() {
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    var cards = $$('.gallery-card, .page-card');
+    if (!cards.length) return;
+    var MAX_X = 6;  // rotateX，随鼠标 Y 变化
+    var MAX_Y = 8;  // rotateY，随鼠标 X 变化
+    cards.forEach(function (card) {
+        var raf = null;
+        var pending = null;
+        function apply() {
+            var p = pending; pending = null;
+            if (p) {
+                card.style.setProperty('--tilt-x', p.rx + 'deg');
+                card.style.setProperty('--tilt-y', p.ry + 'deg');
+            }
+            raf = null;
+        }
+        card.addEventListener('mousemove', function (e) {
+            var r = card.getBoundingClientRect();
+            if (!r.width || !r.height) return;
+            var px = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+            var py = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+            pending = {
+                rx: ((0.5 - py) * MAX_X).toFixed(2),
+                ry: ((px - 0.5) * MAX_Y).toFixed(2)
+            };
+            if (!raf) raf = window.requestAnimationFrame(apply);
+        }, { passive: true });
+        card.addEventListener('mouseleave', function () {
+            if (raf) window.cancelAnimationFrame(raf);
+            raf = null; pending = null;
+            card.style.setProperty('--tilt-x', '0deg');
+            card.style.setProperty('--tilt-y', '0deg');
+        });
+    });
+}
+
 // === 初始化 ===
 document.addEventListener('DOMContentLoaded', () => {
     checkSession();
     loadArtworks();
+    initMobileTabbar();
+    initMobileDrawer();
+    initSiteFooter();
+    initBackToTop();
+    initReadingProgress();
+    initMagnetButtons();
+    initCardTilt();
+
+    // 导航栏滚动阴影：用 IntersectionObserver 观察页首哨兵元素，替代 scroll 监听，滚动不占主线程
+    // 根视口上边界内缩 60px → 滚动超过 60px 时哨兵脱离可见区，触发 .scrolled
+    const navbar = document.querySelector('.navbar');
+    if (navbar) {
+        const sentinel = document.createElement('div');
+        sentinel.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:1px;pointer-events:none;';
+        document.body.prepend(sentinel);
+        const navShadowObserver = new IntersectionObserver(function (entries) {
+            navbar.classList.toggle('scrolled', !entries[0].isIntersecting);
+        }, { rootMargin: '-60px 0px 0px 0px' });
+        navShadowObserver.observe(sentinel);
+    }
+
     // 从子页面跳转回来时自动打开登录/注册弹窗
     const params = new URLSearchParams(window.location.search);
     const action = params.get('action');

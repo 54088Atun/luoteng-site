@@ -2,18 +2,23 @@
 /**
  * Gitee Webhook 自动部署接收器
  *
- * 调用链：本地 git push → Gitee Webhook → 本文件（校验 Token）→ deploy.sh（git pull）
+ * 调用链：本地 git push → Gitee Webhook → 本文件（校验 Token）→ deploy-worker.sh → deploy.sh
  *
  * Gitee 配置：
  *   仓库 → 管理 → WebHooks → 添加 WebHook
- *     URL：  https://<测试环境域名>/deploy/webhook.php
+ *     URL：  https://<站点域名>/deploy/webhook.php
  *     密码：  与 deploy.config.php 中 secret 一致
  *     勾选：  Push
+ *
+ * 环境说明（同一份代码，靠 deploy.config.php 区分）：
+ *   - 测试环境：safe_pull=false → 强同步（reset --hard + git clean）
+ *   - 生产环境：safe_pull=true  → 安全 pull（ff-only 合并，不 reset / 不 clean）
+ *     测试与生产各自独立部署本文件，域名不同、secret 不同，天然隔离。
  *
  * 安全说明：
  *   1. 本文件必须配合强 Token 使用（hash_equals 恒定时间比较，防时序攻击）；
  *   2. 只接受 POST，仅处理指定分支；
- *   3. 部署在测试环境站点内即可，生产环境请勿部署本文件（或部署后关闭入口）。
+ *   3. 生产环境务必设置 safe_pull=true，杜绝 reset --hard 覆盖线上文件。
  */
 
 declare(strict_types=1);
@@ -86,6 +91,7 @@ $logFile     = $config['log_file'] ?? sys_get_temp_dir() . '/webhook.log';
 $phpBin      = $config['php_bin'] ?? 'php';
 $runComposer = !empty($config['run_composer']);
 $restartWs   = !empty($config['restart_ws']);
+$safePull    = !empty($config['safe_pull']);
 
 $logDir = dirname($logFile);
 if (!is_dir($logDir)) {
@@ -99,6 +105,7 @@ $marker = [
     'php_bin'      => $phpBin,
     'run_composer' => $runComposer,
     'restart_ws'   => $restartWs,
+    'safe_pull'    => $safePull,
     'repo'         => $repoName,
     'commit'       => mb_substr($commitMsg, 0, 80),
     'pusher'       => $pusher,
@@ -111,13 +118,15 @@ if (@file_put_contents($markerFile, json_encode($marker, JSON_UNESCAPED_UNICODE)
 }
 
 // ==== 6. 记录入队日志（部署结果由 worker 追加） ====
+$modeLabel = $safePull ? 'SAFE_PULL(生产)' : 'RESET(测试)';
 $logLine = sprintf(
-    "[%s] repo=%s branch=%s pusher=%s commit=%s QUEUED (等待计划任务执行)\n",
+    "[%s] repo=%s branch=%s pusher=%s commit=%s QUEUED (mode=%s，等待计划任务执行)\n",
     date('Y-m-d H:i:s'),
     $repoName,
     $branch,
     $pusher,
-    mb_substr($commitMsg, 0, 80)
+    mb_substr($commitMsg, 0, 80),
+    $modeLabel
 );
 @file_put_contents($logFile, $logLine, FILE_APPEND | LOCK_EX);
 
@@ -133,4 +142,5 @@ webhook_out([
     'branch' => $branch,
     'commit' => mb_substr($commitMsg, 0, 80),
     'target' => $targetDir,
+    'mode'   => $modeLabel,
 ]);

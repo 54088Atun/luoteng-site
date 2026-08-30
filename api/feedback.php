@@ -91,18 +91,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === '') {
     $stmt = $db->prepare("INSERT INTO feedback (content, contact, user_id) VALUES (?, ?, ?)");
     $stmt->execute([$content, $contact, $user_id]);
 
-    // 邮件通知 — 优先 mail()，失败则写日志
-    $to = 'your-email@example.com';
-    $subject = '【她胃痛总吃辣】新用户反馈';
-    $emailBody = "反馈内容：{$content}\n联系方式：{$contact}\n时间：" . date('Y-m-d H:i:s');
-    $headers = 'Content-Type: text/plain; charset=UTF-8';
+    // 通知 — Server酱优先（复用 SERVERCHAN_KEY 环境变量），失败则 mail() 兜底并写日志
+    $serverKey = getenv('SERVERCHAN_KEY') ?: '';
+    $title = '【陆筒工作室】新反馈';
+    $desp  = "反馈内容：{$content}\n联系方式：{$contact}\n用户ID：" . ($user_id ?: '游客') . "\n时间：" . date('Y-m-d H:i:s');
+    $notified = false;
 
-    $mailSent = @mail($to, $subject, $emailBody, $headers);
+    if ($serverKey !== '') {
+        $ctx = stream_context_create(['http' => [
+            'method'  => 'POST',
+            'header'  => "Content-Type: application/x-www-form-urlencoded\r\n",
+            'content' => http_build_query(['title' => $title, 'desp' => $desp]),
+            'timeout' => 10,
+        ]]);
+        $resp = @file_get_contents('https://sctapi.ftqq.com/' . $serverKey . '.send', false, $ctx);
+        if ($resp !== false) $notified = true;
+    }
 
-    if (!$mailSent) {
-        $logFile = __DIR__ . '/feedback_mails.log';
-        $logEntry = sprintf("[%s] To: %s | Contact: %s | Content: %s\n", date('Y-m-d H:i:s'), $to, $contact, $content);
-        file_put_contents($logFile, $logEntry, FILE_APPEND | LOCK_EX);
+    if (!$notified) {
+        $to = 'your-email@example.com';
+        $subject = $title;
+        $mailSent = @mail($to, $subject, $desp, 'Content-Type: text/plain; charset=UTF-8');
+        if (!$mailSent) {
+            $logFile = __DIR__ . '/feedback_mails.log';
+            $logEntry = sprintf("[%s] Contact: %s | Content: %s\n", date('Y-m-d H:i:s'), $contact, $content);
+            file_put_contents($logFile, $logEntry, FILE_APPEND | LOCK_EX);
+        }
     }
 
     json_out(['success' => true, 'message' => '反馈已提交']);

@@ -16,10 +16,10 @@ async function loadArtwork() {
     const images = a.images || [];
     const hasImages = images.length > 0;
 
-    // 登录检查
+    // 登录检查：通过 main.js 暴露的 setCurrentUser 同步登录态，保证与模块级 currentUser 一致
     const sess = await fetch(API + '/check_session.php').then(res => res.json());
     const isLoggedIn = sess.ok && sess.logged_in;
-    if (isLoggedIn) window.currentUser = sess.user;
+    if (isLoggedIn && typeof setCurrentUser === 'function') setCurrentUser(sess.user);
 
     let carouselHTML = '';
     if (hasImages) {
@@ -52,12 +52,26 @@ async function loadArtwork() {
             </div>`;
     }
 
+    let aiTagsHTML = '';
+    if (a.ai_style || a.ai_tags || a.is_ai) {
+        let tags = [];
+        if (a.is_ai == 1) tags.push('AI 辅助/生成');
+        if (a.ai_style) tags.push(a.ai_style);
+        if (a.ai_tags) tags = tags.concat(String(a.ai_tags).split(',').map(function (t) { return t.trim(); }).filter(Boolean));
+        if (tags.length) {
+            aiTagsHTML = '<div class="artwork-ai-tags">' + tags.map(function (t) {
+                return '<span class="artwork-ai-tag">' + esc(t) + '</span>';
+            }).join('') + '</div>';
+        }
+    }
+
     container.innerHTML = `
         <div class="artwork-nav"><a href="../index.html">首页</a> / <a href="gallery.html">作品集</a> / ${esc(a.title)}</div>
         ${carouselHTML}
         <div class="artwork-info">
             <span class="tag">${esc(a.category)}</span>
             <h1>${esc(a.title)}</h1>
+            ${aiTagsHTML}
             ${a.description ? '<p class="desc">' + esc(a.description) + '</p>' : ''}
             ${contentBlock}
             <div class="artwork-actions">
@@ -180,9 +194,34 @@ function renderComment(c, childReplies, replies) {
         '</div>';
 
     if (childReplies.length) {
-        html += childReplies.map(function(r) { return renderComment(r, replies[r.id] || [], replies); }).join('');
+        var nested = childReplies.map(function(r) { return renderComment(r, replies[r.id] || [], replies); }).join('');
+        if (c.parent_id) {
+            // 嵌套回复保持原有结构直接渲染
+            html += nested;
+        } else {
+            // #14 评论渐进展开：顶层评论的回复默认折叠，点击展开（grid-template-rows 高度过渡，动画仅交互必要）
+            html += '<div class="comment-replies">' +
+                '<button type="button" class="replies-toggle" id="replies-toggle-' + c.id + '" data-count="' + childReplies.length + '" onclick="toggleReplies(' + c.id + ')">展开 ' + childReplies.length + ' 条回复</button>' +
+                '<div class="comment-replies-wrap" id="replies-wrap-' + c.id + '"><div class="comment-replies-inner">' + nested + '</div></div>' +
+                '</div>';
+        }
     }
     return html;
+}
+
+// #14 评论渐进展开：切换回复列表展开/收起
+function toggleReplies(commentId) {
+    var wrap = document.getElementById('replies-wrap-' + commentId);
+    var btn = document.getElementById('replies-toggle-' + commentId);
+    if (!wrap) return;
+    if (wrap.classList.contains('open')) {
+        wrap.classList.remove('open');
+        var n = (btn && btn.dataset.count) ? parseInt(btn.dataset.count, 10) : 0;
+        btn.textContent = '展开 ' + n + ' 条回复';
+    } else {
+        wrap.classList.add('open');
+        if (btn) btn.textContent = '收起回复';
+    }
 }
 
 function showReplyForm(commentId) {
@@ -196,6 +235,7 @@ function cancelReply(commentId) {
 }
 
 async function submitComment(parentId) {
+    var btn = null; // #19 提交按钮（统一加载态）
     try {
         console.log('[submitComment] called, parentId=' + parentId);
         var input;
@@ -212,11 +252,18 @@ async function submitComment(parentId) {
         var body = { artwork_id: parseInt(id), content: content };
         if (parentId) body.parent_id = parentId;
 
+        // #19 统一按钮加载态：定位评论/回复按钮
+        btn = parentId
+            ? document.querySelector('#replyForm-' + parentId + ' button')
+            : document.querySelector('#commentForm button');
+        if (btn) setBtnLoading(btn, '提交中...');
+
         var r = await fetch(API + '/comments.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body)
         }).then(function(res) { return res.json(); });
+        if (btn) resetBtnLoading(btn);
         console.log('[submitComment] API response ok=' + r.ok + ' msg=' + (r.msg || ''));
 
         if (r.ok) {
@@ -230,6 +277,7 @@ async function submitComment(parentId) {
         }
     } catch(e) {
         console.error('[submitComment] error:', e);
+        if (btn) resetBtnLoading(btn);
         alert('提交失败：' + e.message);
     }
 }

@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15,9 +15,9 @@
     <meta name="twitter:description" content="陆筒工作室心情板：记录今日心情，和所有访客一起分享此刻的喜乐与阴晴。">
     <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
 
-    <link rel="stylesheet" href="../css/style.css?v=11">
+    <link rel="stylesheet" href="../css/style.css?v=31">
     <script src="../js/particles.js?v=1" defer></script>
-    <script src="../js/main.js?v=3" defer></script>
+    <script src="../js/main.js?v=25" defer></script>
     <style>
         .mood-container { max-width: 700px; margin: 0 auto; }
         .mood-input-area { display: flex; gap: 0.75rem; margin-bottom: 1.5rem; }
@@ -44,9 +44,11 @@
         .mood-note {
             padding: 1rem; border-radius: var(--radius); border: 1px solid var(--border);
             position: relative; min-height: 80px; word-break: break-word;
-            transition: transform 0.2s;
+            transition: transform var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft), border-color var(--dur-slow) var(--ease-out-soft);
         }
-        .mood-note:hover { transform: rotate(-1deg) scale(1.02); }
+        @media (hover: hover) {
+            .mood-note:hover { transform: rotate(-1deg) scale(1.02); border-color: var(--accent); box-shadow: 0 6px 16px rgba(0,0,0,0.08); }
+        }
         .mood-note .note-time { font-size: 0.7rem; color: var(--text-dim); margin-bottom: 0.4rem; }
         .mood-note .note-close {
             position: absolute; top: 0.4rem; right: 0.5rem;
@@ -78,7 +80,7 @@
                 <option value="calm">平静</option>
                 <option value="spicy">上火</option>
             </select>
-            <button onclick="addNote()">贴上去</button>
+            <button id="noteSubmit" onclick="addNote()">贴上去</button>
         </div>
         <div class="mood-grid" id="moodGrid"></div>
     </div>
@@ -141,7 +143,9 @@ async function addNote() {
     }
 
     const moodType = document.getElementById('moodSelect').value;
+    setBtnLoading(document.getElementById('noteSubmit'), '发布中...');
     const r = await api('/post_mood.php', { content: text, mood_type: moodType });
+    resetBtnLoading(document.getElementById('noteSubmit'));
     if (r.ok) {
         input.value = '';
         await loadMoods();
@@ -157,6 +161,25 @@ async function delMood(id) {
         await loadMoods();
     } else {
         showToast(r.msg || '删除失败', true);
+    }
+}
+
+async function toggleLike(btn) {
+    if (typeof currentUser === 'undefined' || !currentUser) {
+        openModal('login', '请先注册/登录后再使用此功能');
+        return;
+    }
+    const heart = btn.querySelector('.like-heart');
+    const r = await api('/toggle_like.php', { target_type: btn.dataset.type, target_id: btn.dataset.id });
+    if (r.ok) {
+        btn.classList.toggle('liked', r.liked);
+        btn.querySelector('.like-count').textContent = r.like_count;
+        // 弹跳动画：每次点击重放
+        heart.classList.remove('like-pop');
+        void heart.offsetWidth;
+        heart.classList.add('like-pop');
+    } else {
+        showToast(r.msg || '操作失败', true);
     }
 }
 

@@ -13,7 +13,7 @@ if ($cached !== null) {
 
 $pdo = db();
 
-$sql        = 'SELECT id, title, description, content, image_url, file_url, category, status, sort_order, created_at FROM artworks';
+$sql        = 'SELECT id, title, description, content, image_url, file_url, category, ai_style, ai_tags, is_ai, status, sort_order, created_at FROM artworks';
 $conditions = [];
 $params     = [];
 

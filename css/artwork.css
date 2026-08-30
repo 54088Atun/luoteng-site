@@ -2,7 +2,9 @@
 .artwork-detail { max-width: 900px; margin: 0 auto; }
 
 .artwork-nav { margin-bottom: 1.5rem; }
-.artwork-nav a { color: var(--text-dim); font-size: 0.9rem; }
+.artwork-nav a { color: var(--text-dim); font-size: 0.9rem;
+    transition: color var(--dur-slow) var(--ease-out-soft);
+}
 .artwork-nav a:hover { color: var(--accent); }
 
 /* 轮播 */
@@ -21,9 +23,10 @@
     background: rgba(0,0,0,0.5); color: #fff; border: none;
     width: 44px; height: 44px; border-radius: 50%;
     font-size: 1.4rem; cursor: pointer; z-index: 2;
-    transition: background 0.2s; display: flex; align-items: center; justify-content: center;
+    transition: background var(--dur-slow) var(--ease-out-soft), transform var(--dur-slow) var(--ease-out-soft); display: flex; align-items: center; justify-content: center;
 }
 .carousel-btn:hover { background: rgba(0,0,0,0.8); }
+.carousel-btn:active { transition: transform var(--dur-fast) var(--ease-out); transform: translateY(-50%) scale(0.92); }
 .carousel-btn.prev { left: 16px; }
 .carousel-btn.next { right: 16px; }
 .carousel-dots {
@@ -33,9 +36,10 @@
 .carousel-dot {
     width: 10px; height: 10px; border-radius: 50%;
     background: rgba(255,255,255,0.4); cursor: pointer; border: none;
-    transition: background 0.2s;
+    transition: background var(--dur-slow) var(--ease-out-soft), transform var(--dur-slow) var(--ease-out-soft);
 }
 .carousel-dot.active { background: var(--accent); }
+.carousel-dot:active { transition: transform var(--dur-fast) var(--ease-out); transform: scale(0.8); }
 
 /* 作品信息 */
 .artwork-info { margin-bottom: 2rem; }
@@ -58,10 +62,11 @@
     display: inline-flex; align-items: center; gap: 0.5rem;
     padding: 0.75rem 2rem; border-radius: 8px;
     background: var(--accent); color: #fff; font-weight: 700;
-    font-size: 1rem; cursor: pointer; transition: all 0.2s;
+    font-size: 1rem; cursor: pointer; transition: all var(--dur-slow) var(--ease-out-soft);
     border: none; text-decoration: none;
 }
 .btn-download:hover { background: #7BA3B4; color: #fff; }
+.btn-download:active { transition: transform var(--dur-fast) var(--ease-out); transform: scale(0.96); }
 
 /* 登录提示 */
 .login-gate {
@@ -74,9 +79,10 @@
     display: inline-block; padding: 0.6rem 2rem;
     background: var(--accent); color: #fff; border-radius: 8px;
     font-weight: 700; cursor: pointer; border: none; font-size: 0.95rem;
-    transition: background 0.2s;
+    transition: background var(--dur-slow) var(--ease-out-soft), transform var(--dur-slow) var(--ease-out-soft);
 }
 .login-gate .btn-login-gate:hover { background: #7BA3B4; }
+.login-gate .btn-login-gate:active { transition: transform var(--dur-fast) var(--ease-out); transform: scale(0.96); }
 
 /* === 评论区 === */
 .comments-section {
@@ -109,7 +115,7 @@
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 1.25rem;
-    transition: box-shadow 0.2s;
+    transition: box-shadow var(--dur-slow) var(--ease-out-soft);
 }
 .comment-form:focus-within {
     box-shadow: 0 0 0 3px rgba(140,180,197,0.15);
@@ -126,7 +132,7 @@
     line-height: 1.6;
     resize: vertical;
     font-family: inherit;
-    transition: border-color 0.2s, box-shadow 0.2s;
+    transition: border-color var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft);
 }
 .comment-form textarea::placeholder {
     color: #BFB8A8;
@@ -153,13 +159,14 @@
     cursor: pointer;
     font-weight: 700;
     letter-spacing: 0.02em;
-    transition: background 0.2s, transform 0.15s, box-shadow 0.15s;
+    transition: background var(--dur-slow) var(--ease-out-soft), transform var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft);
 }
 .comment-form .btn-submit:hover {
     background: #7BA3B4;
     transform: translateY(-1px);
     box-shadow: 0 2px 8px rgba(140,180,197,0.3);
 }
+.comment-form .btn-submit:active { transition: transform var(--dur-fast) var(--ease-out); transform: scale(0.96); }
 .comment-form .btn-cancel {
     padding: 0.55rem 1.2rem;
     background: transparent;
@@ -168,18 +175,19 @@
     border-radius: 10px;
     font-size: 0.85rem;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: all var(--dur-slow) var(--ease-out-soft);
 }
 .comment-form .btn-cancel:hover {
     background: var(--surface-hover);
     color: var(--text);
 }
+.comment-form .btn-cancel:active { transition: transform var(--dur-fast) var(--ease-out); transform: scale(0.96); }
 
 /* 评论列表 */
 .comment-item {
     padding: 1.2rem 0;
     border-bottom: 1px solid var(--border);
-    transition: background 0.15s;
+    transition: background var(--dur-slow) var(--ease-out-soft);
 }
 .comment-item:last-child {
     border-bottom: none;
@@ -235,7 +243,7 @@
     align-items: center;
     gap: 0.25rem;
     opacity: 0;
-    transition: opacity 0.2s;
+    transition: opacity var(--dur-base) var(--ease-out-soft);
 }
 .comment-item:hover .comment-header .comment-actions {
     opacity: 1;
@@ -249,7 +257,7 @@
     color: var(--text-dim);
     padding: 0.2rem 0.5rem;
     border-radius: 4px;
-    transition: color 0.15s, background 0.15s;
+    transition: color var(--dur-slow) var(--ease-out-soft), background var(--dur-slow) var(--ease-out-soft), transform var(--dur-slow) var(--ease-out-soft);
 }
 .comment-header .btn-reply:hover {
     color: var(--accent);
@@ -259,6 +267,8 @@
     color: #c0392b;
     background: rgba(192,57,43,0.08);
 }
+.comment-header .btn-reply:active,
+.comment-header .btn-delete:active { transition: transform var(--dur-fast) var(--ease-out); transform: scale(0.9); }
 
 /* 评论正文 */
 .comment-body {
@@ -288,7 +298,7 @@
     line-height: 1.5;
     resize: vertical;
     font-family: inherit;
-    transition: border-color 0.2s;
+    transition: border-color var(--dur-slow) var(--ease-out-soft);
 }
 .comment-reply-form textarea::placeholder {
     color: #BFB8A8;
@@ -313,12 +323,13 @@
     font-size: 0.82rem;
     cursor: pointer;
     font-weight: 700;
-    transition: background 0.2s, transform 0.15s;
+    transition: background var(--dur-slow) var(--ease-out-soft), transform var(--dur-slow) var(--ease-out-soft);
 }
 .comment-reply-form .btn-submit:hover {
     background: #7BA3B4;
     transform: translateY(-1px);
 }
+.comment-reply-form .btn-submit:active { transition: transform var(--dur-fast) var(--ease-out); transform: scale(0.96); }
 .comment-reply-form .btn-cancel {
     padding: 0.45rem 1rem;
     background: transparent;
@@ -327,12 +338,13 @@
     border-radius: 8px;
     font-size: 0.8rem;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: all var(--dur-slow) var(--ease-out-soft);
 }
 .comment-reply-form .btn-cancel:hover {
     background: var(--surface-hover);
     color: var(--text);
 }
+.comment-reply-form .btn-cancel:active { transition: transform var(--dur-fast) var(--ease-out); transform: scale(0.96); }
 
 /* 空状态 */
 .no-comments {
@@ -360,6 +372,25 @@
     .carousel-btn.next { right: 8px; }
     .artwork-actions { gap: 0.75rem; }
     .btn-download { padding: 0.65rem 1.5rem; font-size: 0.9rem; }
+
+    /* #22 评论区移动端卡片化：每项独立卡片（圆角+留白+单列），桌面保持紧凑分隔线 */
+    .comments-section .comment-item {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-bottom: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 1rem 1.1rem;
+        margin-bottom: 0.75rem;
+    }
+    .comments-section .comment-item:last-child { margin-bottom: 0; }
+    .comments-section .comment-item.reply {
+        margin-left: 1.5rem;
+        padding: 0.9rem 1.1rem;
+        border-left: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--surface-hover);
+    }
+    .comments-section .comment-item:hover .comment-header .comment-actions { opacity: 1; }
 }
 
 @media (max-width: 480px) {
@@ -374,4 +405,141 @@
     .artwork-actions { flex-direction: column; }
     .btn-download { width: 100%; justify-content: center; text-align: center; }
     .login-gate { padding: 2rem 1rem; }
+}
+
+/* 动效降级：禁用作品页新增按压/悬停过渡 */
+@media (prefers-reduced-motion: reduce) {
+    .btn-download,
+    .login-gate .btn-login-gate,
+    .comment-form .btn-submit,
+    .comment-form .btn-cancel,
+    .comment-reply-form .btn-submit,
+    .comment-reply-form .btn-cancel,
+    .comment-header .btn-reply,
+    .comment-header .btn-delete,
+    .carousel-btn,
+    .carousel-dot,
+    .artwork-nav a,
+    .gallery-hot-card {
+        transition: none;
+    }
+}
+
+/* === 本周热度榜 + 历史对比（创新模块2）=== */
+.gallery-hot {
+    margin-bottom: 2rem;
+    padding: 1.25rem 1.5rem;
+    border: 1px solid #ece7e0;
+    border-radius: 16px;
+    background: #fbf9f6;
+}
+.gallery-hot-title {
+    margin: 0 0 0.75rem;
+    font-size: 1.15rem;
+    color: #4A4540;
+}
+.gallery-hot-loading { color: var(--text-dim); font-size: 0.9rem; }
+.gallery-hot-empty { color: var(--text-dim); font-size: 0.9rem; margin: 0; }
+
+.gallery-hot-trend {
+    margin-bottom: 1rem;
+    padding: 0.75rem 0.25rem 0;
+}
+.gallery-hot-trend h3 { margin: 0 0 6px; font-size: 0.95rem; color: #6b6058; font-weight: 600; }
+.gallery-trend-svg { width: 100%; height: auto; display: block; }
+
+.gallery-hot-list {
+    list-style: none; margin: 0; padding: 0;
+}
+.gallery-hot-item { margin-bottom: 6px; }
+.gallery-hot-card {
+    display: flex; align-items: center; gap: 12px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    text-decoration: none;
+    transition: transform var(--dur-slow) var(--ease-out-soft), background-color var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft);
+}
+@media (hover: hover) {
+    .gallery-hot-card:hover {
+        transform: translateY(-2px);
+        background: #fff;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.06);
+    }
+}
+.gallery-hot-rank {
+    flex: 0 0 22px; text-align: center;
+    font-size: 1rem; font-weight: 700; color: #d9d2c8;
+}
+.gallery-hot-item:nth-child(-n+3) .gallery-hot-rank { color: #e88946; }
+.gallery-hot-thumb {
+    flex: 0 0 52px; width: 52px; height: 52px;
+    border-radius: 8px; overflow: hidden; background: #efeae3;
+    display: flex; align-items: center; justify-content: center;
+}
+.gallery-hot-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gallery-hot-noimg { font-size: 1.3rem; }
+.gallery-hot-info {
+    flex: 1 1 auto; min-width: 0;
+    display: flex; flex-direction: column; gap: 3px;
+}
+.gallery-hot-name {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 0.95rem; font-weight: 600; color: #4A4540;
+}
+.gallery-hot-meta { font-size: 0.8rem; color: var(--text-dim); }
+.gallery-hot-arrow {
+    flex: 0 0 auto;
+    font-size: 0.8rem; font-weight: 600; white-space: nowrap;
+    padding: 2px 8px; border-radius: 999px;
+}
+.gallery-hot-arrow.up   { color: #2f9e62; background: rgba(47,158,98,0.1); }
+.gallery-hot-arrow.down { color: #d65b5b; background: rgba(214,91,91,0.1); }
+.gallery-hot-arrow.eq   { color: #8a8278; background: rgba(138,130,120,0.12); }
+
+@media (max-width: 640px) {
+    .gallery-hot { padding: 1rem 0.9rem; }
+    .gallery-hot-thumb { flex-basis: 44px; width: 44px; height: 44px; }
+}
+
+/* === 工作室 AI 赋能点（创新模块3）=== */
+.ai-stats {
+    margin-bottom: 2rem;
+    padding: 1.25rem 1.5rem;
+    border: 1px solid #ece7e0;
+    border-radius: 16px;
+    background: #fbf9f6;
+}
+.ai-stats-grid {
+    display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: center;
+}
+.ai-stats-item { text-align: center; min-width: 108px; }
+.ai-stats-num { font-size: 1.7rem; font-weight: 800; color: #e88946; line-height: 1.2; }
+.ai-stats-label { font-size: 0.82rem; color: #6b6058; }
+.ai-stats-more { margin: 0.9rem 0 0; }
+.ai-stats-more a {
+    color: #e88946; font-size: 0.9rem; font-weight: 600; text-decoration: none;
+    background-image: linear-gradient(currentColor, currentColor);
+    background-repeat: no-repeat;
+    background-position: 0 100%;
+    background-size: 0% 1.5px;
+    transition: color var(--dur-slow) var(--ease-out-soft), background-size var(--dur-slow) var(--ease-out-soft);
+}
+@media (hover: hover) {
+    .ai-stats-more a:hover { color: #c96f2a; background-size: 100% 1.5px; }
+}
+@media (max-width: 640px) {
+    .ai-stats { padding: 1rem 0.9rem; }
+    .ai-stats-grid { gap: 0.9rem; }
+    .ai-stats-item { min-width: 88px; }
+    .ai-stats-num { font-size: 1.45rem; }
+}
+
+/* === 作品详情 AI 标签（创新模块3）=== */
+.artwork-ai-tags {
+    display: flex; flex-wrap: wrap; gap: 6px; margin: 0.6rem 0;
+}
+.artwork-ai-tag {
+    display: inline-block; padding: 2px 10px;
+    font-size: 0.78rem; font-weight: 600; color: #fff;
+    background: #e88946; border-radius: 999px;
 }

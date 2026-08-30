@@ -16,19 +16,24 @@ try {
     verify_csrf();
 
     if (empty($_FILES['file'])) {
+        // post_max_size / 请求体超限时 PHP 会清空 $_POST 与 $_FILES（此时非 413 而是空请求）
+        $contentLength = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
+        if ($contentLength > 0 && empty($_POST)) {
+            json_out(['ok' => false, 'msg' => '文件过大，超过服务器请求体限制（需调大 post_max_size / client_max_body_size）', 'code' => 'REQUEST_TOO_LARGE'], 400);
+        }
         json_out(['ok' => false, 'msg' => '未收到文件'], 400);
     }
 
     $file = $_FILES['file'];
     if ($file['error'] !== UPLOAD_ERR_OK) {
-        $errMsg = match ($file['error']) {
-            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => '文件过大，请压缩后上传',
-            UPLOAD_ERR_PARTIAL => '文件上传不完整',
-            UPLOAD_ERR_NO_FILE => '未选择文件',
-            UPLOAD_ERR_NO_TMP_DIR => '服务器临时目录缺失',
-            default => '上传异常（错误码 ' . $file['error'] . '）',
+        $errInfo = match ($file['error']) {
+            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => ['文件过大，超出服务器上传限制（upload_max_filesize）', 'FILE_TOO_LARGE'],
+            UPLOAD_ERR_PARTIAL => ['文件上传不完整', 'UPLOAD_PARTIAL'],
+            UPLOAD_ERR_NO_FILE => ['未选择文件', 'NO_FILE'],
+            UPLOAD_ERR_NO_TMP_DIR => ['服务器临时目录缺失', 'NO_TMP_DIR'],
+            default => ['上传异常（错误码 ' . $file['error'] . '）', 'UPLOAD_ERROR'],
         };
-        json_out(['ok' => false, 'msg' => $errMsg], 400);
+        json_out(['ok' => false, 'msg' => $errInfo[0], 'code' => $errInfo[1]], 400);
     }
 
     $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
@@ -42,7 +47,7 @@ try {
     if (in_array($ext, $allowedImages)) {
         $subdir = 'images';
         if ($file['size'] > $maxImageSize) {
-            json_out(['ok' => false, 'msg' => '图片不能超过 15MB'], 400);
+            json_out(['ok' => false, 'msg' => '图片不能超过 15MB', 'code' => 'FILE_TOO_LARGE'], 400);
         }
         // MIME 校验：防止扩展名伪造
         $info = @getimagesize($file['tmp_name']);
@@ -53,7 +58,7 @@ try {
     } elseif (in_array($ext, $allowedFiles)) {
         $subdir = 'files';
         if ($file['size'] > $maxFileSize) {
-            json_out(['ok' => false, 'msg' => '压缩包不能超过 50MB'], 400);
+            json_out(['ok' => false, 'msg' => '压缩包不能超过 50MB', 'code' => 'FILE_TOO_LARGE'], 400);
         }
         // ZIP 魔数校验：防止扩展名伪造（PK 头）
         $fh = @fopen($file['tmp_name'], 'rb');

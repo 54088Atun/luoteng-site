@@ -133,13 +133,19 @@
     cursor: pointer;
     user-select: none;
     touch-action: manipulation;
-    transition: all 0.2s ease;
+    transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
-
 .touch-btn:active {
     background: var(--primary-color);
     border-color: var(--primary-color);
     transform: scale(0.95);
+}
+/* 桌面 hover 态：触屏设备不会误触 */
+@media (hover: hover) {
+    .touch-btn:hover {
+        border-color: var(--primary-color);
+        background: rgba(74, 144, 226, 0.1);
+    }
 }
 
 .touch-btn.direction-up { grid-column: 2; }
@@ -284,7 +290,7 @@
     color: var(--text-primary);
     cursor: pointer;
     border-radius: 4px;
-    transition: background 0.15s;
+    transition: background var(--dur-fast) var(--ease-out);
     min-height: 60px;
     user-select: none;
 }
@@ -335,7 +341,7 @@
     font-weight: bold;
     color: #776e65;
     aspect-ratio: 1;
-    transition: transform 0.15s;
+    transition: transform var(--dur-fast) var(--ease-out);
 }
 
 .tile[data-value="2"]   { background: #eee4da; }
@@ -377,7 +383,7 @@
     border-radius: 8px;
     font-size: 1.5rem;
     backface-visibility: hidden;
-    transition: transform 0.4s;
+    transition: transform var(--dur-slow) var(--ease-out-soft);
 }
 
 .memory-card .card-back {
@@ -449,7 +455,7 @@
     cursor: pointer;
     border-radius: 3px;
     user-select: none;
-    transition: background 0.15s;
+    transition: background var(--dur-fast) var(--ease-out);
     color: #fff;
     width: auto;
     height: auto;
@@ -510,7 +516,7 @@
     left: 50%;
     transform: translateX(-50%);
     font-size: 4.2rem;
-    transition: bottom 0.15s ease;
+    transition: bottom var(--dur-fast) var(--ease-out);
     z-index: 1;
 }
 
@@ -548,7 +554,7 @@
     width: 100%;
     aspect-ratio: 1;
     cursor: default;
-    transition: transform 0.15s, background 0.15s;
+    transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 
 .puzzle-piece:hover:not(.empty) {
@@ -583,7 +589,7 @@
     flex-direction: column-reverse;
     cursor: pointer;
     position: relative;
-    transition: border-color 0.2s, box-shadow 0.2s;
+    transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .tube:hover {
@@ -655,7 +661,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    animation: modalFadeIn 0.25s ease-out;
+    animation: modalFadeIn var(--dur-base) var(--ease-out);
 }
 
 .game-modal {
@@ -666,7 +672,7 @@
     width: 90%;
     text-align: center;
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
-    animation: modalScaleIn 0.3s ease-out;
+    animation: modalScaleIn var(--dur-base) var(--ease-out-soft);
     border: 2px solid var(--border-color);
 }
 
@@ -723,7 +729,7 @@
     border: none;
     border-radius: 10px;
     cursor: pointer;
-    transition: transform 0.15s, box-shadow 0.15s;
+    transition: transform var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft);
     background: var(--primary-color, #4a90e2);
 }
 
@@ -742,6 +748,11 @@
 .game-modal-btn:hover {
     transform: scale(1.05);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+.game-modal-btn:active {
+    transform: scale(0.96);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
 
 @keyframes modalFadeIn {
@@ -765,5 +776,40 @@
     .game-modal-btn {
         padding: 0.65rem 2rem;
     }
+}
+
+/* === #24 横屏处理：canvas 游戏容器高度约束 + 自适应不溢出 === */
+/* 基础兜底：画布在容器内保持宽高比 contain，任意方向都不超高/溢出 */
+.game-canvas-container {
+    max-height: none;
+    overflow: hidden;
+}
+.game-canvas-container canvas,
+.game-canvas {
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 60dvh;
+}
+
+/* 横屏小屏（手机/小平板横放）：收紧容器高度，保证 header/controls/footer 一屏可见不溢出 */
+@media (orientation: landscape) and (max-height: 640px) {
+    .game-canvas-container {
+        max-height: calc(100dvh - 220px);
+        padding: 0.5rem;
+        margin-bottom: 0.5rem;
+        border-radius: 8px;
+    }
+    .game-canvas-container canvas,
+    .game-canvas {
+        max-height: calc(100dvh - 240px);
+    }
+}
+
+/* 动效降级：横屏容器只做尺寸/布局调整，不涉及 transform/opacity 动画 */
+@media (prefers-reduced-motion: reduce) {
+    .game-canvas-container canvas,
+    .game-canvas,
+    .game-modal-btn { transition: none; }
 }
 

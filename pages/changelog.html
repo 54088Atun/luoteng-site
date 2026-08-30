@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>更新日志 - 陆筒工作室</title>
+    <meta name="description" content="陆筒工作室近期功能迭代更新日志，常态化展示版本演进。">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="陆筒工作室">
+    <meta property="og:title" content="更新日志 - 陆筒工作室">
+    <meta property="og:description" content="陆筒工作室近期功能迭代更新日志。">
+    <meta property="og:image" content="https://luoteng.top/css/images/logo/logo2D.png">
+    <meta property="og:url" content="https://luoteng.top/pages/changelog.html">
+
+    <link rel="stylesheet" href="../css/style.css?v=31">
+    <script src="../js/main.js?v=25" defer></script>
+    <script src="../js/check_closed.js?v=4"></script>
+    <style>
+        .cl-hero { text-align: center; padding: 3rem 0 1rem; }
+        .cl-hero h1 { font-size: 2rem; color: #4A4540; }
+        .cl-hero p { color: var(--text-dim); margin-top: 0.5rem; }
+        .cl-container { max-width: 860px; margin: 0 auto; padding: 0 1.5rem 3rem; }
+        .cl-timeline { position: relative; margin-top: 2rem; padding-left: 1.4rem; }
+        .cl-timeline::before {
+            content: ""; position: absolute; left: 4px; top: 6px; bottom: 6px;
+            width: 2px; background: #ece7e0; border-radius: 2px;
+        }
+        .cl-item {
+            position: relative; margin-bottom: 1.4rem;
+            padding: 1rem 1.2rem; border: 1px solid #ece7e0; border-radius: 14px;
+            background: #fbf9f6;
+            transition:
+                transform var(--dur-slow) var(--ease-out-soft),
+                opacity var(--dur-slow) var(--ease-out-soft),
+                border-color var(--dur-slow) var(--ease-out-soft),
+                box-shadow var(--dur-slow) var(--ease-out-soft),
+                background-color var(--dur-slow) var(--ease-out-soft);
+        }
+        @media (hover: hover) {
+            .cl-item:hover {
+                transform: translateY(-2px);
+                border-color: #e5d6c6;
+                background: #fffdf9;
+                box-shadow: 0 6px 18px rgba(74, 69, 64, 0.08);
+            }
+            .cl-item:hover .cl-version { background: #e88946; }
+            .cl-item:hover::before { transform: translateX(-50%) scale(1.25); background: #d97a35; }
+        }
+        .cl-item::before {
+            content: ""; position: absolute; left: -1.4rem; top: 1.35rem;
+            width: 10px; height: 10px; border-radius: 50%;
+            background: #e88946; border: 2px solid #fbf9f6;
+            transform: translateX(-50%);
+            transition: transform var(--dur-slow) var(--ease-out-soft), background-color var(--dur-slow) var(--ease-out-soft);
+        }
+        .cl-item:focus-visible { outline: 2px solid #e88946; outline-offset: 2px; }
+        .cl-item-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+        .cl-version {
+            font-size: 0.78rem; font-weight: 700; color: #fff;
+            background: #4A4540; border-radius: 999px; padding: 2px 10px;
+            transition: background-color var(--dur-slow) var(--ease-out-soft);
+        }
+        .cl-item h2 { font-size: 1.08rem; color: #4A4540; margin: 0; }
+        .cl-date { font-size: 0.78rem; color: var(--text-dim); margin-left: auto; }
+        .cl-content { margin: 0.6rem 0 0; font-size: 0.9rem; color: #4A4540; line-height: 1.9; white-space: pre-line; }
+        .cl-loading { color: var(--text-dim); }
+        .cl-empty { color: var(--text-dim); }
+        @media (max-width: 640px) {
+            .cl-container { padding: 0 1rem 2.5rem; }
+            .cl-item { padding: 0.9rem 0.9rem; }
+            .cl-date { margin-left: 0; width: 100%; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .cl-item, .cl-version, .cl-item::before { transition: none; }
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar">
+    <div class="nav-logo">
+        <a href="../index.html"><img src="../css/images/logo/logo2D.png" alt="陆筒工作室"></a>
+        <span>陆筒工作室</span><small>Luto Studio</small>
+    </div>
+    <div class="nav-links">
+        <a href="../index.html">首页 <i>Home</i></a>
+        <a href="gallery.html">作品集 <i>Works</i></a>
+        <a href="extras.html">小小众页面 <i>Extras</i></a>
+        <a href="contact.html">联系我们 <i>Contact</i></a>
+    </div>
+    <div class="nav-user" id="navUser">
+        <button class="btn btn-login" onclick="openModal('login')">登录</button>
+        <button class="btn btn-register" onclick="openModal('register')">注册</button>
+    </div>
+</nav>
+
+<main>
+    <div class="cl-hero">
+        <h1>更新日志</h1>
+        <p>记录每一次功能迭代与体验打磨</p>
+    </div>
+    <div class="cl-container">
+        <div id="clRoot">
+            <p class="cl-loading">更新日志加载中...</p>
+        </div>
+    </div>
+</main>
+
+<footer class="footer">
+    <p>© 2026 陆筒工作室 | Luto Studio · 六圆点构筑的私人创作隔间</p>
+    <p><a href="https://beian.miit.gov.cn/" rel="noreferrer" target="_blank" style="color:#6D665E;text-decoration:none;">黔ICP备2025046386号-2</a></p>
+<p>
+    <a href="https://beian.mps.gov.cn/#/query/webSearch?code=52012102005239" rel="noreferrer" target="_blank" style="color:#6D665E;text-decoration:none;">
+        <img src="/css/images/备案图标.png" alt="备案图标" loading="lazy" style="width:16px;height:16px;vertical-align:middle;margin-right:4px;border:0;">
+        贵公网安备52012102005239号
+    </a>
+</p>
+</footer>
+
+<script>
+function clEsc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+}
+
+document.addEventListener('DOMContentLoaded', async function () {
+    var root = document.getElementById('clRoot');
+    try {
+        var res = await fetch('/api/changelog.php');
+        var data = await res.json();
+        if (!data.success) {
+            root.innerHTML = '<p class="cl-empty">更新日志暂不可用</p>';
+            return;
+        }
+        var list = data.data || [];
+        if (!list.length) {
+            root.innerHTML = '<p class="cl-empty">暂无更新记录</p>';
+            return;
+        }
+        var html = '<div class="cl-timeline">';
+        list.forEach(function (item) {
+            var ver = item.version ? '<span class="cl-version">' + clEsc(item.version) + '</span>' : '';
+            var date = item.created_at ? new Date(item.created_at).toISOString().slice(0, 10) : '';
+            html += '<article class="cl-item" tabindex="0"><div class="cl-item-head">' + ver
+                + '<h2>' + clEsc(item.title) + '</h2>'
+                + '<span class="cl-date">' + clEsc(date) + '</span></div>'
+                + '<pre class="cl-content">' + clEsc(item.content) + '</pre></article>';
+        });
+        html += '</div>';
+        root.innerHTML = html;
+    } catch (e) {
+        root.innerHTML = '<p class="cl-empty">更新日志加载失败</p>';
+    }
+});
+</script>
+</body>
+</html>

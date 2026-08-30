@@ -30,4 +30,8 @@ if ((int)$row['user_id'] !== (int)$_SESSION['user_id'] && !$is_admin) {
 $stmt = $pdo->prepare('DELETE FROM confessions WHERE id = ?');
 $stmt->execute([$id]);
 
+// 级联清理该告白的点赞记录（likes 多态表无内容外键，由代码层清理）
+$stmt = $pdo->prepare("DELETE FROM likes WHERE target_type = 'confession' AND target_id = ?");
+$stmt->execute([$id]);
+
 json_out(['ok' => true, 'msg' => '已删除']);

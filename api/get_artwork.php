@@ -19,7 +19,7 @@ $isAdmin = match (true) {
     })(),
 };
 
-$sql = 'SELECT id, title, description, content, image_url, file_url, category, status, sort_order, created_at FROM artworks WHERE id = ?';
+$sql = 'SELECT id, title, description, content, image_url, file_url, category, ai_style, ai_tags, is_ai, status, sort_order, created_at FROM artworks WHERE id = ?';
 if (!$isAdmin) {
     $sql .= " AND status = 'published'";
 }
@@ -38,5 +38,13 @@ $artwork['images'] = $stmt->fetchAll();
 $stmt = $pdo->prepare('SELECT COUNT(*) FROM comments WHERE artwork_id = ?');
 $stmt->execute([$id]);
 $artwork['comment_count'] = (int)$stmt->fetchColumn();
+
+// 记录作品浏览（创新模块2：热度榜数据源；不影响主流程返回）
+try {
+    $viewStmt = $pdo->prepare('INSERT INTO artwork_views (artwork_id, user_id) VALUES (?, ?)');
+    $viewStmt->execute([$id, $userId]);
+} catch (Throwable $e) {
+    // artwork_views 表未就绪时不阻塞浏览
+}
 
 json_out(data: ['ok' => true, 'artwork' => $artwork]);

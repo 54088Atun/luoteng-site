@@ -63,13 +63,14 @@ tests/coverage/
 /maintenance.json
 /site_closed.json
 
+# === 宝塔本地配置（指向站点绝对路径，必须保持本地） ===
+.user.ini
+
 # === Webhook 部署配置（含密钥，不入库） ===
 /deploy/deploy.config.php
 
 # === 其他 ===
 .well-known/
-.user.ini
 
 # 本地 npm 缓存（构建时可能生成）
 .npm-cache/
-
