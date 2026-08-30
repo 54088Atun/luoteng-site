@@ -6,7 +6,7 @@
     </p>
     <p>
       <a href="https://beian.mps.gov.cn/#/query/webSearch?code=52012102005239" rel="noreferrer" target="_blank">
-        <img src="/images/beian.png" alt="备案图标" loading="lazy" />
+        <img src="/css/images/备案图标.png" alt="备案图标" loading="lazy" />
         贵公网安备52012102005239号
       </a>
     </p>

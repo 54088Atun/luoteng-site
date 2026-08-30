@@ -1,6 +1,6 @@
 <template>
   <section class="hero">
-    <img src="/images/logo3D.png" alt="陆筒工作室" class="hero-logo" />
+    <img src="/css/images/logo/logo3D.png" alt="陆筒工作室" class="hero-logo" />
     <h1>陆筒<span class="highlight">工作室</span></h1>
     <p class="hero-en">Luto Studio</p>
     <p class="subtitle">

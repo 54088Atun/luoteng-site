@@ -2,6 +2,7 @@
   <component :is="layout">
     <router-view />
   </component>
+  <AuthModal />
 </template>
 
 <script setup>
@@ -9,6 +10,7 @@ import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import { useAuthStore } from '@/stores/auth.js'
+import AuthModal from '@/components/AuthModal.vue'
 
 const route = useRoute()
 const auth = useAuthStore()

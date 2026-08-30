@@ -1,7 +1,7 @@
 <template>
   <nav class="navbar">
     <router-link to="/" class="nav-logo">
-      <img src="/images/logo2D.png" alt="陆筒工作室" />
+      <img src="/css/images/logo/logo2D.png" alt="陆筒工作室" />
       <span>陆筒工作室</span>
       <small>Luto Studio</small>
     </router-link>

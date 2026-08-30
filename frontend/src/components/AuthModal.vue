@@ -1,0 +1,320 @@
+<template>
+  <teleport to="body">
+    <div v-if="visible" class="auth-modal-overlay" @click.self="close">
+      <div class="auth-modal" role="dialog" aria-modal="true">
+        <button class="auth-modal-close" aria-label="关闭" @click="close">×</button>
+
+        <div class="auth-tabs">
+          <button
+            :class="['auth-tab', { active: mode === 'login' }]"
+            @click="setMode('login')"
+          >登录</button>
+          <button
+            :class="['auth-tab', { active: mode === 'register' }]"
+            @click="setMode('register')"
+          >注册</button>
+        </div>
+
+        <!-- 登录 -->
+        <form v-if="mode === 'login'" class="auth-form" @submit.prevent="handleLogin">
+          <label>
+            账号
+            <input v-model="loginForm.account" type="text" placeholder="用户名 / 手机号 / 邮箱" required />
+          </label>
+          <label>
+            密码
+            <input v-model="loginForm.password" type="password" placeholder="请输入密码" required />
+          </label>
+          <button type="submit" class="auth-submit" :disabled="submitting">
+            {{ submitting ? '登录中...' : '登录' }}
+          </button>
+        </form>
+
+        <!-- 注册 -->
+        <form v-else class="auth-form" @submit.prevent="handleRegister">
+          <label>
+            用户名
+            <input v-model="registerForm.username" type="text" placeholder="留空将自动生成" />
+          </label>
+          <label>
+            昵称
+            <input v-model="registerForm.nickname" type="text" placeholder="留空将自动生成" />
+          </label>
+          <label>
+            手机号
+            <input v-model="registerForm.phone" type="tel" placeholder="手机号或邮箱至少填一项" />
+          </label>
+          <label>
+            邮箱
+            <input v-model="registerForm.email" type="email" placeholder="手机号或邮箱至少填一项" />
+          </label>
+          <label>
+            密码
+            <input v-model="registerForm.password" type="password" placeholder="8-20 位，不含空格" required />
+          </label>
+          <label>
+            确认密码
+            <input v-model="registerForm.confirm_password" type="password" placeholder="再次输入密码" required />
+          </label>
+          <button type="submit" class="auth-submit" :disabled="submitting">
+            {{ submitting ? '注册中...' : '注册' }}
+          </button>
+        </form>
+
+        <p v-if="message" class="auth-message" :class="messageType">{{ message }}</p>
+      </div>
+    </div>
+  </teleport>
+</template>
+
+<script setup>
+import { ref, computed, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthApi } from '@/api/auth.js'
+import { useAuthStore } from '@/stores/auth.js'
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const { login, register } = useAuthApi()
+
+const visible = computed(() => ['login', 'register'].includes(route.query.action))
+const mode = computed(() => route.query.action || 'login')
+
+const submitting = ref(false)
+const message = ref('')
+const messageType = ref('')
+
+const loginForm = ref({ account: '', password: '' })
+const registerForm = ref({
+  username: '',
+  nickname: '',
+  phone: '',
+  email: '',
+  password: '',
+  confirm_password: ''
+})
+
+function setMode(m) {
+  message.value = ''
+  router.replace({ query: { ...route.query, action: m } })
+}
+
+function close() {
+  const q = { ...route.query }
+  delete q.action
+  message.value = ''
+  router.replace({ query: q })
+}
+
+watch(visible, (isVisible) => {
+  if (!isVisible) message.value = ''
+})
+
+function showMessage(text, type) {
+  message.value = text
+  messageType.value = type
+}
+
+async function handleLogin() {
+  message.value = ''
+  if (!loginForm.value.account.trim() || !loginForm.value.password) {
+    showMessage('请填写账号和密码', 'error')
+    return
+  }
+  submitting.value = true
+  const res = await login(loginForm.value.account.trim(), loginForm.value.password)
+  submitting.value = false
+
+  if (res.success) {
+    auth.setUser(res.user)
+    await auth.checkSession()
+    showMessage(res.message || '登录成功', 'success')
+    setTimeout(close, 600)
+  } else {
+    showMessage(res.message || res.msg || '登录失败', 'error')
+  }
+}
+
+async function handleRegister() {
+  message.value = ''
+  if (!registerForm.value.password || registerForm.value.password !== registerForm.value.confirm_password) {
+    showMessage('两次输入的密码不一致', 'error')
+    return
+  }
+  if (!registerForm.value.phone.trim() && !registerForm.value.email.trim()) {
+    showMessage('手机号和邮箱至少填写一项', 'error')
+    return
+  }
+
+  submitting.value = true
+  const payload = {
+    username: registerForm.value.username.trim(),
+    nickname: registerForm.value.nickname.trim(),
+    phone: registerForm.value.phone.trim(),
+    email: registerForm.value.email.trim(),
+    password: registerForm.value.password,
+    confirm_password: registerForm.value.confirm_password
+  }
+  const res = await register(payload)
+  submitting.value = false
+
+  if (res.success) {
+    auth.setUser(res.user)
+    await auth.checkSession()
+    showMessage(res.message || '注册成功', 'success')
+    setTimeout(close, 600)
+  } else {
+    showMessage(res.message || res.msg || '注册失败', 'error')
+  }
+}
+</script>
+
+<style scoped>
+.auth-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1rem;
+  animation: fadeIn 0.2s ease;
+}
+
+.auth-modal {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.5rem;
+  animation: slideUp 0.25s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.auth-modal-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 50%;
+  transition: background 0.2s, color 0.2s;
+}
+
+.auth-modal-close:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.auth-tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.auth-tab {
+  flex: 1;
+  padding: 0.6rem;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 1rem;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.auth-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.auth-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.auth-form input {
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.auth-form input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-glow);
+}
+
+.auth-submit {
+  margin-top: 0.5rem;
+  padding: 0.7rem;
+  border: none;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--accent), #7ba3b4);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.auth-submit:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.auth-submit:hover:not(:disabled) {
+  transform: translateY(-1px);
+  opacity: 0.95;
+}
+
+.auth-message {
+  margin-top: 1rem;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.auth-message.success {
+  color: #0f6;
+}
+
+.auth-message.error {
+  color: #f66;
+}
+</style>
