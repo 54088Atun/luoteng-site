@@ -1,0 +1,354 @@
+<template>
+  <section class="hero">
+    <img src="/images/logo3D.png" alt="陆筒工作室" class="hero-logo" />
+    <h1>陆筒<span class="highlight">工作室</span></h1>
+    <p class="hero-en">Luto Studio</p>
+    <p class="subtitle">
+      一处收纳设计、网页实验与零碎灵感的数字自留地。<br />
+      接纳半成品，缓慢创作，永久在建。
+    </p>
+    <p class="hero-tagline">
+      筒间一隅，收容所有未完成。<br />
+      <span>A corner to house all the unfinished.</span>
+    </p>
+    <div class="hero-actions">
+      <router-link to="/gallery" class="btn-primary">浏览作品集</router-link>
+      <router-link to="/extras" class="btn-secondary">看看小页面</router-link>
+    </div>
+  </section>
+
+  <!-- 作品集预览 -->
+  <section id="gallery" class="section">
+    <h2 class="section-title">作品集</h2>
+    <div v-if="galleryLoading" class="section-loading">加载中...</div>
+    <div v-else class="gallery-grid">
+      <router-link
+        v-for="(work, i) in previewArtworks"
+        :key="work.id"
+        :to="`/artwork/${work.id}`"
+        class="gallery-card"
+      >
+        <div class="card-image">
+          <img v-if="firstImage(work)" :src="firstImage(work)" :alt="work.title" loading="lazy" />
+          <span v-else class="card-icon">{{ icons[i % icons.length] }}</span>
+        </div>
+        <div class="card-body">
+          <span class="card-tag">{{ work.category }}</span>
+          <h3>{{ work.title }}</h3>
+          <p>{{ work.description }}</p>
+        </div>
+      </router-link>
+      <router-link to="/gallery" class="gallery-card gallery-more-card">
+        <div class="page-icon">📂</div>
+        <h4>查看更多作品</h4>
+        <p>浏览全部作品 →</p>
+      </router-link>
+    </div>
+  </section>
+
+  <!-- 小页面 -->
+  <section id="pages" class="section">
+    <h2 class="section-title">小小众小页面</h2>
+    <div class="pages-grid">
+      <router-link to="/extras/fortune" class="page-card">
+        <div class="page-icon">🀄</div>
+        <h3>每日一筒</h3>
+        <p>抽一张今日麻将签</p>
+      </router-link>
+      <router-link to="/extras/spicy-meter" class="page-card">
+        <div class="page-icon">🀄</div>
+        <h3>牌运测试</h3>
+        <p>测测你的今日牌运</p>
+      </router-link>
+      <router-link to="/extras/confession" class="page-card">
+        <div class="page-icon">💌</div>
+        <h3>告白墙</h3>
+        <p>匿名说点什么</p>
+      </router-link>
+      <router-link to="/games" class="page-card">
+        <div class="page-icon">🎮</div>
+        <h3>经典小游戏合集</h3>
+        <p>20款H5小游戏随心玩</p>
+      </router-link>
+      <router-link to="/contact" class="page-card">
+        <div class="page-icon">📧</div>
+        <h3>联系我们</h3>
+        <p>有问题？发邮件吧</p>
+      </router-link>
+      <router-link to="/extras" class="page-card more-card">
+        <div class="page-icon">🔍</div>
+        <h3>查看更多小页面</h3>
+        <p>发掘更多有趣工具 →</p>
+      </router-link>
+    </div>
+  </section>
+</template>
+
+<script setup>
+import { ref, onMounted } from 'vue'
+import { useArtworkApi } from '@/api/artworks.js'
+
+const { getArtworks } = useArtworkApi()
+
+const previewArtworks = ref([])
+const galleryLoading = ref(false)
+const icons = ['🎨', '📷', '✏️', '🖌️', '📐', '🖊️']
+
+onMounted(() => {
+  loadPreview()
+})
+
+async function loadPreview() {
+  galleryLoading.value = true
+  const res = await getArtworks()
+  galleryLoading.value = false
+  if (res.ok && res.artworks) {
+    // 首页仅展示前 5 个，其余引导到画廊页
+    previewArtworks.value = res.artworks.slice(0, 5)
+  }
+}
+
+function firstImage(work) {
+  if (work.images && work.images.length > 0) {
+    return work.images[0].image_url
+  }
+  return work.image_url || ''
+}
+</script>
+
+<style scoped>
+.hero {
+  text-align: center;
+  padding: 2rem 1rem 3rem;
+}
+
+.hero-logo {
+  width: 120px;
+  height: 120px;
+  border-radius: 16px;
+  object-fit: cover;
+  margin-bottom: 1.5rem;
+}
+
+.hero h1 {
+  font-size: 2.8rem;
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+
+.hero h1 .highlight {
+  color: var(--accent);
+}
+
+.hero-en {
+  font-size: 1.1rem;
+  color: var(--text-dim);
+  letter-spacing: 2px;
+  margin-bottom: 1.25rem;
+}
+
+.subtitle {
+  color: var(--text-dim);
+  line-height: 1.8;
+  margin-bottom: 1rem;
+}
+
+.hero-tagline {
+  font-size: 1.1rem;
+  margin-bottom: 2rem;
+}
+
+.hero-tagline span {
+  color: var(--text-dim);
+  font-size: 0.9rem;
+}
+
+.hero-actions {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.btn-primary,
+.btn-secondary {
+  display: inline-block;
+  padding: 0.75rem 1.75rem;
+  border-radius: 8px;
+  text-decoration: none;
+  font-weight: 600;
+  transition: all 0.3s;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), #7ba3b4);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  box-shadow: 0 0 24px var(--accent-glow);
+  transform: translateY(-1px);
+}
+
+.btn-secondary {
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.btn-secondary:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.section {
+  padding: 2rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.section-loading {
+  text-align: center;
+  color: var(--text-dim);
+  padding: 2rem 0;
+}
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1.5rem;
+}
+
+.gallery-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.3s, box-shadow 0.3s;
+}
+
+.gallery-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow);
+}
+
+.gallery-more-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+  min-height: 200px;
+}
+
+.gallery-more-card .page-icon {
+  font-size: 2.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.gallery-more-card h4 {
+  color: var(--text);
+  margin-bottom: 0.25rem;
+}
+
+.gallery-more-card p {
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+
+.card-image {
+  aspect-ratio: 4 / 3;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.card-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.card-icon {
+  font-size: 3rem;
+}
+
+.card-body {
+  padding: 1rem;
+}
+
+.card-tag {
+  display: inline-block;
+  font-size: 0.75rem;
+  color: var(--accent);
+  border: 1px solid var(--accent-glow);
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  margin-bottom: 0.5rem;
+}
+
+.card-body h3 {
+  font-size: 1.05rem;
+  margin-bottom: 0.5rem;
+}
+
+.card-body p {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.pages-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1.25rem;
+}
+
+.page-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  text-align: center;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.3s, box-shadow 0.3s;
+}
+
+.page-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow);
+}
+
+.page-icon {
+  font-size: 2.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.page-card h3 {
+  font-size: 1.05rem;
+  margin-bottom: 0.4rem;
+}
+
+.page-card p {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+@media (max-width: 768px) {
+  .hero h1 {
+    font-size: 2rem;
+  }
+
+  .gallery-grid,
+  .pages-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+  }
+}
+</style>

@@ -1,0 +1,127 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* === 陆筒工作室 Vue 前端 - 全局基础样式 === */
+/* 继承原 style.css 的配色与关键动画，后续可逐步迁移完整样式 */
+
+:root {
+  --bg: #fdfbf7;
+  --surface: #f5f2ec;
+  --surface-hover: #ede8de;
+  --text: #4a4540;
+  --text-dim: #9e968e;
+  --accent: #8cb4c5;
+  --accent-glow: rgba(140, 180, 197, 0.3);
+  --accent2: #c9a96e;
+  --border: #e5e0d8;
+  --radius: 12px;
+  --shadow: 0 4px 24px rgba(74, 69, 64, 0.12);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Noto Sans SC', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+a:hover {
+  color: var(--accent2);
+}
+
+button {
+  font-family: inherit;
+}
+
+/* 背景动画层 */
+.bg-particles {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse at 20% 50%, rgba(140, 180, 197, 0.06) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 20%, rgba(201, 169, 110, 0.06) 0%, transparent 50%),
+    radial-gradient(ellipse at 50% 80%, rgba(140, 180, 197, 0.04) 0%, transparent 50%);
+  animation: fadeIn 1.5s ease-out;
+}
+
+/* 通用页面标题 */
+.section-title {
+  font-size: 1.8rem;
+  font-weight: 700;
+  text-align: center;
+  margin-bottom: 2rem;
+  position: relative;
+}
+
+.section-title::after {
+  content: '';
+  display: block;
+  width: 48px;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  border-radius: 2px;
+  margin: 0.6rem auto 0;
+}
+
+/* 入场动画 */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pulseGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(140, 180, 197, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 12px rgba(140, 180, 197, 0);
+  }
+}
+
+/* 响应式基础 */
+@media (max-width: 768px) {
+  .section-title {
+    font-size: 1.5rem;
+  }
+}
+

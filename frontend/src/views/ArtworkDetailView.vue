@@ -1,0 +1,459 @@
+<template>
+  <div v-if="loading" class="loading-state">加载中...</div>
+  <div v-else-if="!artwork" class="error-state">
+    <p>作品不存在或已下架</p>
+    <router-link to="/gallery" class="back-link">返回作品集</router-link>
+  </div>
+  <div v-else class="artwork-detail">
+    <nav class="artwork-nav">
+      <router-link to="/">首页</router-link>
+      <span>/</span>
+      <router-link to="/gallery">作品集</router-link>
+      <span>/</span>
+      <span>{{ artwork.title }}</span>
+    </nav>
+
+    <div v-if="images.length > 0" class="carousel" @mouseenter="pauseCarousel" @mouseleave="resumeCarousel">
+      <img
+        v-for="(img, i) in images"
+        :key="i"
+        :src="img.image_url"
+        :class="{ active: i === currentIndex }"
+        :alt="artwork.title"
+      />
+      <template v-if="images.length > 1">
+        <button class="carousel-btn prev" @click="prevSlide">&#10094;</button>
+        <button class="carousel-btn next" @click="nextSlide">&#10095;</button>
+        <div class="carousel-dots">
+          <button
+            v-for="(_, i) in images"
+            :key="i"
+            :class="{ active: i === currentIndex }"
+            @click="goTo(i)"
+          ></button>
+        </div>
+      </template>
+    </div>
+
+    <div class="artwork-info">
+      <span class="tag">{{ artwork.category }}</span>
+      <h1>{{ artwork.title }}</h1>
+      <p v-if="artwork.description" class="desc">{{ artwork.description }}</p>
+      <!-- eslint-disable-next-line vue/no-v-html --><!-- 内容已在前端通过 escapeHtml 转义，仅保留换行格式 -->
+      <div v-if="isLoggedIn && artwork.content" class="content" v-html="escapedContent"></div>
+      <div class="artwork-actions">
+        <a v-if="isLoggedIn && artwork.file_url" :href="artwork.file_url" class="btn-download" download>
+          下载文件
+        </a>
+      </div>
+    </div>
+
+    <div v-if="!isLoggedIn" class="login-gate">
+      <p>登录后查看详情与下载文件</p>
+      <button class="btn-login-gate" @click="openLogin">登录</button>
+    </div>
+
+    <!-- 评论区 -->
+    <div class="comments-section">
+      <template v-if="isLoggedIn">
+        <h2>评论</h2>
+        <div class="comment-form">
+          <textarea v-model="commentContent" placeholder="写下你的评论..."></textarea>
+          <div class="comment-actions">
+            <button class="btn-submit" :disabled="postingComment" @click="submitComment()">
+              {{ postingComment ? '发表中...' : '发表评论' }}
+            </button>
+          </div>
+        </div>
+
+        <div v-if="commentsLoading" class="comments-loading">加载评论中...</div>
+        <div v-else-if="comments.length === 0" class="no-comments">暂无评论，来说两句吧</div>
+        <div v-else class="comments-list">
+          <CommentItem
+            v-for="comment in topLevelComments"
+            :key="comment.id"
+            :comment="comment"
+            :replies="replies[comment.id] || []"
+            :current-user="currentUser"
+            @reply="submitComment"
+            @delete="deleteComment"
+          />
+        </div>
+      </template>
+      <div v-else class="login-gate">
+        <p>登录后查看评论</p>
+        <button class="btn-login-gate" @click="openLogin">登录</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth.js'
+import { useArtworkApi } from '@/api/artworks.js'
+import { escapeHtml } from '@/utils/html.js'
+import CommentItem from '@/components/CommentItem.vue'
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const { getArtwork, getComments, postComment, deleteComment: apiDeleteComment } = useArtworkApi()
+
+const artwork = ref(null)
+const loading = ref(false)
+const images = ref([])
+const currentIndex = ref(0)
+let carouselTimer = null
+
+const comments = ref([])
+const commentsLoading = ref(false)
+const commentContent = ref('')
+const postingComment = ref(false)
+
+const currentUser = computed(() => auth.user)
+const isLoggedIn = computed(() => auth.isLoggedIn)
+
+const escapedContent = computed(() => {
+  return artwork.value?.content ? escapeHtml(artwork.value.content).replace(/\n/g, '<br>') : ''
+})
+
+const topLevelComments = computed(() => comments.value.filter((c) => !c.parent_id))
+const replies = computed(() => {
+  const map = {}
+  comments.value.forEach((c) => {
+    if (c.parent_id) {
+      if (!map[c.parent_id]) map[c.parent_id] = []
+      map[c.parent_id].push(c)
+    }
+  })
+  return map
+})
+
+onMounted(() => {
+  loadArtwork()
+})
+
+onUnmounted(() => {
+  stopCarousel()
+})
+
+async function loadArtwork() {
+  const id = parseInt(route.params.id)
+  if (!id) return
+
+  loading.value = true
+  const res = await getArtwork(id)
+  loading.value = false
+
+  if (res.ok && res.artwork) {
+    artwork.value = res.artwork
+    images.value = res.artwork.images || []
+    document.title = `${res.artwork.title} - 陆筒工作室`
+    if (isLoggedIn.value) {
+      loadComments()
+    }
+    startCarousel()
+  } else {
+    artwork.value = null
+  }
+}
+
+async function loadComments() {
+  if (!artwork.value) return
+  commentsLoading.value = true
+  const res = await getComments(artwork.value.id)
+  commentsLoading.value = false
+  if (res.ok && res.comments) {
+    comments.value = res.comments
+  } else {
+    comments.value = []
+  }
+}
+
+function startCarousel() {
+  stopCarousel()
+  if (images.value.length > 1) {
+    carouselTimer = setInterval(nextSlide, 5000)
+  }
+}
+
+function stopCarousel() {
+  if (carouselTimer) {
+    clearInterval(carouselTimer)
+    carouselTimer = null
+  }
+}
+
+function pauseCarousel() {
+  stopCarousel()
+}
+
+function resumeCarousel() {
+  if (images.value.length > 1) {
+    carouselTimer = setInterval(nextSlide, 5000)
+  }
+}
+
+function goTo(i) {
+  currentIndex.value = i
+}
+
+function prevSlide() {
+  currentIndex.value = (currentIndex.value - 1 + images.value.length) % images.value.length
+}
+
+function nextSlide() {
+  currentIndex.value = (currentIndex.value + 1) % images.value.length
+}
+
+function openLogin() {
+  // 第一阶段占位：跳转首页并提示登录
+  router.push('/?action=login')
+}
+
+async function submitComment(parentId = null, content = null) {
+  const text = content || commentContent.value
+  if (!text.trim()) return
+
+  postingComment.value = true
+  const res = await postComment(artwork.value.id, text.trim(), parentId)
+  postingComment.value = false
+
+  if (res.ok) {
+    if (!parentId) commentContent.value = ''
+    await loadComments()
+  } else {
+    alert(res.msg || '评论失败')
+  }
+}
+
+async function deleteComment(commentId) {
+  if (!confirm('确定要删除这条评论吗？')) return
+  const res = await apiDeleteComment(commentId)
+  if (res.ok) {
+    await loadComments()
+  } else {
+    alert(res.msg || '删除失败')
+  }
+}
+</script>
+
+<style scoped>
+.loading-state,
+.error-state {
+  text-align: center;
+  padding: 4rem 1rem;
+  color: var(--text-dim);
+}
+
+.back-link {
+  display: inline-block;
+  margin-top: 1rem;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  color: var(--accent);
+}
+
+.artwork-nav {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  margin-bottom: 1.5rem;
+}
+
+.artwork-nav a {
+  color: var(--accent);
+}
+
+.artwork-nav span {
+  margin: 0 0.4rem;
+}
+
+.carousel {
+  position: relative;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
+  aspect-ratio: 16 / 9;
+  margin-bottom: 1.5rem;
+}
+
+.carousel img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+
+.carousel img.active {
+  opacity: 1;
+}
+
+.carousel-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background: rgba(0, 0, 0, 0.4);
+  color: #fff;
+  border: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.carousel-btn.prev {
+  left: 1rem;
+}
+
+.carousel-btn.next {
+  right: 1rem;
+}
+
+.carousel-dots {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.5rem;
+}
+
+.carousel-dots button {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+}
+
+.carousel-dots button.active {
+  background: #fff;
+}
+
+.artwork-info {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.tag {
+  display: inline-block;
+  font-size: 0.75rem;
+  color: var(--accent);
+  border: 1px solid var(--accent-glow);
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  margin-bottom: 0.75rem;
+}
+
+.artwork-info h1 {
+  font-size: 1.8rem;
+  margin-bottom: 0.75rem;
+}
+
+.desc {
+  color: var(--text-dim);
+  margin-bottom: 1rem;
+}
+
+.content {
+  line-height: 1.8;
+  margin-bottom: 1rem;
+}
+
+.btn-download {
+  display: inline-block;
+  padding: 0.6rem 1.25rem;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  text-decoration: none;
+}
+
+.login-gate {
+  background: var(--surface);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 2rem;
+  text-align: center;
+  color: var(--text-dim);
+  margin-bottom: 1.5rem;
+}
+
+.btn-login-gate {
+  margin-top: 1rem;
+  padding: 0.5rem 1.5rem;
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+
+.comments-section {
+  margin-top: 2rem;
+}
+
+.comments-section h2 {
+  font-size: 1.3rem;
+  margin-bottom: 1rem;
+}
+
+.comment-form textarea {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  resize: vertical;
+  min-height: 80px;
+  margin-bottom: 0.5rem;
+}
+
+.comment-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.btn-submit {
+  padding: 0.5rem 1.25rem;
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+
+.btn-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.comments-loading,
+.no-comments {
+  text-align: center;
+  color: var(--text-dim);
+  padding: 2rem 0;
+}
+
+@media (max-width: 768px) {
+  .carousel {
+    aspect-ratio: 4 / 3;
+  }
+}
+</style>

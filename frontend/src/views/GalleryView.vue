@@ -1,0 +1,321 @@
+<template>
+  <div>
+    <div class="gallery-hero">
+      <h1>作品集</h1>
+      <p>浏览全部作品</p>
+    </div>
+
+    <div class="gallery-toolbar">
+      <select v-model="perPage" @change="onPerPageChange">
+        <option :value="9">每页 9 个</option>
+        <option :value="18">每页 18 个</option>
+        <option :value="27">每页 27 个</option>
+      </select>
+    </div>
+
+    <div class="gallery-container">
+      <div class="gallery-search">
+        <input
+          v-model="search"
+          type="text"
+          placeholder="搜索作品..."
+          @input="onSearchInput"
+        />
+      </div>
+
+      <div v-if="loading" class="gallery-loading">加载中...</div>
+      <div v-else-if="artworks.length === 0" class="gallery-empty">
+        {{ search ? '未找到匹配作品' : '暂无作品' }}
+      </div>
+      <div v-else class="gallery-grid">
+        <router-link
+          v-for="(work, i) in paginatedArtworks"
+          :key="work.id"
+          :to="`/artwork/${work.id}`"
+          class="gallery-card"
+        >
+          <div class="card-image">
+            <img
+              v-if="firstImage(work)"
+              :src="firstImage(work)"
+              :alt="work.title"
+              loading="lazy"
+            />
+            <span v-else class="card-icon">{{ icons[i % icons.length] }}</span>
+          </div>
+          <div class="card-body">
+            <span class="card-tag">{{ work.category }}</span>
+            <h3>{{ work.title }}</h3>
+            <p>{{ work.description }}</p>
+          </div>
+        </router-link>
+      </div>
+
+      <div v-if="totalPages > 1" class="gallery-pagination">
+        <button :disabled="currentPage === 1" @click="goPage('first')">最前页</button>
+        <button :disabled="currentPage === 1" @click="goPage('prev')">上一页</button>
+        <span class="page-info">第 {{ currentPage }}/{{ totalPages }} 页</span>
+        <button :disabled="currentPage === totalPages" @click="goPage('next')">下一页</button>
+        <button :disabled="currentPage === totalPages" @click="goPage('last')">最后页</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import { useArtworkApi } from '@/api/artworks.js'
+
+const { getArtworks } = useArtworkApi()
+
+const artworks = ref([])
+const loading = ref(false)
+const search = ref('')
+const currentPage = ref(1)
+const perPage = ref(9)
+const icons = ['🎨', '📷', '✏️', '🖌️', '📐', '🖊️']
+
+const totalPages = computed(() => Math.ceil(artworks.value.length / perPage.value) || 1)
+
+const paginatedArtworks = computed(() => {
+  const start = (currentPage.value - 1) * perPage.value
+  return artworks.value.slice(start, start + perPage.value)
+})
+
+onMounted(() => {
+  loadArtworks()
+})
+
+let searchTimer = null
+function onSearchInput() {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    currentPage.value = 1
+    loadArtworks()
+  }, 300)
+}
+
+function onPerPageChange() {
+  currentPage.value = 1
+}
+
+async function loadArtworks() {
+  loading.value = true
+  const res = await getArtworks(search.value.trim())
+  loading.value = false
+  if (res.ok && res.artworks) {
+    artworks.value = res.artworks
+  } else {
+    artworks.value = []
+  }
+}
+
+function firstImage(work) {
+  if (work.images && work.images.length > 0) {
+    return work.images[0].image_url
+  }
+  return work.image_url || ''
+}
+
+function goPage(action) {
+  switch (action) {
+    case 'first':
+      currentPage.value = 1
+      break
+    case 'prev':
+      if (currentPage.value > 1) currentPage.value--
+      break
+    case 'next':
+      if (currentPage.value < totalPages.value) currentPage.value++
+      break
+    case 'last':
+      currentPage.value = totalPages.value
+      break
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+</script>
+
+<style scoped>
+.gallery-hero {
+  text-align: center;
+  padding: 2rem 0 1rem;
+}
+
+.gallery-hero h1 {
+  font-size: 2rem;
+}
+
+.gallery-hero p {
+  color: var(--text-dim);
+  margin-top: 0.5rem;
+}
+
+.gallery-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  max-width: 1100px;
+  margin: 0 auto 1rem;
+  padding: 0 1.5rem;
+}
+
+.gallery-toolbar select {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.gallery-container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 1.5rem 3rem;
+}
+
+.gallery-search {
+  margin-bottom: 1.5rem;
+}
+
+.gallery-search input {
+  width: 100%;
+  max-width: 400px;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.3s;
+}
+
+.gallery-search input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-glow);
+}
+
+.gallery-loading,
+.gallery-empty {
+  text-align: center;
+  color: var(--text-dim);
+  padding: 3rem 0;
+}
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1.5rem;
+}
+
+.gallery-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.3s, box-shadow 0.3s;
+}
+
+.gallery-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow);
+}
+
+.card-image {
+  aspect-ratio: 4 / 3;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.card-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.card-icon {
+  font-size: 3rem;
+}
+
+.card-body {
+  padding: 1rem;
+}
+
+.card-tag {
+  display: inline-block;
+  font-size: 0.75rem;
+  color: var(--accent);
+  border: 1px solid var(--accent-glow);
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  margin-bottom: 0.5rem;
+}
+
+.card-body h3 {
+  font-size: 1.1rem;
+  margin-bottom: 0.5rem;
+}
+
+.card-body p {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.gallery-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 2rem 0 1rem;
+  flex-wrap: wrap;
+}
+
+.gallery-pagination button {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 0.85rem;
+  transition: all 0.2s;
+}
+
+.gallery-pagination button:hover:not(:disabled) {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.gallery-pagination button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.page-info {
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  padding: 0 0.5rem;
+}
+
+@media (max-width: 768px) {
+  .gallery-toolbar {
+    padding: 0 1rem;
+  }
+
+  .gallery-container {
+    padding: 0 1rem 2rem;
+  }
+}
+</style>

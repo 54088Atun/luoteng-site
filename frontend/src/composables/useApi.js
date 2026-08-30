@@ -1,0 +1,135 @@
+import { ref } from 'vue'
+
+// 从环境变量读取 API 基础路径，开发环境通过 Vite 代理转发
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
+
+/**
+ * 统一 API 请求封装
+ * 继承原 api-utils.js 的容错逻辑：
+ *  - 自动注入 CSRF Token（若页面存在 window.CSRF_TOKEN）
+ *  - 自动注入 JWT（localStorage mj_jwt）
+ *  - 网络错误兜底返回统一结构
+ */
+export function useApi() {
+  const loading = ref(false)
+  const error = ref(null)
+
+  function buildUrl(path) {
+    if (path.startsWith('http')) return path
+    const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE
+    const p = path.startsWith('/') ? path : '/' + path
+    return base + p
+  }
+
+  function getHeaders() {
+    const headers = {}
+
+    // CSRF Token（兼容旧模板注入）
+    if (typeof window !== 'undefined' && window.CSRF_TOKEN) {
+      headers['X-CSRF-Token'] = window.CSRF_TOKEN
+    }
+
+    // JWT Token（麻将子系统复用）
+    if (typeof window !== 'undefined') {
+      try {
+        const jwt = localStorage.getItem('mj_jwt')
+        if (jwt) headers['Authorization'] = 'Bearer ' + jwt
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    return headers
+  }
+
+  async function safeJson(res) {
+    const text = await res.text()
+    try {
+      return JSON.parse(text)
+    } catch (e) {
+      return {
+        success: false,
+        ok: false,
+        logged_in: false,
+        message: '服务器响应异常（非 JSON）',
+        _raw: text.substring(0, 200),
+        _status: res.status
+      }
+    }
+  }
+
+  async function request(path, options = {}) {
+    loading.value = true
+    error.value = null
+
+    const url = buildUrl(path)
+    const isFormData = options.body instanceof FormData
+
+    const fetchOptions = {
+      method: options.method || 'GET',
+      credentials: 'same-origin',
+      headers: {
+        ...getHeaders(),
+        ...(options.headers || {})
+      }
+    }
+
+    if (!isFormData) {
+      fetchOptions.headers['Content-Type'] = 'application/json'
+    }
+
+    if (options.body) {
+      fetchOptions.body = isFormData ? options.body : JSON.stringify(options.body)
+    }
+
+    try {
+      const res = await fetch(url, fetchOptions)
+      const data = await safeJson(res)
+      data._status = res.status
+
+      if (res.status >= 500) {
+        console.error('[useApi] 服务器错误', path, res.status)
+      }
+
+      if (!data.success && !data.ok && res.status >= 400) {
+        error.value = data.message || data.msg || '请求失败'
+      }
+
+      return data
+    } catch (err) {
+      console.error('[useApi] 请求失败:', path, err)
+      const fallback = {
+        success: false,
+        ok: false,
+        msg: '网络异常，请稍后重试',
+        message: '网络异常，请稍后重试',
+        _status: 0
+      }
+      error.value = fallback.message
+      return fallback
+    } finally {
+      loading.value = false
+    }
+  }
+
+  function get(path, options = {}) {
+    return request(path, { ...options, method: 'GET' })
+  }
+
+  function post(path, body, options = {}) {
+    return request(path, { ...options, method: 'POST', body })
+  }
+
+  function del(path, options = {}) {
+    return request(path, { ...options, method: 'DELETE' })
+  }
+
+  return {
+    loading,
+    error,
+    request,
+    get,
+    post,
+    del
+  }
+}

@@ -1,0 +1,67 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import HomeView from '@/views/HomeView.vue'
+import GalleryView from '@/views/GalleryView.vue'
+import ArtworkDetailView from '@/views/ArtworkDetailView.vue'
+import ContactView from '@/views/ContactView.vue'
+import ExtrasView from '@/views/ExtrasView.vue'
+
+const routes = [
+  {
+    path: '/',
+    name: 'Home',
+    component: HomeView,
+    meta: { title: '陆筒工作室 | Luto Studio' }
+  },
+  {
+    path: '/gallery',
+    name: 'Gallery',
+    component: GalleryView,
+    meta: { title: '作品集 - 陆筒工作室' }
+  },
+  {
+    path: '/artwork/:id',
+    name: 'ArtworkDetail',
+    component: ArtworkDetailView,
+    meta: { title: '作品详情 - 陆筒工作室' }
+  },
+  {
+    path: '/contact',
+    name: 'Contact',
+    component: ContactView,
+    meta: { title: '联系我们 - 陆筒工作室' }
+  },
+  {
+    path: '/extras',
+    name: 'Extras',
+    component: ExtrasView,
+    meta: { title: '小小众小页面 - 陆筒工作室' }
+  },
+  {
+    path: '/admin',
+    redirect: '/'
+  },
+  {
+    path: '/profile',
+    redirect: '/'
+  },
+  // 兜底：未匹配路由回首页
+  {
+    path: '/:pathMatch(.*)*',
+    redirect: '/'
+  }
+]
+
+const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes,
+  scrollBehavior() {
+    return { top: 0 }
+  }
+})
+
+// 根据路由元信息动态设置页面标题
+router.beforeEach((to) => {
+  document.title = to.meta.title || '陆筒工作室 | Luto Studio'
+})
+
+export default router

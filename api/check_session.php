@@ -2,8 +2,9 @@
 require __DIR__ . '/config.php';
 
 $logged_in = isset($_SESSION['user_id']);
+$csrf = csrf_token();
 if (!$logged_in) {
-    json_out(['ok' => true, 'logged_in' => false]);
+    json_out(['ok' => true, 'logged_in' => false, 'csrf_token' => $csrf]);
 }
 
 $pdo = db();
@@ -13,7 +14,7 @@ $user = $stmt->fetch();
 
 if (!$user) {
     session_destroy();
-    json_out(['ok' => true, 'logged_in' => false]);
+    json_out(['ok' => true, 'logged_in' => false, 'csrf_token' => $csrf]);
 }
 
-json_out(['ok' => true, 'logged_in' => true, 'user' => $user]);
+json_out(['ok' => true, 'logged_in' => true, 'user' => $user, 'csrf_token' => $csrf]);
