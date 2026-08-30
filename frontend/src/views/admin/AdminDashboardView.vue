@@ -1,5 +1,5 @@
 <template>
-  <div v-loading="loading">
+  <div>
     <h1 class="page-title">数据概览</h1>
 
     <div class="stat-cards">
@@ -218,16 +218,24 @@ function fillLast7Days(list) {
 
 async function load() {
   loading.value = true
-  const res = await getDashboard()
-  loading.value = false
-  if (!res.success) {
-    ElMessage.error(res.message || '加载仪表盘失败')
-    return
+  try {
+    const res = await getDashboard()
+    console.log('[Dashboard] res:', res)
+    if (!res.success) {
+      ElMessage.error(res.message || '加载仪表盘失败')
+      return
+    }
+    Object.assign(data, res.data)
+    console.log('[Dashboard] data:', data)
+    statList.forEach(item => {
+      animateCount(item.key, data.stats[item.key] || 0)
+    })
+  } catch (e) {
+    console.error('[Dashboard] load error:', e)
+    ElMessage.error('加载仪表盘失败: ' + e.message)
+  } finally {
+    loading.value = false
   }
-  Object.assign(data, res.data)
-  statList.forEach(item => {
-    animateCount(item.key, data.stats[item.key] || 0)
-  })
 }
 
 onMounted(load)
