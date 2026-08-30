@@ -58,6 +58,35 @@ export function useApi() {
     }
   }
 
+  /**
+   * 统一响应格式归一化（阶段 B）
+   * 后端逐步迁移到 { success, data, message }，旧接口仍返回 { ok, msg }
+   * 保留旧字段以确保现有代码不中断。
+   */
+  function normalizeResponse(data) {
+    if (typeof data !== 'object' || data === null) {
+      return { success: true, ok: true, data, message: '', msg: '' }
+    }
+    // 已经是新格式
+    if (Object.prototype.hasOwnProperty.call(data, 'success')) {
+      if (!Object.prototype.hasOwnProperty.call(data, 'data')) data.data = null
+      if (!Object.prototype.hasOwnProperty.call(data, 'message')) data.message = data.msg || ''
+      data.ok = data.success
+      data.msg = data.message
+      return data
+    }
+    // 旧格式 ok/msg
+    if (Object.prototype.hasOwnProperty.call(data, 'ok')) {
+      data.success = !!data.ok
+      data.message = data.msg || data.message || ''
+      data.msg = data.message
+      if (!Object.prototype.hasOwnProperty.call(data, 'data')) data.data = data
+      return data
+    }
+    // 裸数组/对象（如 maintenance.php）
+    return { success: true, ok: true, data, message: '', msg: '' }
+  }
+
   async function request(path, options = {}) {
     loading.value = true
     error.value = null
@@ -84,15 +113,16 @@ export function useApi() {
 
     try {
       const res = await fetch(url, fetchOptions)
-      const data = await safeJson(res)
+      const raw = await safeJson(res)
+      const data = normalizeResponse(raw)
       data._status = res.status
 
       if (res.status >= 500) {
         console.error('[useApi] 服务器错误', path, res.status)
       }
 
-      if (!data.success && !data.ok && res.status >= 400) {
-        error.value = data.message || data.msg || '请求失败'
+      if (!data.success && res.status >= 400) {
+        error.value = data.message || '请求失败'
       }
 
       return data
@@ -100,8 +130,7 @@ export function useApi() {
       console.error('[useApi] 请求失败:', path, err)
       const fallback = {
         success: false,
-        ok: false,
-        msg: '网络异常，请稍后重试',
+        data: null,
         message: '网络异常，请稍后重试',
         _status: 0
       }

@@ -1,22 +1,40 @@
 <?php
-// 闭站检测 - 在需要保护的页面开头 include 即可
-// 管理员不受闭站影响，可正常访问后台
+// 闭站检测 - 兼容 PHP include 与 SPA JSON 请求
 
-require_once __DIR__ . '/site_closed.php';
+require_once __DIR__ . '/../site_closed.php';
+
 $isClosed = site_is_closed();
 
-if (!$isClosed) return; // 网站开放，正常继续
+// SPA / API 请求：返回 JSON
+$accept = $_SERVER['HTTP_ACCEPT'] ?? '';
+$isJson = isset($_GET['format']) && $_GET['format'] === 'json'
+       || str_contains($accept, 'application/json');
 
-// 管理员跳过闭站限制
+if ($isJson) {
+    require_once __DIR__ . '/../config.php';
+    $flagFile = __DIR__ . '/../site_closed.json';
+    $announcement = '';
+    if (file_exists($flagFile)) {
+        $flag = json_decode(file_get_contents($flagFile), true);
+        $announcement = $flag['announcement'] ?? '';
+    }
+    json_success([
+        'closed'       => $isClosed,
+        'announcement' => $announcement,
+        'admin_bypass' => is_admin_session(),
+    ]);
+}
+
+// PHP 页面 include：原有 HTML 逻辑
 $isAdmin = is_admin_session();
 
+if (!$isClosed) return;
+
 if ($isAdmin) {
-    // 显示一小条提示栏，但不阻止访问
     $GLOBALS['site_closed_banner'] = true;
     return;
 }
 
-// 普通用户看到维护页面
 header('HTTP/1.1 503 Service Unavailable');
 ?><!DOCTYPE html>
 <html lang="zh-CN">

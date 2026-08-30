@@ -5,11 +5,31 @@ require_once __DIR__ . '/lib/image_utils.php';
 error_reporting(0);
 ini_set('display_errors', '0');
 header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { exit; }
+// === CORS 动态 Origin + Credentials（阶段 B） ===
+// 生产/测试域名 + 本地 Vite 开发服务器
+$allowed_origins = [
+    'https://luoteng.top',
+    'https://www.luoteng.top',
+    'https://test.luoteng.top',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+];
+$request_origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+if ($request_origin && in_array($request_origin, $allowed_origins, true)) {
+    header("Access-Control-Allow-Origin: {$request_origin}");
+    header('Access-Control-Allow-Credentials: true');
+} else {
+    // 未知来源降级为公开读取（不可携带 Cookie）
+    header('Access-Control-Allow-Origin: *');
+}
+header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type, X-CSRF-Token, X-Requested-With, Authorization');
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(204);
+    exit;
+}
 
 // === Session Cookie 安全加固（CSRF 浏览器级防御） ===
 // SameSite=Lax：阻止跨站 POST/表单提交携带 Cookie，覆盖前台所有写接口
@@ -119,12 +139,18 @@ function db_paginate($sql, $params = [], $page = 1, $per_page = 20) {
     $stmt->execute($params);
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+    $total_pages = max(1, ceil($total / $per_page));
     return [
+        // 旧格式兼容
         'rows'        => $rows,
         'total'       => $total,
         'page'        => $page,
         'per_page'    => $per_page,
-        'total_pages' => max(1, ceil($total / $per_page)),
+        'total_pages' => $total_pages,
+        // 新格式（阶段 B 统一）
+        'list'        => $rows,
+        'pageSize'    => $per_page,
+        'totalPages'  => $total_pages,
     ];
 }
 
@@ -132,6 +158,21 @@ function json_out(array $data, int $code = 200): void {
     http_response_code($code);
     echo json_encode($data, JSON_UNESCAPED_UNICODE);
     exit;
+}
+
+/**
+ * 统一 API 响应格式（阶段 B）：{ success: bool, data: any, message: string }
+ */
+function json_response(bool $success, $data = null, string $message = '', int $code = 200): void {
+    json_out(['success' => $success, 'data' => $data, 'message' => $message], $code);
+}
+
+function json_success($data = null, string $message = '操作成功', int $code = 200): void {
+    json_response(true, $data, $message, $code);
+}
+
+function json_error(string $message = '操作失败', $data = null, int $code = 400): void {
+    json_response(false, $data, $message, $code);
 }
 
 function get_post(): array {

@@ -1,6 +1,6 @@
 <?php
 // 闭站状态判断 —— 被 index.php 和 check_closed.php 共用
-session_start();
+if (session_status() !== PHP_SESSION_ACTIVE) { session_start(); }
 
 function site_is_closed(): bool {
     $flagFile = __DIR__ . '/site_closed.json';
