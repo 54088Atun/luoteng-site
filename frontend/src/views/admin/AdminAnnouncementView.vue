@@ -1,0 +1,201 @@
+<template>
+  <div v-loading="loading">
+    <div class="page-title-row">
+      <h1 class="page-title">公告管理</h1>
+      <el-button v-if="!auth.isObserver" type="primary" @click="openCreate">新建公告</el-button>
+    </div>
+
+    <el-empty v-if="!list.length" description="暂无公告" />
+
+    <el-table v-else :data="list" stripe style="width: 100%">
+      <el-table-column prop="id" label="ID" width="60" />
+      <el-table-column prop="title" label="标题" />
+      <el-table-column label="内容摘要" min-width="200">
+        <template #default="{ row }">
+          <el-tooltip :content="row.content" placement="top">
+            <span class="content-preview">{{ preview(row.content) }}</span>
+          </el-tooltip>
+        </template>
+      </el-table-column>
+      <el-table-column label="状态" width="90">
+        <template #default="{ row }">
+          <el-tag :type="row.is_active == 1 ? 'success' : 'info'" size="small">
+            {{ row.is_active == 1 ? '激活' : '关闭' }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column prop="created_at" label="创建时间" width="160" />
+      <el-table-column label="操作" width="220">
+        <template #default="{ row }">
+          <span v-if="auth.isObserver" class="text-gray-400 text-xs">仅查看</span>
+          <template v-else>
+            <el-button size="small" @click="openEdit(row)">编辑</el-button>
+            <el-button size="small" :type="row.is_active == 1 ? 'danger' : 'success'" @click="toggle(row)">
+              {{ row.is_active == 1 ? '关闭' : '激活' }}
+            </el-button>
+            <el-button size="small" type="danger" @click="remove(row)">删除</el-button>
+          </template>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑公告' : '新建公告'" width="500px">
+      <el-form :model="form" :rules="rules" ref="formRef" label-position="top">
+        <el-form-item label="标题" prop="title">
+          <el-input v-model="form.title" maxlength="255" placeholder="请输入公告标题" />
+        </el-form-item>
+        <el-form-item label="内容" prop="content">
+          <el-input v-model="form.content" type="textarea" :rows="5" placeholder="请输入公告内容（支持换行）" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="submit">保存</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { reactive, ref, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { useAuthStore } from '@/stores/auth.js'
+import { useAdminApi } from '@/api/admin.js'
+
+const auth = useAuthStore()
+const { getAnnouncements, createAnnouncement, updateAnnouncement, toggleAnnouncement, deleteAnnouncement } = useAdminApi()
+
+const loading = ref(false)
+const list = ref([])
+const dialogVisible = ref(false)
+const submitting = ref(false)
+const formRef = ref(null)
+
+const form = reactive({
+  id: null,
+  title: '',
+  content: ''
+})
+
+const rules = {
+  title: [{ required: true, message: '请输入标题', trigger: 'blur' }],
+  content: [{ required: true, message: '请输入内容', trigger: 'blur' }]
+}
+
+function preview(content) {
+  if (!content) return ''
+  return content.length > 40 ? content.substring(0, 40) + '...' : content
+}
+
+async function load() {
+  loading.value = true
+  const res = await getAnnouncements()
+  loading.value = false
+  if (res.success) {
+    list.value = res.data || []
+  } else {
+    ElMessage.error(res.message || '加载公告失败')
+  }
+}
+
+function openCreate() {
+  form.id = null
+  form.title = ''
+  form.content = ''
+  dialogVisible.value = true
+}
+
+function openEdit(row) {
+  form.id = row.id
+  form.title = row.title
+  form.content = row.content
+  dialogVisible.value = true
+}
+
+async function submit() {
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) return
+
+  submitting.value = true
+  const res = form.id
+    ? await updateAnnouncement({ id: form.id, title: form.title, content: form.content })
+    : await createAnnouncement({ title: form.title, content: form.content })
+  submitting.value = false
+
+  if (res.success) {
+    ElMessage.success(form.id ? '公告已更新' : '公告已发布')
+    dialogVisible.value = false
+    await load()
+  } else {
+    ElMessage.error(res.message || '操作失败')
+  }
+}
+
+async function toggle(row) {
+  if (auth.isObserver) return
+  const action = row.is_active == 1 ? '关闭' : '激活'
+  try {
+    await ElMessageBox.confirm(`确定${action}该公告？`, '提示', { type: 'warning' })
+  } catch {
+    return
+  }
+  const res = await toggleAnnouncement({ id: row.id, is_active: row.is_active == 1 ? 0 : 1 })
+  if (res.success) {
+    ElMessage.success(`公告已${action}`)
+    await load()
+  } else {
+    ElMessage.error(res.message || '操作失败')
+  }
+}
+
+async function remove(row) {
+  if (auth.isObserver) return
+  try {
+    await ElMessageBox.confirm('确定删除该公告？此操作不可撤销。', '警告', { type: 'error' })
+  } catch {
+    return
+  }
+  const res = await deleteAnnouncement(row.id)
+  if (res.success) {
+    ElMessage.success('公告已删除')
+    await load()
+  } else {
+    ElMessage.error(res.message || '删除失败')
+  }
+}
+
+onMounted(load)
+</script>
+
+<style scoped>
+.page-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.page-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #e8f1f5;
+  margin: 0;
+}
+
+.content-preview {
+  display: inline-block;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #b0c4d0;
+}
+
+.text-gray-400 {
+  color: #8a9ba8;
+}
+
+.text-xs {
+  font-size: 0.75rem;
+}
+</style>

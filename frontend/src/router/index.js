@@ -15,6 +15,7 @@ import AdminLayout from '@/layouts/AdminLayout.vue'
 import AdminLoginView from '@/views/admin/AdminLoginView.vue'
 import AdminDashboardView from '@/views/admin/AdminDashboardView.vue'
 import AdminMaintenanceView from '@/views/admin/AdminMaintenanceView.vue'
+import AdminAnnouncementView from '@/views/admin/AdminAnnouncementView.vue'
 
 const routes = [
   {
@@ -109,6 +110,12 @@ const routes = [
         name: 'AdminMaintenance',
         component: AdminMaintenanceView,
         meta: { title: '维护管理 - 管理后台' }
+      },
+      {
+        path: 'announcement',
+        name: 'AdminAnnouncement',
+        component: AdminAnnouncementView,
+        meta: { title: '公告管理 - 管理后台' }
       }
     ]
   },
@@ -133,10 +140,10 @@ router.beforeEach(async (to) => {
 
   const auth = useAuthStore()
 
-  // 后台路由需要管理员权限
+  // 后台路由需要管理员/观察者权限
   if (to.meta.requiresAdmin) {
     await auth.checkSession()
-    if (!auth.isAdmin) {
+    if (!auth.canAccessAdmin) {
       return { path: '/admin/login', query: { redirect: to.fullPath } }
     }
   }

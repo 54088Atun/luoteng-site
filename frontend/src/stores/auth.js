@@ -15,6 +15,12 @@ export const useAuthStore = defineStore('auth', () => {
     const role = user.value?.role
     return role === 'admin' || role === 'backend' || role === 'super_admin'
   })
+  // 可进入后台页面的角色（含观察者）
+  const canAccessAdmin = computed(() => {
+    const role = user.value?.role
+    return role === 'admin' || role === 'backend' || role === 'super_admin' || role === 'observer'
+  })
+  const isObserver = computed(() => user.value?.role === 'observer')
 
   // 检查当前会话
   async function checkSession() {
@@ -52,6 +58,8 @@ export const useAuthStore = defineStore('auth', () => {
     csrfToken,
     isLoggedIn,
     isAdmin,
+    canAccessAdmin,
+    isObserver,
     checkSession,
     setUser,
     logout

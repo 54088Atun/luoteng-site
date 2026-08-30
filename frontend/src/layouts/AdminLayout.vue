@@ -16,7 +16,7 @@
           <el-icon><DataLine /></el-icon>
           <span>数据概览</span>
         </el-menu-item>
-        <el-menu-item v-if="!isObserver" index="/admin/users">
+        <el-menu-item v-if="!auth.isObserver" index="/admin/users">
           <el-icon><User /></el-icon>
           <span>用户管理</span>
         </el-menu-item>
@@ -95,8 +95,6 @@ const roleDisplay = computed(() => {
   if (role === 'observer') return '观察者'
   return '管理员'
 })
-
-const isObserver = computed(() => auth.user?.role === 'observer')
 
 const pageTitle = computed(() => route.meta.title || '管理后台')
 
