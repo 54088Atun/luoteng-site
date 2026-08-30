@@ -1,7 +1,8 @@
 <template>
-  <component :is="layout">
+  <component :is="layout" v-if="layout">
     <router-view />
   </component>
+  <router-view v-else />
   <AuthModal />
 </template>
 
