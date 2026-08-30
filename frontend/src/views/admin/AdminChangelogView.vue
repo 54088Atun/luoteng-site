@@ -1,0 +1,490 @@
+<template>
+  <div class="admin-changelog">
+    <div class="page-title-row">
+      <h1 class="page-title">日志管理</h1>
+      <el-button
+        v-if="!auth.isObserver"
+        type="primary"
+        @click="openAdd"
+      >
+        新增日志
+      </el-button>
+    </div>
+
+    <div class="toolbar card">
+      <el-input
+        v-model="query.q"
+        placeholder="搜索版本号/标题/内容..."
+        clearable
+        class="search-input"
+        @keyup.enter="handleSearch"
+      />
+      <el-select
+        v-model="query.status"
+        placeholder="全部状态"
+        class="status-select"
+        clearable
+      >
+        <el-option label="全部状态" value="" />
+        <el-option label="激活" value="1" />
+        <el-option label="关闭" value="0" />
+      </el-select>
+      <el-button type="primary" @click="handleSearch">搜索</el-button>
+    </div>
+
+    <div class="card">
+      <el-table
+        v-loading="loading"
+        :data="items"
+        stripe
+        style="width: 100%"
+      >
+        <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column prop="version" label="版本号" width="140" />
+        <el-table-column prop="title" label="标题" min-width="180" show-overflow-tooltip />
+        <el-table-column label="内容摘要" min-width="220">
+          <template #default="{ row }">
+            <el-tooltip :content="row.content" placement="top" :disabled="!row.content">
+              <span class="content-summary">{{ summary(row.content) }}</span>
+            </el-tooltip>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="100">
+          <template #default="{ row }">
+            <el-tag v-if="row.is_active" type="success">激活</el-tag>
+            <el-tag v-else type="info">关闭</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="created_at" label="时间" width="170" />
+        <el-table-column label="操作" width="180" fixed="right">
+          <template #default="{ row }">
+            <el-button
+              v-if="!auth.isObserver"
+              link
+              type="primary"
+              size="small"
+              @click="openEdit(row)"
+            >
+              编辑
+            </el-button>
+            <el-button
+              v-if="!auth.isObserver"
+              link
+              :type="row.is_active ? 'warning' : 'success'"
+              size="small"
+              @click="toggleStatus(row)"
+            >
+              {{ row.is_active ? '关闭' : '激活' }}
+            </el-button>
+            <el-button
+              v-if="!auth.isObserver"
+              link
+              type="danger"
+              size="small"
+              @click="confirmDelete(row)"
+            >
+              删除
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div class="pagination-row">
+        <el-pagination
+          v-model:current-page="query.page"
+          :page-size="perPage"
+          :total="total"
+          :pager-count="7"
+          layout="prev, pager, next, jumper"
+          background
+          @current-change="loadData"
+        />
+        <span class="page-info">共 {{ totalPages }} 页</span>
+      </div>
+    </div>
+
+    <el-dialog
+      v-model="dialogVisible"
+      :title="dialogTitle"
+      width="600px"
+      :close-on-click-modal="false"
+      destroy-on-close
+    >
+      <el-form
+        ref="formRef"
+        :model="form"
+        :rules="rules"
+        label-width="80px"
+      >
+        <el-form-item label="版本号" prop="version">
+          <el-input v-model="form.version" placeholder="请输入版本号" />
+        </el-form-item>
+        <el-form-item label="标题" prop="title">
+          <el-input v-model="form.title" placeholder="请输入标题" />
+        </el-form-item>
+        <el-form-item label="内容" prop="content">
+          <el-input
+            v-model="form.content"
+            type="textarea"
+            :rows="6"
+            placeholder="请输入更新日志内容"
+          />
+        </el-form-item>
+        <el-form-item label="状态" prop="is_active">
+          <el-select v-model="form.is_active" placeholder="请选择状态">
+            <el-option label="激活" :value="1" />
+            <el-option label="关闭" :value="0" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="时间" prop="created_at">
+          <el-input
+            v-model="form.created_at"
+            type="datetime-local"
+            placeholder="可选，留空使用当前时间"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="dialogVisible = false">取消</el-button>
+          <el-button type="primary" :loading="saving" @click="handleSave">保存</el-button>
+        </span>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { reactive, ref, computed, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { useAdminApi } from '@/api/admin.js'
+import { useAuthStore } from '@/stores/auth.js'
+
+const adminApi = useAdminApi()
+const auth = useAuthStore()
+
+const loading = ref(false)
+const saving = ref(false)
+const items = ref([])
+const total = ref(0)
+const perPage = ref(15)
+const totalPages = ref(0)
+
+const query = reactive({
+  page: 1,
+  q: '',
+  status: ''
+})
+
+const dialogVisible = ref(false)
+const isEdit = ref(false)
+const dialogTitle = computed(() => (isEdit.value ? '编辑日志' : '新增日志'))
+const formRef = ref(null)
+
+const form = reactive({
+  id: null,
+  version: '',
+  title: '',
+  content: '',
+  is_active: 1,
+  created_at: ''
+})
+
+const rules = {
+  version: [{ required: true, message: '请输入版本号', trigger: 'blur' }],
+  title: [{ required: true, message: '请输入标题', trigger: 'blur' }],
+  content: [{ required: true, message: '请输入内容', trigger: 'blur' }],
+  is_active: [{ required: true, message: '请选择状态', trigger: 'change' }]
+}
+
+function summary(content) {
+  if (!content) return ''
+  return content.length > 50 ? content.slice(0, 50) + '...' : content
+}
+
+async function loadData() {
+  loading.value = true
+  try {
+    const params = {
+      page: query.page,
+      q: query.q,
+      status: query.status
+    }
+    const res = await adminApi.getChangelogs(params)
+    if (res.ok) {
+      items.value = res.items || []
+      total.value = res.total || 0
+      perPage.value = res.per_page || 15
+      totalPages.value = res.total_pages || 0
+    } else {
+      ElMessage.error('获取日志列表失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '获取日志列表失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+function handleSearch() {
+  query.page = 1
+  loadData()
+}
+
+function resetForm() {
+  form.id = null
+  form.version = ''
+  form.title = ''
+  form.content = ''
+  form.is_active = 1
+  form.created_at = ''
+  if (formRef.value) {
+    formRef.value.resetFields()
+  }
+}
+
+function openAdd() {
+  isEdit.value = false
+  resetForm()
+  dialogVisible.value = true
+}
+
+function openEdit(row) {
+  isEdit.value = true
+  resetForm()
+  Object.assign(form, {
+    id: row.id,
+    version: row.version || '',
+    title: row.title || '',
+    content: row.content || '',
+    is_active: row.is_active ? 1 : 0,
+    created_at: row.created_at ? formatDatetimeLocal(row.created_at) : ''
+  })
+  dialogVisible.value = true
+}
+
+function formatDatetimeLocal(value) {
+  const d = new Date(value)
+  if (isNaN(d.getTime())) return ''
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+async function handleSave() {
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) return
+
+  saving.value = true
+  try {
+    const payload = {
+      version: form.version,
+      title: form.title,
+      content: form.content,
+      is_active: form.is_active,
+      created_at: form.created_at || undefined
+    }
+    let res
+    if (isEdit.value) {
+      payload.id = form.id
+      res = await adminApi.updateChangelog(payload)
+    } else {
+      res = await adminApi.createChangelog(payload)
+    }
+    if (res.ok) {
+      ElMessage.success(isEdit.value ? '更新成功' : '创建成功')
+      dialogVisible.value = false
+      loadData()
+    } else {
+      ElMessage.error(res.msg || '保存失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function toggleStatus(row) {
+  const next = row.is_active ? 0 : 1
+  const label = row.is_active ? '关闭' : '激活'
+  try {
+    const res = await adminApi.patchChangelogStatus(row.id, next)
+    if (res.ok) {
+      ElMessage.success(`${label}成功`)
+      loadData()
+    } else {
+      ElMessage.error(res.msg || `${label}失败`)
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || `${label}失败`)
+  }
+}
+
+function confirmDelete(row) {
+  ElMessageBox.confirm(
+    `确定删除版本号为 "${row.version}" 的日志吗？`,
+    '删除确认',
+    { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' }
+  )
+    .then(async () => {
+      const res = await adminApi.deleteChangelog(row.id)
+      if (res.ok) {
+        ElMessage.success('删除成功')
+        loadData()
+      } else {
+        ElMessage.error(res.msg || '删除失败')
+      }
+    })
+    .catch(() => {})
+}
+
+onMounted(() => {
+  loadData()
+})
+</script>
+
+<style scoped>
+.admin-changelog {
+  padding: 24px;
+  color: #e8f1f5;
+}
+
+.page-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.page-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: #e8f1f5;
+  margin: 0;
+}
+
+.toolbar {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.search-input {
+  width: 320px;
+}
+
+.status-select {
+  width: 140px;
+}
+
+.card {
+  background-color: #151b23;
+  border: 1px solid #21262d;
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.content-summary {
+  color: #8a9ba8;
+  cursor: default;
+}
+
+.pagination-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.page-info {
+  color: #8a9ba8;
+  font-size: 14px;
+}
+
+:deep(.el-table) {
+  background-color: transparent;
+  --el-table-row-hover-bg-color: #161b22;
+  --el-table-header-bg-color: #0d1117;
+  --el-table-tr-bg-color: #151b23;
+  --el-table-border-color: #21262d;
+  color: #e8f1f5;
+}
+
+:deep(.el-table th.el-table__cell) {
+  background-color: #0d1117;
+  color: #e8f1f5;
+  font-weight: 600;
+}
+
+:deep(.el-table td.el-table__cell) {
+  background-color: #151b23;
+  color: #e8f1f5;
+  border-bottom-color: #21262d;
+}
+
+:deep(.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell) {
+  background-color: #0d1117;
+}
+
+:deep(.el-pagination.is-background .btn-prev),
+:deep(.el-pagination.is-background .btn-next),
+:deep(.el-pagination.is-background .el-pager li) {
+  background-color: #151b23;
+  color: #8a9ba8;
+  border: 1px solid #21262d;
+}
+
+:deep(.el-pagination.is-background .el-pager li.is-active) {
+  background-color: #8CB4C5;
+  color: #0d1117;
+  border-color: #8CB4C5;
+}
+
+:deep(.el-input__wrapper),
+:deep(.el-textarea__inner),
+:deep(.el-select .el-input__wrapper) {
+  background-color: #0d1117;
+  box-shadow: 0 0 0 1px #21262d inset;
+}
+
+:deep(.el-input__inner),
+:deep(.el-textarea__inner) {
+  color: #e8f1f5;
+}
+
+:deep(.el-input__inner::placeholder),
+:deep(.el-textarea__inner::placeholder) {
+  color: #8a9ba8;
+}
+
+:deep(.el-dialog) {
+  background-color: #151b23;
+  border: 1px solid #21262d;
+}
+
+:deep(.el-dialog__title) {
+  color: #e8f1f5;
+}
+
+:deep(.el-form-item__label) {
+  color: #e8f1f5;
+}
+
+:deep(.el-tag--success) {
+  --el-tag-bg-color: rgba(140, 180, 197, 0.15);
+  --el-tag-border-color: #8CB4C5;
+  --el-tag-text-color: #8CB4C5;
+}
+
+:deep(.el-button--primary) {
+  --el-button-bg-color: #8CB4C5;
+  --el-button-border-color: #8CB4C5;
+  --el-button-text-color: #0d1117;
+  --el-button-hover-bg-color: #a3c6d4;
+  --el-button-hover-border-color: #a3c6d4;
+}
+</style>

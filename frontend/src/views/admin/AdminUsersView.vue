@@ -1,0 +1,338 @@
+<template>
+  <div class="admin-users" v-loading="loading">
+    <div class="page-title-row">
+      <h1 class="page-title">用户管理</h1>
+    </div>
+
+    <el-card class="toolbar-card" shadow="never">
+      <el-input
+        v-model="query.search"
+        placeholder="搜索用户名/昵称/手机/邮箱..."
+        clearable
+        style="width: 260px"
+        @keyup.enter="handleSearch"
+      />
+      <el-select
+        v-model="query.role"
+        placeholder="全部角色"
+        clearable
+        style="width: 140px; margin-left: 12px"
+      >
+        <el-option label="全部角色" value="" />
+        <el-option label="超级管理员" value="super_admin" />
+        <el-option label="管理员" value="admin" />
+        <el-option label="普通用户" value="user" />
+      </el-select>
+      <el-button type="primary" style="margin-left: 12px" @click="handleSearch">
+        搜索
+      </el-button>
+    </el-card>
+
+    <el-card class="table-card" shadow="never">
+      <el-table :data="users" stripe style="width: 100%">
+        <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column prop="username" label="用户名" min-width="120" />
+        <el-table-column prop="nickname" label="昵称" min-width="120" />
+        <el-table-column prop="phone" label="手机" min-width="130" />
+        <el-table-column prop="email" label="邮箱" min-width="180" />
+        <el-table-column label="角色" width="120">
+          <template #default="{ row }">
+            <el-tag :type="roleTagType(row.role)" size="small">
+              {{ roleName(row.role) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="注册时间" width="170">
+          <template #default="{ row }">
+            {{ formatDate(row.created_at) }}
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="160">
+          <template #default="{ row }">
+            <template v-if="isSuperAdmin">
+              <el-button size="small" @click="openEdit(row)">编辑</el-button>
+              <el-button
+                size="small"
+                type="danger"
+                :disabled="row.id === auth.user?.id || row.role === 'super_admin'"
+                @click="remove(row)"
+              >
+                删除
+              </el-button>
+            </template>
+            <span v-else class="readonly-hint">仅查看</span>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div class="pagination-row">
+        <el-pagination
+          background
+          layout="prev, pager, next, total"
+          :current-page="query.page"
+          :page-size="perPage"
+          :total="total"
+          @current-change="handlePageChange"
+        />
+      </div>
+    </el-card>
+
+    <el-dialog v-model="dialogVisible" title="编辑用户" width="520px">
+      <el-form :model="form" :rules="rules" ref="formRef" label-width="80px">
+        <el-form-item label="用户名" prop="username">
+          <el-input
+            v-model="form.username"
+            maxlength="32"
+            placeholder="请输入用户名，不可包含中文"
+          />
+        </el-form-item>
+        <el-form-item label="昵称" prop="nickname">
+          <el-input v-model="form.nickname" maxlength="32" placeholder="请输入昵称" />
+        </el-form-item>
+        <el-form-item label="手机" prop="phone">
+          <el-input v-model="form.phone" maxlength="20" placeholder="请输入手机号" />
+        </el-form-item>
+        <el-form-item label="邮箱" prop="email">
+          <el-input v-model="form.email" maxlength="100" placeholder="请输入邮箱" />
+        </el-form-item>
+        <el-form-item label="角色" prop="role">
+          <el-select v-model="form.role" placeholder="请选择角色" style="width: 100%">
+            <el-option label="普通用户" value="user" />
+            <el-option label="观察员" value="observer" />
+            <el-option label="管理员" value="admin" />
+            <el-option label="超级管理员" value="super_admin" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="submit">保存</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { reactive, ref, computed, onMounted, nextTick } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { useAuthStore } from '@/stores/auth.js'
+import { useAdminApi } from '@/api/admin.js'
+
+const auth = useAuthStore()
+const { getUsers, updateUser, deleteUser } = useAdminApi()
+
+const loading = ref(false)
+const users = ref([])
+const total = ref(0)
+const perPage = ref(10)
+
+const query = reactive({
+  page: 1,
+  search: '',
+  role: ''
+})
+
+const isSuperAdmin = computed(() => auth.user?.role === 'super_admin')
+
+const dialogVisible = ref(false)
+const submitting = ref(false)
+const formRef = ref(null)
+
+const form = reactive({
+  user_id: null,
+  username: '',
+  nickname: '',
+  phone: '',
+  email: '',
+  role: 'user'
+})
+
+const rules = {
+  username: [
+    { required: true, message: '请输入用户名', trigger: 'blur' },
+    { pattern: /^[^\u4e00-\u9fa5]+$/, message: '用户名不能包含中文', trigger: 'blur' }
+  ],
+  nickname: [{ required: true, message: '请输入昵称', trigger: 'blur' }],
+  phone: [{ required: true, message: '请输入手机号', trigger: 'blur' }],
+  email: [
+    { required: true, message: '请输入邮箱', trigger: 'blur' },
+    { type: 'email', message: '请输入正确的邮箱地址', trigger: 'blur' }
+  ],
+  role: [{ required: true, message: '请选择角色', trigger: 'change' }]
+}
+
+function roleName(role) {
+  const map = {
+    super_admin: '超级管理员',
+    admin: '管理员',
+    observer: '观察员',
+    user: '普通用户'
+  }
+  return map[role] || role
+}
+
+function roleTagType(role) {
+  switch (role) {
+    case 'super_admin':
+      return 'danger'
+    case 'admin':
+      return 'warning'
+    case 'observer':
+      return 'info'
+    default:
+      return ''
+  }
+}
+
+function formatDate(date) {
+  if (!date) return '-'
+  const d = new Date(date)
+  if (isNaN(d.getTime())) return date
+  return d.toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-')
+}
+
+async function load() {
+  loading.value = true
+  const res = await getUsers({
+    page: query.page,
+    search: query.search || undefined,
+    role: query.role || undefined
+  })
+  loading.value = false
+
+  if (res.ok) {
+    users.value = res.users || []
+    total.value = res.total || 0
+    perPage.value = res.per_page || 10
+    query.page = res.page || query.page
+  } else {
+    ElMessage.error(res.msg || '加载用户失败')
+  }
+}
+
+function handleSearch() {
+  query.page = 1
+  load()
+}
+
+function handlePageChange(page) {
+  query.page = page
+  load()
+}
+
+function openEdit(row) {
+  if (!isSuperAdmin.value) return
+  form.user_id = row.id
+  form.username = row.username || ''
+  form.nickname = row.nickname || ''
+  form.phone = row.phone || ''
+  form.email = row.email || ''
+  form.role = row.role || 'user'
+  dialogVisible.value = true
+  nextTick(() => formRef.value?.clearValidate())
+}
+
+async function submit() {
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) return
+
+  submitting.value = true
+  const res = await updateUser({
+    user_id: form.user_id,
+    username: form.username,
+    nickname: form.nickname,
+    phone: form.phone,
+    email: form.email,
+    role: form.role
+  })
+  submitting.value = false
+
+  if (res.ok) {
+    ElMessage.success('用户已更新')
+    dialogVisible.value = false
+    await load()
+  } else {
+    ElMessage.error(res.msg || '保存失败')
+  }
+}
+
+async function remove(row) {
+  if (!isSuperAdmin.value) return
+  if (row.id === auth.user?.id) {
+    ElMessage.warning('不能删除自己')
+    return
+  }
+  if (row.role === 'super_admin') {
+    ElMessage.warning('不能删除超级管理员')
+    return
+  }
+
+  try {
+    await ElMessageBox.confirm('确定删除该用户？此操作不可撤销。', '警告', {
+      type: 'error',
+      confirmButtonText: '删除',
+      cancelButtonText: '取消'
+    })
+  } catch {
+    return
+  }
+
+  const res = await deleteUser(row.id)
+  if (res.ok) {
+    ElMessage.success('用户已删除')
+    await load()
+  } else {
+    ElMessage.error(res.msg || '删除失败')
+  }
+}
+
+onMounted(load)
+</script>
+
+<style scoped>
+.admin-users {
+  min-height: 100vh;
+  background: #0d1117;
+  padding: 24px;
+  color: #e8f1f5;
+}
+
+.page-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.page-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #e8f1f5;
+  margin: 0;
+}
+
+.toolbar-card,
+.table-card {
+  background: #151b23;
+  border: 1px solid #21262d;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  color: #e8f1f5;
+}
+
+.toolbar-card :deep(.el-card__body),
+.table-card :deep(.el-card__body) {
+  background: #151b23;
+}
+
+.pagination-row {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.readonly-hint {
+  color: #8a9ba8;
+  font-size: 0.75rem;
+}
+</style>

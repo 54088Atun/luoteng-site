@@ -3,6 +3,10 @@ import { useApi } from '@/composables/useApi.js'
 export function useAdminApi() {
   const { get, post, request } = useApi()
 
+  function qs(params) {
+    return new URLSearchParams(params).toString()
+  }
+
   return {
     // 仪表盘数据
     getDashboard() {
@@ -37,6 +41,146 @@ export function useAdminApi() {
 
     deleteAnnouncement(id) {
       return request('/announcement.php', { method: 'DELETE', body: { id } })
+    },
+
+    // 反馈管理
+    getFeedbacks() {
+      return get('/feedback.php?action=list')
+    },
+
+    getUnreadFeedbackCount() {
+      return get('/feedback.php?action=unread_count')
+    },
+
+    markFeedbackRead(id) {
+      return post('/feedback.php?action=read', { id })
+    },
+
+    // 用户管理
+    getUsers(params = {}) {
+      return get('/admin/users.php?' + qs(params))
+    },
+
+    updateUser(data) {
+      return post('/admin/users.php', { action: 'update_user', ...data })
+    },
+
+    deleteUser(id) {
+      return post('/admin/users.php', { action: 'delete_user', user_id: id })
+    },
+
+    // 作品管理
+    getArtworks(params = {}) {
+      return get('/admin/artworks.php?' + qs(params))
+    },
+
+    getArtwork(id) {
+      return get('/admin/artworks.php?id=' + id)
+    },
+
+    createArtwork(data) {
+      return post('/admin/artworks.php', data)
+    },
+
+    updateArtwork(data) {
+      return request('/admin/artworks.php', { method: 'PUT', body: data })
+    },
+
+    patchArtworkStatus(id, status) {
+      return request('/admin/artworks.php', { method: 'PATCH', body: { id, status } })
+    },
+
+    deleteArtwork(id) {
+      return request('/admin/artworks.php?id=' + id, { method: 'DELETE' })
+    },
+
+    reorderArtwork(id, direction) {
+      return post('/admin/artworks.php', { action: 'reorder', id, direction })
+    },
+
+    deleteArtworkImage(id) {
+      return request('/admin/artwork_images.php?id=' + id, { method: 'DELETE' })
+    },
+
+    addArtworkImage(data) {
+      return post('/admin/artwork_images.php', data)
+    },
+
+    // 评论管理
+    getComments(params = {}) {
+      return get('/admin/comments.php?' + qs(params))
+    },
+
+    patchCommentStatus(id, status) {
+      return request('/admin/comments.php', { method: 'PATCH', body: { id, status } })
+    },
+
+    deleteComment(id) {
+      return request('/admin/comments.php?id=' + id, { method: 'DELETE' })
+    },
+
+    // 操作日志
+    getLogs(params = {}) {
+      return get('/admin/logs.php?' + qs(params))
+    },
+
+    // 日志管理（changelog）
+    getChangelogs(params = {}) {
+      return get('/admin/changelog.php?' + qs(params))
+    },
+
+    getChangelog(id) {
+      return get('/admin/changelog.php?id=' + id)
+    },
+
+    createChangelog(data) {
+      return post('/admin/changelog.php', data)
+    },
+
+    updateChangelog(data) {
+      return request('/admin/changelog.php', { method: 'PUT', body: data })
+    },
+
+    patchChangelogStatus(id, is_active) {
+      return request('/admin/changelog.php', { method: 'PATCH', body: { id, is_active } })
+    },
+
+    deleteChangelog(id) {
+      return request('/admin/changelog.php?id=' + id, { method: 'DELETE' })
+    },
+
+    // 麻将管理
+    getMahjongOverview() {
+      return get('/admin/mahjong.php?action=overview')
+    },
+
+    getMahjongRooms(params = {}) {
+      return get('/admin/mahjong.php?action=rooms&' + qs(params))
+    },
+
+    getMahjongPlayers(roomId) {
+      return get('/admin/mahjong.php?action=players&room_id=' + encodeURIComponent(roomId))
+    },
+
+    getMahjongGames(params = {}) {
+      return get('/admin/mahjong.php?action=games&' + qs(params))
+    },
+
+    getMahjongUsers(params = {}) {
+      return get('/admin/mahjong.php?action=users&' + qs(params))
+    },
+
+    closeMahjongRoom(roomId) {
+      return post('/admin/mahjong.php', { action: 'close_room', room_id: roomId })
+    },
+
+    resetMahjongBeans(uid, beans) {
+      return post('/admin/mahjong.php', { action: 'reset_beans', uid, beans })
+    },
+
+    // 通用上传
+    uploadFile(formData) {
+      return post('/admin/upload.php', formData)
     }
   }
 }

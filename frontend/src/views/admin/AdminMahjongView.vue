@@ -1,0 +1,575 @@
+<template>
+  <div class="admin-mahjong">
+    <h1 class="page-title">麻将管理</h1>
+
+    <div class="overview-row">
+      <div class="overview-card">
+        <div class="overview-num">{{ overview.rooms_total }}</div>
+        <div class="overview-label">房间总数</div>
+      </div>
+      <div class="overview-card">
+        <div class="overview-num">{{ overview.rooms_active }}</div>
+        <div class="overview-label">活跃房间</div>
+      </div>
+      <div class="overview-card">
+        <div class="overview-num">{{ overview.games_total }}</div>
+        <div class="overview-label">对局总数</div>
+      </div>
+      <div class="overview-card">
+        <div class="overview-num">{{ overview.users_total }}</div>
+        <div class="overview-label">玩家总数</div>
+      </div>
+      <div class="overview-card">
+        <div class="overview-num">{{ overview.beans_avg }}</div>
+        <div class="overview-label">平均豆子</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <el-tabs v-model="activeTab" type="border-card" @tab-change="onTabChange">
+        <el-tab-pane label="房间列表" name="rooms">
+          <div class="toolbar">
+            <el-select v-model="roomQuery.status" placeholder="全部状态" class="filter-select" clearable>
+              <el-option label="全部状态" value="" />
+              <el-option label="等待中" value="waiting" />
+              <el-option label="游戏中" value="playing" />
+              <el-option label="已结束" value="finished" />
+            </el-select>
+            <el-select v-model="roomQuery.type" placeholder="全部类型" class="filter-select" clearable>
+              <el-option label="全部类型" value="" />
+              <el-option label="血流成河" value="blood" />
+              <el-option label="血战到底" value="fight" />
+              <el-option label="经典麻将" value="classic" />
+            </el-select>
+            <el-button type="primary" @click="searchRooms">搜索</el-button>
+          </div>
+
+          <el-table v-loading="loading" :data="rooms" stripe style="width: 100%">
+            <el-table-column prop="id" label="ID" width="80" />
+            <el-table-column prop="room_code" label="房间号" width="120" />
+            <el-table-column prop="game_type" label="类型" width="120">
+              <template #default="{ row }">
+                <el-tag size="small">{{ typeName(row.game_type) }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="status" label="状态" width="100">
+              <template #default="{ row }">
+                <el-tag size="small" :type="statusTagType(row.status)">{{ statusName(row.status) }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="owner_name" label="房主" width="140" />
+            <el-table-column prop="created_at" label="创建时间" width="170" />
+            <el-table-column label="操作" width="180" fixed="right">
+              <template #default="{ row }">
+                <el-button link type="primary" size="small" @click="showPlayers(row)">玩家</el-button>
+                <el-button
+                  v-if="!auth.isObserver && row.status !== 'finished'"
+                  link
+                  type="danger"
+                  size="small"
+                  @click="confirmCloseRoom(row)"
+                >
+                  关闭
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+
+          <div class="pagination-row">
+            <el-pagination
+              v-model:current-page="roomQuery.page"
+              :page-size="20"
+              :total="roomTotal"
+              :pager-count="7"
+              layout="prev, pager, next, jumper"
+              background
+              @current-change="loadRooms"
+            />
+            <span class="page-info">共 {{ Math.ceil(roomTotal / 20) }} 页</span>
+          </div>
+        </el-tab-pane>
+
+        <el-tab-pane label="对局记录" name="games">
+          <el-table v-loading="loading" :data="games" stripe style="width: 100%">
+            <el-table-column prop="id" label="ID" width="80" />
+            <el-table-column prop="room_id" label="房间ID" width="100" />
+            <el-table-column prop="winner_uid" label="赢家UID" width="120" />
+            <el-table-column prop="score_change" label="分数变化" width="120" />
+            <el-table-column prop="created_at" label="创建时间" width="170" />
+          </el-table>
+
+          <div class="pagination-row">
+            <el-pagination
+              v-model:current-page="gameQuery.page"
+              :page-size="20"
+              :total="gameTotal"
+              :pager-count="7"
+              layout="prev, pager, next, jumper"
+              background
+              @current-change="loadGames"
+            />
+            <span class="page-info">共 {{ Math.ceil(gameTotal / 20) }} 页</span>
+          </div>
+        </el-tab-pane>
+
+        <el-tab-pane label="玩家豆子" name="users">
+          <el-table v-loading="loading" :data="users" stripe style="width: 100%">
+            <el-table-column prop="uid" label="UID" width="90" />
+            <el-table-column prop="nickname" label="昵称" width="140" />
+            <el-table-column prop="username" label="用户名" width="140" />
+            <el-table-column prop="beans" label="豆子" width="120" />
+            <el-table-column prop="last_reset_time" label="最后重置" width="170" />
+            <el-table-column label="操作" width="160" fixed="right">
+              <template #default="{ row }">
+                <el-button
+                  v-if="!auth.isObserver"
+                  link
+                  type="primary"
+                  size="small"
+                  @click="openResetBeans(row)"
+                >
+                  重置豆子
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+
+          <div class="pagination-row">
+            <el-pagination
+              v-model:current-page="userQuery.page"
+              :page-size="30"
+              :total="userTotal"
+              :pager-count="7"
+              layout="prev, pager, next, jumper"
+              background
+              @current-change="loadUsers"
+            />
+            <span class="page-info">共 {{ Math.ceil(userTotal / 30) }} 页</span>
+          </div>
+        </el-tab-pane>
+      </el-tabs>
+    </div>
+
+    <el-dialog v-model="playersVisible" title="房间玩家" width="600px" destroy-on-close>
+      <el-table :data="players" stripe style="width: 100%">
+        <el-table-column prop="position" label="位置" width="80" />
+        <el-table-column prop="uid" label="UID" width="100" />
+        <el-table-column prop="nickname" label="昵称" />
+        <el-table-column prop="ready" label="准备" width="80">
+          <template #default="{ row }">
+            <el-tag v-if="row.ready" type="success" size="small">已准备</el-tag>
+            <el-tag v-else type="info" size="small">未准备</el-tag>
+          </template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <el-button @click="playersVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="resetVisible" title="重置豆子" width="400px" :close-on-click-modal="false" destroy-on-close>
+      <el-form ref="resetFormRef" :model="resetForm" :rules="resetRules" label-width="80px">
+        <el-form-item label="用户">
+          <span>{{ resetForm.nickname }} (UID: {{ resetForm.uid }})</span>
+        </el-form-item>
+        <el-form-item label="豆子数" prop="beans">
+          <el-input-number v-model="resetForm.beans" :min="0" :step="100" step-strictly />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="resetVisible = false">取消</el-button>
+          <el-button type="primary" :loading="saving" @click="handleResetBeans">保存</el-button>
+        </span>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { reactive, ref, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { useAdminApi } from '@/api/admin.js'
+import { useAuthStore } from '@/stores/auth.js'
+
+const adminApi = useAdminApi()
+const auth = useAuthStore()
+
+const loading = ref(false)
+const saving = ref(false)
+const activeTab = ref('rooms')
+
+const overview = reactive({
+  rooms_total: 0,
+  rooms_active: 0,
+  games_total: 0,
+  users_total: 0,
+  beans_avg: 0
+})
+
+const rooms = ref([])
+const roomTotal = ref(0)
+const roomQuery = reactive({ page: 1, status: '', type: '' })
+
+const games = ref([])
+const gameTotal = ref(0)
+const gameQuery = reactive({ page: 1 })
+
+const users = ref([])
+const userTotal = ref(0)
+const userQuery = reactive({ page: 1 })
+
+const players = ref([])
+const playersVisible = ref(false)
+const currentRoom = ref(null)
+
+const resetVisible = ref(false)
+const resetFormRef = ref(null)
+const resetForm = reactive({ uid: 0, nickname: '', beans: 500 })
+const resetRules = {
+  beans: [{ required: true, message: '请输入豆子数', trigger: 'change' }]
+}
+
+const typeMap = {
+  blood: '血流成河',
+  fight: '血战到底',
+  classic: '经典麻将'
+}
+
+const statusMap = {
+  waiting: '等待中',
+  playing: '游戏中',
+  finished: '已结束'
+}
+
+function typeName(type) {
+  return typeMap[type] || type
+}
+
+function statusName(status) {
+  return statusMap[status] || status
+}
+
+function statusTagType(status) {
+  if (status === 'waiting') return 'warning'
+  if (status === 'playing') return 'success'
+  return 'info'
+}
+
+async function loadOverview() {
+  try {
+    const res = await adminApi.getMahjongOverview()
+    if (res.ok) {
+      Object.assign(overview, res.overview)
+    }
+  } catch (err) {
+    // 概览失败不阻断主流程
+  }
+}
+
+async function loadRooms() {
+  loading.value = true
+  try {
+    const res = await adminApi.getMahjongRooms({
+      page: roomQuery.page,
+      status: roomQuery.status,
+      type: roomQuery.type
+    })
+    if (res.ok) {
+      rooms.value = res.rooms || []
+      roomTotal.value = res.total || 0
+    } else {
+      ElMessage.error(res.msg || '获取房间列表失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '获取房间列表失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadGames() {
+  loading.value = true
+  try {
+    const res = await adminApi.getMahjongGames({ page: gameQuery.page })
+    if (res.ok) {
+      games.value = res.games || []
+      gameTotal.value = res.total || 0
+    } else {
+      ElMessage.error(res.msg || '获取对局记录失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '获取对局记录失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadUsers() {
+  loading.value = true
+  try {
+    const res = await adminApi.getMahjongUsers({ page: userQuery.page })
+    if (res.ok) {
+      users.value = res.users || []
+      userTotal.value = res.total || 0
+    } else {
+      ElMessage.error(res.msg || '获取玩家列表失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '获取玩家列表失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+function searchRooms() {
+  roomQuery.page = 1
+  loadRooms()
+}
+
+function onTabChange(tab) {
+  if (tab === 'rooms') loadRooms()
+  if (tab === 'games') loadGames()
+  if (tab === 'users') loadUsers()
+}
+
+async function showPlayers(row) {
+  currentRoom.value = row
+  try {
+    const res = await adminApi.getMahjongPlayers(row.id)
+    if (res.ok) {
+      players.value = res.players || []
+      playersVisible.value = true
+    } else {
+      ElMessage.error(res.msg || '获取玩家失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '获取玩家失败')
+  }
+}
+
+function confirmCloseRoom(row) {
+  ElMessageBox.confirm(
+    `确定强制关闭房间 ${row.room_code || row.id} 吗？`,
+    '关闭房间',
+    { confirmButtonText: '关闭', cancelButtonText: '取消', type: 'warning' }
+  )
+    .then(async () => {
+      const res = await adminApi.closeMahjongRoom(row.id)
+      if (res.ok) {
+        ElMessage.success('房间已关闭')
+        loadRooms()
+      } else {
+        ElMessage.error(res.msg || '关闭失败')
+      }
+    })
+    .catch(() => {})
+}
+
+function openResetBeans(row) {
+  resetForm.uid = row.uid
+  resetForm.nickname = row.nickname || row.username || ''
+  resetForm.beans = row.beans || 500
+  resetVisible.value = true
+}
+
+async function handleResetBeans() {
+  const valid = await resetFormRef.value.validate().catch(() => false)
+  if (!valid) return
+
+  saving.value = true
+  try {
+    const res = await adminApi.resetMahjongBeans(resetForm.uid, resetForm.beans)
+    if (res.ok) {
+      ElMessage.success(res.msg || '豆子已重置')
+      resetVisible.value = false
+      loadUsers()
+    } else {
+      ElMessage.error(res.msg || '重置失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '重置失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+onMounted(() => {
+  loadOverview()
+  loadRooms()
+})
+</script>
+
+<style scoped>
+.admin-mahjong {
+  padding: 24px;
+  color: #e8f1f5;
+}
+
+.page-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: #e8f1f5;
+  margin: 0 0 20px;
+}
+
+.overview-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.overview-card {
+  background-color: #151b23;
+  border: 1px solid #21262d;
+  border-radius: 8px;
+  padding: 20px;
+  text-align: center;
+}
+
+.overview-num {
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: #8CB4C5;
+}
+
+.overview-label {
+  font-size: 0.85rem;
+  color: #8a9ba8;
+  margin-top: 4px;
+}
+
+.card {
+  background-color: #151b23;
+  border: 1px solid #21262d;
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.toolbar {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.filter-select {
+  width: 140px;
+}
+
+.pagination-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.page-info {
+  color: #8a9ba8;
+  font-size: 14px;
+}
+
+:deep(.el-tabs--border-card) {
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+:deep(.el-tabs__header) {
+  background-color: #0d1117;
+  border-bottom: 1px solid #21262d;
+}
+
+:deep(.el-tabs__item) {
+  color: #8a9ba8;
+}
+
+:deep(.el-tabs__item.is-active) {
+  color: #8CB4C5;
+  background-color: #151b23;
+  border-right-color: #21262d;
+  border-left-color: #21262d;
+}
+
+:deep(.el-tabs__content) {
+  background-color: #151b23;
+}
+
+:deep(.el-table) {
+  background-color: transparent;
+  --el-table-row-hover-bg-color: #161b22;
+  --el-table-header-bg-color: #0d1117;
+  --el-table-tr-bg-color: #151b23;
+  --el-table-border-color: #21262d;
+  color: #e8f1f5;
+}
+
+:deep(.el-table th.el-table__cell) {
+  background-color: #0d1117;
+  color: #e8f1f5;
+  font-weight: 600;
+}
+
+:deep(.el-table td.el-table__cell) {
+  background-color: #151b23;
+  color: #e8f1f5;
+  border-bottom-color: #21262d;
+}
+
+:deep(.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell) {
+  background-color: #0d1117;
+}
+
+:deep(.el-pagination.is-background .btn-prev),
+:deep(.el-pagination.is-background .btn-next),
+:deep(.el-pagination.is-background .el-pager li) {
+  background-color: #151b23;
+  color: #8a9ba8;
+  border: 1px solid #21262d;
+}
+
+:deep(.el-pagination.is-background .el-pager li.is-active) {
+  background-color: #8CB4C5;
+  color: #0d1117;
+  border-color: #8CB4C5;
+}
+
+:deep(.el-input__wrapper),
+:deep(.el-select .el-input__wrapper) {
+  background-color: #0d1117;
+  box-shadow: 0 0 0 1px #21262d inset;
+}
+
+:deep(.el-input__inner) {
+  color: #e8f1f5;
+}
+
+:deep(.el-input__inner::placeholder) {
+  color: #8a9ba8;
+}
+
+:deep(.el-dialog) {
+  background-color: #151b23;
+  border: 1px solid #21262d;
+}
+
+:deep(.el-dialog__title) {
+  color: #e8f1f5;
+}
+
+:deep(.el-form-item__label) {
+  color: #e8f1f5;
+}
+
+:deep(.el-button--primary) {
+  --el-button-bg-color: #8CB4C5;
+  --el-button-border-color: #8CB4C5;
+  --el-button-text-color: #0d1117;
+  --el-button-hover-bg-color: #a3c6d4;
+  --el-button-hover-border-color: #a3c6d4;
+}
+</style>

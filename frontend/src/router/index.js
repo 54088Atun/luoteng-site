@@ -16,6 +16,12 @@ import AdminLoginView from '@/views/admin/AdminLoginView.vue'
 import AdminDashboardView from '@/views/admin/AdminDashboardView.vue'
 import AdminMaintenanceView from '@/views/admin/AdminMaintenanceView.vue'
 import AdminAnnouncementView from '@/views/admin/AdminAnnouncementView.vue'
+import AdminUsersView from '@/views/admin/AdminUsersView.vue'
+import AdminCommentsView from '@/views/admin/AdminCommentsView.vue'
+import AdminLogsView from '@/views/admin/AdminLogsView.vue'
+import AdminFeedbackView from '@/views/admin/AdminFeedbackView.vue'
+import AdminChangelogView from '@/views/admin/AdminChangelogView.vue'
+import AdminMahjongView from '@/views/admin/AdminMahjongView.vue'
 
 const routes = [
   {
@@ -116,6 +122,48 @@ const routes = [
         name: 'AdminAnnouncement',
         component: AdminAnnouncementView,
         meta: { title: '公告管理 - 管理后台' }
+      },
+      {
+        path: 'users',
+        name: 'AdminUsers',
+        component: AdminUsersView,
+        meta: { title: '用户管理 - 管理后台' }
+      },
+      {
+        path: 'artworks',
+        name: 'AdminArtworks',
+        component: () => import('@/views/admin/AdminArtworksView.vue'),
+        meta: { title: '作品管理 - 管理后台' }
+      },
+      {
+        path: 'comments',
+        name: 'AdminComments',
+        component: AdminCommentsView,
+        meta: { title: '评论管理 - 管理后台' }
+      },
+      {
+        path: 'logs',
+        name: 'AdminLogs',
+        component: AdminLogsView,
+        meta: { title: '操作日志 - 管理后台' }
+      },
+      {
+        path: 'feedback',
+        name: 'AdminFeedback',
+        component: AdminFeedbackView,
+        meta: { title: '反馈管理 - 管理后台' }
+      },
+      {
+        path: 'changelog',
+        name: 'AdminChangelog',
+        component: AdminChangelogView,
+        meta: { title: '日志管理 - 管理后台' }
+      },
+      {
+        path: 'mahjong',
+        name: 'AdminMahjong',
+        component: AdminMahjongView,
+        meta: { title: '麻将管理 - 管理后台' }
       }
     ]
   },

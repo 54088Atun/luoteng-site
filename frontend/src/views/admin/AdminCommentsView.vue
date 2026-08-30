@@ -1,0 +1,401 @@
+<template>
+  <div v-loading="loading" class="admin-comments">
+    <div class="page-title-row">
+      <h1 class="page-title">评论管理</h1>
+    </div>
+
+    <div class="toolbar">
+      <el-input
+        v-model="search"
+        placeholder="搜索评论内容或用户昵称..."
+        clearable
+        class="search-input"
+        @keyup.enter="handleSearch"
+      />
+      <el-select v-model="status" placeholder="状态" class="status-select" clearable @change="handleSearch">
+        <el-option label="全部状态" value="" />
+        <el-option label="已通过" value="approved" />
+        <el-option label="待审核" value="pending" />
+        <el-option label="已删除" value="deleted" />
+      </el-select>
+      <el-button type="primary" @click="handleSearch">搜索</el-button>
+    </div>
+
+    <div v-if="selectedIds.length" class="batch-bar">
+      <span class="batch-info">已选择 {{ selectedIds.length }} 项</span>
+      <el-button v-if="!auth.isObserver" type="success" size="small" @click="batchApprove">批量通过</el-button>
+      <el-button v-if="!auth.isObserver" type="danger" size="small" @click="batchDelete">批量删除</el-button>
+      <el-button size="small" @click="clearSelection">取消选择</el-button>
+    </div>
+
+    <el-empty v-if="!list.length" description="暂无评论" />
+
+    <el-table
+      v-else
+      ref="tableRef"
+      :data="list"
+      stripe
+      style="width: 100%"
+      @selection-change="handleSelectionChange"
+    >
+      <el-table-column type="selection" width="45" :selectable="() => !auth.isObserver" />
+      <el-table-column label="头像" width="70">
+        <template #default="{ row }">
+          <el-avatar :size="36" :src="row.user_avatar">
+            <el-icon><User /></el-icon>
+          </el-avatar>
+        </template>
+      </el-table-column>
+      <el-table-column prop="user_nickname" label="用户" width="140" />
+      <el-table-column label="评论内容" min-width="240">
+        <template #default="{ row }">
+          <el-tooltip :content="row.content" placement="top" :show-after="300">
+            <span class="content-ellipsis">{{ row.content }}</span>
+          </el-tooltip>
+        </template>
+      </el-table-column>
+      <el-table-column label="所属作品" min-width="160">
+        <template #default="{ row }">
+          <router-link v-if="row.artwork_id" :to="`/artwork/${row.artwork_id}`" class="artwork-link">
+            {{ row.artwork_title || '未命名作品' }}
+          </router-link>
+          <span v-else class="text-muted">—</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="状态" width="110">
+        <template #default="{ row }">
+          <el-tag :type="statusType(row.status)" size="small">
+            {{ statusLabel(row.status) }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column prop="created_at" label="时间" width="160" />
+      <el-table-column label="操作" width="220">
+        <template #default="{ row }">
+          <span v-if="auth.isObserver" class="text-muted text-xs">仅查看</span>
+          <template v-else>
+            <el-select
+              v-model="row.status"
+              size="small"
+              class="status-change-select"
+              @change="(val) => updateStatus(row, val)"
+            >
+              <el-option label="已通过" value="approved" />
+              <el-option label="待审核" value="pending" />
+              <el-option label="已删除" value="deleted" />
+            </el-select>
+            <el-button size="small" type="danger" @click="remove(row)">删除</el-button>
+          </template>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <div class="pagination-row">
+      <el-button :disabled="page <= 1" @click="prevPage">上一页</el-button>
+      <span class="page-info">第 {{ page }} 页 / 共 {{ totalPages }} 页</span>
+      <el-button :disabled="page >= totalPages" @click="nextPage">下一页</el-button>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { User } from '@element-plus/icons-vue'
+import { useAuthStore } from '@/stores/auth.js'
+import { useAdminApi } from '@/api/admin.js'
+
+const auth = useAuthStore()
+const { getComments, patchCommentStatus, deleteComment } = useAdminApi()
+
+const loading = ref(false)
+const list = ref([])
+const total = ref(0)
+const page = ref(1)
+const perPage = ref(20)
+const search = ref('')
+const status = ref('')
+const tableRef = ref(null)
+const selectedIds = ref([])
+
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / perPage.value)))
+
+const statusMap = {
+  approved: { label: '已通过', type: 'success' },
+  pending: { label: '待审核', type: 'warning' },
+  deleted: { label: '已删除', type: 'info' }
+}
+
+function statusLabel(status) {
+  return statusMap[status]?.label || status
+}
+
+function statusType(status) {
+  return statusMap[status]?.type || ''
+}
+
+async function loadList() {
+  loading.value = true
+  try {
+    const res = await getComments({
+      page: page.value,
+      search: search.value,
+      status: status.value
+    })
+    if (res.ok) {
+      list.value = res.data || []
+      total.value = res.total || 0
+      page.value = res.page || page.value
+      perPage.value = res.per_page || perPage.value
+    } else {
+      ElMessage.error(res.msg || '获取评论列表失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '获取评论列表失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+function handleSearch() {
+  page.value = 1
+  loadList()
+}
+
+function prevPage() {
+  if (page.value > 1) {
+    page.value--
+    loadList()
+  }
+}
+
+function nextPage() {
+  if (page.value < totalPages.value) {
+    page.value++
+    loadList()
+  }
+}
+
+function handleSelectionChange(selection) {
+  selectedIds.value = selection.map((row) => row.id)
+}
+
+function clearSelection() {
+  tableRef.value?.clearSelection()
+  selectedIds.value = []
+}
+
+async function updateStatus(row, newStatus) {
+  if (auth.isObserver) return
+  try {
+    const res = await patchCommentStatus(row.id, newStatus)
+    if (res.ok) {
+      ElMessage.success('状态已更新')
+      await loadList()
+    } else {
+      ElMessage.error(res.msg || '状态更新失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '状态更新失败')
+  }
+}
+
+async function remove(row) {
+  if (auth.isObserver) return
+  try {
+    await ElMessageBox.confirm('确定删除该评论吗？', '提示', { type: 'warning' })
+    const res = await deleteComment(row.id)
+    if (res.ok) {
+      ElMessage.success('删除成功')
+      await loadList()
+    } else {
+      ElMessage.error(res.msg || '删除失败')
+    }
+  } catch (err) {
+    if (err !== 'cancel') {
+      ElMessage.error(err?.message || '删除失败')
+    }
+  }
+}
+
+async function batchApprove() {
+  if (auth.isObserver || !selectedIds.value.length) return
+  try {
+    loading.value = true
+    await Promise.all(selectedIds.value.map((id) => patchCommentStatus(id, 'approved')))
+    ElMessage.success('批量通过成功')
+    clearSelection()
+    await loadList()
+  } catch (err) {
+    ElMessage.error(err?.message || '批量通过失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function batchDelete() {
+  if (auth.isObserver || !selectedIds.value.length) return
+  try {
+    await ElMessageBox.confirm(`确定删除选中的 ${selectedIds.value.length} 条评论吗？`, '提示', { type: 'warning' })
+    loading.value = true
+    await Promise.all(selectedIds.value.map((id) => deleteComment(id)))
+    ElMessage.success('批量删除成功')
+    clearSelection()
+    await loadList()
+  } catch (err) {
+    if (err !== 'cancel') {
+      ElMessage.error(err?.message || '批量删除失败')
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(loadList)
+</script>
+
+<style scoped>
+.admin-comments {
+  background-color: #0d1117;
+  min-height: 100%;
+  color: #e8f1f5;
+}
+
+.page-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  color: #e8f1f5;
+}
+
+.toolbar {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.search-input {
+  width: 280px;
+}
+
+.status-select {
+  width: 140px;
+}
+
+.batch-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background-color: #151b23;
+  border: 1px solid #21262d;
+  border-radius: 6px;
+}
+
+.batch-info {
+  color: #8a9ba8;
+  font-size: 14px;
+}
+
+.content-ellipsis {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #e8f1f5;
+}
+
+.artwork-link {
+  color: #8CB4C5;
+  text-decoration: none;
+}
+
+.artwork-link:hover {
+  text-decoration: underline;
+}
+
+.text-muted {
+  color: #8a9ba8;
+}
+
+.text-xs {
+  font-size: 12px;
+}
+
+.status-change-select {
+  width: 100px;
+  margin-right: 8px;
+}
+
+.pagination-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.page-info {
+  color: #8a9ba8;
+  font-size: 14px;
+}
+
+:deep(.el-table) {
+  background-color: #151b23;
+  --el-table-header-bg-color: #151b23;
+  --el-table-row-hover-bg-color: #1c2430;
+  --el-table-border-color: #21262d;
+  --el-table-tr-bg-color: #151b23;
+  color: #e8f1f5;
+}
+
+:deep(.el-table th) {
+  color: #8a9ba8;
+  font-weight: 600;
+}
+
+:deep(.el-table--striped .el-table__body tr.el-table__row--striped td) {
+  background-color: #11161d;
+}
+
+:deep(.el-empty__description) {
+  color: #8a9ba8;
+}
+
+:deep(.el-input__wrapper),
+:deep(.el-select .el-input__wrapper) {
+  background-color: #151b23;
+  box-shadow: 0 0 0 1px #21262d inset;
+}
+
+:deep(.el-input__inner) {
+  color: #e8f1f5;
+}
+
+:deep(.el-input__inner::placeholder) {
+  color: #8a9ba8;
+}
+
+:deep(.el-button--primary) {
+  background-color: #8CB4C5;
+  border-color: #8CB4C5;
+  color: #0d1117;
+}
+
+:deep(.el-button--primary:hover) {
+  background-color: #a3c6d4;
+  border-color: #a3c6d4;
+}
+</style>
+
+

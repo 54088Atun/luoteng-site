@@ -1,0 +1,564 @@
+<template>
+  <div class="admin-artworks">
+    <div class="page-title-row">
+      <h1 class="page-title">作品管理</h1>
+      <el-button v-if="!auth.isObserver" type="primary" @click="openAdd">新增作品</el-button>
+    </div>
+
+    <div class="toolbar card">
+      <el-input
+        v-model="query.search"
+        placeholder="搜索标题/描述..."
+        clearable
+        class="search-input"
+        @keyup.enter="handleSearch"
+      />
+      <el-select v-model="query.status" placeholder="全部状态" class="status-select" clearable>
+        <el-option label="全部状态" value="" />
+        <el-option label="已发布" value="published" />
+        <el-option label="草稿" value="draft" />
+        <el-option label="隐藏" value="hidden" />
+      </el-select>
+      <el-button type="primary" @click="handleSearch">搜索</el-button>
+    </div>
+
+    <div class="card">
+      <el-table v-loading="loading" :data="items" stripe style="width: 100%">
+        <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column label="封面" width="100">
+          <template #default="{ row }">
+            <el-image
+              v-if="row.image_url"
+              :src="row.image_url"
+              fit="cover"
+              class="thumb"
+              :preview-src-list="[row.image_url]"
+            />
+            <span v-else class="text-gray-500">无</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="title" label="标题" min-width="160" show-overflow-tooltip />
+        <el-table-column prop="category" label="分类" width="100" />
+        <el-table-column label="状态" width="100">
+          <template #default="{ row }">
+            <el-tag :type="statusTagType(row.status)" size="small">{{ statusName(row.status) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="sort_order" label="排序" width="80" />
+        <el-table-column prop="created_at" label="创建时间" width="170" />
+        <el-table-column label="操作" width="240" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="move(row, 'up')">上移</el-button>
+            <el-button link type="primary" size="small" @click="move(row, 'down')">下移</el-button>
+            <el-button v-if="!auth.isObserver" link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
+            <el-button
+              v-if="!auth.isObserver"
+              link
+              :type="row.status === 'published' ? 'warning' : 'success'"
+              size="small"
+              @click="toggleStatus(row)"
+            >
+              {{ row.status === 'published' ? '下架' : '发布' }}
+            </el-button>
+            <el-button v-if="!auth.isObserver" link type="danger" size="small" @click="confirmDelete(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div class="pagination-row">
+        <el-pagination
+          v-model:current-page="query.page"
+          :page-size="perPage"
+          :total="total"
+          :pager-count="7"
+          layout="prev, pager, next, jumper"
+          background
+          @current-change="loadData"
+        />
+        <span class="page-info">共 {{ totalPages }} 页</span>
+      </div>
+    </div>
+
+    <el-dialog
+      v-model="dialogVisible"
+      :title="dialogTitle"
+      width="700px"
+      :close-on-click-modal="false"
+      destroy-on-close
+    >
+      <el-form ref="formRef" :model="form" :rules="rules" label-width="80px">
+        <el-form-item label="标题" prop="title">
+          <el-input v-model="form.title" placeholder="请输入作品标题" />
+        </el-form-item>
+        <el-form-item label="描述" prop="description">
+          <el-input v-model="form.description" type="textarea" :rows="3" placeholder="请输入作品描述" />
+        </el-form-item>
+        <el-form-item label="内容" prop="content">
+          <el-input v-model="form.content" type="textarea" :rows="4" placeholder="请输入作品内容" />
+        </el-form-item>
+        <el-form-item label="分类" prop="category">
+          <el-select v-model="form.category" placeholder="请选择分类">
+            <el-option label="插画" value="插画" />
+            <el-option label="设计" value="设计" />
+            <el-option label="漫画" value="漫画" />
+            <el-option label="其他" value="其他" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="状态" prop="status">
+          <el-select v-model="form.status" placeholder="请选择状态">
+            <el-option label="已发布" value="published" />
+            <el-option label="草稿" value="draft" />
+            <el-option label="隐藏" value="hidden" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="封面图" prop="image_url">
+          <el-input v-model="form.image_url" placeholder="图片 URL 或上传后自动填充" />
+          <el-upload
+            class="upload-inline"
+            action="#"
+            :http-request="uploadImage"
+            :show-file-list="false"
+            accept="image/*"
+          >
+            <el-button size="small" type="primary" :loading="uploading">上传封面</el-button>
+          </el-upload>
+        </el-form-item>
+        <el-form-item label="附件" prop="file_url">
+          <el-input v-model="form.file_url" placeholder="文件 URL 或上传后自动填充" />
+          <el-upload
+            class="upload-inline"
+            action="#"
+            :http-request="uploadFile"
+            :show-file-list="false"
+          >
+            <el-button size="small" type="primary" :loading="uploading">上传附件</el-button>
+          </el-upload>
+        </el-form-item>
+        <el-form-item label="排序" prop="sort_order">
+          <el-input-number v-model="form.sort_order" :min="0" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="dialogVisible = false">取消</el-button>
+          <el-button type="primary" :loading="saving" @click="handleSave">保存</el-button>
+        </span>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { reactive, ref, computed, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { useAdminApi } from '@/api/admin.js'
+import { useAuthStore } from '@/stores/auth.js'
+
+const adminApi = useAdminApi()
+const auth = useAuthStore()
+
+const loading = ref(false)
+const saving = ref(false)
+const uploading = ref(false)
+const items = ref([])
+const total = ref(0)
+const perPage = ref(12)
+const totalPages = ref(0)
+
+const query = reactive({
+  page: 1,
+  search: '',
+  status: ''
+})
+
+const dialogVisible = ref(false)
+const isEdit = ref(false)
+const dialogTitle = computed(() => (isEdit.value ? '编辑作品' : '新增作品'))
+const formRef = ref(null)
+
+const form = reactive({
+  id: null,
+  title: '',
+  description: '',
+  content: '',
+  image_url: '',
+  file_url: '',
+  category: '插画',
+  status: 'draft',
+  sort_order: 0
+})
+
+const rules = {
+  title: [{ required: true, message: '请输入标题', trigger: 'blur' }],
+  status: [{ required: true, message: '请选择状态', trigger: 'change' }]
+}
+
+const statusMap = {
+  published: '已发布',
+  draft: '草稿',
+  hidden: '隐藏'
+}
+
+function statusName(status) {
+  return statusMap[status] || status
+}
+
+function statusTagType(status) {
+  if (status === 'published') return 'success'
+  if (status === 'draft') return 'info'
+  if (status === 'hidden') return 'warning'
+  return ''
+}
+
+async function loadData() {
+  loading.value = true
+  try {
+    const res = await adminApi.getArtworks({
+      page: query.page,
+      search: query.search,
+      status: query.status
+    })
+    if (res.ok) {
+      items.value = res.artworks || []
+      total.value = res.total || 0
+      perPage.value = res.per_page || 12
+      totalPages.value = Math.ceil(total.value / perPage.value)
+    } else {
+      ElMessage.error(res.msg || '获取作品列表失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '获取作品列表失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+function handleSearch() {
+  query.page = 1
+  loadData()
+}
+
+function resetForm() {
+  form.id = null
+  form.title = ''
+  form.description = ''
+  form.content = ''
+  form.image_url = ''
+  form.file_url = ''
+  form.category = '插画'
+  form.status = 'draft'
+  form.sort_order = 0
+  if (formRef.value) {
+    formRef.value.resetFields()
+  }
+}
+
+function openAdd() {
+  isEdit.value = false
+  resetForm()
+  dialogVisible.value = true
+}
+
+async function openEdit(row) {
+  isEdit.value = true
+  resetForm()
+  try {
+    const res = await adminApi.getArtwork(row.id)
+    if (res.ok) {
+      Object.assign(form, {
+        id: res.artwork.id,
+        title: res.artwork.title || '',
+        description: res.artwork.description || '',
+        content: res.artwork.content || '',
+        image_url: res.artwork.image_url || '',
+        file_url: res.artwork.file_url || '',
+        category: res.artwork.category || '插画',
+        status: res.artwork.status || 'draft',
+        sort_order: res.artwork.sort_order || 0
+      })
+      dialogVisible.value = true
+    } else {
+      ElMessage.error(res.msg || '获取作品失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '获取作品失败')
+  }
+}
+
+async function handleSave() {
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) return
+
+  saving.value = true
+  try {
+    const payload = {
+      title: form.title,
+      description: form.description,
+      content: form.content,
+      image_url: form.image_url,
+      file_url: form.file_url,
+      category: form.category,
+      status: form.status,
+      sort_order: form.sort_order
+    }
+    let res
+    if (isEdit.value) {
+      payload.id = form.id
+      res = await adminApi.updateArtwork(payload)
+    } else {
+      res = await adminApi.createArtwork(payload)
+    }
+    if (res.ok) {
+      ElMessage.success(isEdit.value ? '更新成功' : '创建成功')
+      dialogVisible.value = false
+      loadData()
+    } else {
+      ElMessage.error(res.msg || '保存失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function toggleStatus(row) {
+  const next = row.status === 'published' ? 'hidden' : 'published'
+  const label = row.status === 'published' ? '下架' : '发布'
+  try {
+    const res = await adminApi.patchArtworkStatus(row.id, next)
+    if (res.ok) {
+      ElMessage.success(`${label}成功`)
+      loadData()
+    } else {
+      ElMessage.error(res.msg || `${label}失败`)
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || `${label}失败`)
+  }
+}
+
+async function move(row, direction) {
+  try {
+    const res = await adminApi.reorderArtwork(row.id, direction)
+    if (res.ok) {
+      ElMessage.success('排序已更新')
+      loadData()
+    } else {
+      ElMessage.error(res.msg || '排序失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '排序失败')
+  }
+}
+
+function confirmDelete(row) {
+  ElMessageBox.confirm(
+    `确定删除作品 "${row.title}" 吗？`,
+    '删除确认',
+    { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' }
+  )
+    .then(async () => {
+      const res = await adminApi.deleteArtwork(row.id)
+      if (res.ok) {
+        ElMessage.success('删除成功')
+        loadData()
+      } else {
+        ElMessage.error(res.msg || '删除失败')
+      }
+    })
+    .catch(() => {})
+}
+
+async function uploadImage(options) {
+  uploading.value = true
+  try {
+    const formData = new FormData()
+    formData.append('file', options.file)
+    const res = await adminApi.uploadFile(formData)
+    if (res.ok && res.url) {
+      form.image_url = res.url
+      ElMessage.success('封面上传成功')
+    } else {
+      ElMessage.error(res.msg || '上传失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '上传失败')
+  } finally {
+    uploading.value = false
+  }
+}
+
+async function uploadFile(options) {
+  uploading.value = true
+  try {
+    const formData = new FormData()
+    formData.append('file', options.file)
+    const res = await adminApi.uploadFile(formData)
+    if (res.ok && res.url) {
+      form.file_url = res.url
+      ElMessage.success('附件上传成功')
+    } else {
+      ElMessage.error(res.msg || '上传失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '上传失败')
+  } finally {
+    uploading.value = false
+  }
+}
+
+onMounted(() => {
+  loadData()
+})
+</script>
+
+<style scoped>
+.admin-artworks {
+  padding: 24px;
+  color: #e8f1f5;
+}
+
+.page-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.page-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: #e8f1f5;
+  margin: 0;
+}
+
+.toolbar {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.search-input {
+  width: 320px;
+}
+
+.status-select {
+  width: 140px;
+}
+
+.card {
+  background-color: #151b23;
+  border: 1px solid #21262d;
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.thumb {
+  width: 60px;
+  height: 60px;
+  border-radius: 4px;
+  overflow: hidden;
+  background-color: #0d1117;
+}
+
+.pagination-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.page-info {
+  color: #8a9ba8;
+  font-size: 14px;
+}
+
+.upload-inline {
+  display: inline-block;
+  margin-top: 8px;
+}
+
+:deep(.el-table) {
+  background-color: transparent;
+  --el-table-row-hover-bg-color: #161b22;
+  --el-table-header-bg-color: #0d1117;
+  --el-table-tr-bg-color: #151b23;
+  --el-table-border-color: #21262d;
+  color: #e8f1f5;
+}
+
+:deep(.el-table th.el-table__cell) {
+  background-color: #0d1117;
+  color: #e8f1f5;
+  font-weight: 600;
+}
+
+:deep(.el-table td.el-table__cell) {
+  background-color: #151b23;
+  color: #e8f1f5;
+  border-bottom-color: #21262d;
+}
+
+:deep(.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell) {
+  background-color: #0d1117;
+}
+
+:deep(.el-pagination.is-background .btn-prev),
+:deep(.el-pagination.is-background .btn-next),
+:deep(.el-pagination.is-background .el-pager li) {
+  background-color: #151b23;
+  color: #8a9ba8;
+  border: 1px solid #21262d;
+}
+
+:deep(.el-pagination.is-background .el-pager li.is-active) {
+  background-color: #8CB4C5;
+  color: #0d1117;
+  border-color: #8CB4C5;
+}
+
+:deep(.el-input__wrapper),
+:deep(.el-textarea__inner),
+:deep(.el-select .el-input__wrapper),
+:deep(.el-input-number__decrease),
+:deep(.el-input-number__increase) {
+  background-color: #0d1117;
+  box-shadow: 0 0 0 1px #21262d inset;
+}
+
+:deep(.el-input__inner),
+:deep(.el-textarea__inner) {
+  color: #e8f1f5;
+}
+
+:deep(.el-input__inner::placeholder),
+:deep(.el-textarea__inner::placeholder) {
+  color: #8a9ba8;
+}
+
+:deep(.el-dialog) {
+  background-color: #151b23;
+  border: 1px solid #21262d;
+}
+
+:deep(.el-dialog__title) {
+  color: #e8f1f5;
+}
+
+:deep(.el-form-item__label) {
+  color: #e8f1f5;
+}
+
+:deep(.el-button--primary) {
+  --el-button-bg-color: #8CB4C5;
+  --el-button-border-color: #8CB4C5;
+  --el-button-text-color: #0d1117;
+  --el-button-hover-bg-color: #a3c6d4;
+  --el-button-hover-border-color: #a3c6d4;
+}
+</style>
