@@ -10,7 +10,6 @@
       <router-link to="/" exact-active-class="active">首页 <i>Home</i></router-link>
       <router-link to="/gallery" active-class="active">作品集 <i>Works</i></router-link>
       <router-link to="/extras" active-class="active">小小众页面 <i>Extras</i></router-link>
-      <router-link to="/changelog" active-class="active">更新日志 <i>Changelog</i></router-link>
       <router-link to="/contact" active-class="active">联系我们 <i>Contact</i></router-link>
     </div>
 
