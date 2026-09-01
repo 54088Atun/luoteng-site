@@ -8,11 +8,21 @@
  */
 header('Content-Type: application/json');
 
-// 从环境变量读取密钥，未设置则禁止执行
-$secret = getenv('GITEE_WEBHOOK_SECRET') ?: '';
+$configFile = __DIR__ . '/../deploy/deploy.config.php';
+if (!file_exists($configFile)) {
+    http_response_code(500);
+    echo json_encode(['ok' => false, 'msg' => '配置文件不存在：deploy/deploy.config.php']);
+    exit;
+}
+
+$config = require $configFile;
+$secret   = $config['secret'] ?? '';
+$repoDir  = $config['target_dir'] ?? '/www/wwwroot/luoteng.top.test';
+$logFile  = $config['log_file'] ?? $repoDir . '/deploy.log';
+
 if ($secret === '') {
     http_response_code(500);
-    echo json_encode(['ok' => false, 'msg' => '未配置 GITEE_WEBHOOK_SECRET']);
+    echo json_encode(['ok' => false, 'msg' => '未配置 webhook secret']);
     exit;
 }
 
@@ -20,14 +30,12 @@ $signature = $_SERVER['HTTP_X_GITEE_TOKEN'] ?? '';
 $event     = $_SERVER['HTTP_X_GITEE_EVENT'] ?? '';
 $payload   = file_get_contents('php://input');
 
-// 仅允许 Push 事件
 if (strtolower($event) !== 'push') {
     http_response_code(400);
     echo json_encode(['ok' => false, 'msg' => '只接受 Push 事件']);
     exit;
 }
 
-// 验证签名
 $expected = hash_hmac('sha256', $payload, $secret);
 if (!hash_equals($expected, $signature)) {
     http_response_code(403);
@@ -35,10 +43,13 @@ if (!hash_equals($expected, $signature)) {
     exit;
 }
 
-$repoDir = '/www/wwwroot/luoteng.top.test';
 $zipPath = $repoDir . '/frontend/dist-deploy.zip';
 $distDir = $repoDir . '/frontend/dist';
-$logFile = $repoDir . '/deploy.log';
+
+$logDir = dirname($logFile);
+if (!is_dir($logDir)) {
+    mkdir($logDir, 0755, true);
+}
 
 function log_msg($msg) {
     global $logFile;
@@ -46,8 +57,9 @@ function log_msg($msg) {
 }
 
 try {
-    // 1. git pull
-    $cmd1 = "cd " . escapeshellarg($repoDir) . " && git pull origin master 2>&1";
+    $branch = $config['branch'] ?? 'master';
+
+    $cmd1 = "cd " . escapeshellarg($repoDir) . " && git pull origin " . escapeshellarg($branch) . " 2>&1";
     $output1 = shell_exec($cmd1);
     log_msg("git pull:\n" . trim($output1 ?? ''));
 
@@ -55,13 +67,10 @@ try {
         throw new Exception('frontend/dist-deploy.zip 不存在，请确认已提交构建包');
     }
 
-    // 2. 删除旧 dist
     if (is_dir($distDir)) {
-        $cmdRm = "rm -rf " . escapeshellarg($distDir) . " 2>&1";
-        shell_exec($cmdRm);
+        shell_exec("rm -rf " . escapeshellarg($distDir) . " 2>&1");
     }
 
-    // 3. 解压新 dist
     $cmd2 = "unzip -o " . escapeshellarg($zipPath) . " -d " . escapeshellarg($distDir) . " 2>&1";
     $output2 = shell_exec($cmd2);
     log_msg("unzip:\n" . trim($output2 ?? ''));
