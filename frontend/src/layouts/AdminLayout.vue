@@ -68,7 +68,7 @@
         </div>
       </el-header>
       <el-main class="admin-main">
-        <slot />
+        <router-view />
       </el-main>
     </el-container>
   </el-container>
