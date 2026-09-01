@@ -193,20 +193,24 @@ function formatDate(date) {
 
 async function load() {
   loading.value = true
-  const res = await getUsers({
-    page: query.page,
-    search: query.search || undefined,
-    role: query.role || undefined
-  })
-  loading.value = false
-
-  if (res.ok) {
-    users.value = res.users || []
-    total.value = res.total || 0
-    perPage.value = res.per_page || 10
-    query.page = res.page || query.page
-  } else {
-    ElMessage.error(res.msg || '加载用户失败')
+  try {
+    const res = await getUsers({
+      page: query.page,
+      search: query.search || undefined,
+      role: query.role || undefined
+    })
+    if (res.ok) {
+      users.value = res.users || []
+      total.value = res.total || 0
+      perPage.value = res.per_page || 10
+      query.page = res.page || query.page
+    } else {
+      ElMessage.error(res.msg || '加载用户失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '加载用户失败')
+  } finally {
+    loading.value = false
   }
 }
 

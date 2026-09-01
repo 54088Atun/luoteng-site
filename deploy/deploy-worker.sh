@@ -72,6 +72,7 @@ BRANCH="$(read_marker branch)"
 BRANCH="${BRANCH:-master}"
 PHP_BIN="$(read_marker php_bin)"
 RUN_COMPOSER="$(read_marker run_composer)"
+RUN_FRONTEND_BUILD="$(read_marker run_frontend_build)"
 RESTART_WS="$(read_marker restart_ws)"
 SAFE_PULL="$(read_marker safe_pull)"
 
@@ -84,6 +85,7 @@ flock -n 9 || exit 0
 # 组装可选参数
 EXTRA_ARGS=()
 [ "$RUN_COMPOSER" = "1" ] && EXTRA_ARGS+=(--composer)
+[ "$RUN_FRONTEND_BUILD" = "1" ] && EXTRA_ARGS+=(--frontend)
 [ "$RESTART_WS" = "1" ] && EXTRA_ARGS+=(--restart-ws)
 [ "$SAFE_PULL" = "1" ] && EXTRA_ARGS+=(--no-reset)
 

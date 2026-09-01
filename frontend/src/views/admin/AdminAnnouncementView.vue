@@ -89,12 +89,17 @@ function preview(content) {
 
 async function load() {
   loading.value = true
-  const res = await getAnnouncements()
-  loading.value = false
-  if (res.success) {
-    list.value = res.data || []
-  } else {
-    ElMessage.error(res.message || '加载公告失败')
+  try {
+    const res = await getAnnouncements()
+    if (res.success) {
+      list.value = res.data || []
+    } else {
+      ElMessage.error(res.message || '加载公告失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '加载公告失败')
+  } finally {
+    loading.value = false
   }
 }
 

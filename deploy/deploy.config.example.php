@@ -33,6 +33,10 @@ return [
     // 部署完成后是否自动执行 composer install（vendor/ 被 git 忽略时需要）
     'run_composer' => true,
 
+    // 部署完成后是否自动构建前端（npm install + npm run build）
+    // 需要服务器已安装 Node.js（宝塔可通过「软件商店」安装 Node.js 版本管理器）
+    'run_frontend_build' => true,
+
     // 部署完成后是否重启麻将 WebSocket 服务（ws/ 代码变更时需要）
     'restart_ws' => false,
 

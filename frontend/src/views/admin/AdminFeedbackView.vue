@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div v-loading="loading">
     <div class="page-title-row">
       <div class="page-title-with-badge">
@@ -109,12 +109,17 @@ async function loadUnreadCount() {
 
 async function load() {
   loading.value = true
-  const [res] = await Promise.all([getFeedbacks(), loadUnreadCount()])
-  loading.value = false
-  if (res.success) {
-    list.value = (res.data || []).map(item => ({ ...item, _expanded: false }))
-  } else {
-    ElMessage.error(res.message || '加载反馈失败')
+  try {
+    const [res] = await Promise.all([getFeedbacks(), loadUnreadCount()])
+    if (res.success) {
+      list.value = (res.data || []).map(item => ({ ...item, _expanded: false }))
+    } else {
+      ElMessage.error(res.message || '加载反馈失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '加载反馈失败')
+  } finally {
+    loading.value = false
   }
 }
 

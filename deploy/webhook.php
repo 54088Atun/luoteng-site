@@ -90,6 +90,7 @@ $branch      = $config['branch'] ?? 'master';
 $logFile     = $config['log_file'] ?? sys_get_temp_dir() . '/webhook.log';
 $phpBin      = $config['php_bin'] ?? 'php';
 $runComposer = !empty($config['run_composer']);
+$runFrontendBuild = !empty($config['run_frontend_build']);
 $restartWs   = !empty($config['restart_ws']);
 $safePull    = !empty($config['safe_pull']);
 
@@ -104,6 +105,7 @@ $marker = [
     'branch'       => $branch,
     'php_bin'      => $phpBin,
     'run_composer' => $runComposer,
+    'run_frontend_build' => $runFrontendBuild,
     'restart_ws'   => $restartWs,
     'safe_pull'    => $safePull,
     'repo'         => $repoName,

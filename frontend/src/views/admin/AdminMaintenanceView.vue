@@ -98,13 +98,18 @@ const pagesConfig = [
 
 async function load() {
   loading.value = true
-  const res = await getMaintenance()
-  loading.value = false
-  if (res.success) {
-    state.site_closed = res.data.site_closed
-    state.maintenance = res.data.maintenance
-  } else {
-    ElMessage.error(res.message || '加载维护状态失败')
+  try {
+    const res = await getMaintenance()
+    if (res.success) {
+      state.site_closed = res.data.site_closed
+      state.maintenance = res.data.maintenance
+    } else {
+      ElMessage.error(res.message || '加载维护状态失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '加载维护状态失败')
+  } finally {
+    loading.value = false
   }
 }
 
