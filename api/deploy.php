@@ -39,7 +39,10 @@ if (!in_array($event, $validEvents, true) && !in_array(strtolower($event), array
 }
 
 $expected = hash_hmac('sha256', $payload, $secret);
-if (!hash_equals($expected, $signature)) {
+// 兼容两种鉴权方式：
+// 1. Gitee 签名密钥模式：X-Gitee-Token = HMAC-SHA256(payload, secret)
+// 2. Gitee 密码模式：X-Gitee-Token 直接等于 secret
+if (!hash_equals($expected, $signature) && !hash_equals($secret, $signature)) {
     http_response_code(403);
     echo json_encode(['ok' => false, 'msg' => '签名验证失败']);
     exit;
