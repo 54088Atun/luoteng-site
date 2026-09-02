@@ -7,31 +7,51 @@
     </section>
 
     <section class="pages-grid">
-      <router-link to="/extras/fortune" class="page-card">
+      <a href="/pages/fortune.html" class="page-card">
         <div class="page-icon">🀄</div>
         <h3>每日一筒</h3>
         <p>抽一张今日麻将签</p>
-      </router-link>
-      <router-link to="/extras/spicy-meter" class="page-card">
+      </a>
+      <a href="/pages/clock.html" class="page-card">
+        <div class="page-icon">⏰</div>
+        <h3>摸牌倒计时</h3>
+        <p>距离牌局开始还有...</p>
+      </a>
+      <a href="/pages/moodboard.html" class="page-card">
+        <div class="page-icon">📌</div>
+        <h3>心情板</h3>
+        <p>随便贴点什么</p>
+      </a>
+      <a href="/pages/spicy-meter.html" class="page-card">
         <div class="page-icon">🌶️</div>
         <h3>牌运测试</h3>
         <p>测测你的今日牌运</p>
-      </router-link>
+      </a>
       <router-link to="/extras/confession" class="page-card">
         <div class="page-icon">💌</div>
         <h3>告白墙</h3>
         <p>匿名说点什么</p>
       </router-link>
-      <router-link to="/extras/moodboard" class="page-card">
-        <div class="page-icon">📝</div>
-        <h3>心情板</h3>
-        <p>记录此刻心情</p>
-      </router-link>
+      <a href="/pages/rain.html" class="page-card">
+        <div class="page-icon">🌧️</div>
+        <h3>听雨</h3>
+        <p>白噪音放松</p>
+      </a>
+      <a href="/pages/wuweiqiyue.html" class="page-card">
+        <div class="page-icon">🎯</div>
+        <h3>无畏契约准星生成器</h3>
+        <p>自定义你的准星</p>
+      </a>
       <router-link to="/games" class="page-card">
         <div class="page-icon">🎮</div>
         <h3>经典小游戏合集</h3>
         <p>20 款 H5 小游戏随心玩</p>
       </router-link>
+      <a href="/pages/games/mahjong.html" class="page-card">
+        <div class="page-icon">🀄</div>
+        <h3>麻将游戏</h3>
+        <p>贵阳捉鸡·重庆·成都·广东·北方</p>
+      </a>
     </section>
   </div>
 </template>

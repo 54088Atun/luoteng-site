@@ -1,0 +1,5 @@
+# 敏感配置
+db_config.php
+
+# 运行时文件
+site_closed.json

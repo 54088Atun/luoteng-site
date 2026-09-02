@@ -719,15 +719,57 @@ onUnmounted(() => {
 @media (max-width: 768px) {
   .game-navbar {
     padding: 1rem;
+    gap: 0.75rem;
+  }
+
+  .game-brand {
+    font-size: 1rem;
   }
 
   .game-nav-links {
     gap: 0.75rem;
+    margin-left: auto;
+  }
+
+  .game-nav-links a {
+    font-size: 0.8rem;
+  }
+
+  .game-user {
+    display: none;
+  }
+
+  .game-center-content {
+    padding: 1rem 0.75rem 3rem;
+  }
+
+  .hero-section {
+    padding: 1.25rem 0.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .hero-title {
+    font-size: 1.6rem;
+  }
+
+  .hero-subtitle {
+    font-size: 0.85rem;
+  }
+
+  .controls-section {
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .control-btn {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.85rem;
   }
 
   .stats-section {
     grid-template-columns: repeat(3, 1fr);
     gap: 0.5rem;
+    margin-bottom: 1rem;
   }
 
   .stat-card {
@@ -743,30 +785,44 @@ onUnmounted(() => {
   }
 
   .games-grid {
-    grid-template-columns: repeat(4, 1fr);
-    gap: 0.35rem;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.75rem;
+  }
+
+  .featured-grid {
+    max-width: none;
   }
 
   .game-card {
-    padding: 0.4rem 0.15rem;
-    border-radius: 6px;
+    padding: 0.75rem 0.25rem;
+    border-radius: 8px;
   }
 
   .game-card-icon {
-    font-size: 1.4rem;
-    margin-bottom: 0.25rem;
+    font-size: 1.8rem;
+    margin-bottom: 0.35rem;
   }
 
   .game-card-title {
-    font-size: 0.65rem;
+    font-size: 0.85rem;
   }
 
   .game-card-description {
-    display: none;
+    font-size: 0.7rem;
+    min-height: auto;
+    margin-bottom: 0.35rem;
   }
 
   .game-card-score {
-    font-size: 0.6rem;
+    font-size: 0.7rem;
+  }
+
+  .modal-content {
+    width: 100%;
+    max-width: none;
+    max-height: 85vh;
+    border-radius: var(--radius) var(--radius) 0 0;
+    margin-top: auto;
   }
 }
 </style>

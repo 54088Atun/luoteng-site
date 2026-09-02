@@ -132,7 +132,7 @@ async function toggle(target) {
   }
 }
 
-async function togglePage(key, value) {
+async function togglePage(key, _value) {
   if (isObserver.value) return
   const target = `pages.${key}`
   const res = await toggleMaintenance(target)

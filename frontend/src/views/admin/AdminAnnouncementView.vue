@@ -40,7 +40,7 @@
     </el-table>
 
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑公告' : '新建公告'" width="500px">
-      <el-form :model="form" :rules="rules" ref="formRef" label-position="top">
+      <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
         <el-form-item label="标题" prop="title">
           <el-input v-model="form.title" maxlength="255" placeholder="请输入公告标题" />
         </el-form-item>

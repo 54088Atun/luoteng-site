@@ -30,9 +30,11 @@ $signature = $_SERVER['HTTP_X_GITEE_TOKEN'] ?? '';
 $event     = $_SERVER['HTTP_X_GITEE_EVENT'] ?? '';
 $payload   = file_get_contents('php://input');
 
-if (strtolower($event) !== 'push') {
+// Gitee 实际发送的事件头可能是 'Push Hook' 或 'push_hooks'，兼容处理
+$validEvents = ['push', 'push_hooks', 'Push Hook', 'push_hook'];
+if (!in_array($event, $validEvents, true) && !in_array(strtolower($event), array_map('strtolower', $validEvents), true)) {
     http_response_code(400);
-    echo json_encode(['ok' => false, 'msg' => '只接受 Push 事件']);
+    echo json_encode(['ok' => false, 'msg' => '只接受 Push 事件，收到：' . $event]);
     exit;
 }
 

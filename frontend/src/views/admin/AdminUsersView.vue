@@ -1,5 +1,5 @@
 <template>
-  <div class="admin-users" v-loading="loading">
+  <div v-loading="loading" class="admin-users">
     <div class="page-title-row">
       <h1 class="page-title">用户管理</h1>
     </div>
@@ -78,7 +78,7 @@
     </el-card>
 
     <el-dialog v-model="dialogVisible" title="编辑用户" width="520px">
-      <el-form :model="form" :rules="rules" ref="formRef" label-width="80px">
+      <el-form ref="formRef" :model="form" :rules="rules" label-width="80px">
         <el-form-item label="用户名" prop="username">
           <el-input
             v-model="form.username"

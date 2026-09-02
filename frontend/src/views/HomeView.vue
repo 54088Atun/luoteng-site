@@ -1,6 +1,6 @@
 <template>
   <section class="hero">
-    <img src="/images/logo3D.png" alt="陆筒工作室" class="hero-logo" />
+    <img src="/images/logo3D.png" alt="陆筒工作室" class="hero-logo" width="120" height="120" />
     <h1>陆筒<span class="highlight">工作室</span></h1>
     <p class="hero-en">Luto Studio</p>
     <p class="subtitle">
@@ -50,16 +50,16 @@
   <section id="pages" class="section">
     <h2 class="section-title">小小众小页面</h2>
     <div class="pages-grid">
-      <router-link to="/extras/fortune" class="page-card">
+      <a href="/pages/fortune.html" class="page-card">
         <div class="page-icon">🀄</div>
         <h3>每日一筒</h3>
         <p>抽一张今日麻将签</p>
-      </router-link>
-      <router-link to="/extras/spicy-meter" class="page-card">
-        <div class="page-icon">🀄</div>
+      </a>
+      <a href="/pages/spicy-meter.html" class="page-card">
+        <div class="page-icon">🌶️</div>
         <h3>牌运测试</h3>
         <p>测测你的今日牌运</p>
-      </router-link>
+      </a>
       <router-link to="/extras/confession" class="page-card">
         <div class="page-icon">💌</div>
         <h3>告白墙</h3>
@@ -123,11 +123,12 @@ function firstImage(work) {
 }
 
 .hero-logo {
+  display: block;
   width: 120px;
   height: 120px;
   border-radius: 16px;
   object-fit: cover;
-  margin-bottom: 1.5rem;
+  margin: 0 auto 1.5rem;
 }
 
 .hero h1 {
@@ -341,14 +342,73 @@ function firstImage(work) {
 }
 
 @media (max-width: 768px) {
+  .hero {
+    padding: 1.5rem 0.5rem 2rem;
+  }
+
+  .hero-logo {
+    width: 90px;
+    height: 90px;
+  }
+
   .hero h1 {
-    font-size: 2rem;
+    font-size: 1.9rem;
+  }
+
+  .hero-en {
+    font-size: 1rem;
+    letter-spacing: 1px;
+  }
+
+  .subtitle {
+    font-size: 0.95rem;
+  }
+
+  .hero-tagline {
+    font-size: 1rem;
+  }
+
+  .hero-actions {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .btn-primary,
+  .btn-secondary {
+    width: 100%;
+    max-width: 260px;
+    padding: 0.7rem 1.25rem;
+  }
+
+  .section {
+    padding: 1.5rem 0;
   }
 
   .gallery-grid,
   .pages-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: 1fr;
     gap: 1rem;
+  }
+
+  .pages-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .page-card {
+    padding: 1rem;
+  }
+
+  .page-icon {
+    font-size: 2rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .page-card h3 {
+    font-size: 0.95rem;
+  }
+
+  .page-card p {
+    font-size: 0.75rem;
   }
 }
 </style>

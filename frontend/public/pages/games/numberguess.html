@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" href="../../css/images/logo/logo2D.png">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>陆筒工作室 | 猜数字</title>
+    <meta name="description" content="在线玩猜数字小游戏：在有限次数内猜中神秘数字，根据提示一步步逼近答案。">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="陆筒工作室">
+    <meta property="og:title" content="陆筒工作室 | 猜数字">
+    <meta property="og:description" content="在线玩猜数字小游戏：在有限次数内猜中神秘数字，根据提示一步步逼近答案。">
+    <meta property="og:image" content="https://luoteng.top/css/images/logo/logo2D.png">
+    <meta property="og:url" content="https://luoteng.top/pages/games/numberguess.html">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="陆筒工作室 | 猜数字">
+    <meta name="twitter:description" content="在线玩猜数字小游戏：在有限次数内猜中神秘数字，根据提示一步步逼近答案。">
+    <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
+
+    <link rel="stylesheet" href="css/common.css?v=11">
+    <link rel="stylesheet" href="css/games.css?v=8">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.php" class="navbar-brand">← 返回首页</a>
+        <ul class="navbar-nav">
+            <li><a href="#" id="newGameBtn">🔄 新游戏</a></li>
+        </ul>
+    </nav>
+
+    <div class="game-container">
+        <div class="game-header">
+            <h1 class="game-title">🔍 猜数字</h1>
+            <div class="game-info">
+                <div class="info-item">
+                    <div class="info-label">范围</div>
+                    <div class="info-value" id="range">1-100</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">尝试次数</div>
+                    <div class="info-value" id="attempts">0</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">最高分</div>
+                    <div class="info-value" id="highScore">0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="game-status" id="gameStatus" style="display: none;"></div>
+
+        <div class="game-canvas-container">
+            <div class="guess-container">
+                <div style="text-align: center; margin-bottom: 1.5rem;">
+                    <p style="font-size: 1.125rem; color: var(--text-secondary);">
+                        猜一个 <span id="minNum">1</span> 到 <span id="maxNum">100</span> 之间的数字
+                    </p>
+                </div>
+                <div class="input-group">
+                    <input type="number" id="guessInput" min="1" max="100" placeholder="输入你的猜测">
+                    <button class="btn" id="guessBtn">猜测</button>
+                </div>
+                <div class="guesses-list" id="guessesList"></div>
+            </div>
+        </div>
+
+        <div class="game-instructions">
+            <div class="instructions-title">游戏说明</div>
+            <ul class="instructions-list">
+                <li>系统会随机生成一个1-100之间的数字</li>
+                <li>输入你的猜测，系统会提示"太高"或"太低"</li>
+                <li>用最少的次数猜中数字，获得更高分数</li>
+            </ul>
+        </div>
+    </div>
+
+    <script src="js/common.js?v=3"></script>
+    <script src="js/audio-manager.js?v=2"></script>
+    <script src="js/leaderboard.js?v=7"></script>
+    <script src="js/games/numberguess.js?v=3"></script>
+<footer class="footer" style="text-align: center;">
+    <p>© 2026 陆筒工作室 | Luto Studio</p>
+    <p><a href="https://beian.miit.gov.cn" target="_blank" rel="noopener">黔ICP备2025046386号-2</a></p>
+    <p><a href="https://beian.mps.gov.cn/#/query/webSearch?code=52012102005239" target="_blank" rel="noopener"><img src="/css/images/备案图标.png" alt="备案图标" loading="lazy" style="width:16px;height:16px;vertical-align:middle;"> 贵公网安备52012102005239号</a></p>
+</footer>
+
+</body>
+</html>
+

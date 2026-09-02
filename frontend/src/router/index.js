@@ -11,6 +11,9 @@ import ProfileView from '@/views/ProfileView.vue'
 import GameCenterView from '@/views/GameCenterView.vue'
 import GamePlayerView from '@/views/GamePlayerView.vue'
 import ChangelogView from '@/views/ChangelogView.vue'
+import MahjongLobbyView from '@/views/mahjong/MahjongLobbyView.vue'
+import MahjongRoomView from '@/views/mahjong/MahjongRoomView.vue'
+import MahjongGameView from '@/views/mahjong/MahjongGameView.vue'
 import AdminLayout from '@/layouts/AdminLayout.vue'
 import AdminLoginView from '@/views/admin/AdminLoginView.vue'
 import AdminDashboardView from '@/views/admin/AdminDashboardView.vue'
@@ -83,6 +86,24 @@ const routes = [
     name: 'GamePlayer',
     component: GamePlayerView,
     meta: { title: '游戏中 - 陆筒工作室' }
+  },
+  {
+    path: '/games/mahjong',
+    name: 'MahjongLobby',
+    component: MahjongLobbyView,
+    meta: { title: '麻将大厅 - 陆筒工作室', requiresAuth: true }
+  },
+  {
+    path: '/games/mahjong/room/:roomId',
+    name: 'MahjongRoom',
+    component: MahjongRoomView,
+    meta: { title: '麻将房间 - 陆筒工作室', requiresAuth: true }
+  },
+  {
+    path: '/games/mahjong/game/:roomId',
+    name: 'MahjongGame',
+    component: MahjongGameView,
+    meta: { title: '麻将对局 - 陆筒工作室', requiresAuth: true }
   },
   {
     path: '/changelog',
@@ -193,6 +214,14 @@ router.beforeEach(async (to) => {
     await auth.checkSession()
     if (!auth.canAccessAdmin) {
       return { path: '/admin/login', query: { redirect: to.fullPath } }
+    }
+  }
+
+  // 需要登录的路由
+  if (to.meta.requiresAuth) {
+    await auth.checkSession()
+    if (!auth.isLoggedIn) {
+      return { path: '/', query: { action: 'login' } }
     }
   }
 })

@@ -2,7 +2,7 @@
   <div class="admin-login-page">
     <div class="login-box">
       <h2>管理后台登录</h2>
-      <el-form :model="form" :rules="rules" ref="formRef" @submit.prevent="submit">
+      <el-form ref="formRef" :model="form" :rules="rules" @submit.prevent="submit">
         <el-form-item prop="account">
           <el-input v-model="form.account" placeholder="用户名 / 邮箱 / 手机" size="large" />
         </el-form-item>

@@ -1,16 +1,18 @@
 <template>
   <teleport to="body">
     <div v-if="visible" class="auth-modal-overlay" @click.self="close">
-      <div class="auth-modal" role="dialog" aria-modal="true">
+      <div class="auth-modal" role="dialog" aria-modal="true" aria-label="登录或注册">
         <button class="auth-modal-close" aria-label="关闭" @click="close">×</button>
 
         <div class="auth-tabs">
           <button
             :class="['auth-tab', { active: mode === 'login' }]"
+            aria-pressed="mode === 'login'"
             @click="setMode('login')"
           >登录</button>
           <button
             :class="['auth-tab', { active: mode === 'register' }]"
+            aria-pressed="mode === 'register'"
             @click="setMode('register')"
           >注册</button>
         </div>

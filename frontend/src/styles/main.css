@@ -10,7 +10,7 @@
   --surface: #f5f2ec;
   --surface-hover: #ede8de;
   --text: #4a4540;
-  --text-dim: #9e968e;
+  --text-dim: #6b655e;
   --accent: #8cb4c5;
   --accent-glow: rgba(140, 180, 197, 0.3);
   --accent2: #c9a96e;
@@ -118,10 +118,39 @@ button {
   }
 }
 
+/* 尊重用户减少动画偏好 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* 响应式基础 */
 @media (max-width: 768px) {
+  html {
+    font-size: 15px;
+  }
+
   .section-title {
-    font-size: 1.5rem;
+    font-size: 1.45rem;
+    margin-bottom: 1.5rem;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    font-size: 16px; /* 防止 iOS 聚焦时自动缩放 */
   }
 }
 

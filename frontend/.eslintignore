@@ -1,0 +1,7 @@
+# 静态资源目录：旧页面、游戏脚本、第三方资源无需 ESLint 检查
+public/
+dist/
+dist-ssr/
+node_modules/
+coverage/
+*.log

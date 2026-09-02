@@ -2,8 +2,19 @@
   <div>
     <h1 class="page-title">数据概览</h1>
 
-    <div class="stat-cards">
-      <div class="stat-card" v-for="item in statList" :key="item.key">
+    <el-alert
+      v-if="loadError"
+      :title="loadError"
+      type="error"
+      show-icon
+      :closable="false"
+      style="margin-bottom: 20px"
+    />
+
+    <el-empty v-if="!loading && !loadError && !statList.some(i => data.stats[i.key])" description="暂无数据，请确认后端 API 正常返回" />
+
+    <div v-else class="stat-cards">
+      <div v-for="item in statList" :key="item.key" class="stat-card">
         <el-icon class="stat-icon" :size="28"><component :is="item.icon" /></el-icon>
         <div class="stat-num">{{ animated[item.key] }}</div>
         <div class="stat-label">{{ item.label }}</div>
@@ -85,6 +96,7 @@ use([
 
 const { getDashboard } = useAdminApi()
 const loading = ref(false)
+const loadError = ref('')
 
 const data = reactive({
   stats: {},
@@ -218,11 +230,18 @@ function fillLast7Days(list) {
 
 async function load() {
   loading.value = true
+  loadError.value = ''
   try {
     const res = await getDashboard()
     console.log('[Dashboard] res:', res)
     if (!res.success) {
-      ElMessage.error(res.message || '加载仪表盘失败')
+      loadError.value = res.message || `加载仪表盘失败 (HTTP ${res._status || '?'})`
+      ElMessage.error(loadError.value)
+      return
+    }
+    if (!res.data || typeof res.data !== 'object') {
+      loadError.value = '后端返回数据格式异常，缺少 data 字段'
+      ElMessage.error(loadError.value)
       return
     }
     Object.assign(data, res.data)
@@ -232,7 +251,8 @@ async function load() {
     })
   } catch (e) {
     console.error('[Dashboard] load error:', e)
-    ElMessage.error('加载仪表盘失败: ' + e.message)
+    loadError.value = '加载仪表盘失败: ' + (e?.message || '网络异常')
+    ElMessage.error(loadError.value)
   } finally {
     loading.value = false
   }

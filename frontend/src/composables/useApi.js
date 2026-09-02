@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { reportError } from '@/utils/errorMonitor.js'
 
 // 从环境变量读取 API 基础路径，开发环境通过 Vite 代理转发
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
@@ -119,6 +120,7 @@ export function useApi() {
 
       if (res.status >= 500) {
         console.error('[useApi] 服务器错误', path, res.status)
+        reportError('api', { message: `服务器错误 ${res.status}`, source: path })
       }
 
       if (!data.success && res.status >= 400) {
@@ -128,6 +130,7 @@ export function useApi() {
       return data
     } catch (err) {
       console.error('[useApi] 请求失败:', path, err)
+      reportError('api', { message: err?.message || '网络异常', source: path, stack: err?.stack })
       const fallback = {
         success: false,
         data: null,

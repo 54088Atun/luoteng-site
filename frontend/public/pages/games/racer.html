@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" href="../../css/images/logo/logo2D.png">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>陆筒工作室 | 赛车</title>
+    <meta name="description" content="在线玩赛车小游戏：躲避车流、加速超车，在高速公路上挑战你的驾驶技术。">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="陆筒工作室">
+    <meta property="og:title" content="陆筒工作室 | 赛车">
+    <meta property="og:description" content="在线玩赛车小游戏：躲避车流、加速超车，在高速公路上挑战你的驾驶技术。">
+    <meta property="og:image" content="https://luoteng.top/css/images/logo/logo2D.png">
+    <meta property="og:url" content="https://luoteng.top/pages/games/racer.html">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="陆筒工作室 | 赛车">
+    <meta name="twitter:description" content="在线玩赛车小游戏：躲避车流、加速超车，在高速公路上挑战你的驾驶技术。">
+    <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
+
+    <link rel="stylesheet" href="css/common.css?v=11">
+    <link rel="stylesheet" href="css/games.css?v=8">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.php" class="navbar-brand">← 返回首页</a>
+        <ul class="navbar-nav">
+            <li><a href="#" id="startBtn">▶️ 开始</a></li>
+            <li><a href="#" id="restartBtn">🔄 重新开始</a></li>
+        </ul>
+    </nav>
+
+    <div class="game-container">
+        <div class="game-header">
+            <h1 class="game-title">🏎️ 赛车</h1>
+            <div class="game-info">
+                <div class="info-item">
+                    <div class="info-label">距离</div>
+                    <div class="info-value" id="distance">0</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">金币</div>
+                    <div class="info-value" id="coins">0</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">最高分</div>
+                    <div class="info-value" id="highScore">0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="game-canvas-container">
+            <canvas id="gameCanvas" width="400" height="600"></canvas>
+        </div>
+
+        <div class="touch-controls">
+            <div></div>
+            <button class="touch-btn direction-left" id="touchLeft">◀</button>
+            <button class="touch-btn direction-right" id="touchRight">▶</button>
+        </div>
+
+        <div class="game-instructions">
+            <div class="instructions-title">游戏说明</div>
+            <ul class="instructions-list">
+                <li>使用左右方向键或A/D键控制车辆</li>
+                <li>避开障碍物，收集金币</li>
+                <li>行驶距离越远，得分越高</li>
+            </ul>
+        </div>
+    </div>
+
+    <script src="js/common.js?v=3"></script>
+    <script src="js/audio-manager.js?v=2"></script>
+    <script src="js/leaderboard.js?v=7"></script>
+    <script src="js/games/racer.js?v=6"></script>
+<footer class="footer" style="text-align: center;">
+    <p>© 2026 陆筒工作室 | Luto Studio</p>
+    <p><a href="https://beian.miit.gov.cn" target="_blank" rel="noopener">黔ICP备2025046386号-2</a></p>
+    <p><a href="https://beian.mps.gov.cn/#/query/webSearch?code=52012102005239" target="_blank" rel="noopener"><img src="/css/images/备案图标.png" alt="备案图标" loading="lazy" style="width:16px;height:16px;vertical-align:middle;"> 贵公网安备52012102005239号</a></p>
+</footer>
+
+</body>
+</html>
+

@@ -29,4 +29,10 @@ import FooterBar from '@/components/FooterBar.vue'
   width: 100%;
   margin: 0 auto;
 }
+
+@media (max-width: 768px) {
+  .main-content {
+    padding: 1rem 0.75rem 2rem;
+  }
+}
 </style>

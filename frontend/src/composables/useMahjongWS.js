@@ -1,0 +1,460 @@
+import { ref, computed } from 'vue'
+import { reportError } from '@/utils/errorMonitor.js'
+
+const WS_URL = import.meta.env.VITE_WS_URL || 'wss://luoteng.top/ws'
+
+function getJWT() {
+  try {
+    return localStorage.getItem('mj_jwt') || ''
+  } catch (e) {
+    return ''
+  }
+}
+
+function setJWT(token) {
+  try {
+    if (token) localStorage.setItem('mj_jwt', token)
+  } catch (e) {
+    // no-op
+  }
+}
+
+/**
+ * 麻将 WebSocket 客户端封装
+ * 职责：自动连接、JWT 认证、心跳保活、断线重连、消息队列、事件订阅。
+ */
+export class MahjongWSClient {
+  constructor(options = {}) {
+    this.url = options.url || WS_URL
+    this.token = options.token || getJWT()
+    this.roomId = options.roomId || ''
+    this.autoJoin = options.autoJoin !== false
+    this.autoReconnect = options.autoReconnect !== false
+
+    this.ws = null
+    this.connected = false
+    this.authed = false
+    this.intentionalClose = false
+    this.uid = null
+
+    this.state = null
+    this.players = []
+    this.status = ''
+
+    this._listeners = {}
+    this._queue = []
+    this._reconnectTimer = null
+    this._reconnectAttempts = 0
+    this._heartbeatTimer = null
+    this._pongTimer = null
+
+    this.connect()
+  }
+
+  on(type, fn) {
+    if (!this._listeners[type]) this._listeners[type] = []
+    this._listeners[type].push(fn)
+    return this
+  }
+
+  off(type, fn) {
+    if (!this._listeners[type]) return this
+    if (!fn) {
+      this._listeners[type] = []
+      return this
+    }
+    this._listeners[type] = this._listeners[type].filter((cb) => cb !== fn)
+    return this
+  }
+
+  _emit(type, data) {
+    const list = this._listeners[type]
+    if (!list || !list.length) return
+    list.forEach((fn) => {
+      try {
+        fn(data)
+      } catch (e) {
+        console.error('[WS] listener error', e)
+      }
+    })
+  }
+
+  connect() {
+    if (this.ws) {
+      try {
+        this.ws.close()
+      } catch (e) {
+        // no-op
+      }
+      this.ws = null
+    }
+    this.intentionalClose = false
+    try {
+      this.ws = new WebSocket(this.url)
+    } catch (e) {
+      this._emit('error', { code: 0, message: '创建 WebSocket 失败', detail: e.message })
+      this._scheduleReconnect()
+      return
+    }
+
+    this.ws.onopen = () => this._onOpen()
+    this.ws.onmessage = (ev) => this._onMessage(ev)
+    this.ws.onclose = (ev) => this._onClose(ev)
+    this.ws.onerror = (ev) => this._onError(ev)
+  }
+
+  _onOpen() {
+    this.connected = true
+    this._reconnectAttempts = 0
+    this._startHeartbeat()
+    this._emit('open', {})
+
+    const token = this.token || getJWT()
+    if (token) {
+      this.auth(token)
+    } else if (this.roomId && this.autoJoin) {
+      this.joinRoom(this.roomId)
+    }
+  }
+
+  _onMessage(ev) {
+    let msg
+    try {
+      msg = JSON.parse(ev.data)
+    } catch (e) {
+      console.error('[WS] 非法 JSON 消息', ev.data)
+      return
+    }
+
+    this._resetPongTimeout()
+
+    switch (msg.type) {
+      case 'auth':
+        if (msg.ok) {
+          this.authed = true
+          this.uid = msg.uid || null
+          this._flushQueue()
+          this._emit('auth', msg)
+          if (this.roomId && this.autoJoin) this.joinRoom(this.roomId)
+        } else {
+          this._emit('error', { code: 401, message: msg.error || '认证失败' })
+          this.close(false)
+        }
+        break
+      case 'state_sync':
+        this.state = msg.state || null
+        this.players = msg.players || []
+        if (msg.status) this.status = msg.status
+        this._emit('state_sync', msg)
+        break
+      case 'player_joined':
+      case 'player_leave':
+      case 'player_offline':
+      case 'player_online':
+      case 'chat':
+      case 'pong':
+      case 'send_invite':
+      case 'respond_invite':
+      case 'invite_notify':
+      case 'invite_response':
+      case 'add_bot':
+        this._emit(msg.type, msg)
+        break
+      case 'error':
+        this._emit('error', { code: msg.code, message: msg.message, detail: msg.detail })
+        break
+      default:
+        this._emit(msg.type, msg)
+    }
+  }
+
+  _onClose(ev) {
+    this.connected = false
+    this.authed = false
+    this._stopHeartbeat()
+    const info = { code: ev ? ev.code : null, reason: ev ? ev.reason : '' }
+    this._emit('close', info)
+    if (!this.intentionalClose && this.autoReconnect) {
+      this._scheduleReconnect()
+    }
+  }
+
+  _onError() {
+    this._emit('error', { code: 0, message: 'WebSocket 连接错误' })
+  }
+
+  _scheduleReconnect() {
+    if (this._reconnectTimer) return
+    const delay = Math.min(1000 * Math.pow(2, this._reconnectAttempts), 10000)
+    this._reconnectAttempts++
+    this._reconnectTimer = setTimeout(() => {
+      this._reconnectTimer = null
+      this.connect()
+    }, delay)
+  }
+
+  _startHeartbeat() {
+    this._stopHeartbeat()
+    this._heartbeatTimer = setInterval(() => {
+      if (this.connected) {
+        this.ping()
+        this._waitForPong()
+      }
+    }, 25000)
+  }
+
+  _stopHeartbeat() {
+    if (this._heartbeatTimer) {
+      clearInterval(this._heartbeatTimer)
+      this._heartbeatTimer = null
+    }
+    this._resetPongTimeout()
+  }
+
+  _waitForPong() {
+    this._resetPongTimeout()
+    this._pongTimer = setTimeout(() => {
+      this._emit('error', { code: 0, message: '心跳超时，正在重连' })
+      try {
+        if (this.ws) this.ws.close()
+      } catch (e) {
+        // no-op
+      }
+      this._scheduleReconnect()
+    }, 15000)
+  }
+
+  _resetPongTimeout() {
+    if (this._pongTimer) {
+      clearTimeout(this._pongTimer)
+      this._pongTimer = null
+    }
+  }
+
+  _send(msg) {
+    if (this.connected && this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify(msg))
+    } else {
+      this._queue.push(msg)
+    }
+  }
+
+  _flushQueue() {
+    while (this._queue.length) {
+      const msg = this._queue.shift()
+      if (this.connected && this.ws && this.ws.readyState === WebSocket.OPEN) {
+        this.ws.send(JSON.stringify(msg))
+      }
+    }
+  }
+
+  close(intentional) {
+    this.intentionalClose = intentional !== false
+    this.autoReconnect = false
+    this._stopHeartbeat()
+    if (this._reconnectTimer) {
+      clearTimeout(this._reconnectTimer)
+      this._reconnectTimer = null
+    }
+    if (this.ws) {
+      try {
+        this.ws.close()
+      } catch (e) {
+        // no-op
+      }
+      this.ws = null
+    }
+    this.connected = false
+    this.authed = false
+  }
+
+  reconnectNow() {
+    this.intentionalClose = false
+    this.autoReconnect = true
+    this.connect()
+  }
+
+  auth(token) {
+    this.token = token || this.token
+    this._send({ type: 'auth', token: this.token })
+  }
+
+  send(msg) {
+    this._send(msg)
+  }
+
+  joinRoom(roomId) {
+    if (roomId) this.roomId = roomId
+    if (!this.roomId) return
+    this._send({ type: 'join_room', room_id: this.roomId })
+  }
+
+  leaveRoom() {
+    this._send({ type: 'leave_room' })
+  }
+
+  sendAction(action, tile = 0) {
+    this._send({ type: 'player_action', action, tile })
+  }
+
+  draw() {
+    this.sendAction('draw')
+  }
+
+  discard(tile) {
+    this.sendAction('discard', tile)
+  }
+
+  peng(tile) {
+    this.sendAction('peng', tile)
+  }
+
+  gang(tile) {
+    this.sendAction('gang', tile)
+  }
+
+  hu(tile) {
+    this.sendAction('hu', tile)
+  }
+
+  pass() {
+    this.sendAction('pass')
+  }
+
+  chat(text) {
+    if (!text) return
+    this._send({ type: 'chat', text: String(text) })
+  }
+
+  startGame() {
+    this._send({ type: 'start_game' })
+  }
+
+  addBot(position) {
+    this._send({ type: 'add_bot', position })
+  }
+
+  sendInvite(inviteeUid) {
+    this._send({ type: 'send_invite', invitee_uid: inviteeUid })
+  }
+
+  respondInvite(inviteId, response, reason) {
+    this._send({ type: 'respond_invite', invite_id: inviteId, response, reason })
+  }
+
+  ping() {
+    this._send({ type: 'ping' })
+  }
+
+  myPos() {
+    if (!this.uid || !this.players) return -1
+    for (let i = 0; i < this.players.length; i++) {
+      if (this.players[i].uid === this.uid) return i
+    }
+    return -1
+  }
+
+  isMyTurn() {
+    return this.state && this.state.currentPlayer === this.myPos()
+  }
+
+  canAutoDraw() {
+    if (!this.isMyTurn()) return false
+    if (this.status !== 'playing') return false
+    if (!this.state || this.state.settled) return false
+    if (this.state.activeActions && this.state.activeActions.length) return false
+    if (this.state.turnDrawn) return false
+    return true
+  }
+}
+
+/**
+ * Vue Composable：useMahjongWS
+ * 返回响应式状态与 WS 操作方法，组件卸载时自动关闭连接。
+ */
+export function useMahjongWS() {
+  const client = ref(null)
+  const connected = ref(false)
+  const authed = ref(false)
+  const uid = ref(null)
+  const status = ref('')
+  const error = ref(null)
+  const reconnecting = ref(false)
+
+  const state = computed(() => client.value?.state || null)
+  const players = computed(() => client.value?.players || [])
+
+  function connect(options = {}) {
+    if (client.value) {
+      client.value.close()
+      client.value = null
+    }
+    error.value = null
+    reconnecting.value = false
+
+    const c = new MahjongWSClient(options)
+    client.value = c
+
+    c.on('open', () => {
+      connected.value = true
+      error.value = null
+    })
+    c.on('auth', (msg) => {
+      authed.value = true
+      uid.value = msg.uid || null
+    })
+    c.on('close', (info) => {
+      connected.value = false
+      authed.value = false
+      reconnecting.value = c.autoReconnect && !c.intentionalClose
+      if (info && info.code && info.code !== 1000) {
+        error.value = `连接断开 (${info.code})`
+      }
+    })
+    c.on('error', (err) => {
+      error.value = err.message || 'WebSocket 错误'
+      if (err.code !== 401) {
+        reportError('websocket', { message: err.message, code: err.code, detail: err.detail })
+      }
+    })
+    c.on('state_sync', (msg) => {
+      if (msg.status) status.value = msg.status
+    })
+
+    return c
+  }
+
+  function disconnect() {
+    if (client.value) {
+      client.value.close()
+      client.value = null
+    }
+    connected.value = false
+    authed.value = false
+    uid.value = null
+    status.value = ''
+    error.value = null
+    reconnecting.value = false
+  }
+
+  function send(msg) {
+    client.value?.send(msg)
+  }
+
+  return {
+    client,
+    connected,
+    authed,
+    uid,
+    status,
+    error,
+    reconnecting,
+    state,
+    players,
+    connect,
+    disconnect,
+    send,
+    getJWT,
+    setJWT
+  }
+}

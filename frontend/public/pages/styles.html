@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 风格图谱 - 陆筒工作室</title>
+    <meta name="description" content="陆筒工作室 AI 风格图谱，按风格聚合展示作品，一览工作室 AI 辅助创作布局。">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="陆筒工作室">
+    <meta property="og:title" content="AI 风格图谱 - 陆筒工作室">
+    <meta property="og:description" content="按风格聚合展示陆筒工作室 AI 辅助创作作品。">
+    <meta property="og:image" content="https://luoteng.top/css/images/logo/logo2D.png">
+    <meta property="og:url" content="https://luoteng.top/pages/styles.html">
+
+    <link rel="stylesheet" href="../css/style.css?v=31">
+    <link rel="stylesheet" href="../css/artwork.css?v=12">
+    <script src="../js/main.js?v=25" defer></script>
+    <script src="../js/check_closed.js?v=4"></script>
+    <style>
+        .style-hero { text-align: center; padding: 3rem 0 1rem; }
+        .style-hero h1 { font-size: 2rem; color: #4A4540; }
+        .style-hero p { color: var(--text-dim); margin-top: 0.5rem; }
+        .style-container { max-width: 1100px; margin: 0 auto; padding: 0 1.5rem 3rem; }
+        .ai-banner {
+            display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: center; justify-content: center;
+            margin: 1.5rem 0 2rem; padding: 1.25rem 1.5rem;
+            border: 1px solid #ece7e0; border-radius: 16px; background: #fbf9f6;
+        }
+        .ai-banner-item { text-align: center; min-width: 130px; }
+        .ai-banner-num { font-size: 1.8rem; font-weight: 800; color: #e88946; line-height: 1.2; }
+        .ai-banner-label { font-size: 0.85rem; color: #6b6058; }
+        .style-group { margin-bottom: 2.25rem; }
+        .style-group-title {
+            display: flex; align-items: baseline; gap: 10px;
+            font-size: 1.2rem; color: #4A4540; margin: 0 0 0.75rem;
+        }
+        .style-group-title small { font-size: 0.85rem; color: var(--text-dim); font-weight: 400; }
+        .style-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem;
+        }
+        .style-card {
+            position: relative; display: block; border-radius: 12px; overflow: hidden;
+            background: #efeae3; text-decoration: none;
+            transition:
+                transform var(--dur-slow) var(--ease-out-soft),
+                box-shadow var(--dur-slow) var(--ease-out-soft),
+                border-color var(--dur-slow) var(--ease-out-soft);
+        }
+        @media (hover: hover) {
+            .style-card:hover {
+                transform: translateY(-3px);
+                box-shadow: 0 8px 20px rgba(74, 69, 64, 0.12);
+            }
+            .style-card:hover img { transform: scale(1.05); }
+            .style-card:hover .style-card-name { background: linear-gradient(0deg, rgba(0,0,0,0.78), rgba(0,0,0,0.08)); }
+        }
+        .style-card:focus-visible { outline: 2px solid #e88946; outline-offset: 2px; }
+        .style-card img {
+            width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block;
+            transition: transform var(--dur-slow) var(--ease-out-soft);
+        }
+        .style-card-name {
+            position: absolute; left: 0; right: 0; bottom: 0;
+            padding: 0.55rem 0.7rem; font-size: 0.9rem; font-weight: 600; color: #fff;
+            background: linear-gradient(0deg, rgba(0,0,0,0.62), rgba(0,0,0,0));
+            transition: background var(--dur-slow) var(--ease-out-soft);
+        }
+        .style-loading { color: var(--text-dim); }
+        .style-empty { color: var(--text-dim); }
+        .ai-badge {
+            display: inline-block; margin-left: 8px; padding: 1px 8px;
+            font-size: 0.72rem; font-weight: 600; color: #fff;
+            background: #e88946; border-radius: 999px; vertical-align: middle;
+        }
+        @media (max-width: 640px) {
+            .ai-banner { gap: 0.9rem; padding: 1rem 0.75rem; }
+            .ai-banner-item { min-width: 90px; }
+            .ai-banner-num { font-size: 1.5rem; }
+            .style-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.75rem; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .style-card, .style-card img, .style-card-name { transition: none; }
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar">
+    <div class="nav-logo">
+        <a href="../index.html"><img src="../css/images/logo/logo2D.png" alt="陆筒工作室"></a>
+        <span>陆筒工作室</span><small>Luto Studio</small>
+    </div>
+    <div class="nav-links">
+        <a href="../index.html">首页 <i>Home</i></a>
+        <a href="gallery.html">作品集 <i>Works</i></a>
+        <a href="extras.html">小小众页面 <i>Extras</i></a>
+        <a href="contact.html">联系我们 <i>Contact</i></a>
+    </div>
+    <div class="nav-user" id="navUser">
+        <button class="btn btn-login" onclick="openModal('login')">登录</button>
+        <button class="btn btn-register" onclick="openModal('register')">注册</button>
+    </div>
+</nav>
+
+<main>
+    <div class="style-hero">
+        <h1>AI 风格图谱</h1>
+        <p>按风格聚合浏览工作室作品</p>
+    </div>
+    <div class="style-container">
+        <div class="ai-banner" id="aiBanner">
+            <div class="ai-banner-item">
+                <div class="ai-banner-num" id="aiCountNum">-</div>
+                <div class="ai-banner-label">AI 辅助/生成作品</div>
+            </div>
+            <div class="ai-banner-item">
+                <div class="ai-banner-num" id="aiTotalNum">-</div>
+                <div class="ai-banner-label">已发布作品</div>
+            </div>
+            <div class="ai-banner-item">
+                <div class="ai-banner-num" id="aiStyleNum">-</div>
+                <div class="ai-banner-label">覆盖风格</div>
+            </div>
+        </div>
+        <div id="styleRoot">
+            <p class="style-loading">风格图谱加载中...</p>
+        </div>
+    </div>
+</main>
+
+<footer class="footer">
+    <p>© 2026 陆筒工作室 | Luto Studio · 六圆点构筑的私人创作隔间</p>
+    <p><a href="https://beian.miit.gov.cn/" rel="noreferrer" target="_blank" style="color:#6D665E;text-decoration:none;">黔ICP备2025046386号-2</a></p>
+<p>
+    <a href="https://beian.mps.gov.cn/#/query/webSearch?code=52012102005239" rel="noreferrer" target="_blank" style="color:#6D665E;text-decoration:none;">
+        <img src="/css/images/备案图标.png" alt="备案图标" loading="lazy" style="width:16px;height:16px;vertical-align:middle;margin-right:4px;border:0;">
+        贵公网安备52012102005239号
+    </a>
+</p>
+</footer>
+
+<script>
+function styleEsc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+}
+
+document.addEventListener('DOMContentLoaded', async function () {
+    var root = document.getElementById('styleRoot');
+    var banner = document.getElementById('aiBanner');
+    try {
+        var res = await fetch('/api/artwork_styles.php');
+        var data = await res.json();
+        if (!data.ok) {
+            root.innerHTML = '<p class="style-empty">风格图谱暂不可用</p>';
+            return;
+        }
+        if (data.aiCount !== undefined) {
+            document.getElementById('aiCountNum').textContent = data.aiCount;
+            document.getElementById('aiTotalNum').textContent = data.total;
+            document.getElementById('aiStyleNum').textContent = data.styles.length;
+            if (banner) banner.hidden = false;
+        }
+        var styles = data.styles || [];
+        if (!styles.length) {
+            root.innerHTML = '<p class="style-empty">暂无作品数据</p>';
+            return;
+        }
+        var html = '';
+        styles.forEach(function (g) {
+            html += '<section class="style-group">'
+                + '<h2 class="style-group-title">' + styleEsc(g.style)
+                + '<small>' + g.count + ' 件作品</small>'
+                + (g.style !== '未分类' ? '<span class="ai-badge">AI</span>' : '')
+                + '</h2><div class="style-grid">';
+            g.works.forEach(function (w) {
+                var img = w.image ? '<img src="' + styleEsc(w.image) + '" alt="' + styleEsc(w.title) + '" loading="lazy">' : '';
+                html += '<a class="style-card" href="artwork.html?id=' + w.id + '" onclick="recordVisit(\'' + styleEsc(w.title) + '\', \'pages/artwork.html?id=' + w.id + '\')">'
+                    + img + '<span class="style-card-name">' + styleEsc(w.title) + '</span></a>';
+            });
+            html += '</div></section>';
+        });
+        root.innerHTML = html;
+    } catch (e) {
+        root.innerHTML = '<p class="style-empty">风格图谱加载失败</p>';
+    }
+});
+</script>
+</body>
+</html>

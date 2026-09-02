@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>心情板 - 陆筒工作室</title>
+    <meta name="description" content="陆筒工作室心情板：记录今日心情，和所有访客一起分享此刻的喜乐与阴晴。">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="陆筒工作室">
+    <meta property="og:title" content="心情板 - 陆筒工作室">
+    <meta property="og:description" content="陆筒工作室心情板：记录今日心情，和所有访客一起分享此刻的喜乐与阴晴。">
+    <meta property="og:image" content="https://luoteng.top/css/images/logo/logo2D.png">
+    <meta property="og:url" content="https://luoteng.top/pages/moodboard.html">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="心情板 - 陆筒工作室">
+    <meta name="twitter:description" content="陆筒工作室心情板：记录今日心情，和所有访客一起分享此刻的喜乐与阴晴。">
+    <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
+
+    <link rel="stylesheet" href="../css/style.css?v=31">
+    <script src="../js/particles.js?v=1" defer></script>
+    <script src="../js/main.js?v=25" defer></script>
+    <style>
+        .mood-container { max-width: 700px; margin: 0 auto; }
+        .mood-input-area { display: flex; gap: 0.75rem; margin-bottom: 1.5rem; }
+        .mood-input-area input {
+            flex: 1; padding: 0.7rem; border-radius: 8px;
+            background: var(--surface); border: 1px solid var(--border);
+            color: var(--text); font-size: 0.95rem; outline: none;
+        }
+        .mood-input-area input:focus { border-color: var(--accent); }
+        .mood-input-area select {
+            padding: 0.7rem; border-radius: 8px;
+            background: var(--surface); border: 1px solid var(--border);
+            color: var(--text); font-size: 0.95rem; cursor: pointer;
+        }
+        .mood-input-area button {
+            padding: 0.7rem 1.5rem; border-radius: 8px;
+            background: var(--accent); color: #fff; border: none;
+            font-weight: 700; cursor: pointer;
+        }
+        .mood-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 1rem;
+        }
+        .mood-note {
+            padding: 1rem; border-radius: var(--radius); border: 1px solid var(--border);
+            position: relative; min-height: 80px; word-break: break-word;
+            transition: transform var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft), border-color var(--dur-slow) var(--ease-out-soft);
+        }
+        @media (hover: hover) {
+            .mood-note:hover { transform: rotate(-1deg) scale(1.02); border-color: var(--accent); box-shadow: 0 6px 16px rgba(0,0,0,0.08); }
+        }
+        .mood-note .note-time { font-size: 0.7rem; color: var(--text-dim); margin-bottom: 0.4rem; }
+        .mood-note .note-close {
+            position: absolute; top: 0.4rem; right: 0.5rem;
+            background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 0.8rem;
+        }
+        .note-happy { background: rgba(255,200,0,0.08); }
+        .note-sad { background: rgba(100,140,255,0.08); }
+        .note-angry { background: rgba(140,180,197,0.08); }
+        .note-calm { background: rgba(100,200,150,0.08); }
+        .note-spicy { background: rgba(255,140,0,0.08); }
+    </style>
+    <script src="../js/check_closed.js?v=4"></script>
+</head>
+<body>
+<div class="bg-particles"></div>
+<nav class="navbar">
+    <div class="nav-logo"><a href="../index.html" style="color:inherit;text-decoration:none;">陆筒<span>工作室</span></a></div>
+    <div class="nav-links"><a href="../index.html">← 返回首页</a></div>
+</nav>
+<main class="main-content">
+    <h1 class="section-title">心情板</h1>
+    <div class="mood-container">
+        <div class="mood-input-area">
+            <input type="text" id="noteInput" placeholder="随便写点什么..." maxlength="140" onkeydown="if(event.key==='Enter')addNote()">
+            <select id="moodSelect">
+                <option value="happy">开心</option>
+                <option value="sad">难过</option>
+                <option value="angry">生气</option>
+                <option value="calm">平静</option>
+                <option value="spicy">上火</option>
+            </select>
+            <button id="noteSubmit" onclick="addNote()">贴上去</button>
+        </div>
+        <div class="mood-grid" id="moodGrid"></div>
+    </div>
+</main>
+<script>
+
+// 需要登录
+(function(){
+    function doCheck(){
+        if(typeof currentUser==='undefined'){setTimeout(doCheck,200);return;}
+        if(!currentUser){window.location.href='../index.html?action=login';}
+    }
+    doCheck();
+})();
+const moodEmojis = { happy:'😊', sad:'😢', angry:'😤', calm:'😌', spicy:'🥵' };
+let moods = [];
+let currentUid = null;
+let loaded = false;
+
+async function loadMoods() {
+    try {
+        const r = await api('/get_moods.php?limit=50');
+        if (r.ok) {
+            moods = r.moods;
+            currentUid = r.current_uid;
+            renderMoods();
+        }
+    } catch(e) {}
+    loaded = true;
+}
+
+function renderMoods() {
+    const grid = document.getElementById('moodGrid');
+    if (moods.length === 0) {
+        grid.innerHTML = '<p style="color:var(--text-dim);text-align:center;grid-column:1/-1;">还没有心情记录，贴一张吧~</p>';
+        return;
+    }
+    grid.innerHTML = moods.map(m => {
+        const canDelete = currentUid && (m.user_id === currentUid);
+        const timeStr = formatMoodTime(m.created_at);
+        return `
+            <div class="mood-note note-${m.mood_type}">
+                ${canDelete ? '<button class="note-close" onclick="delMood('+m.id+')">✕</button>' : ''}
+                <div class="note-time">${moodEmojis[m.mood_type] || '😌'} ${timeStr}</div>
+                ${escapeHtml(m.content)}
+            </div>
+        `;
+    }).join('');
+}
+
+async function addNote() {
+    const input = document.getElementById('noteInput');
+    const text = input.value.trim();
+    if (!text) return;
+
+    if (!loaded) { await new Promise(r => { const t = setInterval(() => { if (loaded) { clearInterval(t); r(); } }, 100); }); }
+    if (!currentUser) {
+        openModal('login', '请先注册/登录后再使用此功能');
+        return;
+    }
+
+    const moodType = document.getElementById('moodSelect').value;
+    setBtnLoading(document.getElementById('noteSubmit'), '发布中...');
+    const r = await api('/post_mood.php', { content: text, mood_type: moodType });
+    resetBtnLoading(document.getElementById('noteSubmit'));
+    if (r.ok) {
+        input.value = '';
+        await loadMoods();
+    } else {
+        showToast(r.msg || '发布失败', true);
+    }
+}
+
+async function delMood(id) {
+    if (!confirm('确定删除这条心情吗？')) return;
+    const r = await api('/delete_mood.php', { id: id });
+    if (r.ok) {
+        await loadMoods();
+    } else {
+        showToast(r.msg || '删除失败', true);
+    }
+}
+
+async function toggleLike(btn) {
+    if (typeof currentUser === 'undefined' || !currentUser) {
+        openModal('login', '请先注册/登录后再使用此功能');
+        return;
+    }
+    const heart = btn.querySelector('.like-heart');
+    const r = await api('/toggle_like.php', { target_type: btn.dataset.type, target_id: btn.dataset.id });
+    if (r.ok) {
+        btn.classList.toggle('liked', r.liked);
+        btn.querySelector('.like-count').textContent = r.like_count;
+        // 弹跳动画：每次点击重放
+        heart.classList.remove('like-pop');
+        void heart.offsetWidth;
+        heart.classList.add('like-pop');
+    } else {
+        showToast(r.msg || '操作失败', true);
+    }
+}
+
+function formatMoodTime(dt) {
+    if (!dt) return '';
+    const d = new Date(dt);
+    if (isNaN(d.getTime())) return dt;
+    return d.toLocaleTimeString('zh-CN', {hour:'2-digit',minute:'2-digit'});
+}
+
+loadMoods();
+</script>
+</body>
+</html>

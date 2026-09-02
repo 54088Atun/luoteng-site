@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" href="/css/images/logo/logo2D.png">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>陆筒工作室 | 井字棋</title>
+    <meta name="description" content="在线玩井字棋小游戏：三子连珠的经典对弈，和电脑来一局轻松对战。">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="陆筒工作室">
+    <meta property="og:title" content="陆筒工作室 | 井字棋">
+    <meta property="og:description" content="在线玩井字棋小游戏：三子连珠的经典对弈，和电脑来一局轻松对战。">
+    <meta property="og:image" content="https://luoteng.top/css/images/logo/logo2D.png">
+    <meta property="og:url" content="https://luoteng.top/pages/games/tictactoe.html">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="陆筒工作室 | 井字棋">
+    <meta name="twitter:description" content="在线玩井字棋小游戏：三子连珠的经典对弈，和电脑来一局轻松对战。">
+    <meta name="twitter:image" content="https://luoteng.top/css/images/logo/logo2D.png">
+
+    <link rel="stylesheet" href="css/common.css?v=11">
+    <link rel="stylesheet" href="css/games.css?v=8">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.php" class="navbar-brand">← 返回首页</a>
+        <ul class="navbar-nav">
+            <li><a href="#" id="restartBtn">🔄 重新开始</a></li>
+        </ul>
+    </nav>
+
+    <div class="game-container">
+        <div class="game-header">
+            <h1 class="game-title">⭕ 井字棋</h1>
+            <div class="game-info">
+                <div class="info-item">
+                    <div class="info-label">当前玩家</div>
+                    <div class="info-value" id="currentPlayer">X</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">X 胜利</div>
+                    <div class="info-value" id="xWins">0</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">O 胜利</div>
+                    <div class="info-value" id="oWins">0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="game-status" id="gameStatus" style="display: none;"></div>
+
+        <div class="game-canvas-container">
+            <div class="tic-tac-toe-board" id="board"></div>
+        </div>
+
+        <div class="game-controls">
+            <button class="btn" id="vsAIBtn">🤖 对战云AI</button>
+            <button class="btn btn-secondary" id="vsPlayerBtn">👥 双人对战</button>
+        </div>
+
+        <div class="game-instructions">
+            <div class="instructions-title">游戏说明</div>
+            <ul class="instructions-list">
+                <li>轮流在3x3网格中放置X和O</li>
+                <li>先连成一条线（横、竖、斜）的玩家获胜</li>
+                <li>点击"对战云AI"由 DeepSeek 云端大模型与你对战，API 超时则降级本地AI</li>
+            </ul>
+        </div>
+    </div>
+
+    <script src="js/common.js?v=5"></script>
+    <script src="js/audio-manager.js?v=4"></script>
+    <script src="js/leaderboard.js?v=7"></script>
+    <script src="../../../js/ai-client.js?v=5"></script>
+    <script src="js/games/tictactoe.js?v=7"></script>
+<footer class="footer" style="text-align: center;">
+    <p>© 2026 陆筒工作室 | Luto Studio</p>
+    <p><a href="https://beian.miit.gov.cn" target="_blank" rel="noopener">黔ICP备2025046386号-2</a></p>
+    <p><a href="https://beian.mps.gov.cn/#/query/webSearch?code=52012102005239" target="_blank" rel="noopener"><img src="/css/images/备案图标.png" alt="备案图标" loading="lazy" style="width:16px;height:16px;vertical-align:middle;"> 贵公网安备52012102005239号</a></p>
+</footer>
+
+</body>
+</html>
+

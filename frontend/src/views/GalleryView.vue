@@ -310,12 +310,57 @@ function goPage(action) {
 }
 
 @media (max-width: 768px) {
+  .gallery-hero {
+    padding: 1.5rem 0 0.75rem;
+  }
+
+  .gallery-hero h1 {
+    font-size: 1.7rem;
+  }
+
   .gallery-toolbar {
-    padding: 0 1rem;
+    padding: 0 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .gallery-toolbar select {
+    font-size: 0.85rem;
   }
 
   .gallery-container {
-    padding: 0 1rem 2rem;
+    padding: 0 0.5rem 2rem;
+  }
+
+  .gallery-search input {
+    max-width: 100%;
+    padding: 0.65rem 0.9rem;
+  }
+
+  .gallery-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.75rem;
+  }
+
+  .card-body {
+    padding: 0.75rem;
+  }
+
+  .card-body h3 {
+    font-size: 1rem;
+  }
+
+  .card-body p {
+    font-size: 0.8rem;
+  }
+
+  .gallery-pagination {
+    gap: 0.35rem;
+    padding: 1.5rem 0 0.5rem;
+  }
+
+  .gallery-pagination button {
+    padding: 5px 10px;
+    font-size: 0.8rem;
   }
 }
 </style>
