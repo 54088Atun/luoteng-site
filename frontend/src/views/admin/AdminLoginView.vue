@@ -22,10 +22,11 @@
 
 <script setup>
 import { reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthApi } from '@/api/auth.js'
 import { useAuthStore } from '@/stores/auth.js'
 
+const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const { login: apiLogin } = useAuthApi()
@@ -55,7 +56,16 @@ async function submit() {
   }
 
   auth.setUser(res.user)
-  router.push('/admin/maintenance')
+
+  // 仅允许管理员/观察者进入后台
+  if (!auth.canAccessAdmin) {
+    error.value = '该账号没有后台管理权限'
+    await auth.logout()
+    return
+  }
+
+  const redirect = route.query.redirect || '/admin/dashboard'
+  router.push(redirect)
 }
 </script>
 
