@@ -1,0 +1,190 @@
+/* === 管理后台暗色主题统一覆盖 ===
+ * 集中覆盖 Element Plus 组件在暗色背景下的默认浅色样式，
+ * 避免各 admin 视图重复书写 :deep() 表格覆盖。
+ */
+
+/* 仅对处于 admin 布局下的内容生效：AdminLayout 根元素为 .admin-layout */
+.admin-layout .el-card {
+  background-color: #151b23;
+  border: 1px solid #21262d;
+  color: #e8f1f5;
+}
+
+.admin-layout .el-card__body {
+  background-color: #151b23;
+  color: #e8f1f5;
+}
+
+/* 表格：整体、表头、单元格、边框 */
+.admin-layout .el-table {
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: #151b23;
+  --el-table-header-bg-color: #0d1117;
+  --el-table-row-hover-bg-color: #161b22;
+  --el-table-border-color: #21262d;
+  --el-table-text-color: #e8f1f5;
+  --el-table-header-text-color: #e8f1f5;
+  color: #e8f1f5;
+}
+
+.admin-layout .el-table th.el-table__cell {
+  background-color: #0d1117 !important;
+  color: #e8f1f5 !important;
+  font-weight: 600;
+  border-bottom-color: #21262d !important;
+}
+
+.admin-layout .el-table td.el-table__cell {
+  background-color: #151b23 !important;
+  color: #e8f1f5 !important;
+  border-bottom-color: #21262d !important;
+}
+
+.admin-layout .el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+  background-color: #0d1117 !important;
+}
+
+.admin-layout .el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell {
+  background-color: #161b22 !important;
+}
+
+.admin-layout .el-table__empty-text {
+  color: #8a9ba8;
+}
+
+/* 分页 */
+.admin-layout .el-pagination.is-background .btn-prev,
+.admin-layout .el-pagination.is-background .btn-next,
+.admin-layout .el-pagination.is-background .el-pager li {
+  background-color: #151b23;
+  color: #8a9ba8;
+  border: 1px solid #21262d;
+}
+
+.admin-layout .el-pagination.is-background .el-pager li.is-active {
+  background-color: #8CB4C5;
+  color: #0d1117;
+  border-color: #8CB4C5;
+}
+
+.admin-layout .el-pagination__total,
+.admin-layout .el-pagination__jump {
+  color: #8a9ba8;
+}
+
+.admin-layout .el-pagination__editor.el-input .el-input__inner {
+  background-color: #0d1117;
+  color: #e8f1f5;
+  border-color: #21262d;
+}
+
+/* 输入框、选择器 */
+.admin-layout .el-input__wrapper,
+.admin-layout .el-select .el-input__wrapper,
+.admin-layout .el-textarea__inner {
+  background-color: #0d1117;
+  box-shadow: 0 0 0 1px #21262d inset;
+}
+
+.admin-layout .el-input__inner,
+.admin-layout .el-textarea__inner {
+  color: #e8f1f5;
+}
+
+.admin-layout .el-input__inner::placeholder,
+.admin-layout .el-textarea__inner::placeholder {
+  color: #8a9ba8;
+}
+
+.admin-layout .el-select-dropdown {
+  background-color: #151b23;
+  border: 1px solid #21262d;
+}
+
+.admin-layout .el-select-dropdown__item {
+  color: #e8f1f5;
+}
+
+.admin-layout .el-select-dropdown__item.hover,
+.admin-layout .el-select-dropdown__item:hover {
+  background-color: #161b22;
+}
+
+.admin-layout .el-select-dropdown__item.selected {
+  color: #8CB4C5;
+}
+
+/* 弹窗 */
+.admin-layout .el-dialog {
+  background-color: #151b23;
+  border: 1px solid #21262d;
+}
+
+.admin-layout .el-dialog__title {
+  color: #e8f1f5;
+}
+
+.admin-layout .el-dialog__body {
+  color: #e8f1f5;
+}
+
+.admin-layout .el-form-item__label {
+  color: #e8f1f5;
+}
+
+/* 标签页 */
+.admin-layout .el-tabs--border-card {
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.admin-layout .el-tabs--border-card > .el-tabs__header {
+  background-color: #0d1117;
+  border-bottom: 1px solid #21262d;
+}
+
+.admin-layout .el-tabs--border-card > .el-tabs__header .el-tabs__item {
+  color: #8a9ba8;
+}
+
+.admin-layout .el-tabs--border-card > .el-tabs__header .el-tabs__item.is-active {
+  color: #8CB4C5;
+  background-color: #151b23;
+}
+
+/* 主要按钮：使用主题强调色 */
+.admin-layout .el-button--primary {
+  --el-button-bg-color: #8CB4C5;
+  --el-button-border-color: #8CB4C5;
+  --el-button-text-color: #0d1117;
+  --el-button-hover-bg-color: #a3c6d4;
+  --el-button-hover-border-color: #a3c6d4;
+  --el-button-active-bg-color: #7ba8bb;
+  --el-button-active-border-color: #7ba8bb;
+}
+
+/* 文字链接按钮在暗色下保持可读 */
+.admin-layout .el-button.is-link {
+  color: #8CB4C5;
+}
+
+.admin-layout .el-button.is-link:hover {
+  color: #a3c6d4;
+}
+
+/* Message Box 暗色 */
+.admin-layout .el-message-box {
+  background-color: #151b23;
+  border: 1px solid #21262d;
+}
+
+.admin-layout .el-message-box__title,
+.admin-layout .el-message-box__message {
+  color: #e8f1f5;
+}
+
+/* Loading 背景 */
+.admin-layout .el-loading-mask {
+  background-color: rgba(13, 17, 23, 0.8);
+}

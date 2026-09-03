@@ -6,6 +6,7 @@ import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
 import router from './router'
 import App from './App.vue'
 import './styles/main.css'
+import './styles/admin-dark.css'
 import { initErrorMonitor } from '@/utils/errorMonitor.js'
 
 const app = createApp(App)
