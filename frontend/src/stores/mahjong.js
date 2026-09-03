@@ -5,7 +5,7 @@ import { MahjongWSClient } from '@/composables/useMahjongWS.js'
 import { useApi } from '@/composables/useApi.js'
 import { reportError } from '@/utils/errorMonitor.js'
 
-const API_BASE = '/api/mj'
+const API_BASE = '/mj'
 
 export const useMahjongStore = defineStore('mahjong', () => {
   const { get, post } = useApi()

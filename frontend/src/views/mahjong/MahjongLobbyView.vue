@@ -221,7 +221,7 @@ import FriendModal from './components/FriendModal.vue'
 import InviteNotify from './components/InviteNotify.vue'
 import '@/styles/game-mahjong.css'
 
-const API_BASE = '/api/mj'
+const API_BASE = '/mj'
 const router = useRouter()
 const auth = useAuthStore()
 const store = useMahjongStore()
