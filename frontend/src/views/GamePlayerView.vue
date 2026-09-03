@@ -5,14 +5,19 @@
       <h1>{{ gameTitle }}</h1>
       <span class="spacer"></span>
     </div>
-    <iframe
-      v-if="gameId"
-      :src="gameUrl"
-      class="game-frame"
-      frameborder="0"
-      allowfullscreen
-      :title="gameTitle"
-    ></iframe>
+
+    <div v-if="gameId" class="game-stage">
+      <component :is="gameComponent" v-if="gameComponent" />
+      <iframe
+        v-else
+        :src="gameUrl"
+        class="game-frame"
+        frameborder="0"
+        allowfullscreen
+        :title="gameTitle"
+      ></iframe>
+    </div>
+
     <div v-else class="game-error">
       未找到该游戏，<router-link to="/games">返回游戏中心</router-link>
     </div>
@@ -20,7 +25,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
 import { GAMES, MAHJONG } from '@/constants/games.js'
 
@@ -33,13 +38,20 @@ const game = computed(() => {
 
 const gameTitle = computed(() => game.value?.name || '小游戏')
 const gameUrl = computed(() => `/pages/games/${gameId.value}.html`)
+
+// 已迁移为 Vue 组件的游戏列表
+const VUE_GAMES = {
+  tictactoe: defineAsyncComponent(() => import('@/components/games/TicTacToeGame.vue'))
+}
+
+const gameComponent = computed(() => VUE_GAMES[gameId.value] || null)
 </script>
 
 <style scoped>
 .game-player {
   position: fixed;
   inset: 0;
-  background: #0b0f19;
+  background: var(--bg, #0b0f19);
   z-index: 300;
   display: flex;
   flex-direction: column;
@@ -58,6 +70,7 @@ const gameUrl = computed(() => `/pages/games/${gameId.value}.html`)
 .game-toolbar h1 {
   font-size: 1rem;
   margin: 0;
+  color: var(--text);
 }
 
 .back-link {
@@ -72,6 +85,13 @@ const gameUrl = computed(() => `/pages/games/${gameId.value}.html`)
 
 .spacer {
   flex: 1;
+}
+
+.game-stage {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
 }
 
 .game-frame {

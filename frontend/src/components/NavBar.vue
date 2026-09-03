@@ -26,6 +26,7 @@
     </div>
 
     <div class="nav-user" :class="{ open: menuOpen }">
+      <ThemeToggle />
       <template v-if="auth.isLoggedIn">
         <router-link to="/profile" class="user-greeting" @click="closeMenu">
           <span class="nav-avatar-wrap">
@@ -48,6 +49,7 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
+import ThemeToggle from './ThemeToggle.vue'
 
 const auth = useAuthStore()
 const route = useRoute()

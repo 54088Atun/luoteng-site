@@ -18,7 +18,7 @@
   </section>
 
   <!-- 作品集预览 -->
-  <section id="gallery" class="section">
+  <section id="gallery" ref="galleryRef" class="section">
     <h2 class="section-title">作品集</h2>
     <div v-if="galleryLoading" class="section-loading">加载中...</div>
     <div v-else class="gallery-grid">
@@ -27,6 +27,7 @@
         :key="work.id"
         :to="`/artwork/${work.id}`"
         class="gallery-card"
+        data-reveal
       >
         <div class="card-image">
           <img v-if="firstImage(work)" :src="firstImage(work)" :alt="work.title" loading="lazy" />
@@ -38,7 +39,7 @@
           <p>{{ work.description }}</p>
         </div>
       </router-link>
-      <router-link to="/gallery" class="gallery-card gallery-more-card">
+      <router-link to="/gallery" class="gallery-card gallery-more-card" data-reveal>
         <div class="page-icon">📂</div>
         <h4>查看更多作品</h4>
         <p>浏览全部作品 →</p>
@@ -47,35 +48,35 @@
   </section>
 
   <!-- 小页面 -->
-  <section id="pages" class="section">
+  <section id="pages" ref="pagesRef" class="section">
     <h2 class="section-title">小小众小页面</h2>
     <div class="pages-grid">
-      <a href="/pages/fortune.html" class="page-card">
+      <a href="/pages/fortune.html" class="page-card" data-reveal>
         <div class="page-icon">🀄</div>
         <h3>每日一筒</h3>
         <p>抽一张今日麻将签</p>
       </a>
-      <a href="/pages/spicy-meter.html" class="page-card">
+      <a href="/pages/spicy-meter.html" class="page-card" data-reveal>
         <div class="page-icon">🌶️</div>
         <h3>牌运测试</h3>
         <p>测测你的今日牌运</p>
       </a>
-      <router-link to="/extras/confession" class="page-card">
+      <router-link to="/extras/confession" class="page-card" data-reveal>
         <div class="page-icon">💌</div>
         <h3>告白墙</h3>
         <p>匿名说点什么</p>
       </router-link>
-      <router-link to="/games" class="page-card">
+      <router-link to="/games" class="page-card" data-reveal>
         <div class="page-icon">🎮</div>
         <h3>经典小游戏合集</h3>
         <p>20款H5小游戏随心玩</p>
       </router-link>
-      <router-link to="/contact" class="page-card">
+      <router-link to="/contact" class="page-card" data-reveal>
         <div class="page-icon">📧</div>
         <h3>联系我们</h3>
         <p>有问题？发邮件吧</p>
       </router-link>
-      <router-link to="/extras" class="page-card more-card">
+      <router-link to="/extras" class="page-card more-card" data-reveal>
         <div class="page-icon">🔍</div>
         <h3>查看更多小页面</h3>
         <p>发掘更多有趣工具 →</p>
@@ -87,12 +88,16 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useArtworkApi } from '@/api/artworks.js'
+import { useScrollRevealGroup } from '@/composables/useScrollReveal.js'
 
 const { getArtworks } = useArtworkApi()
 
 const previewArtworks = ref([])
 const galleryLoading = ref(false)
 const icons = ['🎨', '📷', '✏️', '🖌️', '📐', '🖊️']
+
+const galleryRef = ref(null)
+const pagesRef = ref(null)
 
 onMounted(() => {
   loadPreview()
@@ -114,6 +119,9 @@ function firstImage(work) {
   }
   return work.image_url || ''
 }
+
+useScrollRevealGroup(galleryRef, { selector: '.gallery-card' })
+useScrollRevealGroup(pagesRef, { selector: '.page-card' })
 </script>
 
 <style scoped>

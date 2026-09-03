@@ -1,0 +1,70 @@
+import { ref, watch, computed } from 'vue'
+import { defineStore } from 'pinia'
+
+const STORAGE_KEY = 'luto-theme'
+const VALID_THEMES = ['light', 'dark', 'system']
+
+function resolveTheme(value) {
+  if (value === 'system' || !VALID_THEMES.includes(value)) {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  }
+  return value
+}
+
+export const useThemeStore = defineStore('theme', () => {
+  const stored = localStorage.getItem(STORAGE_KEY) || 'system'
+  const mode = ref(VALID_THEMES.includes(stored) ? stored : 'system')
+  const resolved = ref(resolveTheme(mode.value))
+
+  const isDark = computed(() => resolved.value === 'dark')
+
+  function apply(themeValue) {
+    resolved.value = resolveTheme(themeValue)
+    document.documentElement.setAttribute('data-theme', resolved.value)
+  }
+
+  function setTheme(value) {
+    if (!VALID_THEMES.includes(value)) return
+    mode.value = value
+    localStorage.setItem(STORAGE_KEY, value)
+    apply(value)
+  }
+
+  function toggle() {
+    setTheme(isDark.value ? 'light' : 'dark')
+  }
+
+  function cycle() {
+    const order = ['light', 'dark', 'system']
+    const next = order[(order.indexOf(mode.value) + 1) % order.length]
+    setTheme(next)
+  }
+
+  // 监听系统主题变化
+  let mediaQuery = null
+  function listenSystem() {
+    if (mediaQuery) return
+    mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+    mediaQuery.addEventListener('change', () => {
+      if (mode.value === 'system') apply('system')
+    })
+  }
+
+  // 初始化
+  function init() {
+    apply(mode.value)
+    listenSystem()
+  }
+
+  watch(mode, (v) => apply(v))
+
+  return {
+    mode,
+    resolved,
+    isDark,
+    setTheme,
+    toggle,
+    cycle,
+    init
+  }
+})

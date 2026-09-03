@@ -309,13 +309,15 @@ onUnmounted(() => {
 
 <style scoped>
 .game-center {
-  --gc-text: var(--text, #e8e4dc);
-  --gc-text-dim: var(--text-dim, #a39e96);
-  --gc-surface: var(--surface, #1a1f2b);
-  --gc-border: var(--border, #2a3f5f);
-  --gc-accent: var(--accent, #8CB4C5);
+  --gc-text: var(--text);
+  --gc-text-dim: var(--text-dim);
+  --gc-surface: var(--surface);
+  --gc-border: var(--border);
+  --gc-accent: var(--accent);
   --gc-secondary: #50c878;
   min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
 }
 
 .game-navbar {

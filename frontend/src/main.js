@@ -8,10 +8,16 @@ import App from './App.vue'
 import './styles/main.css'
 import './styles/admin-dark.css'
 import { initErrorMonitor } from '@/utils/errorMonitor.js'
+import { useThemeStore } from '@/stores/theme.js'
 
 const app = createApp(App)
 
 app.use(createPinia())
+
+// 在挂载前初始化主题，避免闪烁
+const theme = useThemeStore()
+theme.init()
+
 app.use(router)
 app.use(ElementPlus, { locale: zhCn, zIndex: 3000 })
 
