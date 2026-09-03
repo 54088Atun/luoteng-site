@@ -4,6 +4,7 @@
   </component>
   <router-view v-else />
   <AuthModal />
+  <AnnouncementModal />
 </template>
 
 <script setup>
@@ -12,6 +13,7 @@ import { useRoute } from 'vue-router'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import { useAuthStore } from '@/stores/auth.js'
 import AuthModal from '@/components/AuthModal.vue'
+import AnnouncementModal from '@/components/AnnouncementModal.vue'
 
 const route = useRoute()
 const auth = useAuthStore()
