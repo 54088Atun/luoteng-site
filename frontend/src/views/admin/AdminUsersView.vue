@@ -194,11 +194,10 @@ function formatDate(date) {
 async function load() {
   loading.value = true
   try {
-    const res = await getUsers({
-      page: query.page,
-      search: query.search || undefined,
-      role: query.role || undefined
-    })
+    const params = { page: query.page }
+    if (query.search) params.search = query.search
+    if (query.role) params.role = query.role
+    const res = await getUsers(params)
     if (res.ok) {
       users.value = res.users || []
       total.value = res.total || 0
