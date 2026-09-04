@@ -68,8 +68,8 @@
       </router-link>
       <router-link to="/games" class="page-card" data-reveal>
         <div class="page-icon">🎮</div>
-        <h3>经典小游戏合集</h3>
-        <p>20款H5小游戏随心玩</p>
+        <h3>小游戏合集</h3>
+        <p>精选 H5 小游戏随心玩</p>
       </router-link>
       <router-link to="/contact" class="page-card" data-reveal>
         <div class="page-icon">📧</div>

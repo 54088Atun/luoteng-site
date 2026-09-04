@@ -156,7 +156,7 @@ const currentFilter = ref('')
 const leaderboardVisible = ref(false)
 const settingsVisible = ref(false)
 const leaderboardContent = ref(null)
-const categories = ['', '休闲', '益智', '动作']
+const categories = ['', '休闲', '益智']
 
 const settings = ref(getSettings())
 const soundEnabled = ref(settings.value.soundEnabled)

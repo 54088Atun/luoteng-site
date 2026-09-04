@@ -37,7 +37,7 @@ const game = computed(() => {
 })
 
 const gameTitle = computed(() => game.value?.name || '小游戏')
-const gameUrl = computed(() => `/pages/games/${gameId.value}.html`)
+const gameUrl = computed(() => game.value?.url || `/pages/games/${gameId.value}.html`)
 
 // 已迁移为 Vue 组件的游戏列表
 const VUE_GAMES = {

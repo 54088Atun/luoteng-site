@@ -44,14 +44,14 @@
       </a>
       <router-link to="/games" class="page-card">
         <div class="page-icon">🎮</div>
-        <h3>经典小游戏合集</h3>
-        <p>20 款 H5 小游戏随心玩</p>
+        <h3>小游戏合集</h3>
+        <p>精选 H5 小游戏随心玩</p>
       </router-link>
-      <a href="/pages/games/mahjong.html" class="page-card">
+      <router-link to="/games/mahjong" class="page-card">
         <div class="page-icon">🀄</div>
         <h3>麻将游戏</h3>
         <p>贵阳捉鸡·重庆·成都·广东·北方</p>
-      </a>
+      </router-link>
     </section>
   </div>
 </template>

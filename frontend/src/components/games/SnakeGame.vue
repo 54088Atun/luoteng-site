@@ -369,9 +369,10 @@ function roundRect(x, y, w, h, r) {
 }
 
 /* ---------------- 帧循环 ---------------- */
-function onGameFrame() {
+function onGameFrame(_ts, delta) {
   if (state.value === 'running') {
-    game.tickAcc += 16.7 // 近似一帧
+    // 使用真实帧间隔（ms），避免高刷新率下游戏加速
+    game.tickAcc += Math.min(delta, 100)
     while (game.tickAcc >= game.speed && state.value === 'running') {
       game.tickAcc -= game.speed
       tick()

@@ -46,12 +46,9 @@ export default defineConfig(({ mode }) => {
           target: proxyTarget,
           changeOrigin: true,
           secure: false
-        },
-        '/pages': {
-          target: proxyTarget,
-          changeOrigin: true,
-          secure: false
         }
+        // 注意：不代理 /pages —— public/pages 下的静态页面（含小游戏与小页面）
+        // 由 Vite/nginx 直接服务，与生产行为保持一致
       }
     },
     build: {
