@@ -1,5 +1,6 @@
 <template>
-  <section class="hero">
+  <div class="home-page">
+    <section class="hero">
     <img src="/images/logo3D.png" alt="陆筒工作室" class="hero-logo" width="120" height="120" />
     <h1>陆筒<span class="highlight">工作室</span></h1>
     <p class="hero-en">Luto Studio</p>
@@ -83,6 +84,7 @@
       </router-link>
     </div>
   </section>
+  </div>
 </template>
 
 <script setup>

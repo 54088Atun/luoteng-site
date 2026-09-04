@@ -3,15 +3,29 @@
     <div class="bg-particles"></div>
     <NavBar />
     <main class="main-content">
-      <slot />
+      <!-- 页面切换过渡（F-06）：直接渲染匹配路由组件，保证过渡可靠触发 -->
+      <transition name="page" mode="out-in">
+        <component :is="viewComponent" v-if="viewComponent" :key="route.path" />
+      </transition>
     </main>
     <FooterBar />
   </div>
 </template>
 
 <script setup>
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import NavBar from '@/components/NavBar.vue'
 import FooterBar from '@/components/FooterBar.vue'
+
+const route = useRoute()
+
+// 前台各路由均为单层记录，取匹配链末端组件的 default 导出
+const viewComponent = computed(() => {
+  const matched = route.matched
+  const last = matched[matched.length - 1]
+  return (last && last.components && last.components.default) || null
+})
 </script>
 
 <style scoped>

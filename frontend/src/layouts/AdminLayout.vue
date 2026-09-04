@@ -67,7 +67,11 @@
         </div>
       </el-header>
       <el-main class="admin-main">
-        <router-view />
+        <router-view v-slot="{ Component: ViewComponent }">
+          <transition name="page" mode="out-in">
+            <component :is="ViewComponent" v-if="ViewComponent" :key="route.path" />
+          </transition>
+        </router-view>
       </el-main>
     </el-container>
   </el-container>
@@ -86,6 +90,13 @@ import {
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+
+// 后台子路由记录（/admin/* 的子记录），取匹配链末端的 default 组件
+const viewComponent = computed(() => {
+  const matched = route.matched
+  const last = matched[matched.length - 1]
+  return (last && last.components && last.components.default) || null
+})
 
 const activeMenu = computed(() => route.path)
 
