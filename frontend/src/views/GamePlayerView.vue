@@ -41,7 +41,8 @@ const gameUrl = computed(() => `/pages/games/${gameId.value}.html`)
 
 // 已迁移为 Vue 组件的游戏列表
 const VUE_GAMES = {
-  tictactoe: defineAsyncComponent(() => import('@/components/games/TicTacToeGame.vue'))
+  tictactoe: defineAsyncComponent(() => import('@/components/games/TicTacToeGame.vue')),
+  snake: defineAsyncComponent(() => import('@/components/games/SnakeGame.vue'))
 }
 
 const gameComponent = computed(() => VUE_GAMES[gameId.value] || null)
