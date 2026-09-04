@@ -96,7 +96,8 @@ const {
 } = useGameCanvas(canvasRef)
 
 const GRID = 20
-const BASE_SPEED = 150
+// 移动间隔（毫秒）：150 过快，降为 5 倍速（750ms/格）更休闲
+const BASE_SPEED = 750
 const SOUNDS = {
   click: '/pages/games/audio/sounds/click.wav',
   collect: '/pages/games/audio/sounds/collect.wav',
