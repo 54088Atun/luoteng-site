@@ -1,0 +1,491 @@
+<template>
+  <!-- 快捷导航触发按钮（放于主导航栏，F-09 Command+K） -->
+  <button
+    class="quick-trigger"
+    type="button"
+    aria-label="快捷导航 (Ctrl/⌘ + K)"
+    :title="'快捷导航 ' + hintText"
+    @click="open = true"
+  >
+    <svg class="quick-trigger-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7"></circle>
+      <line x1="21" y1="21" x2="16.5" y2="16.5"></line>
+    </svg>
+    <kbd v-if="!isTouch" class="quick-trigger-kbd">{{ hintText }}</kbd>
+  </button>
+
+  <!-- 搜索面板 -->
+  <Teleport to="body">
+    <Transition name="qn">
+      <div v-if="open" class="qn-root" role="dialog" aria-modal="true" aria-label="快捷导航" @keydown.stop>
+        <div class="qn-mask" @click="close"></div>
+        <div class="qn-panel" role="search">
+          <div class="qn-input-wrap">
+            <svg class="qn-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="21" y1="21" x2="16.5" y2="16.5"></line>
+            </svg>
+            <input
+              ref="inputEl"
+              v-model="query"
+              class="qn-input"
+              type="text"
+              placeholder="输入页面名称，如「游戏」「联系」…"
+              aria-label="搜索页面"
+              autocomplete="off"
+              spellcheck="false"
+              @keydown="onInputKeydown"
+              @input="activeIndex = 0"
+            />
+            <button class="qn-esc" type="button" aria-label="关闭" @click="close">Esc</button>
+          </div>
+
+          <ul class="qn-list" role="listbox" aria-label="搜索结果">
+            <li v-if="!filtered.length" class="qn-empty">没有匹配的页面，试试「作品」「游戏」「日志」</li>
+            <li
+              v-for="(item, i) in filtered"
+              :key="item.path"
+              role="option"
+              :aria-selected="i === activeIndex"
+              :class="['qn-item', { active: i === activeIndex }]"
+              @mouseenter="activeIndex = i"
+              @mousedown.prevent="go(item)"
+            >
+              <span class="qn-item-icon" aria-hidden="true">{{ item.icon }}</span>
+              <span class="qn-item-text">
+                <span class="qn-item-name" v-html="highlight(item.name)"></span>
+                <span class="qn-item-en">{{ item.en }}</span>
+              </span>
+              <span class="qn-item-key">↵</span>
+            </li>
+          </ul>
+
+          <footer class="qn-footer">
+            <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+            <span><kbd>↵</kbd> 跳转</span>
+            <span><kbd>Esc</kbd> 关闭</span>
+            <span class="qn-footer-brand">⌘K 随时唤起</span>
+          </footer>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
+</template>
+
+<script setup>
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth.js'
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+
+const open = ref(false)
+const query = ref('')
+const activeIndex = ref(0)
+const inputEl = ref(null)
+const isTouch = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches
+const hintText = isTouch ? '搜索' : '⌘K'
+
+/* 可跳转页面清单（含中文/英文/拼音关键词，便于模糊命中） */
+const NAV_ITEMS = [
+  { path: '/', name: '首页', en: 'Home', icon: '🏠', keywords: '主页 开始 home index' },
+  { path: '/gallery', name: '作品集', en: 'Works', icon: '🖼️', keywords: '画廊 作品 相册 gallery works artwork' },
+  { path: '/extras', name: '小小众页面', en: 'Extras', icon: '🧩', keywords: '小页面 趣味 集合 extras mini' },
+  { path: '/extras/confession', name: '告白墙', en: 'Confession', icon: '💌', keywords: '告白 表白 情书 confession love' },
+  { path: '/extras/moodboard', name: '心情板', en: 'Moodboard', icon: '🌈', keywords: '心情 情绪 心情板 mood' },
+  { path: '/contact', name: '联系我们', en: 'Contact', icon: '✉️', keywords: '联系 邮箱 反馈 关于 contact about mail' },
+  { path: '/games', name: '游戏中心', en: 'Games', icon: '🎮', keywords: '小游戏 游戏 合集 game play' },
+  { path: '/games/mahjong', name: '麻将大厅', en: 'Mahjong', icon: '🀄', keywords: '麻将 捉鸡 大厅 mahjong mj', requiresAuth: true },
+  { path: '/changelog', name: '更新日志', en: 'Changelog', icon: '📜', keywords: '更新 日志 版本 发布 changelog history' },
+  { path: '/profile', name: '个人中心', en: 'Profile', icon: '👤', keywords: '个人 账号 资料 我的 profile me', requiresAuth: true },
+  { path: '/admin', name: '管理后台', en: 'Admin', icon: '🛠️', keywords: '后台 管理 数据 admin', adminOnly: true }
+]
+
+const visibleItems = computed(() =>
+  NAV_ITEMS.filter((item) => {
+    if (item.adminOnly && !auth.canAccessAdmin) return false
+    if (item.requiresAuth && !auth.isLoggedIn) return false
+    return true
+  })
+)
+
+const filtered = computed(() => {
+  const q = query.value.trim().toLowerCase()
+  if (!q) return visibleItems.value
+  return visibleItems.value.filter((item) =>
+    `${item.name} ${item.en} ${item.keywords}`.toLowerCase().includes(q)
+  )
+})
+
+/* 高亮命中的中文/英文片段 */
+function highlight(text) {
+  const q = query.value.trim()
+  if (!q) return text
+  const lower = text.toLowerCase()
+  const idx = lower.indexOf(q.toLowerCase())
+  if (idx < 0) return text
+  return (
+    text.slice(0, idx) +
+    `<mark>${text.slice(idx, idx + q.length)}</mark>` +
+    text.slice(idx + q.length)
+  )
+}
+
+function openPanel() {
+  open.value = true
+  activeIndex.value = 0
+  nextTick(() => {
+    inputEl.value?.focus()
+    inputEl.value?.select()
+  })
+}
+
+function close() {
+  open.value = false
+  query.value = ''
+}
+
+function go(item) {
+  close()
+  router.push(item.path)
+}
+
+function onInputKeydown(e) {
+  const list = filtered.value
+  if (e.key === 'ArrowDown') {
+    e.preventDefault()
+    activeIndex.value = list.length ? (activeIndex.value + 1) % list.length : 0
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault()
+    activeIndex.value = list.length ? (activeIndex.value - 1 + list.length) % list.length : 0
+  } else if (e.key === 'Enter') {
+    e.preventDefault()
+    const target = list[activeIndex.value] || list[0]
+    if (target) go(target)
+  } else if (e.key === 'Escape') {
+    e.preventDefault()
+    close()
+  }
+}
+
+/* 全局快捷键：Ctrl/⌘+K 或 /（不在输入框内时） */
+function isTypingTarget(el) {
+  if (!el) return false
+  const tag = el.tagName
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable
+}
+
+function onGlobalKeydown(e) {
+  const mod = e.ctrlKey || e.metaKey
+  if (mod && (e.key === 'k' || e.key === 'K')) {
+    e.preventDefault()
+    if (open.value) close()
+    else openPanel()
+    return
+  }
+  if (open.value && e.key === 'Escape') {
+    e.preventDefault()
+    close()
+    return
+  }
+  if (!open.value && e.key === '/' && !isTypingTarget(e.target)) {
+    e.preventDefault()
+    openPanel()
+  }
+}
+
+watch(() => route.fullPath, () => {
+  if (open.value) close()
+})
+
+onMounted(() => {
+  window.addEventListener('keydown', onGlobalKeydown, true)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onGlobalKeydown, true)
+})
+</script>
+
+<style scoped>
+/* 触发按钮：与主题切换按钮并排的胶囊入口 */
+.quick-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 34px;
+  padding: 0 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s, background-color 0.2s, box-shadow 0.2s;
+  font-family: inherit;
+}
+
+.quick-trigger:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+.quick-trigger-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.quick-trigger-kbd {
+  font-family: inherit;
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 0.3rem;
+  line-height: 1.5;
+  background: var(--bg);
+}
+
+/* ---------- 面板浮层 ---------- */
+.qn-root {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: min(18vh, 120px) 1rem 1rem;
+}
+
+.qn-mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 10, 14, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.qn-panel {
+  position: relative;
+  width: min(580px, 100%);
+  max-height: min(560px, 78vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28);
+  color: var(--text);
+}
+
+/* 输入行 */
+.qn-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.qn-search-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.qn-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 1.02rem;
+  font-family: inherit;
+}
+
+.qn-input::placeholder {
+  color: var(--text-dim);
+  opacity: 0.7;
+}
+
+.qn-esc {
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text-dim);
+  font-size: 0.7rem;
+  font-family: inherit;
+  padding: 0.15rem 0.5rem;
+  cursor: pointer;
+}
+
+.qn-esc:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* 结果列表 */
+.qn-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.5rem;
+  overflow-y: auto;
+  max-height: min(420px, 60vh);
+}
+
+.qn-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 10px;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.12s ease;
+}
+
+.qn-item.active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.qn-item-icon {
+  font-size: 1.15rem;
+  width: 26px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.qn-item-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+
+.qn-item-name {
+  font-size: 0.95rem;
+  color: var(--text);
+}
+
+.qn-item-name :deep(mark) {
+  background: transparent;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.qn-item-en {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  letter-spacing: 0.02em;
+}
+
+.qn-item-key {
+  color: var(--text-dim);
+  font-size: 0.75rem;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.qn-item.active .qn-item-key {
+  opacity: 1;
+}
+
+.qn-empty {
+  padding: 1.4rem 0.75rem;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 0.88rem;
+}
+
+/* 底部提示 */
+.qn-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.6rem 1rem;
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 0.72rem;
+  flex-wrap: wrap;
+}
+
+.qn-footer kbd {
+  font-family: inherit;
+  font-size: 0.68rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.05rem 0.35rem;
+  margin: 0 0.15rem;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.qn-footer-brand {
+  margin-left: auto;
+  color: var(--accent);
+}
+
+/* 动画 */
+.qn-enter-active,
+.qn-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.qn-enter-active .qn-panel,
+.qn-leave-active .qn-panel {
+  transition: transform 0.2s cubic-bezier(0.2, 0.7, 0.3, 1), opacity 0.2s ease;
+}
+
+.qn-enter-from,
+.qn-leave-to {
+  opacity: 0;
+}
+
+.qn-enter-from .qn-panel,
+.qn-leave-to .qn-panel {
+  transform: translateY(-10px) scale(0.985);
+  opacity: 0;
+}
+
+/* 动效降级 */
+@media (prefers-reduced-motion: reduce) {
+  .qn-mask,
+  .qn-panel {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .qn-enter-active,
+  .qn-leave-active,
+  .qn-enter-active .qn-panel,
+  .qn-leave-active .qn-panel {
+    transition: none;
+  }
+}
+
+/* 触屏 / 窄屏：面板上滑贴近底部 */
+@media (pointer: coarse) {
+  .qn-root {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .qn-panel {
+    width: 100%;
+    max-height: 78vh;
+    border-radius: 18px 18px 0 0;
+  }
+
+  .qn-enter-from .qn-panel,
+  .qn-leave-to .qn-panel {
+    transform: translateY(24px);
+  }
+}
+</style>

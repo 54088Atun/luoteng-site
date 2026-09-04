@@ -26,6 +26,7 @@
     </div>
 
     <div class="nav-user" :class="{ open: menuOpen }">
+      <QuickNavModal />
       <ThemeToggle />
       <template v-if="auth.isLoggedIn">
         <router-link to="/profile" class="user-greeting" @click="closeMenu">
@@ -50,6 +51,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
 import ThemeToggle from './ThemeToggle.vue'
+import QuickNavModal from './QuickNavModal.vue'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -356,6 +358,13 @@ async function logoutAndClose() {
   .nav-user .btn {
     width: 100%;
     justify-content: center;
+  }
+
+  .nav-user :deep(.quick-trigger) {
+    width: 100%;
+    justify-content: center;
+    padding: 0.65rem 1rem;
+    height: auto;
   }
 
   .user-greeting {
