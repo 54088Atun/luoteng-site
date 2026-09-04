@@ -11,6 +11,10 @@
         <span class="hud-value">{{ game.snake.length }}</span>
       </div>
       <div class="hud-item">
+        <span class="hud-label">速度</span>
+        <span class="hud-value">{{ speedTier }}</span>
+      </div>
+      <div class="hud-item">
         <span class="hud-label">最高分</span>
         <span class="hud-value" :class="{ 'is-record': score > 0 && score >= highScore }">
           {{ highScore }}
@@ -98,8 +102,12 @@ const {
 } = useGameCanvas(canvasRef)
 
 const GRID = 20
-// 移动间隔（毫秒）：150 过快，降为 5 倍速（750ms/格）更休闲
-const BASE_SPEED = 750
+// 移动间隔基准（毫秒）：最初 150 过快，曾降为 750；现按反馈上调 1/3 → 560ms/格
+const BASE_SPEED = 560
+// 随长度加速：每多 1 节间隔减少 8ms（长 3 起步）
+const SPEED_DECAY = 8
+// 最快兜底间隔：140ms/格
+const MIN_SPEED = 140
 const SOUNDS = {
   click: '/pages/games/audio/sounds/click.wav',
   collect: '/pages/games/audio/sounds/collect.wav',
@@ -112,6 +120,17 @@ const score = ref(0)
 const highScore = ref(0)
 const isNewRecord = ref(false)
 const soundOn = ref(true)
+
+// 速度档位（用于 HUD 直观展示“越长越快”）
+const speedTier = computed(() => {
+  const grown = game.snake.length - 3
+  if (grown < 0) return '慢'
+  const interval = Math.max(MIN_SPEED, BASE_SPEED - grown * SPEED_DECAY)
+  if (interval >= BASE_SPEED - 8) return '慢'
+  if (interval >= 400) return '中'
+  if (interval >= 240) return '快'
+  return '极速'
+})
 
 // 非响应式游戏快照（避免逐帧触发 Vue 更新）
 const game = reactive({
@@ -154,6 +173,12 @@ function playSound(name) {
 }
 
 /* ---------------- 游戏逻辑 ---------------- */
+// 随长度递增的速度：越长越快，触底为 MIN_SPEED
+function currentSpeed() {
+  const grown = game.snake.length - 3 // 出生长度 3
+  return Math.max(MIN_SPEED, BASE_SPEED - grown * SPEED_DECAY)
+}
+
 function seedDefault() {
   const startX = Math.floor(tileCount / 2)
   const startY = Math.floor(tileCount / 2)
@@ -233,6 +258,8 @@ function changeDirection(dir) {
 }
 
 function tick() {
+  // 每次位移前按最新长度刷新速度，实现“越长越快”
+  game.speed = currentSpeed()
   if (game.pendingDir) {
     game.dx = game.pendingDir.dx
     game.dy = game.pendingDir.dy
@@ -495,7 +522,7 @@ onBeforeUnmount(() => {
 .snake-hud {
   width: 100%;
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr auto;
+  grid-template-columns: repeat(4, 1fr);
   gap: 0.5rem;
   align-items: stretch;
 }
@@ -686,6 +713,17 @@ onBeforeUnmount(() => {
 @media (hover: hover) and (pointer: fine) {
   .touch-controls {
     display: none;
+  }
+}
+
+@media (max-width: 430px) {
+  .snake-hud {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.35rem;
+  }
+
+  .hud-value {
+    font-size: 1.05rem;
   }
 }
 </style>
