@@ -2,7 +2,14 @@
   <div class="home-page">
     <section class="hero">
     <img src="/images/logo3D.png" alt="陆筒工作室" class="hero-logo" width="120" height="120" />
-    <h1>陆筒<span class="highlight">工作室</span></h1>
+    <h1 class="decode-title" aria-label="陆筒工作室">
+      <span
+        v-for="(ch, i) in titleChars"
+        :key="i"
+        class="decode-char"
+        :class="{ hl: i >= TITLE_HL_FROM }"
+      >{{ ch }}</span>
+    </h1>
     <p class="hero-en">Luto Studio</p>
     <p class="subtitle">
       一处收纳设计、网页实验与零碎灵感的数字自留地。<br />
@@ -88,11 +95,63 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { useArtworkApi } from '@/api/artworks.js'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal.js'
 
 const { getArtworks } = useArtworkApi()
+
+/* ---------------- F-04 首页标题解码动画 ---------------- */
+const TITLE_FINAL = [...'陆筒工作室']
+const TITLE_HL_FROM = 2 // 「工作室」三个字用强调色
+const DECODE_KEY = 'home-title-decoded' // 本次会话仅播放一次
+// 乱码候选：取与「陆筒工作室」近形的部件/同部首字，观感统一不廉价
+const GLITCH_POOL = ['陆', '筒', '山', '水', '月', '日', '田', '由', '甲', '口', '井', '厂', '广', '人', '入', '八', '十', '艹', '宀', '二', '三', '工', '士', '王', '〇']
+const DELAY_STEP = 140   // 每字依次开始解码的间隔（ms），形成从左到右归位
+const SCRAMBLE_MS = 360  // 每个字的乱码跳动时长（ms）
+
+const titleChars = ref([...TITLE_FINAL])
+let decodeRaf = 0
+
+function randomGlitch() {
+  return GLITCH_POOL[(Math.random() * GLITCH_POOL.length) | 0]
+}
+
+function playTitleDecode() {
+  // 尊重系统减少动效偏好
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (reduceMotion || sessionStorage.getItem(DECODE_KEY)) return
+  sessionStorage.setItem(DECODE_KEY, '1')
+
+  // 首帧绘制前先把整行置乱，确保用户看到的第一眼就是「解码中」
+  titleChars.value = titleChars.value.map(() => randomGlitch())
+  const start = performance.now()
+
+  const tick = (now) => {
+    const elapsed = now - start
+    let settledAll = true
+    const next = [...TITLE_FINAL]
+    for (let i = 0; i < TITLE_FINAL.length; i++) {
+      const local = elapsed - i * DELAY_STEP
+      if (local < 0) {
+        next[i] = randomGlitch() // 尚未轮到：保持乱码
+        settledAll = false
+      } else if (local < SCRAMBLE_MS) {
+        // 解码中：正确字出现的概率随时间提高
+        next[i] = Math.random() < local / SCRAMBLE_MS + 0.25 ? TITLE_FINAL[i] : randomGlitch()
+        settledAll = false
+      }
+    }
+    titleChars.value = next
+    if (!settledAll && decodeRaf) {
+      decodeRaf = requestAnimationFrame(tick)
+    } else {
+      titleChars.value = [...TITLE_FINAL]
+      decodeRaf = 0
+    }
+  }
+  decodeRaf = requestAnimationFrame(tick)
+}
 
 const previewArtworks = ref([])
 const galleryLoading = ref(false)
@@ -102,7 +161,13 @@ const galleryRef = ref(null)
 const pagesRef = ref(null)
 
 onMounted(() => {
+  playTitleDecode()
   loadPreview()
+})
+
+onBeforeUnmount(() => {
+  if (decodeRaf) cancelAnimationFrame(decodeRaf)
+  decodeRaf = 0
 })
 
 async function loadPreview() {
@@ -147,7 +212,11 @@ useScrollRevealGroup(pagesRef, { selector: '.page-card' })
   margin-bottom: 0.25rem;
 }
 
-.hero h1 .highlight {
+.hero h1 .decode-char {
+  display: inline-block;
+}
+
+.hero h1 .decode-char.hl {
   color: var(--accent);
 }
 
