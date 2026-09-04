@@ -1,44 +1,191 @@
 <!DOCTYPE html>
-<html>
+<!--
+  俄罗斯方块（Tetris）
+  游戏逻辑基于经典的 Javascript Tetris（Jake Gordon，MIT License）重构样式而来。
+  样式与文案已本地化适配（陆筒工作室）
+-->
+<html lang="zh-CN">
 <head>
-  <title>Javascript Tetris</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>俄罗斯方块</title>
   <style>
-    body      { font-family: Helvetica, sans-serif; }
-    #tetris   { margin: 1em auto; padding: 1em; border: 4px solid black; border-radius: 10px; background-color: #F8F8F8; }
-    #stats    { display: inline-block; vertical-align: top; }
-    #canvas   { display: inline-block; vertical-align: top; background: url(texture.jpg); box-shadow: 10px 10px 10px #999; border: 2px solid #333; }
-    #menu     { display: inline-block; vertical-align: top; position: relative; }
-    #menu p   { margin: 0.5em 0; text-align: center; }
-    #menu p a { text-decoration: none; color: black; }
-    #upcoming { display: block; margin: 0 auto; background-color: #E0E0E0; }
-    #score    { color: red; font-weight: bold; vertical-align: middle; }
-    #rows     { color: blue; font-weight: bold; vertical-align: middle; }
-    #stats    { position: absolute; bottom: 0em; right: 1em; }
-    @media screen and (min-width:   0px) and (min-height:   0px)  { #tetris { font-size: 0.75em; width: 250px; } #menu { width: 100px; height: 200px; } #upcoming { width:  50px; height:  50px; } #canvas { width: 100px; height: 200px; } } /* 10px chunks */
-    @media screen and (min-width: 400px) and (min-height: 400px)  { #tetris { font-size: 1.00em; width: 350px; } #menu { width: 150px; height: 300px; } #upcoming { width:  75px; height:  75px; } #canvas { width: 150px; height: 300px; } } /* 15px chunks */
-    @media screen and (min-width: 500px) and (min-height: 500px)  { #tetris { font-size: 1.25em; width: 450px; } #menu { width: 200px; height: 400px; } #upcoming { width: 100px; height: 100px; } #canvas { width: 200px; height: 400px; } } /* 20px chunks */
-    @media screen and (min-width: 600px) and (min-height: 600px)  { #tetris { font-size: 1.50em; width: 550px; } #menu { width: 250px; height: 500px; } #upcoming { width: 125px; height: 125px; } #canvas { width: 250px; height: 500px; } } /* 25px chunks */
-    @media screen and (min-width: 700px) and (min-height: 700px)  { #tetris { font-size: 1.75em; width: 650px; } #menu { width: 300px; height: 600px; } #upcoming { width: 150px; height: 150px; } #canvas { width: 300px; height: 600px; } } /* 30px chunks */
-    @media screen and (min-width: 800px) and (min-height: 800px)  { #tetris { font-size: 2.00em; width: 750px; } #menu { width: 350px; height: 700px; } #upcoming { width: 175px; height: 175px; } #canvas { width: 350px; height: 700px; } } /* 35px chunks */
-    @media screen and (min-width: 900px) and (min-height: 900px)  { #tetris { font-size: 2.25em; width: 850px; } #menu { width: 400px; height: 800px; } #upcoming { width: 200px; height: 200px; } #canvas { width: 400px; height: 800px; } } /* 40px chunks */
+    :root{
+      --bg:#fdfbf7;
+      --surface:#f5f2ec;
+      --surface-hover:#ede8de;
+      --text:#4a4540;
+      --text-dim:#6b655e;
+      --accent:#8cb4c5;
+      --accent2:#c9a96e;
+      --border:#e5e0d8;
+      --stage:#10151f;
+      --font-ui:'Noto Sans SC',system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;
+      --font-num:'SF Mono',SFMono-Regular,Consolas,'Liberation Mono',Menlo,monospace;
+      --chunk:10px;
+    }
+    *{ box-sizing:border-box; }
+    html,body{ margin:0; padding:0; }
+    body{
+      background:var(--bg);
+      color:var(--text);
+      font-family:var(--font-ui);
+      font-size:15px;
+      line-height:1.6;
+      padding:.75rem;
+      text-align:center;
+      -webkit-font-smoothing:antialiased;
+    }
+    .wrap{ max-width:620px; margin:0 auto; }
+
+    /* 外层卡片 */
+    #tetris{
+      display:inline-flex;
+      align-items:stretch;
+      justify-content:center;
+      gap:.5rem;
+      max-width:100%;
+      background:var(--surface);
+      border:1px solid var(--border);
+      border-radius:12px;
+      padding:1rem;
+      box-shadow:0 4px 24px rgba(74,69,64,0.12);
+    }
+
+    /* 左侧：计分信息 */
+    .info{
+      display:flex;
+      flex-direction:column;
+      justify-content:center;
+      align-items:flex-start;
+      gap:1rem;
+      width:calc(var(--chunk)*7);
+      padding:0 .35rem;
+      text-align:left;
+    }
+    .stat{ margin:0; }
+    .stat .label{
+      display:block;
+      color:var(--text-dim);
+      font-size:.8rem;
+      letter-spacing:.14em;
+      line-height:1.4;
+    }
+    .stat .num{
+      display:block;
+      font-family:var(--font-num);
+      font-size:calc(var(--chunk)*1.5);
+      font-weight:700;
+      line-height:1.25;
+      font-variant-numeric:tabular-nums;
+    }
+    .score-c{ color:var(--accent); }
+    .rows-c{ color:var(--accent2); }
+
+    /* 开始按钮（主站胶囊按钮风格） */
+    .start{ margin:0; }
+    .start a{
+      display:inline-block;
+      margin-top:.2rem;
+      padding:.5rem 1.15rem;
+      background:linear-gradient(135deg,var(--accent),var(--accent2));
+      color:#3a342d;
+      font-family:var(--font-ui);
+      font-weight:700;
+      font-size:.85rem;
+      line-height:1.4;
+      text-decoration:none;
+      border-radius:999px;
+      box-shadow:0 2px 6px rgba(74,69,64,0.14);
+      transition:transform .15s ease, box-shadow .15s ease;
+    }
+    .start a:hover{
+      transform:translateY(-2px);
+      box-shadow:0 0 24px rgba(140,180,197,0.3), 0 4px 10px rgba(74,69,64,0.16);
+    }
+    .start a:active{ transform:translateY(0); }
+
+    /* 中间：游戏画布（深色舞台，同主站贪吃蛇） */
+    #canvas{
+      flex:none;
+      width:calc(var(--chunk)*10);
+      height:calc(var(--chunk)*20);
+      background:var(--stage);
+      box-shadow:0 8px 18px rgba(74,69,64,0.22);
+    }
+
+    /* 右侧：下一个预览 */
+    .next{
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      width:calc(var(--chunk)*7);
+      padding:.35rem .35rem 0;
+    }
+    .next-title{
+      margin:0 0 .6rem;
+      color:var(--text-dim);
+      font-size:.8rem;
+      letter-spacing:.14em;
+      line-height:1.4;
+    }
+    #upcoming{
+      flex:none;
+      width:calc(var(--chunk)*5);
+      height:calc(var(--chunk)*5);
+      background:var(--stage);
+      box-shadow:0 4px 10px rgba(74,69,64,0.16);
+    }
+
+    /* 卡片下方的键盘提示 */
+    .keys{
+      margin:.9rem auto 0;
+      max-width:620px;
+      color:var(--text-dim);
+      font-size:.75rem;
+      line-height:1.6;
+      text-align:center;
+    }
+
+    /* 方块尺寸随视口自适应 */
+    @media (min-width:380px){ :root{ --chunk:11px; } }
+    @media (min-width:420px){ :root{ --chunk:12px; } body{ padding:1rem; } #tetris{ gap:.75rem; } }
+    @media (min-width:520px){ :root{ --chunk:14px; } #tetris{ gap:calc(var(--chunk)*0.85); } }
+    @media (min-width:640px){ :root{ --chunk:16px; } }
+    @media (min-width:780px){ :root{ --chunk:18px; } }
+    @media (min-width:920px){ :root{ --chunk:20px; } }
+    /* 高度受限时保持紧凑 */
+    @media (max-height:560px) and (min-width:520px){ :root{ --chunk:14px; } }
+    @media (max-height:460px){ :root{ --chunk:12px; } }
   </style>
 </head>
 
 <body>
 
-  <div id="tetris">
-    <div id="menu">
-      <p id="start"><a href="javascript:play();">Press Space to Play.</a></p>
-      <p><canvas id="upcoming"></canvas></p>
-      <p>score <span id="score">00000</span></p>
-      <p>rows <span id="rows">0</span></p>
+  <div class="wrap">
+    <div id="tetris">
+      <div class="info">
+        <div class="stat">
+          <span class="label">得分</span>
+          <span class="num score-c" id="score">00000</span>
+        </div>
+        <div class="stat">
+          <span class="label">行数</span>
+          <span class="num rows-c" id="rows">0</span>
+        </div>
+        <p id="start" class="start"><a href="javascript:play();">按空格键开始</a></p>
+      </div>
+      <canvas id="canvas">
+        抱歉，您的浏览器不支持 &lt;canvas&gt; 元素，无法运行本游戏
+      </canvas>
+      <div class="next">
+        <p class="next-title">下一个</p>
+        <canvas id="upcoming"></canvas>
+      </div>
     </div>
-    <canvas id="canvas">
-      Sorry, this example cannot be run because your browser does not support the &lt;canvas&gt; element
-    </canvas>
+    <p class="keys">方向键移动 · 上键旋转 · 空格开始/结束 · Esc 结束</p>
   </div>
 
-  <script src="stats.js"></script>
   <script>
 
     //-------------------------------------------------------------------------
@@ -70,7 +217,6 @@
 
     var KEY     = { ESC: 27, SPACE: 32, LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40 },
         DIR     = { UP: 0, RIGHT: 1, DOWN: 2, LEFT: 3, MIN: 0, MAX: 3 },
-        stats   = new Stats(),
         canvas  = get('canvas'),
         ctx     = canvas.getContext('2d'),
         ucanvas = get('upcoming'),
@@ -172,7 +318,6 @@
 
     function run() {
 
-      showStats(); // initialize FPS counter
       addEvents(); // attach keydown and resize events
 
       var last = now = timestamp();
@@ -180,7 +325,6 @@
         now = timestamp();
         update(Math.min(1, (now - last) / 1000.0)); // using requestAnimationFrame have to be able to handle large delta's caused when it 'hibernates' in a background or non-visible tab
         draw();
-        stats.update();
         last = now;
         requestAnimationFrame(frame, canvas);
       }
@@ -189,11 +333,6 @@
       reset();  // reset the per-game variables
       frame();  // start the first frame
 
-    }
-
-    function showStats() {
-      stats.domElement.id = 'stats';
-      get('menu').appendChild(stats.domElement);
     }
 
     function addEvents() {
@@ -372,7 +511,7 @@
     function draw() {
       ctx.save();
       ctx.lineWidth = 1;
-      ctx.translate(0.5, 0.5); // for crisp 1px black lines
+      ctx.translate(0.5, 0.5); // for crisp 1px lines
       drawCourt();
       drawNext();
       drawScore();
@@ -383,6 +522,7 @@
     function drawCourt() {
       if (invalid.court) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = 'rgba(10, 15, 23, 0.40)';
         if (playing)
           drawPiece(ctx, current.type, current.x, current.y, current.dir);
         var x, y, block;
@@ -392,7 +532,8 @@
               drawBlock(ctx, x, y, block.color);
           }
         }
-        ctx.strokeRect(0, 0, nx*dx - 1, ny*dy - 1); // court boundary
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)'; // subtle court boundary on dark stage
+        ctx.strokeRect(0, 0, nx*dx - 1, ny*dy - 1);
         invalid.court = false;
       }
     }
@@ -403,8 +544,9 @@
         uctx.save();
         uctx.translate(0.5, 0.5);
         uctx.clearRect(0, 0, nu*dx, nu*dy);
+        uctx.strokeStyle = 'rgba(10, 15, 23, 0.40)';
         drawPiece(uctx, next.type, padding, padding, next.dir);
-        uctx.strokeStyle = 'black';
+        uctx.strokeStyle = 'rgba(255, 255, 255, 0.16)'; // 1px border for the preview cell
         uctx.strokeRect(0, 0, nu*dx - 1, nu*dy - 1);
         uctx.restore();
         invalid.next = false;

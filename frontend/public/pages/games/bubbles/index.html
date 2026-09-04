@@ -1,29 +1,36 @@
 <!DOCTYPE html>
-<html lang="en">
+<!-- 泡泡龙（Bubbles）· 样式与文案本地化适配（陆筒工作室） -->
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no, maximum-scale=1">
-<meta name="theme-color" content="#0b0a09">
+<meta name="theme-color" content="#fdfbf7">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Bubbles">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="A calm bubble shooter. No ads, no timers, no way to lose.">
+<meta name="apple-mobile-web-app-title" content="泡泡龙">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="description" content="安静无失败的泡泡消除，休闲解压。无广告、无计时、不会失败。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='12' cy='13' r='8' fill='%237fb069'/%3E%3Ccircle cx='22' cy='21' r='7' fill='%23e2685c'/%3E%3C/svg%3E">
-<title>Bubbles</title>
+<title>泡泡龙</title>
 <style>
   /* ============================================================
      BUBBLES: a calm bubble shooter.
      One file. No dependencies, no network, no analytics.
      Palette borrowed from the studio hub so it reads as family.
+     Styled after the 陆筒工作室 light theme (localized UI copy).
      ============================================================ */
   :root {
-    --bg: #0b0a09;
-    --surface: #16130f;
-    --text: #ece7de;
-    --muted: #948b7e;
-    --accent: #c8b28a;
-    --accent-glow: #e6d3ac;
-    --border: #262119;
+    /* 陆筒工作室 · 浅色主题 token */
+    --bg: #fdfbf7;
+    --surface: #f5f2ec;
+    --surface2: #ede8de;
+    --text: #4a4540;
+    --muted: #6b655e;
+    --accent: #8cb4c5;
+    --accent-glow: rgba(140, 180, 197, 0.35);
+    --accent-ink: #35657a;          /* 浅底上可读的强调文字色 */
+    --accent-gold: #c9a96e;         /* 金色强调，浅色主题备用 */
+    --border: #e5e0d8;
+    --radius: 12px;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -34,7 +41,7 @@
     overscroll-behavior: none;
     background: var(--bg);
     color: var(--text);
-    font-family: -apple-system, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-family: 'Noto Sans SC', system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     touch-action: none;
@@ -45,8 +52,8 @@
   body {
     background:
       radial-gradient(ellipse 90% 45% at 50% 4%,
-                      rgba(200, 178, 138, 0.075) 0%,
-                      rgba(200, 178, 138, 0.00) 62%),
+                      rgba(140, 180, 197, 0.075) 0%,
+                      rgba(140, 180, 197, 0.00) 62%),
       var(--bg);
     display: flex;
     flex-direction: column;
@@ -64,22 +71,22 @@
     padding: calc(env(safe-area-inset-top, 0px) + 0.7rem) 0.4rem 0.55rem;
   }
   .stat { display: flex; flex-direction: column; line-height: 1.1; }
-  .stat .k { font-size: 0.58rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.16em; }
+  .stat .k { font-size: 0.6rem; color: var(--muted); letter-spacing: 0.1em; font-variant-numeric: tabular-nums; }
   .stat .v { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
-  .stat.best .v { color: var(--accent); font-size: 1rem; font-weight: 500; padding-top: 0.16rem; }
+  .stat.best .v { color: var(--accent-ink); font-size: 1rem; font-weight: 600; padding-top: 0.16rem; }
   #spacer { flex: 1; }
 
   .btn {
     background: transparent;
     border: 1px solid var(--border);
     color: var(--muted);
-    border-radius: 10px;
+    border-radius: var(--radius);
     font: inherit; font-size: 0.85rem;
     padding: 0.45rem 0.7rem;
     cursor: pointer;
-    transition: border-color .15s ease, color .15s ease, opacity .15s ease;
+    transition: border-color .15s ease, color .15s ease, background-color .15s ease, opacity .15s ease;
   }
-  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn:hover { border-color: var(--accent); color: var(--accent-ink); }
   .btn:disabled { opacity: 0.3; cursor: default; border-color: var(--border); color: var(--muted); }
   .btn.icon { padding: 0.4rem 0.6rem; min-width: 2.3rem; font-size: 1rem; line-height: 1.1; }
 
@@ -91,10 +98,10 @@
   }
   #levelbar.on { display: block; }
   .lv-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.34rem; }
-  .lv-name { font-size: 0.7rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.16em; }
+  .lv-name { font-size: 0.7rem; color: var(--accent-ink); letter-spacing: 0.1em; font-variant-numeric: tabular-nums; }
   .lv-count { font-size: 0.7rem; color: var(--muted); letter-spacing: 0.05em; font-variant-numeric: tabular-nums; }
   .lv-track { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
-  .lv-fill { height: 100%; width: 0%; background: var(--accent); border-radius: 2px; transition: width 0.35s ease; }
+  .lv-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent-gold)); border-radius: 2px; transition: width 0.35s ease; }
 
   /* ---- Playfield ---- */
   #wrap {
@@ -110,7 +117,7 @@
   /* ---- Overlay ---- */
   #veil {
     position: fixed; inset: 0;
-    background: rgba(11, 10, 9, 0.87);
+    background: rgba(253, 251, 247, 0.9);
     -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
     display: none; align-items: center; justify-content: center;
     padding: 1.5rem; z-index: 10;
@@ -119,13 +126,14 @@
   .card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 18px;
+    border-radius: 16px;
+    box-shadow: 0 18px 50px rgba(74, 69, 64, 0.12);
     padding: 1.9rem 1.7rem;
     max-width: 22rem; width: 100%;
     text-align: center;
   }
   .card h1 { font-size: 1.7rem; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 0.35rem; }
-  .card .sub { font-style: italic; color: var(--accent); font-size: 1rem; margin-bottom: 1.3rem; }
+  .card .sub { color: var(--accent-ink); font-size: 1rem; margin-bottom: 1.3rem; }
   .card p.body { color: var(--muted); font-size: 0.93rem; line-height: 1.62; margin-bottom: 1.4rem; }
   .card p.body b { color: var(--text); font-weight: 500; }
   .rowbtns { display: flex; flex-direction: column; gap: 0.6rem; }
@@ -138,38 +146,43 @@
   .stepper { display: inline-flex; align-items: center; gap: 0.2rem; }
   .stepper button {
     background: transparent; border: 1px solid var(--border); color: var(--muted);
-    width: 1.7rem; height: 1.7rem; border-radius: 7px; font: inherit; font-size: 0.9rem;
+    width: 1.7rem; height: 1.7rem; border-radius: 8px; font: inherit; font-size: 0.9rem;
     cursor: pointer; line-height: 1; display: flex; align-items: center; justify-content: center;
     transition: border-color .15s ease, color .15s ease;
   }
-  .stepper button:hover { border-color: var(--accent); color: var(--accent); }
+  .stepper button:hover { border-color: var(--accent); color: var(--accent-ink); }
   .stepper b { min-width: 1.7rem; text-align: center; color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
   .set-row .unit { color: var(--muted); font-size: 0.78rem; min-width: 2.5rem; }
   #lvToggle { padding: 0.3rem 0.75rem; font-size: 0.82rem; min-width: 3.4rem; }
 
-  .btn.primary { border-color: var(--accent); color: var(--accent); }
-  .btn.primary:hover { background: rgba(200,178,138,0.08); color: var(--accent-glow); }
+  .btn.primary {
+    background: rgba(140, 180, 197, 0.16);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+  .btn.primary:hover { background: rgba(140, 180, 197, 0.28); color: var(--accent-ink); }
   .card .back {
     display: inline-block; margin-top: 1.4rem;
     color: var(--muted); font-size: 0.85rem; text-decoration: none;
     transition: color .15s ease;
   }
-  .card .back:hover { color: var(--accent); }
+  .card .back:hover { color: var(--accent-ink); }
 </style>
 </head>
 <body>
 
 <div id="bar">
-  <div class="stat"><span class="k">Score</span><span class="v" id="score">0</span></div>
-  <div class="stat best"><span class="k">Best</span><span class="v" id="best">0</span></div>
+  <div class="stat"><span class="k">得分</span><span class="v" id="score">0</span></div>
+  <div class="stat best"><span class="k">最高分</span><span class="v" id="best">0</span></div>
   <div id="spacer"></div>
-  <button class="btn icon" id="undo" title="Undo last shot" aria-label="Undo last shot">&#8630;</button>
-  <button class="btn icon" id="sound" title="Sound" aria-label="Toggle sound">&#9834;</button>
-  <button class="btn" id="menu">Menu</button>
+  <button class="btn icon" id="undo" title="撤销上一步" aria-label="撤销上一步">&#8630;</button>
+  <button class="btn icon" id="sound" title="音效" aria-label="切换音效">&#9834;</button>
+  <button class="btn" id="menu">菜单</button>
 </div>
 
 <div id="levelbar">
-  <div class="lv-row"><span class="lv-name" id="lvName">Level 1</span><span class="lv-count" id="lvCount">0 of 5 lines</span></div>
+  <div class="lv-row"><span class="lv-name" id="lvName">第 1 关</span><span class="lv-count" id="lvCount">第 0 / 5 行</span></div>
   <div class="lv-track"><div class="lv-fill" id="lvFill"></div></div>
 </div>
 
@@ -177,41 +190,41 @@
 
 <div id="veil" class="on">
   <div class="card">
-    <h1 id="ttl">Bubbles</h1>
-    <p class="sub" id="sttl">Nothing to lose.</p>
+    <h1 id="ttl">泡泡龙</h1>
+    <p class="sub" id="sttl">安静无失败，休闲解压。</p>
     <p class="body" id="msg">
-      Drag to aim, let go to shoot. Match <b>three or more</b> of a colour to clear them,
-      and anything left hanging falls too.<br><br>
-      Bank shots off the walls. Tap the small bubble to swap it in.
-      No timers, no lives, and no way to lose. It just keeps going.
+      拖动瞄准，松开即可发射。将<b>三个或以上</b>同色泡泡连在一起即可消除，
+      失去支撑悬在半空的泡泡也会随之坠落。<br><br>
+      泡泡碰到左右墙壁会反弹；点击瞄准框右侧的小泡泡，可切换下一个发射的颜色。
+      没有计时、没有生命值，也不会失败——它会一直继续下去。
     </p>
     <div class="rowbtns">
-      <button class="btn primary" id="play">Play</button>
-      <button class="btn" id="newgame" style="display:none">New game</button>
+      <button class="btn primary" id="play">开始</button>
+      <button class="btn" id="newgame" style="display:none">新游戏</button>
     </div>
 
     <div class="settings">
       <div class="set-row">
-        <span class="lab">Levels</span>
-        <button class="btn" id="lvToggle">On</button>
+        <span class="lab">关卡进度</span>
+        <button class="btn" id="lvToggle">开</button>
       </div>
       <div class="set-row lv-only">
-        <span class="lab">First level</span>
+        <span class="lab">第一关所需</span>
         <span class="stepper">
           <button data-k="base" data-d="-1">&minus;</button><b id="lvBase">5</b><button data-k="base" data-d="1">+</button>
         </span>
-        <span class="unit">lines</span>
+        <span class="unit">行</span>
       </div>
       <div class="set-row lv-only">
-        <span class="lab">Each level adds</span>
+        <span class="lab">每关新增</span>
         <span class="stepper">
           <button data-k="step" data-d="-1">&minus;</button><b id="lvStep">2</b><button data-k="step" data-d="1">+</button>
         </span>
-        <span class="unit">lines</span>
+        <span class="unit">行</span>
       </div>
     </div>
 
-    <a class="back" href="../">&larr; Arcade</a>
+    <a class="back" href="../">&larr; 游戏中心</a>
   </div>
 </div>
 
@@ -532,7 +545,7 @@ function creditCleared(n) {
       bestLevel = level;
       try { localStorage.setItem("bubbles.bestLevel", bestLevel); } catch (e) {}
     }
-    showBanner("Level " + level);
+    showBanner("第 " + level + " 关");
     sfxLevel();
   }
 }
@@ -583,7 +596,7 @@ function loadNext() {
 
   // Sweeping the board is a reward, not an ending: bonus, then fresh rows.
   if (!grid.some(row => row.some(Boolean))) {
-    score += 500; showBanner("Board cleared", 1.9); sfxClear();
+    score += 500; showBanner("全部清除！", 1.9); sfxClear();
     grid = []; parity = 0;
     fillFreshRows(startRows());
     cur = pickColor(); next = pickColor();
@@ -720,28 +733,28 @@ function bubble(x, y, ci, scale, alpha) {
 
 /* The walls have to be visible or every bank shot is guesswork. */
 function drawField() {
-  ctx.fillStyle = "rgba(236,231,222,0.016)";
+  ctx.fillStyle = "rgba(74, 69, 64, 0.02)";
   ctx.fillRect(0, 0, W, H);
 
   const rail = ctx.createLinearGradient(0, 0, 0, H);
-  rail.addColorStop(0,    "rgba(200,178,138,0.30)");
-  rail.addColorStop(0.72, "rgba(200,178,138,0.16)");
-  rail.addColorStop(1,    "rgba(200,178,138,0.04)");
+  rail.addColorStop(0,    "rgba(140,180,197,0.30)");
+  rail.addColorStop(0.72, "rgba(140,180,197,0.16)");
+  rail.addColorStop(1,    "rgba(140,180,197,0.05)");
   ctx.fillStyle = rail;
   ctx.fillRect(0, 0, 1.5, H);
   ctx.fillRect(W - 1.5, 0, 1.5, H);
 
   // Ceiling: the thing everything hangs from.
   const ceil = ctx.createLinearGradient(0, 0, 0, R * 0.5);
-  ceil.addColorStop(0, "rgba(200,178,138,0.22)");
-  ceil.addColorStop(1, "rgba(200,178,138,0)");
+  ceil.addColorStop(0, "rgba(140,180,197,0.22)");
+  ceil.addColorStop(1, "rgba(140,180,197,0)");
   ctx.fillStyle = ceil;
   ctx.fillRect(0, 0, W, R * 0.5);
 
   ctx.save();
   ctx.strokeStyle = flashT > 0
     ? "rgba(226,104,92," + (0.16 + flashT * 0.5) + ")"
-    : "rgba(148,139,126,0.15)";
+    : "rgba(107,101,94,0.30)";
   ctx.lineWidth = 1;
   ctx.setLineDash([R * 0.4, R * 0.5]);
   ctx.beginPath(); ctx.moveTo(0, dangerY); ctx.lineTo(W, dangerY); ctx.stroke();
@@ -763,7 +776,7 @@ function drawAim() {
   for (let i = skip; i < pts.length; i += gap) {
     const fade = 1 - (i / pts.length) * 0.7;
     ctx.globalAlpha = 0.62 * fade;
-    ctx.fillStyle = COLORS[cur].lite;
+    ctx.fillStyle = COLORS[cur].dark;
     ctx.beginPath(); ctx.arc(pts[i][0], pts[i][1], R * 0.11, 0, 6.2832); ctx.fill();
   }
   ctx.restore();
@@ -773,8 +786,8 @@ function drawAim() {
     const cell = snapCell(p.x, p.y);
     if (cell) {
       ctx.save();
-      ctx.globalAlpha = 0.5;
-      ctx.strokeStyle = COLORS[cur].lite;
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = COLORS[cur].dark;
       ctx.lineWidth = Math.max(1.2, R * 0.075);
       ctx.setLineDash([R * 0.34, R * 0.3]);
       ctx.beginPath(); ctx.arc(cellX(cell.r, cell.c), cellY(cell.r), R * 0.9, 0, 6.2832); ctx.stroke();
@@ -785,7 +798,7 @@ function drawAim() {
 
 function drawShooter() {
   ctx.save();
-  ctx.strokeStyle = "rgba(200,178,138,0.14)";
+  ctx.strokeStyle = "rgba(140,180,197,0.20)";
   ctx.lineWidth = 1;
   ctx.beginPath(); ctx.arc(W / 2, shooterY, R * 1.42, 0, 6.2832); ctx.stroke();
   ctx.restore();
@@ -794,8 +807,8 @@ function drawShooter() {
 
   const nx = W / 2 + R * 3.1;
   ctx.save();
-  ctx.globalAlpha = 0.5;
-  ctx.strokeStyle = "rgba(200,178,138,0.28)";
+  ctx.globalAlpha = 0.65;
+  ctx.strokeStyle = "rgba(140,180,197,0.55)";
   ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
   ctx.beginPath(); ctx.arc(nx, shooterY, R * 0.82, 0, 6.2832); ctx.stroke();
   ctx.restore();
@@ -824,7 +837,7 @@ function render(now) {
   for (const rp of ripples) {
     ctx.save();
     ctx.globalAlpha = (1 - rp.t / 0.4) * 0.3;
-    ctx.strokeStyle = "#ece7de";
+    ctx.strokeStyle = "#4a4540";
     ctx.lineWidth = Math.max(1, R * 0.06);
     ctx.beginPath(); ctx.arc(rp.x, rp.y, R * (1 + rp.t * 3.4), 0, 6.2832); ctx.stroke();
     ctx.restore();
@@ -837,10 +850,10 @@ function render(now) {
     if (k >= 1) continue;
     ctx.globalAlpha = (1 - k) * (p.spark ? 0.85 : 0.7);
     if (p.spark) {
-      ctx.fillStyle = COLORS[p.color].lite;
+      ctx.fillStyle = COLORS[p.color].dark;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.rad * (1 - k * 0.4), 0, 6.2832); ctx.fill();
     } else {
-      ctx.strokeStyle = COLORS[p.color].lite;
+      ctx.strokeStyle = COLORS[p.color].dark;
       ctx.lineWidth = Math.max(1, R * 0.16 * (1 - k));
       ctx.beginPath(); ctx.arc(p.x, p.y, R * (0.6 + k * 1.5), 0, 6.2832); ctx.stroke();
     }
@@ -865,7 +878,7 @@ function render(now) {
     const by = (lo <= hi) ? (lo + hi) / 2 : hi;
 
     ctx.save();
-    ctx.font = "600 " + (R * 0.95).toFixed(0) + "px -apple-system, Helvetica, Arial, sans-serif";
+    ctx.font = "600 " + (R * 0.95).toFixed(0) + "px 'Noto Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
@@ -883,14 +896,14 @@ function render(now) {
     ctx.arcTo(bx, byTop + bh, bx, byTop, rad);
     ctx.arcTo(bx, byTop, bx + bw, byTop, rad);
     ctx.closePath();
-    ctx.fillStyle = "rgba(11,10,9,0.90)";
+    ctx.fillStyle = "rgba(250, 248, 244, 0.96)";
     ctx.fill();
-    ctx.strokeStyle = "rgba(200,178,138,0.34)";
+    ctx.strokeStyle = "rgba(140, 180, 197, 0.55)";
     ctx.lineWidth = 1;
     ctx.stroke();
 
     ctx.globalAlpha = a;
-    ctx.fillStyle = "#e6d3ac";
+    ctx.fillStyle = "#35657a";
     ctx.fillText(banner.text, W / 2, byTop + bh / 2);
     ctx.restore();
   }
@@ -1016,16 +1029,16 @@ function syncUI() {
 
 function syncLevelUI() {
   $lvbar.classList.toggle("on", levelsOn);
-  $lvToggle.textContent = levelsOn ? "On" : "Off";
-  $lvToggle.style.color = levelsOn ? "var(--accent)" : "var(--muted)";
+  $lvToggle.textContent = levelsOn ? "开" : "关";
+  $lvToggle.style.color = levelsOn ? "var(--accent-ink)" : "var(--muted)";
   $lvToggle.style.borderColor = levelsOn ? "var(--accent)" : "var(--border)";
   $lvBase.textContent = levelBase;
   $lvStep.textContent = levelStep;
   document.querySelectorAll(".set-row.lv-only").forEach(e => e.classList.toggle("off", !levelsOn));
   if (!levelsOn) return;
   const t = lineTarget();
-  $lvName.textContent = "Level " + level;
-  $lvCount.textContent = Math.min(linesDone(), t) + " of " + t + (t === 1 ? " line" : " lines");
+  $lvName.textContent = "第 " + level + " 关";
+  $lvCount.textContent = "第 " + Math.min(linesDone(), t) + " / " + t + " 行";
   $lvFill.style.width = (100 * Math.max(0, Math.min(1, clearedBubbles / (t * COLS)))).toFixed(1) + "%";
 }
 
@@ -1076,17 +1089,17 @@ $sound.addEventListener("click", () => {
 
 document.getElementById("menu").addEventListener("click", () => {
   running = false;
-  document.getElementById("ttl").textContent = "Paused";
-  document.getElementById("sttl").textContent = "Take your time.";
+  document.getElementById("ttl").textContent = "已暂停";
+  document.getElementById("sttl").textContent = "别急，慢慢想。";
   document.getElementById("msg").innerHTML =
     (levelsOn
-      ? "Level <b>" + level + "</b>, " + Math.min(linesDone(), lineTarget()) + " of " + lineTarget() +
-        " lines. Best level <b>" + bestLevel + "</b>.<br>"
+      ? "第 <b>" + level + "</b> 关，已完成 " + Math.min(linesDone(), lineTarget()) + " / " + lineTarget() +
+        " 行，历史最佳到第 <b>" + bestLevel + "</b> 关。<br>"
       : "") +
-    "Score <b>" + score + "</b>. Best <b>" + best + "</b>.<br><br>" +
-    "Drag to aim, release to shoot. Tap the small bubble to swap it in. " +
-    "On a keyboard: arrows aim, space shoots, S swaps, Z undoes.";
-  document.getElementById("play").textContent = "Resume";
+    "得分 <b>" + score + "</b>，最高分 <b>" + best + "</b>。<br><br>" +
+    "拖动瞄准，松手发射；点击瞄准框右侧的小泡泡可切换颜色。" +
+    "键盘操作：方向键瞄准，空格发射，S 切换，Z 撤销。";
+  document.getElementById("play").textContent = "继续";
   document.getElementById("newgame").style.display = "block";
   $veil.classList.add("on");
 });
@@ -1105,9 +1118,9 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) save(
 resize(true);
 if (!restore()) newGame();
 else {
-  document.getElementById("play").textContent = "Resume";
+  document.getElementById("play").textContent = "继续";
   document.getElementById("newgame").style.display = "block";
-  document.getElementById("sttl").textContent = "Right where you left it.";
+  document.getElementById("sttl").textContent = "已接续上次的进度。";
 }
 requestAnimationFrame(t => { lastT = t; frame(t); });
 </script>

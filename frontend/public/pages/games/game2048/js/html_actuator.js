@@ -1,3 +1,8 @@
+/*!
+ * 2048 · MIT License · Copyright (c) 2014 Gabriele Cirulli
+ * 界面本地化适配（陆筒工作室）：界面可见文案中文化
+ */
+
 function HTMLActuator() {
   this.tileContainer    = document.querySelector(".tile-container");
   this.scoreContainer   = document.querySelector(".score-container");
@@ -26,9 +31,9 @@ HTMLActuator.prototype.actuate = function (grid, metadata) {
 
     if (metadata.terminated) {
       if (metadata.over) {
-        self.message(false); // You lose
+        self.message(false); // 游戏结束
       } else if (metadata.won) {
-        self.message(true); // You win!
+        self.message(true); // 胜利
       }
     }
 
@@ -126,7 +131,7 @@ HTMLActuator.prototype.updateBestScore = function (bestScore) {
 
 HTMLActuator.prototype.message = function (won) {
   var type    = won ? "game-won" : "game-over";
-  var message = won ? "You win!" : "Game over!";
+  var message = won ? "你赢了！" : "游戏结束！";
 
   this.messageContainer.classList.add(type);
   this.messageContainer.getElementsByTagName("p")[0].textContent = message;
