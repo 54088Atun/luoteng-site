@@ -32,7 +32,7 @@
             <span>音效: {{ soundEnabled ? '开' : '关' }}</span>
           </button>
           <button class="control-btn" @click="toggleMusic">
-            <span>{{ musicEnabled ? '🎵' : '🔇' }}</span>
+            <span>{{ musicEnabled ? '🎵' : '🚫' }}</span>
             <span>音乐: {{ musicEnabled ? '开' : '关' }}</span>
           </button>
         </div>
@@ -227,6 +227,8 @@ function updateSettings() {
   }
   settings.value = next
   saveSettings(next)
+  applyBgmVolume()
+  if (!musicEnabled.value) stopBgm()
 }
 
 function toggleSound() {
@@ -237,6 +239,7 @@ function toggleSound() {
 function toggleMusic() {
   musicEnabled.value = !musicEnabled.value
   updateSettings()
+  if (musicEnabled.value) startBgm() // 处于点击手势内，可直接播放
 }
 
 function syncSettingsFromStore() {
@@ -245,6 +248,56 @@ function syncSettingsFromStore() {
   musicEnabled.value = s.musicEnabled
   soundVolume.value = s.soundVolume
   musicVolume.value = s.musicVolume
+  applyBgmVolume()
+}
+
+/* ---- 主页循环背景音乐（与各游戏共享 gameSettings，bgm-main.wav） ---- */
+const BGM_SRC = '/pages/games/audio/music/bgm-main.wav'
+let bgm = null
+let bgmStarted = false
+let wakeAttached = false
+
+function applyBgmVolume() {
+  if (bgm) bgm.volume = musicVolume.value
+}
+function startBgm() {
+  if (!musicEnabled.value || bgmStarted) return
+  if (!bgm) {
+    bgm = new Audio(BGM_SRC)
+    bgm.loop = true
+  }
+  bgm.volume = musicVolume.value
+  bgmStarted = true
+  bgm.play().catch(() => {
+    bgmStarted = false // 浏览器拦截时等待下次交互再试
+  })
+}
+function stopBgm() {
+  if (!bgm) return
+  bgm.pause()
+  bgm.currentTime = 0
+  bgmStarted = false
+}
+// 自动播放限制：开启状态下等首次用户交互后再响
+function onFirstInteract() {
+  wakeAttached = false
+  document.removeEventListener('pointerdown', onFirstInteract)
+  document.removeEventListener('keydown', onFirstInteract)
+  document.removeEventListener('touchstart', onFirstInteract)
+  startBgm()
+}
+function attachWakeListener() {
+  if (wakeAttached || !musicEnabled.value) return
+  wakeAttached = true
+  document.addEventListener('pointerdown', onFirstInteract)
+  document.addEventListener('keydown', onFirstInteract)
+  document.addEventListener('touchstart', onFirstInteract)
+}
+function onAudioStorage(e) {
+  if (e.key !== 'gameSettings') return
+  syncSettingsFromStore()
+  if (!musicEnabled.value) stopBgm()
+  else if (!bgmStarted) attachWakeListener() // 别处重新开启：等本页下一次交互再响
 }
 
 function showLeaderboard() {
@@ -342,10 +395,19 @@ watch(() => auth.user, (user) => {
 
 onMounted(() => {
   if (auth.user) setPlayerName(auth.user.nickname || auth.user.username)
+  attachWakeListener()
+  window.addEventListener('storage', onAudioStorage)
 })
 
 onUnmounted(() => {
   stopLeaderboardScroll()
+  stopBgm()
+  if (wakeAttached) {
+    document.removeEventListener('pointerdown', onFirstInteract)
+    document.removeEventListener('keydown', onFirstInteract)
+    document.removeEventListener('touchstart', onFirstInteract)
+  }
+  window.removeEventListener('storage', onAudioStorage)
 })
 </script>
 
