@@ -23,10 +23,19 @@
       <div class="hud-actions">
         <button
           class="icon-btn"
+          :class="{ off: !soundOn }"
           :title="soundOn ? '关闭音效' : '开启音效'"
           @click="toggleSound"
         >
           {{ soundOn ? '🔊' : '🔇' }}
+        </button>
+        <button
+          class="icon-btn"
+          :class="{ off: !musicOn }"
+          :title="musicOn ? '关闭背景音乐' : '开启背景音乐'"
+          @click="toggleMusic"
+        >
+          {{ musicOn ? '🎵' : '🚫' }}
         </button>
       </div>
     </div>
@@ -120,6 +129,26 @@ const score = ref(0)
 const highScore = ref(0)
 const isNewRecord = ref(false)
 const soundOn = ref(true)
+const musicOn = ref(false)
+let sfxVolume = 0.7
+let bgmVolume = 0.5
+
+// 背景音乐（循环播放共享 BGM，音量走全局设置）
+let bgm = null
+function startMusic() {
+  if (!musicOn.value || state.value !== 'running') return
+  if (!bgm) {
+    bgm = new Audio('/pages/games/audio/music/bgm-game.wav')
+    bgm.loop = true
+  }
+  bgm.volume = bgmVolume
+  bgm.play().catch(() => {})
+}
+function stopMusic() {
+  if (!bgm) return
+  bgm.pause()
+  bgm.currentTime = 0
+}
 
 // 速度档位（用于 HUD 直观展示“越长越快”）
 const speedTier = computed(() => {
@@ -143,7 +172,8 @@ const game = reactive({
   speed: BASE_SPEED
 })
 
-let tileCount = 0
+// 固定网格数量：画布放大后按单元格等比放大（21×21，中心 10,10）
+const tileCount = 21
 let removeFrame = null
 const colorTheme = { snake: '#4a90e2', body: '#3fae6a', bodyAlt: '#50c878', food: '#e74c3c' }
 
@@ -154,18 +184,41 @@ const overlayType = computed(() => {
 })
 
 /* ---------------- 音频 ---------------- */
-function toggleSound() {
-  soundOn.value = !soundOn.value
+function applyVolumeSettings() {
+  const s = getSettings()
+  soundOn.value = s.soundEnabled !== false
+  musicOn.value = s.musicEnabled !== false
+  sfxVolume = Math.min(1, Math.max(0, s.soundVolume ?? 0.7))
+  bgmVolume = Math.min(1, Math.max(0, s.musicVolume ?? 0.5))
+  if (bgm) bgm.volume = bgmVolume
+}
+
+function persistAudio() {
   const s = getSettings()
   s.soundEnabled = soundOn.value
+  s.musicEnabled = musicOn.value
+  s.soundVolume = sfxVolume
+  s.musicVolume = bgmVolume
   saveSettings(s)
+}
+
+function toggleSound() {
+  soundOn.value = !soundOn.value
+  persistAudio()
+}
+
+function toggleMusic() {
+  musicOn.value = !musicOn.value
+  persistAudio()
+  if (musicOn.value) startMusic()
+  else stopMusic()
 }
 
 function playSound(name) {
   if (!soundOn.value) return
   try {
     const audio = new Audio(SOUNDS[name])
-    audio.volume = 0.5
+    audio.volume = sfxVolume
     audio.play().catch(() => {})
   } catch {
     // 忽略音频异常
@@ -214,22 +267,24 @@ function spawnFood() {
 }
 
 function startGame() {
-  if (tileCount <= 0) resize()
   resetGame()
   state.value = 'running'
   playSound('click')
   startLoop()
+  startMusic()
 }
 
 function resumeGame() {
   state.value = 'running'
   startLoop()
+  startMusic()
 }
 
 function pauseGame() {
   if (state.value !== 'running') return
   state.value = 'paused'
   stopLoop()
+  stopMusic()
   playSound('click')
 }
 
@@ -292,6 +347,7 @@ function tick() {
 
 function endGame() {
   stopLoop()
+  stopMusic()
   state.value = 'over'
   playSound('fail')
   if (score.value > highScore.value) {
@@ -312,7 +368,7 @@ function draw() {
 
   // CSS 尺寸 = 物理像素 ÷ dpr（beginFrame 已按 dpr 缩放坐标系）
   const cssSize = c.canvas.width / dpr.value
-  tileCount = Math.max(6, Math.floor(cssSize / GRID))
+  const cell = cssSize / tileCount // 单元格尺寸随画布等比放大
 
   // 背景
   c.fillStyle = '#10151f'
@@ -323,7 +379,7 @@ function draw() {
   c.lineWidth = 1
   c.beginPath()
   for (let i = 0; i <= tileCount; i++) {
-    const pos = i * GRID
+    const pos = i * cell
     c.moveTo(pos, 0)
     c.lineTo(pos, cssSize)
     c.moveTo(0, pos)
@@ -332,23 +388,23 @@ function draw() {
   c.stroke()
 
   // 空闲预览：初始未开局时先铺一条演示蛇与食物（覆盖层为半透明，隐约可见）
-  if (state.value === 'idle' && game.snake.length === 0 && tileCount > 0) {
+  if (state.value === 'idle' && game.snake.length === 0) {
     seedDefault()
     spawnFood()
   }
 
   // 食物（带光晕的圆点）
   if (game.food) {
-    const fx = game.food.x * GRID + GRID / 2
-    const fy = game.food.y * GRID + GRID / 2
+    const fx = game.food.x * cell + cell / 2
+    const fy = game.food.y * cell + cell / 2
     const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 200)
     c.fillStyle = `rgba(231, 76, 60, ${0.18 + 0.12 * pulse})`
     c.beginPath()
-    c.arc(fx, fy, GRID * 0.62, 0, Math.PI * 2)
+    c.arc(fx, fy, cell * 0.62, 0, Math.PI * 2)
     c.fill()
     c.fillStyle = colorTheme.food
     c.beginPath()
-    c.arc(fx, fy, GRID * 0.34, 0, Math.PI * 2)
+    c.arc(fx, fy, cell * 0.34, 0, Math.PI * 2)
     c.fill()
   }
 
@@ -356,32 +412,33 @@ function draw() {
   game.snake.forEach((seg, i) => {
     const isHead = i === 0
     c.fillStyle = isHead ? colorTheme.snake : i % 2 === 0 ? colorTheme.body : colorTheme.bodyAlt
-    const pad = isHead ? 1 : 1.5
+    const pad = Math.max(1, cell * (isHead ? 0.05 : 0.08))
     roundRect(
-      seg.x * GRID + pad,
-      seg.y * GRID + pad,
-      GRID - pad * 2,
-      GRID - pad * 2,
-      isHead ? 6 : 5
+      seg.x * cell + pad,
+      seg.y * cell + pad,
+      cell - pad * 2,
+      cell - pad * 2,
+      isHead ? cell * 0.3 : cell * 0.24
     )
     c.fill()
   })
 
   // 蛇头朝向眼睛
   if (game.snake.length) {
-    const hx = game.snake[0].x * GRID + GRID / 2
-    const hy = game.snake[0].y * GRID + GRID / 2
+    const hx = game.snake[0].x * cell + cell / 2
+    const hy = game.snake[0].y * cell + cell / 2
     c.fillStyle = '#ffffff'
-    const ex = game.dx * GRID * 0.16
-    const ey = game.dy * GRID * 0.16
-    const px = -game.dy * GRID * 0.18
-    const py = game.dx * GRID * 0.18
+    const ex = game.dx * cell * 0.16
+    const ey = game.dy * cell * 0.16
+    const px = -game.dy * cell * 0.18
+    const py = game.dx * cell * 0.18
+    const er = Math.max(2, cell * 0.13)
     ;[
       [hx + ex + px, hy + ey + py],
       [hx + ex - px, hy + ey - py]
     ].forEach(([x, y]) => {
       c.beginPath()
-      c.arc(x, y, 2.6, 0, Math.PI * 2)
+      c.arc(x, y, er, 0, Math.PI * 2)
       c.fill()
     })
   }
@@ -449,6 +506,13 @@ function onKeydown(e) {
   }
 }
 
+function onSettingsStorage(e) {
+  if (e.key !== 'gameSettings') return
+  applyVolumeSettings()
+  if (musicOn.value && state.value === 'running') startMusic()
+  else if (!musicOn.value) stopMusic()
+}
+
 function onVisibilityChange() {
   if (document.hidden && state.value === 'running') pauseGame()
 }
@@ -476,12 +540,12 @@ function onTouchEnd(e) {
 
 /* ---------------- 生命周期 ---------------- */
 onMounted(() => {
-  const s = getSettings()
-  soundOn.value = s.soundEnabled !== false
+  applyVolumeSettings()
   highScore.value = getHighScore('snake')
   resize()
   removeFrame = onFrame(onGameFrame)
   window.addEventListener('keydown', onKeydown)
+  window.addEventListener('storage', onSettingsStorage)
   document.addEventListener('visibilitychange', onVisibilityChange)
   const canvas = canvasRef.value
   if (canvas) {
@@ -494,7 +558,9 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   stopLoop()
+  stopMusic()
   window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('storage', onSettingsStorage)
   document.removeEventListener('visibilitychange', onVisibilityChange)
   const canvas = canvasRef.value
   if (canvas) {
@@ -513,7 +579,7 @@ onBeforeUnmount(() => {
   gap: 0.85rem;
   padding: 0.75rem;
   color: var(--text);
-  max-width: 460px;
+  max-width: 1180px;
   width: 100%;
   margin: 0 auto;
   box-sizing: border-box;
@@ -558,12 +624,16 @@ onBeforeUnmount(() => {
 }
 
 .hud-actions {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
 }
 
 .icon-btn {
-  width: 100%;
+  width: auto;
+  min-width: 64px;
   height: 100%;
   min-height: 42px;
   border: 1px solid var(--border);
@@ -574,6 +644,10 @@ onBeforeUnmount(() => {
   transition: all 0.2s;
 }
 
+.icon-btn.off {
+  opacity: 0.45;
+}
+
 .icon-btn:hover {
   border-color: var(--accent);
   background: var(--surface-hover);
@@ -582,7 +656,7 @@ onBeforeUnmount(() => {
 .snake-stage {
   position: relative;
   width: 100%;
-  max-width: 420px;
+  max-width: 1120px; /* 原 420px 约 2.7 倍，可按容器继续等比放大 */
   aspect-ratio: 1;
   border-radius: var(--radius);
   overflow: hidden;

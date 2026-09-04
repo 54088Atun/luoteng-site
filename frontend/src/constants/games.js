@@ -1,7 +1,7 @@
 // 游戏中心清单
 // - lb：提交账号月度榜时使用的服务端游戏名（/api/leaderboard.php 白名单）
-// - 已 Vue 化的游戏（snake / tictactoe）通过 GamePlayer 动态加载组件
-// - 开源引入的静态游戏（tetris / game2048 / bubbles）通过 iframe 加载，url 指向各自的 index.html
+// - 已 Vue 化的游戏（snake / tictactoe / tetris）通过 GamePlayer 动态加载组件
+// - 开源引入的静态游戏（game2048 / bubbles）通过 iframe 加载，url 指向各自的 index.html
 // - 麻将（MAHJONG）走独立 Vue 路由
 export const GAMES = [
   {
@@ -24,10 +24,9 @@ export const GAMES = [
     id: 'tetris',
     name: '俄罗斯方块',
     icon: '🧩',
-    description: '旋转下落方块，填满一行消除（开源迁移）',
+    description: '旋转下落方块，填满一行消除',
     category: '益智',
-    lb: 'tetris',
-    url: '/pages/games/tetris/index.html'
+    lb: 'tetris'
   },
   {
     id: 'game2048',
