@@ -35,6 +35,13 @@ HTMLActuator.prototype.actuate = function (grid, metadata) {
       } else if (metadata.won) {
         self.message(true); // 胜利
       }
+      // 本局终结 → 上报账号月度榜（每次新局自动重置标记）
+      if (!self.__reported) {
+        self.__reported = true;
+        if (window.reportMonthlyScore) window.reportMonthlyScore(metadata.score);
+      }
+    } else if (!metadata.over && !metadata.won && !metadata.score) {
+      self.__reported = false; // 新开一局
     }
 
   });

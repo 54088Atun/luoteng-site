@@ -92,24 +92,39 @@
       </template>
     </div>
 
-    <!-- 排行榜模态框 -->
+    <!-- 排行榜模态框（账号月度榜） -->
     <div v-if="leaderboardVisible" class="game-modal" @click.self="closeLeaderboard">
       <div class="modal-content">
         <div class="modal-header">
           <h2>📊 排行榜</h2>
           <button class="modal-close" @click="closeLeaderboard">&times;</button>
         </div>
+        <p class="lb-tip">
+          {{ monthLabel }} 月度榜 · 同账号同游戏仅计当月最高分，登录后自动同步
+        </p>
         <div ref="leaderboardContent" class="leaderboard-content">
           <div v-for="game in allLeaderboardGames" :key="game.id" class="leaderboard-game">
             <h3>{{ game.icon }} {{ game.name }}</h3>
-            <div v-if="getTopScores(game.id).length > 0" class="lb-list">
-              <div v-for="(record, index) in getTopScores(game.id, 5)" :key="index" class="lb-card">
-                <span class="lb-rank">{{ index + 1 }}</span>
-                <span class="lb-name">{{ record.playerName }}</span>
-                <span class="lb-score">{{ formatNumber(record.score) }}</span>
+            <template v-if="serverBoards[game.lb]">
+              <div v-if="serverBoards[game.lb].list.length > 0" class="lb-list">
+                <div
+                  v-for="record in serverBoards[game.lb].list"
+                  :key="'s' + record.rank"
+                  class="lb-card"
+                  :class="{ me: record.is_me }"
+                >
+                  <span class="lb-rank">{{ record.rank }}</span>
+                  <span class="lb-name">{{ record.username }}</span>
+                  <span class="lb-score">{{ formatNumber(record.score) }}</span>
+                  <span v-if="record.is_me" class="lb-me">我</span>
+                </div>
               </div>
-            </div>
-            <p v-else class="lb-empty">暂无记录</p>
+              <p v-else class="lb-empty">
+                {{ game.lb === 'mahjong' ? '在线牌局战绩不并入单机月度榜' : '本月暂无记录' }}
+              </p>
+              <p v-if="serverBoards[game.lb].myRank" class="lb-mine">我的排名：第 {{ serverBoards[game.lb].myRank }} 名</p>
+            </template>
+            <p v-else class="lb-empty">加载中…</p>
           </div>
         </div>
       </div>
@@ -139,17 +154,19 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
 import { useGameStorage } from '@/composables/useGameStorage.js'
 import { GAMES, MAHJONG, GAME_IDS } from '@/constants/games.js'
+import { useLeaderboardApi, currentMonthKey } from '@/api/leaderboard.js'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
+const { getMonthly } = useLeaderboardApi()
 const {
-  getSettings, saveSettings, setPlayerName, getHighScore, getTopScores, getAllScores, clearAll, formatNumber
+  getSettings, saveSettings, setPlayerName, getHighScore, getAllScores, clearAll, formatNumber
 } = useGameStorage()
 
 const currentFilter = ref('')
@@ -157,6 +174,11 @@ const leaderboardVisible = ref(false)
 const settingsVisible = ref(false)
 const leaderboardContent = ref(null)
 const categories = ['', '休闲', '益智']
+
+// 服务端账号月度榜（按服务端游戏名 game.lb 缓存）
+const serverBoards = reactive({})
+const monthKey = currentMonthKey()
+const monthLabel = `${monthKey.slice(0, 4)} 年 ${parseInt(monthKey.slice(5, 7), 10)} 月`
 
 const settings = ref(getSettings())
 const soundEnabled = ref(settings.value.soundEnabled)
@@ -227,7 +249,27 @@ function syncSettingsFromStore() {
 
 function showLeaderboard() {
   leaderboardVisible.value = true
+  refreshBoards()
   startLeaderboardScroll()
+}
+
+async function refreshBoards() {
+  const games = allLeaderboardGames.value
+  await Promise.all(
+    games.map(async (game) => {
+      try {
+        const res = await getMonthly(game.lb, monthKey)
+        const list = Array.isArray(res?.data) ? res.data : []
+        serverBoards[game.lb] = {
+          list,
+          myRank: res?.my_rank || null,
+          loaded: true
+        }
+      } catch (e) {
+        serverBoards[game.lb] = { list: [], myRank: null, loaded: true }
+      }
+    })
+  )
 }
 
 function closeLeaderboard() {
@@ -629,6 +671,13 @@ onUnmounted(() => {
   font-size: 1rem;
 }
 
+.lb-tip {
+  margin: 0;
+  padding: 0.4rem 1.25rem 0;
+  font-size: 0.78rem;
+  color: var(--gc-text-dim);
+}
+
 .lb-list {
   display: flex;
   flex-direction: column;
@@ -640,6 +689,36 @@ onUnmounted(() => {
   gap: 0.75rem;
   padding: 0.55rem 0.2rem;
   border-bottom: 1px solid var(--gc-border);
+}
+
+.lb-card.me {
+  background: color-mix(in srgb, var(--gc-accent) 12%, transparent);
+  border-radius: 8px;
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+  margin: 0 -0.5rem;
+}
+
+.lb-me {
+  margin-left: auto;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--gc-accent);
+  border: 1px solid var(--gc-accent);
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+}
+
+.lb-mine {
+  margin: 0.5rem 0 0;
+  font-size: 0.78rem;
+  color: var(--gc-accent);
+}
+
+.lb-empty {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--gc-text-dim);
 }
 
 .lb-card:last-child {

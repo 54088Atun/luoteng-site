@@ -191,12 +191,13 @@
 <div id="veil" class="on">
   <div class="card">
     <h1 id="ttl">泡泡龙</h1>
-    <p class="sub" id="sttl">安静无失败，休闲解压。</p>
+    <p class="sub" id="sttl">休闲解压 · 别让泡泡淹没舞台。</p>
     <p class="body" id="msg">
       拖动瞄准，松开即可发射。将<b>三个或以上</b>同色泡泡连在一起即可消除，
       失去支撑悬在半空的泡泡也会随之坠落。<br><br>
       泡泡碰到左右墙壁会反弹；点击瞄准框右侧的小泡泡，可切换下一个发射的颜色。
-      没有计时、没有生命值，也不会失败——它会一直继续下去。
+      泡泡触底会被潮汐卷走并累积<b>潮汐预警</b>，预警满 3 次即游戏结束——
+      连续消除、快速通关才能走得远。
     </p>
     <div class="rowbtns">
       <button class="btn primary" id="play">开始</button>
@@ -247,6 +248,7 @@ const COLORS = [
 const SQRT3      = Math.sqrt(3);
 const MAX_W      = 520;    // playfield cap on wide screens
 const DROP_EVERY = 7;      // shots between ceiling drops
+const DROWN_MAX  = 3;      // 潮汐预警上限：预警满 3 次游戏结束
 // Starting rows scale with the display: five rows that fill a laptop pane
 // leave a tall phone looking almost empty.
 const startRows = () => Math.max(4, Math.min(10, Math.round(MAX_ROWS * 0.45)));
@@ -278,6 +280,8 @@ let shotsSinceDrop = 0;
 let aim = -Math.PI / 2;
 let pointerAiming = false, downOnNext = false;
 let running = false;
+let drown = 0;            // 潮汐预警计数（本局）
+let over = false;         // 本局是否已结束
 let undoStack = [];
 let pops = [], fallers = [], ripples = [];
 let flashT = 0;
@@ -501,6 +505,7 @@ function newGame() {
   pops = []; fallers = []; ripples = [];
   flashT = 0; banner = null;
   level = 1; clearedBubbles = 0;
+  drown = 0; over = false;
   fillFreshRows(startRows());
   cur = pickColor(); next = pickColor();
   aim = -Math.PI / 2;
@@ -516,19 +521,65 @@ function dropRow() {
   parity ^= 1;
 }
 
-/* The tide. Instead of a game over, the lowest row dissolves away.
-   Pressure still builds, it just never becomes a wall. */
+/* The tide. Bubbles crossing the danger line are washed away — but each such
+   tide costs a 潮汐预警. When 预警 reaches DROWN_MAX, the next tide is game over. */
 function runTide() {
+  let removed = 0;
   for (let guard = 0; guard < 4; guard++) {
     let lowest = -1;
     for (let r = grid.length - 1; r >= 0; r--) if (grid[r].some(Boolean)) { lowest = r; break; }
-    if (lowest < 0 || cellY(lowest) + R <= dangerY) return;
+    if (lowest < 0 || cellY(lowest) + R <= dangerY) break;
+    if (drown >= DROWN_MAX) { gameOver(); return; }
     for (let c = 0; c < COLS; c++) {
       if (grid[lowest][c]) { addFaller(cellX(lowest, c), cellY(lowest), grid[lowest][c].color, false); grid[lowest][c] = null; }
     }
+    drown++;
+    removed++;
+  }
+  if (removed > 0) {
     flashT = 0.55;
     sfxTide();
+    showBanner("潮汐预警 " + drown + " / " + DROWN_MAX, 1.6);
   }
+}
+
+/* 本局结束（潮汐预警满）：结算本地纪录并上报账号月度榜 */
+function gameOver() {
+  running = false;
+  over = true;
+  if (score > best) { best = score; try { localStorage.setItem("bubbles.best", best); } catch (e) {} }
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  recordEnd();
+  document.getElementById("ttl").textContent = "游戏结束";
+  document.getElementById("sttl").textContent = "泡泡淹没了舞台。";
+  document.getElementById("msg").innerHTML =
+    "得分 <b>" + score + "</b>，最高分 <b>" + best + "</b>，到达第 <b>" + level + "</b> 关" +
+    "（历史最佳第 <b>" + bestLevel + "</b> 关）。<br><br>" +
+    "潮汐预警已满，这一局到此为止。";
+  document.getElementById("play").textContent = "再来一局";
+  document.getElementById("newgame").style.display = "block";
+  document.getElementById("veil").classList.add("on");
+}
+
+function recordEnd() {
+  if (score <= 0) return;
+  try {
+    const name = localStorage.getItem("playerNickname") || "玩家";
+    if (score > (parseInt(localStorage.getItem("highscore_bubbles") || "0", 10) || 0)) {
+      localStorage.setItem("highscore_bubbles", String(score));
+    }
+    const arr = JSON.parse(localStorage.getItem("leaderboard_bubbles") || "[]");
+    arr.push({ score: score, playerName: name, timestamp: Date.now(), date: new Date().toLocaleString("zh-CN") });
+    arr.sort((a, b) => b.score - a.score);
+    localStorage.setItem("leaderboard_bubbles", JSON.stringify(arr.slice(0, 10)));
+  } catch (e) {}
+  try {
+    fetch("/api/leaderboard.php", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ game: "bubbles", score: Math.floor(score) })
+    }).catch(() => {});
+  } catch (e) {}
 }
 
 function trimGrid() { while (grid.length && !grid[grid.length - 1].some(Boolean)) grid.pop(); }
@@ -585,6 +636,7 @@ function land(x, y) {
 
   if (++shotsSinceDrop >= DROP_EVERY) { shotsSinceDrop = 0; dropRow(); }
   runTide();
+  if (!running) return;   // 潮汐预警满触发了 gameOver，停止本次落子收尾
   settle(false);        // the tide can leave a bubble hanging; no score for those
   trimGrid();
   loadNext();
@@ -1105,6 +1157,7 @@ document.getElementById("menu").addEventListener("click", () => {
   $veil.classList.add("on");
 });
 document.getElementById("play").addEventListener("click", () => {
+  if (over) newGame();   // 游戏结束后的“再来一局”直接开新局
   $veil.classList.remove("on"); audio(); running = true;
 });
 document.getElementById("newgame").addEventListener("click", () => {

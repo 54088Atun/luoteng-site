@@ -81,8 +81,10 @@
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useGameCanvas } from '@/composables/useGameCanvas.js'
 import { useGameStorage } from '@/composables/useGameStorage.js'
+import { useLeaderboardApi } from '@/api/leaderboard.js'
 
 const { getHighScore, saveHighScore, addScore, getSettings, saveSettings } = useGameStorage()
+const { submitScore } = useLeaderboardApi()
 
 const canvasRef = ref(null)
 const {
@@ -271,6 +273,8 @@ function endGame() {
     isNewRecord.value = true
   }
   addScore('snake', score.value)
+  // 同步账号月度榜（未登录会被服务端忽略，不影响本地）
+  submitScore('snake', score.value)
 }
 
 /* ---------------- 渲染 ---------------- */

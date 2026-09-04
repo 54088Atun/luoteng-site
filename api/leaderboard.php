@@ -5,7 +5,7 @@ $pdo = db();
 
 $ALLOWED_GAMES = ['snake', 'tetris', 'minesweeper', 'flappybird', 'spaceshooter',
     'racer', 'fruitcatcher', 'whackamole', 'tictactoe', 'chess',
-    'mahjong', '2048', 'breakout', 'memory', 'puzzle', 'pacman'];
+    'mahjong', '2048', 'bubbles', 'breakout', 'memory', 'puzzle', 'pacman'];
 
 function validate_game(string $game): bool {
     global $ALLOWED_GAMES;

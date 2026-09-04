@@ -1,4 +1,5 @@
 // 游戏中心清单
+// - lb：提交账号月度榜时使用的服务端游戏名（/api/leaderboard.php 白名单）
 // - 已 Vue 化的游戏（snake / tictactoe）通过 GamePlayer 动态加载组件
 // - 开源引入的静态游戏（tetris / game2048 / bubbles）通过 iframe 加载，url 指向各自的 index.html
 // - 麻将（MAHJONG）走独立 Vue 路由
@@ -8,14 +9,16 @@ export const GAMES = [
     name: '贪吃蛇',
     icon: '🐍',
     description: '控制蛇吃食物变长，避免撞墙或自己',
-    category: '休闲'
+    category: '休闲',
+    lb: 'snake'
   },
   {
     id: 'tictactoe',
     name: '井字棋',
     icon: '⭕',
     description: '两人轮流下棋，先连成一线获胜',
-    category: '益智'
+    category: '益智',
+    lb: 'tictactoe'
   },
   {
     id: 'tetris',
@@ -23,6 +26,7 @@ export const GAMES = [
     icon: '🧩',
     description: '旋转下落方块，填满一行消除（开源迁移）',
     category: '益智',
+    lb: 'tetris',
     url: '/pages/games/tetris/index.html'
   },
   {
@@ -31,6 +35,7 @@ export const GAMES = [
     icon: '🔢',
     description: '滑动合并相同数字，直到得到2048（开源迁移）',
     category: '益智',
+    lb: '2048',
     url: '/pages/games/game2048/index.html'
   },
   {
@@ -39,6 +44,7 @@ export const GAMES = [
     icon: '🫧',
     description: '安静无失败的泡泡消除，休闲解压（开源迁移）',
     category: '休闲',
+    lb: 'bubbles',
     url: '/pages/games/bubbles/index.html'
   }
 ]
@@ -48,7 +54,9 @@ export const MAHJONG = {
   name: '一键麻将',
   icon: '🀄',
   description: '贵阳捉鸡·多规则玩法',
-  category: '特色'
+  category: '特色',
+  lb: 'mahjong'
 }
 
 export const GAME_IDS = [...GAMES.map(g => g.id), MAHJONG.id]
+export const LB_GAME_IDS = [...GAMES.map(g => g.lb), MAHJONG.lb]

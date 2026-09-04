@@ -98,5 +98,29 @@
   <script src="js/local_storage_manager.js"></script>
   <script src="js/game_manager.js"></script>
   <script src="js/application.js"></script>
+  <script>
+    /* 本局终结：写本地最高分/本地榜，并同步账号月度榜（/api/leaderboard.php） */
+    window.reportMonthlyScore = function (finalScore) {
+      finalScore = Math.floor(Number(finalScore) || 0);
+      if (finalScore <= 0) return;
+      try {
+        var name = localStorage.getItem('playerNickname') || '玩家';
+        var hk = 'highscore_game2048';
+        if (finalScore > (parseInt(localStorage.getItem(hk) || '0', 10) || 0)) localStorage.setItem(hk, String(finalScore));
+        var lk = 'leaderboard_game2048';
+        var arr = JSON.parse(localStorage.getItem(lk) || '[]');
+        arr.push({ score: finalScore, playerName: name, timestamp: Date.now(), date: new Date().toLocaleString('zh-CN') });
+        arr.sort(function (a, b) { return b.score - a.score; });
+        localStorage.setItem(lk, JSON.stringify(arr.slice(0, 10)));
+      } catch (e) {}
+      try {
+        fetch('/api/leaderboard.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ game: '2048', score: finalScore })
+        }).catch(function () {});
+      } catch (e) {}
+    };
+  </script>
 </body>
 </html>

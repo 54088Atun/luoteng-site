@@ -67,6 +67,11 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useLeaderboardApi } from '@/api/leaderboard.js'
+import { useGameStorage } from '@/composables/useGameStorage.js'
+
+const { submitScore } = useLeaderboardApi()
+const { addScore } = useGameStorage()
 
 const board = ref(Array(9).fill(''))
 const currentPlayer = ref('X')
@@ -212,6 +217,11 @@ function endGame(winner) {
     saveStats()
     message.value = `玩家 ${winner} 获胜！`
     messageType.value = winner === 'X' ? 'success' : 'warning'
+    // 人机模式（玩家执 X）获胜 → 累计胜局同步本地榜与账号月度榜
+    if (gameMode.value === 'ai' && winner === 'X' && xWins.value > 0) {
+      addScore('tictactoe', 1)
+      submitScore('tictactoe', xWins.value)
+    }
   }
 }
 

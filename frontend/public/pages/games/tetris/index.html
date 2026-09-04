@@ -375,7 +375,29 @@
     //-------------------------------------------------------------------------
 
     function play() { hide('start'); reset();          playing = true;  }
-    function lose() { show('start'); setVisualScore(); playing = false; }
+    function lose() { show('start'); setVisualScore(); playing = false; recordEnd(score); }
+
+    /* 本局结束：写入本地最高分/本地榜，并同步账号月度榜（/api/leaderboard.php） */
+    function recordEnd(finalScore) {
+      if (!finalScore || finalScore <= 0) return;
+      try {
+        var name = localStorage.getItem('playerNickname') || '玩家';
+        var hk = 'highscore_tetris';
+        if (finalScore > (parseInt(localStorage.getItem(hk) || '0', 10) || 0)) localStorage.setItem(hk, String(finalScore));
+        var lk = 'leaderboard_tetris';
+        var arr = JSON.parse(localStorage.getItem(lk) || '[]');
+        arr.push({ score: finalScore, playerName: name, timestamp: Date.now(), date: new Date().toLocaleString('zh-CN') });
+        arr.sort(function (a, b) { return b.score - a.score; });
+        localStorage.setItem(lk, JSON.stringify(arr.slice(0, 10)));
+      } catch (e) {}
+      try {
+        fetch('/api/leaderboard.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ game: 'tetris', score: Math.floor(finalScore) })
+        }).catch(function () {});
+      } catch (e) {}
+    }
 
     function setVisualScore(n)      { vscore = n || score; invalidateScore(); }
     function setScore(n)            { score = n; setVisualScore(n);  }
