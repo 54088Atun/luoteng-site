@@ -338,7 +338,7 @@ async function deleteComment(commentId) {
 }
 
 .carousel-dots button.active {
-  background: #fff;
+  background: var(--bg);
 }
 
 .artwork-info {
@@ -379,7 +379,7 @@ async function deleteComment(commentId) {
   padding: 0.6rem 1.25rem;
   border-radius: 6px;
   background: var(--accent);
-  color: #fff;
+  color: var(--bg);
   text-decoration: none;
 }
 
@@ -399,7 +399,7 @@ async function deleteComment(commentId) {
   border: none;
   border-radius: 6px;
   background: var(--accent);
-  color: #fff;
+  color: var(--bg);
   cursor: pointer;
 }
 
@@ -435,7 +435,7 @@ async function deleteComment(commentId) {
   border: none;
   border-radius: 6px;
   background: var(--accent);
-  color: #fff;
+  color: var(--bg);
   cursor: pointer;
 }
 

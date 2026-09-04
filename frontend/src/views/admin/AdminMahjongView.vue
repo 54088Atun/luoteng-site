@@ -403,13 +403,13 @@ onMounted(() => {
 <style scoped>
 .admin-mahjong {
   padding: 24px;
-  color: #e8f1f5;
+  color: var(--text);
 }
 
 .page-title {
   font-size: 24px;
   font-weight: 600;
-  color: #e8f1f5;
+  color: var(--text);
   margin: 0 0 20px;
 }
 
@@ -421,8 +421,8 @@ onMounted(() => {
 }
 
 .overview-card {
-  background-color: #151b23;
-  border: 1px solid #21262d;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 20px;
   text-align: center;
@@ -431,18 +431,18 @@ onMounted(() => {
 .overview-num {
   font-size: 1.8rem;
   font-weight: 700;
-  color: #8CB4C5;
+  color: var(--accent);
 }
 
 .overview-label {
   font-size: 0.85rem;
-  color: #8a9ba8;
+  color: var(--text-dim);
   margin-top: 4px;
 }
 
 .card {
-  background-color: #151b23;
-  border: 1px solid #21262d;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 20px;
 }
@@ -469,7 +469,7 @@ onMounted(() => {
 }
 
 .page-info {
-  color: #8a9ba8;
+  color: var(--text-dim);
   font-size: 14px;
 }
 
@@ -480,96 +480,96 @@ onMounted(() => {
 }
 
 :deep(.el-tabs__header) {
-  background-color: #0d1117;
-  border-bottom: 1px solid #21262d;
+  background-color: var(--bg);
+  border-bottom: 1px solid var(--border);
 }
 
 :deep(.el-tabs__item) {
-  color: #8a9ba8;
+  color: var(--text-dim);
 }
 
 :deep(.el-tabs__item.is-active) {
-  color: #8CB4C5;
-  background-color: #151b23;
-  border-right-color: #21262d;
-  border-left-color: #21262d;
+  color: var(--accent);
+  background-color: var(--surface);
+  border-right-color: var(--border);
+  border-left-color: var(--border);
 }
 
 :deep(.el-tabs__content) {
-  background-color: #151b23;
+  background-color: var(--surface);
 }
 
 :deep(.el-table) {
   background-color: transparent;
-  --el-table-row-hover-bg-color: #161b22;
-  --el-table-header-bg-color: #0d1117;
-  --el-table-tr-bg-color: #151b23;
-  --el-table-border-color: #21262d;
-  color: #e8f1f5;
+  --el-table-row-hover-bg-color: var(--surface-hover);
+  --el-table-header-bg-color: var(--surface);
+  --el-table-tr-bg-color: var(--surface);
+  --el-table-border-color: var(--border);
+  color: var(--text);
 }
 
 :deep(.el-table th.el-table__cell) {
-  background-color: #0d1117;
-  color: #e8f1f5;
+  background-color: var(--surface);
+  color: var(--text);
   font-weight: 600;
 }
 
 :deep(.el-table td.el-table__cell) {
-  background-color: #151b23;
-  color: #e8f1f5;
-  border-bottom-color: #21262d;
+  background-color: var(--surface);
+  color: var(--text);
+  border-bottom-color: var(--border);
 }
 
 :deep(.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell) {
-  background-color: #0d1117;
+  background-color: var(--bg);
 }
 
 :deep(.el-pagination.is-background .btn-prev),
 :deep(.el-pagination.is-background .btn-next),
 :deep(.el-pagination.is-background .el-pager li) {
-  background-color: #151b23;
-  color: #8a9ba8;
-  border: 1px solid #21262d;
+  background-color: var(--surface);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
 }
 
 :deep(.el-pagination.is-background .el-pager li.is-active) {
-  background-color: #8CB4C5;
-  color: #0d1117;
-  border-color: #8CB4C5;
+  background-color: var(--accent);
+  color: var(--bg);
+  border-color: var(--accent);
 }
 
 :deep(.el-input__wrapper),
 :deep(.el-select .el-input__wrapper) {
-  background-color: #0d1117;
-  box-shadow: 0 0 0 1px #21262d inset;
+  background-color: var(--bg);
+  box-shadow: 0 0 0 1px var(--border) inset;
 }
 
 :deep(.el-input__inner) {
-  color: #e8f1f5;
+  color: var(--text);
 }
 
 :deep(.el-input__inner::placeholder) {
-  color: #8a9ba8;
+  color: var(--text-dim);
 }
 
 :deep(.el-dialog) {
-  background-color: #151b23;
-  border: 1px solid #21262d;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
 }
 
 :deep(.el-dialog__title) {
-  color: #e8f1f5;
+  color: var(--text);
 }
 
 :deep(.el-form-item__label) {
-  color: #e8f1f5;
+  color: var(--text);
 }
 
 :deep(.el-button--primary) {
-  --el-button-bg-color: #8CB4C5;
-  --el-button-border-color: #8CB4C5;
-  --el-button-text-color: #0d1117;
-  --el-button-hover-bg-color: #a3c6d4;
-  --el-button-hover-border-color: #a3c6d4;
+  --el-button-bg-color: var(--accent);
+  --el-button-border-color: var(--accent);
+  --el-button-text-color: var(--bg);
+  --el-button-hover-bg-color: var(--accent2);
+  --el-button-hover-border-color: var(--accent2);
 }
 </style>

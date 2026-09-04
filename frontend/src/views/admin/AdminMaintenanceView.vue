@@ -153,18 +153,18 @@ onMounted(load)
   font-size: 1.5rem;
   font-weight: 600;
   margin-bottom: 20px;
-  color: #e8f1f5;
+  color: var(--text);
 }
 
 .admin-card {
-  background: #151b23;
-  border: 1px solid rgba(140, 180, 197, 0.12);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 12%, transparent);
   margin-bottom: 20px;
 }
 
 .admin-card :deep(.el-card__header) {
-  color: #e8f1f5;
-  border-bottom: 1px solid rgba(140, 180, 197, 0.12);
+  color: var(--text);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .toggle-row {
@@ -172,7 +172,7 @@ onMounted(load)
   align-items: center;
   justify-content: space-between;
   padding: 14px 0;
-  border-bottom: 1px solid rgba(140, 180, 197, 0.08);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .toggle-row:last-child {
@@ -180,12 +180,12 @@ onMounted(load)
 }
 
 .toggle-name {
-  color: #e8f1f5;
+  color: var(--text);
   font-weight: 600;
 }
 
 .toggle-desc {
-  color: #8a9ba8;
+  color: var(--text-dim);
   font-size: 0.8rem;
   margin-top: 2px;
 }

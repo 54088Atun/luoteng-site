@@ -75,19 +75,19 @@ async function submit() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #0d1117;
+  background: var(--bg);
 }
 
 .login-box {
   width: 360px;
   padding: 32px;
-  background: #151b23;
-  border: 1px solid rgba(140, 180, 197, 0.15);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 15%, transparent);
   border-radius: 12px;
 }
 
 .login-box h2 {
-  color: #e8f1f5;
+  color: var(--text);
   text-align: center;
   margin-bottom: 24px;
 }

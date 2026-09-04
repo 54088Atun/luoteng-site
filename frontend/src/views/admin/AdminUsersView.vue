@@ -295,9 +295,9 @@ onMounted(load)
 <style scoped>
 .admin-users {
   min-height: 100vh;
-  background: #0d1117;
+  background: var(--bg);
   padding: 24px;
-  color: #e8f1f5;
+  color: var(--text);
 }
 
 .page-title-row {
@@ -310,22 +310,22 @@ onMounted(load)
 .page-title {
   font-size: 1.5rem;
   font-weight: 600;
-  color: #e8f1f5;
+  color: var(--text);
   margin: 0;
 }
 
 .toolbar-card,
 .table-card {
-  background: #151b23;
-  border: 1px solid #21262d;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 8px;
   margin-bottom: 20px;
-  color: #e8f1f5;
+  color: var(--text);
 }
 
 .toolbar-card :deep(.el-card__body),
 .table-card :deep(.el-card__body) {
-  background: #151b23;
+  background: var(--surface);
 }
 
 .pagination-row {
@@ -335,7 +335,7 @@ onMounted(load)
 }
 
 .readonly-hint {
-  color: #8a9ba8;
+  color: var(--text-dim);
   font-size: 0.75rem;
 }
 </style>

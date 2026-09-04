@@ -294,7 +294,7 @@ function goPage(action) {
 
 .gallery-pagination button:hover:not(:disabled) {
   background: var(--accent);
-  color: #fff;
+  color: var(--bg);
   border-color: var(--accent);
 }
 

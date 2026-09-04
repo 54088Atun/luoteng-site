@@ -9,7 +9,8 @@ lerna-debug.log*
 
 node_modules
 .DS_Store
-dist
+# dist 目录需纳入版本控制以支持 Webhook 自动部署
+# dist
 dist-ssr
 coverage
 *.local

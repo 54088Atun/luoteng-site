@@ -368,7 +368,7 @@ onUnmounted(() => {
   border-radius: 50%;
   object-fit: cover;
   border: 2px solid var(--gc-accent);
-  background: #e8e8e8;
+  background: var(--gc-surface);
 }
 
 .user-avatar-placeholder {
@@ -378,8 +378,8 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #8CB4C5, #6a9aaa);
-  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: var(--bg);
   font-size: 0.9rem;
   font-weight: bold;
   border: 2px solid var(--gc-accent);
@@ -523,7 +523,7 @@ onUnmounted(() => {
 
 .game-card:hover {
   border-color: var(--gc-accent);
-  box-shadow: 0 0 24px rgba(140, 180, 197, 0.15);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--gc-accent) 15%, transparent);
   transform: translateY(-2px);
 }
 
@@ -616,7 +616,7 @@ onUnmounted(() => {
 }
 
 .leaderboard-content::-webkit-scrollbar-thumb {
-  background: rgba(140, 180, 197, 0.45);
+  background: color-mix(in srgb, var(--gc-accent) 45%, transparent);
   border-radius: 3px;
 }
 
@@ -704,7 +704,7 @@ onUnmounted(() => {
   border-radius: 8px;
   border: none;
   background: #c0392b;
-  color: #fff;
+  color: var(--bg);
   cursor: pointer;
 }
 
@@ -712,7 +712,7 @@ onUnmounted(() => {
   padding: 0.6rem 1.25rem;
   border-radius: 8px;
   background: var(--gc-accent);
-  color: #fff;
+  color: var(--bg);
   border: none;
   font-weight: 600;
   cursor: pointer;

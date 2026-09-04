@@ -288,8 +288,8 @@ async function handleRegister() {
   padding: 0.7rem;
   border: none;
   border-radius: 8px;
-  background: linear-gradient(135deg, var(--accent), #7ba3b4);
-  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: var(--bg);
   font-size: 0.95rem;
   font-weight: 700;
   cursor: pointer;

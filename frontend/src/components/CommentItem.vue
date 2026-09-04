@@ -109,8 +109,8 @@ function formatTime(t) {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent), #7ba3b4);
-  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: var(--bg);
   display: flex;
   align-items: center;
   justify-content: center;

@@ -294,7 +294,7 @@ function showMessage(text, type) {
   border-radius: 8px;
   border: 1px solid var(--border);
   overflow: hidden;
-  background: #181c26;
+  background: var(--surface);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -332,8 +332,8 @@ function showMessage(text, type) {
   cursor: pointer;
   font-size: 0.95rem;
   font-weight: 700;
-  color: #fff;
-  background: linear-gradient(135deg, var(--accent), #7ba3b4);
+  color: var(--bg);
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
   transition: all 0.3s;
 }
 

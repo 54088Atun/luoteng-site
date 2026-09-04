@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="admin-logs-page">
     <h1 class="page-title">操作日志</h1>
 
@@ -128,20 +128,20 @@ onMounted(() => {
 .admin-logs-page {
   min-height: 100vh;
   padding: 24px;
-  background-color: #0d1117;
-  color: #e8f1f5;
+  background-color: var(--bg);
+  color: var(--text);
 }
 
 .page-title {
   margin: 0 0 24px;
   font-size: 24px;
   font-weight: 600;
-  color: #e8f1f5;
+  color: var(--text);
 }
 
 .card {
-  background-color: #151b23;
-  border: 1px solid rgba(138, 155, 168, 0.15);
+  background-color: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--text-dim) 15%, transparent);
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
@@ -173,7 +173,7 @@ onMounted(() => {
 .ip-text {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 12px;
-  color: #8a9ba8;
+  color: var(--text-dim);
 }
 
 .pagination-bar {
@@ -186,16 +186,16 @@ onMounted(() => {
 
 .page-info {
   font-size: 14px;
-  color: #8a9ba8;
+  color: var(--text-dim);
 }
 
 :deep(.el-table) {
   background-color: transparent;
-  --el-table-header-bg-color: #151b23;
-  --el-table-row-hover-bg-color: rgba(140, 180, 197, 0.08);
-  --el-table-border-color: rgba(138, 155, 168, 0.12);
-  --el-table-text-color: #e8f1f5;
-  --el-table-header-text-color: #8CB4C5;
+  --el-table-header-bg-color: var(--surface);
+  --el-table-row-hover-bg-color: color-mix(in srgb, var(--accent) 8%, transparent);
+  --el-table-border-color: color-mix(in srgb, var(--text-dim) 12%, transparent);
+  --el-table-text-color: var(--text);
+  --el-table-header-text-color: var(--accent);
 }
 
 :deep(.el-table th),
@@ -208,32 +208,32 @@ onMounted(() => {
 }
 
 :deep(.el-button--primary) {
-  background-color: #8CB4C5;
-  border-color: #8CB4C5;
-  color: #0d1117;
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
 }
 
 :deep(.el-button--primary:hover) {
-  background-color: #9bc2d1;
-  border-color: #9bc2d1;
+  background-color: var(--accent2);
+  border-color: var(--accent2);
 }
 
 :deep(.el-input__wrapper) {
-  background-color: #0d1117;
-  box-shadow: 0 0 0 1px rgba(138, 155, 168, 0.25) inset;
+  background-color: var(--bg);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-dim) 25%, transparent) inset;
 }
 
 :deep(.el-input__inner) {
-  color: #e8f1f5;
+  color: var(--text);
 }
 
 :deep(.el-input__inner::placeholder) {
-  color: #8a9ba8;
+  color: var(--text-dim);
 }
 
 :deep(.el-tag--info) {
-  background-color: rgba(140, 180, 197, 0.12);
-  border-color: rgba(140, 180, 197, 0.25);
-  color: #8CB4C5;
+  background-color: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+  color: var(--accent);
 }
 </style>

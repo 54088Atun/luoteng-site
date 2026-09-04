@@ -9,8 +9,6 @@
         router
         class="admin-menu"
         background-color="transparent"
-        text-color="#b0c4d0"
-        active-text-color="#8CB4C5"
       >
         <el-menu-item index="/admin/dashboard">
           <el-icon><DataLine /></el-icon>
@@ -63,6 +61,7 @@
       <el-header class="admin-header">
         <div class="header-title">{{ pageTitle }}</div>
         <div class="header-actions">
+          <ThemeToggle />
           <span class="text-sm text-gray-400">{{ auth.user?.nickname || auth.user?.username }}</span>
           <el-button type="danger" size="small" plain @click="logout">退出</el-button>
         </div>
@@ -78,6 +77,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 import {
   DataLine, User, Picture, ChatDotRound, Document,
   Message, Bell, EditPen, Tools, Grid
@@ -107,53 +107,74 @@ async function logout() {
 <style scoped>
 .admin-layout {
   min-height: 100vh;
-  background: #0d1117;
+  background: var(--bg);
 }
 
 .admin-sidebar {
-  background: #0a0e13;
-  border-right: 1px solid rgba(140, 180, 197, 0.12);
+  position: fixed;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 220px;
+  z-index: 100;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
+}
+
+.admin-layout > .el-container {
+  margin-left: 220px;
+  min-height: 100vh;
+  overflow-y: auto;
 }
 
 .sidebar-brand {
   padding: 20px;
   font-size: 1.25rem;
   font-weight: 700;
-  color: #e8f1f5;
-  border-bottom: 1px solid rgba(140, 180, 197, 0.12);
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
 }
 
 .sidebar-brand span {
-  color: #8CB4C5;
+  color: var(--accent);
 }
 
 .admin-menu {
   flex: 1;
   border-right: none;
+  background-color: transparent;
 }
 
 .admin-menu :deep(.el-menu-item) {
   gap: 10px;
+  color: var(--text-dim);
+}
+
+.admin-menu :deep(.el-menu-item:hover) {
+  color: var(--text);
+  background: var(--surface-hover) !important;
 }
 
 .admin-menu :deep(.el-menu-item.is-active) {
-  background: rgba(140, 180, 197, 0.08) !important;
+  color: var(--accent) !important;
+  background: var(--surface-hover) !important;
 }
 
 .sidebar-footer {
   padding: 16px;
-  border-top: 1px solid rgba(140, 180, 197, 0.12);
+  border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 8px;
   font-size: 0.85rem;
-  color: #8a9ba8;
+  color: var(--text-dim);
 }
 
 .back-link {
-  color: #8CB4C5;
+  color: var(--accent);
   text-decoration: none;
 }
 
@@ -162,12 +183,12 @@ async function logout() {
 }
 
 .admin-header {
-  background: #0a0e13;
-  border-bottom: 1px solid rgba(140, 180, 197, 0.12);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: #e8f1f5;
+  color: var(--text);
 }
 
 .header-title {
@@ -182,7 +203,17 @@ async function logout() {
 }
 
 .admin-main {
-  background: #0d1117;
-  color: #e8f1f5;
+  background: var(--bg);
+  color: var(--text);
+}
+
+@media (max-width: 768px) {
+  .admin-sidebar {
+    width: 180px;
+  }
+
+  .admin-layout > .el-container {
+    margin-left: 180px;
+  }
 }
 </style>

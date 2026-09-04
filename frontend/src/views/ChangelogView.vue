@@ -163,7 +163,7 @@ function formatDate(value) {
 .cl-version {
   font-size: 0.78rem;
   font-weight: 700;
-  color: #fff;
+  color: var(--bg);
   background: var(--text);
   border-radius: 999px;
   padding: 2px 10px;

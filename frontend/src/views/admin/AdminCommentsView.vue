@@ -256,9 +256,9 @@ onMounted(loadList)
 
 <style scoped>
 .admin-comments {
-  background-color: #0d1117;
+  background-color: var(--bg);
   min-height: 100%;
-  color: #e8f1f5;
+  color: var(--text);
 }
 
 .page-title-row {
@@ -272,7 +272,7 @@ onMounted(loadList)
   margin: 0;
   font-size: 24px;
   font-weight: 600;
-  color: #e8f1f5;
+  color: var(--text);
 }
 
 .toolbar {
@@ -296,13 +296,13 @@ onMounted(loadList)
   gap: 12px;
   margin-bottom: 12px;
   padding: 10px 12px;
-  background-color: #151b23;
-  border: 1px solid #21262d;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 6px;
 }
 
 .batch-info {
-  color: #8a9ba8;
+  color: var(--text-dim);
   font-size: 14px;
 }
 
@@ -312,11 +312,11 @@ onMounted(loadList)
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #e8f1f5;
+  color: var(--text);
 }
 
 .artwork-link {
-  color: #8CB4C5;
+  color: var(--accent);
   text-decoration: none;
 }
 
@@ -325,7 +325,7 @@ onMounted(loadList)
 }
 
 .text-muted {
-  color: #8a9ba8;
+  color: var(--text-dim);
 }
 
 .text-xs {
@@ -346,55 +346,55 @@ onMounted(loadList)
 }
 
 .page-info {
-  color: #8a9ba8;
+  color: var(--text-dim);
   font-size: 14px;
 }
 
 :deep(.el-table) {
-  background-color: #151b23;
-  --el-table-header-bg-color: #151b23;
-  --el-table-row-hover-bg-color: #1c2430;
-  --el-table-border-color: #21262d;
-  --el-table-tr-bg-color: #151b23;
-  color: #e8f1f5;
+  background-color: var(--surface);
+  --el-table-header-bg-color: var(--surface);
+  --el-table-row-hover-bg-color: var(--surface-hover);
+  --el-table-border-color: var(--border);
+  --el-table-tr-bg-color: var(--surface);
+  color: var(--text);
 }
 
 :deep(.el-table th) {
-  color: #8a9ba8;
+  color: var(--text-dim);
   font-weight: 600;
 }
 
 :deep(.el-table--striped .el-table__body tr.el-table__row--striped td) {
-  background-color: #11161d;
+  background-color: var(--surface-hover);
 }
 
 :deep(.el-empty__description) {
-  color: #8a9ba8;
+  color: var(--text-dim);
 }
 
 :deep(.el-input__wrapper),
 :deep(.el-select .el-input__wrapper) {
-  background-color: #151b23;
-  box-shadow: 0 0 0 1px #21262d inset;
+  background-color: var(--surface);
+  box-shadow: 0 0 0 1px var(--border) inset;
 }
 
 :deep(.el-input__inner) {
-  color: #e8f1f5;
+  color: var(--text);
 }
 
 :deep(.el-input__inner::placeholder) {
-  color: #8a9ba8;
+  color: var(--text-dim);
 }
 
 :deep(.el-button--primary) {
-  background-color: #8CB4C5;
-  border-color: #8CB4C5;
-  color: #0d1117;
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
 }
 
 :deep(.el-button--primary:hover) {
-  background-color: #a3c6d4;
-  border-color: #a3c6d4;
+  background-color: var(--accent2);
+  border-color: var(--accent2);
 }
 </style>
 

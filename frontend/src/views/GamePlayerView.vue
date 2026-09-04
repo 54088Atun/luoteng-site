@@ -74,7 +74,7 @@ const gameComponent = computed(() => VUE_GAMES[gameId.value] || null)
 }
 
 .back-link {
-  color: var(--accent, #8CB4C5);
+  color: var(--accent);
   text-decoration: none;
   font-size: 0.9rem;
 }

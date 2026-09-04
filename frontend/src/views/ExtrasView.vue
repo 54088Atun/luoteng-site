@@ -85,7 +85,7 @@
   display: inline-block;
   padding: 0.75rem 1.5rem;
   background: var(--accent);
-  color: #fff;
+  color: var(--bg);
   text-decoration: none;
   border-radius: var(--radius);
   font-weight: 600;

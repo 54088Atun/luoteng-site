@@ -15,8 +15,8 @@
       :data="list"
       stripe
       style="width: 100%"
-      :header-cell-style="{ background: '#151b23', color: '#e8f1f5' }"
-      :cell-style="{ background: '#0d1117', color: '#e8f1f5' }"
+      :header-cell-style="{ background: 'var(--surface)', color: 'var(--text)' }"
+      :cell-style="{ background: 'var(--bg)', color: 'var(--text)' }"
     >
       <el-table-column type="index" label="序号" width="70" align="center" />
       <el-table-column label="用户" width="120">
@@ -154,7 +154,7 @@ onMounted(load)
 .page-title {
   font-size: 1.5rem;
   font-weight: 600;
-  color: #e8f1f5;
+  color: var(--text);
   margin: 0;
 }
 
@@ -165,22 +165,22 @@ onMounted(load)
 }
 
 .feedback-content {
-  color: #b0c4d0;
+  color: var(--text-dim);
   line-height: 1.6;
   word-break: break-all;
 }
 
 .toggle-btn {
   align-self: flex-start;
-  color: #8CB4C5;
+  color: var(--accent);
 }
 
 .secondary-text {
-  color: #8a9ba8;
+  color: var(--text-dim);
 }
 
 .text-gray-400 {
-  color: #8a9ba8;
+  color: var(--text-dim);
 }
 
 .text-xs {

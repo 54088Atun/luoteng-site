@@ -266,7 +266,7 @@ onMounted(load)
   font-size: 1.5rem;
   font-weight: 600;
   margin-bottom: 20px;
-  color: #e8f1f5;
+  color: var(--text);
 }
 
 .stat-cards {
@@ -277,27 +277,27 @@ onMounted(load)
 }
 
 .stat-card {
-  background: #151b23;
-  border: 1px solid rgba(140, 180, 197, 0.12);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 12%, transparent);
   border-radius: 10px;
   padding: 20px;
   text-align: center;
 }
 
 .stat-icon {
-  color: #8CB4C5;
+  color: var(--accent);
   margin-bottom: 8px;
 }
 
 .stat-num {
   font-size: 1.8rem;
   font-weight: 700;
-  color: #e8f1f5;
+  color: var(--text);
 }
 
 .stat-label {
   font-size: 0.85rem;
-  color: #8a9ba8;
+  color: var(--text-dim);
   margin-top: 4px;
 }
 
@@ -310,14 +310,14 @@ onMounted(load)
 
 .chart-card,
 .panel-card {
-  background: #151b23;
-  border: 1px solid rgba(140, 180, 197, 0.12);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .chart-card :deep(.el-card__header),
 .panel-card :deep(.el-card__header) {
-  color: #e8f1f5;
-  border-bottom: 1px solid rgba(140, 180, 197, 0.12);
+  color: var(--text);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .chart-box {

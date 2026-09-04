@@ -31,6 +31,14 @@ export default defineConfig(({ mode }) => {
             })
             proxy.on('proxyRes', (proxyRes, req, _res) => {
               console.log('[proxy]', req.method, req.url, '->', proxyRes.statusCode, proxyRes.statusMessage)
+              // 开发环境：本地经 http://localhost 访问，浏览器会丢弃带 Secure 的 Set-Cookie
+              // 移除 Secure 标志使会话 Cookie 可保存；生产走 HTTPS，不受此逻辑影响
+              const cookies = proxyRes.headers['set-cookie']
+              if (cookies) {
+                proxyRes.headers['set-cookie'] = cookies.map((c) =>
+                  c.replace(/;\s*Secure(?=\s|;|$)/i, '')
+                )
+              }
             })
           }
         },

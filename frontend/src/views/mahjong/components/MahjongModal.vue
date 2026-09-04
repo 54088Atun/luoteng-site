@@ -32,5 +32,5 @@ function close() {
   cursor: pointer;
   transition: color 0.15s;
 }
-.mj-modal-x:hover { color: #fff; }
+.mj-modal-x:hover { color: var(--bg); }
 </style>
