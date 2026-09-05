@@ -127,6 +127,17 @@ class MessageHandler
         $players = $roomData['players'];
         $currentUid = $conn->getUid();
 
+        // 恢复/中断的对局：玩家重连进入即接管（恢复→续跑；中断→收敛结束）
+        if ($this->roomManager->isRestoredRoom($roomId) || $this->roomManager->isInterruptedRoom($roomId)) {
+            $this->resumeRestoredGame($roomId);
+            // 接管动作可能直接推进/结算状态，重取最新房态与玩家给加入者
+            $state = $this->roomManager->getRoomState($roomId) ?? $state;
+            $players = $this->roomManager->getEnrichedPlayers($roomId);
+        }
+
+        // 实时房态（接管可能已把房间切到 finished）
+        $currentStatus = $this->roomManager->getRoomStatus($roomId) ?? $roomData['status'];
+
         // 规范化 state，确保核心字段类型符合前后端契约
         $state = normalizeGameState($state);
 
@@ -143,7 +154,7 @@ class MessageHandler
             'room_id'   => $roomId,
             'players'   => $players,
             'settings'  => $roomData['settings'],
-            'status'    => $roomData['status'],
+            'status'    => $currentStatus,
             'owner_uid' => $roomData['owner_uid'] ?? null,
             'state'     => $state,
         ]);
@@ -162,12 +173,67 @@ class MessageHandler
         }
 
         // 同步最新房间状态给所有玩家（含新加入者，避免房间页状态不一致）
-        $this->roomManager->broadcastStateSync($roomId, $rawState, $players, $roomData['status']);
+        $this->roomManager->broadcastStateSync($roomId, $rawState, $players, $currentStatus);
 
         // 加入后立即检查当前回合是否轮到 AI，触发 BotTrigger 出牌（否则 AI 回合会卡住）
         $this->botTrigger->checkAndTrigger($roomId);
 
         return true;
+    }
+
+    /**
+     * 恢复对局（进程重启后首个玩家进入时接管续跑）
+     * - 中断房间：收敛为"中断结束"并广播
+     * - 恢复房间：取消恢复标记，修正异常回合标记后继续推进
+     */
+    private function resumeRestoredGame(string $roomId): void
+    {
+        // 中断房间：不再续跑，直接收敛结束（保留当前局面供回放）
+        if ($this->roomManager->isInterruptedRoom($roomId)) {
+            $this->roomManager->settleInterruptedRoom($roomId, '对局超时中断');
+            return;
+        }
+
+        $state = $this->roomManager->getRoomState($roomId);
+
+        // 无状态或已结算：无可续跑内容，直接收敛为 finished 并复位标记
+        if (!$state || !empty($state['settled'])) {
+            if ($state && !empty($state['settled'])) {
+                $this->roomManager->updateRoomStatus($roomId, 'finished');
+                $this->roomManager->persistStateNow($roomId);
+            }
+            $this->roomManager->clearRoomStateFlags($roomId);
+            return;
+        }
+
+        // 复位"恢复"标记，正式接管本房间
+        $this->roomManager->clearRoomStateFlags($roomId);
+
+        $players = $this->roomManager->getPlayers($roomId);
+
+        // 1) activeActions 残留清理：无对应 lastDiscard 的响应动作视为脏数据
+        if (!empty($state['activeActions']) && empty($state['lastDiscard'])) {
+            $state['activeActions'] = null;
+        }
+        // 2) 报听后系统指定出牌与手牌校验：若 mustDiscardTile 对应的牌已不在手牌则清除
+        if (!empty($state['mustDiscardTile']) && is_array($state['mustDiscardTile'])) {
+            $pos = (int)$state['mustDiscardTile']['player'];
+            $tile = (int)$state['mustDiscardTile']['tile'];
+            $hand = $state['hands'][$pos] ?? [];
+            if (!in_array($tile, $hand, true)) {
+                unset($state['mustDiscardTile']);
+            }
+        }
+        // 3) 未处于"已摸牌"阶段却残留 lastDrawnTile：清掉避免画布显示陈旧摸牌标记
+        if (!empty($state['lastDrawnTile']) && empty($state['turnDrawn'])) {
+            $state['lastDrawnTile'] = null;
+        }
+
+        // 回写并刷新持久化时间，避免恢复后立刻被超时扫描误判
+        $this->roomManager->updateRoomState($roomId, $state);
+
+        // 轮到 AI：立即续跑推进对局
+        $this->botTrigger->checkAndTrigger($roomId);
     }
 
     /**
@@ -234,6 +300,7 @@ class MessageHandler
         $db->prepare('UPDATE ' . TABLE_ROOMS . " SET status = 'playing', state_json = ?, updated_at = NOW() WHERE id = ?")
             ->execute([json_encode($state, JSON_UNESCAPED_UNICODE), $roomId]);
 
+        $this->roomManager->setRoomStatus($roomId, 'playing');
         $this->roomManager->updateRoomState($roomId, $state);
 
         $players = $this->roomManager->getEnrichedPlayers($roomId);

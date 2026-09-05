@@ -807,16 +807,53 @@
 }
 .mj-info-bar a { color:#f39c12; text-decoration:none; }
 .mj-info-bar a:hover { text-decoration:underline; }
+
+/* 对局顶栏退出按钮 */
+.mj-info-exit {
+    padding:4px 14px; border-radius:999px; border:1px solid rgba(243,156,18,0.45);
+    background:rgba(243,156,18,0.12); color:#f5b04c; font-size:13px; font-family:inherit;
+    cursor:pointer; transition:background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+.mj-info-exit:hover { background:rgba(231,76,60,0.18); border-color:rgba(231,76,60,0.55); color:#ff9d94; }
+.mj-info-exit:active { transform:scale(0.95); }
+
+/* 对局退出二次确认弹窗 */
+.mj-exit-overlay {
+    position:fixed; inset:0; background:rgba(0,0,0,0.75); display:flex;
+    align-items:center; justify-content:center; z-index:220; padding:16px;
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+}
+.mj-exit-card {
+    background:linear-gradient(145deg, rgba(26,26,46,0.92) 0%, rgba(37,37,64,0.92) 100%);
+    border:1px solid rgba(255,255,255,0.12); border-radius:20px;
+    padding:26px 22px; text-align:center; max-width:380px; width:92%; color:#fff;
+    -webkit-backdrop-filter:blur(16px) saturate(150%); backdrop-filter:blur(16px) saturate(150%);
+    box-shadow:0 20px 60px rgba(0,0,0,0.6);
+    animation:mjExitIn var(--dur-slow) var(--ease-spring);
+}
+@keyframes mjExitIn {
+    from { opacity:0; transform:scale(0.92) translateY(10px); }
+    to   { opacity:1; transform:none; }
+}
+.mj-exit-title { font-size:20px; font-weight:bold; margin-bottom:10px; }
+.mj-exit-msg { font-size:14px; color:#b0b0c8; line-height:1.7; margin:0 0 20px; }
+.mj-exit-actions { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+.mj-exit-actions .mj-settle-btn { min-width:118px; }
+.mj-exit-actions .mj-settle-btn-primary { background:linear-gradient(135deg,#e74c3c,#c0392b); }
+.mj-exit-actions .mj-settle-btn-primary:hover:not(:disabled) { filter:brightness(1.08); }
+.mj-exit-actions .mj-settle-btn-secondary:hover { background:#4a4a6a; }
 #gameCanvas {
     display:block; width:calc(100% - 130px); max-width:1100px; height:auto; margin:0 auto;
     border-radius:16px; background:#0d5e2e; touch-action:none;
 }
 .mj-bottom-bar {
     position:fixed; right:0; top:50%; transform:translateY(-50%);
-    background:rgba(0,0,0,0.88); padding:14px 10px;
+    background:rgba(10,16,30,0.55); padding:14px 10px;
+    -webkit-backdrop-filter:blur(14px) saturate(160%); backdrop-filter:blur(14px) saturate(160%);
     display:flex; flex-direction:column; gap:10px; justify-content:center; align-items:center;
     z-index:100; border-radius:12px 0 0 12px; min-width:100px;
-    box-shadow:-4px 0 20px rgba(0,0,0,0.4);
+    border:1px solid rgba(255,255,255,0.08); border-right:none;
+    box-shadow:-4px 0 20px rgba(0,0,0,0.35);
 }
 .mj-bottom-bar button {
     padding:14px 10px; border-radius:10px; border:none; font-size:17px; font-weight:bold;

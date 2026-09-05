@@ -119,10 +119,14 @@ $wsWorker->onClose = function (TcpConnection $rawConnection) use ($roomManager) 
 
 // === Worker 启动回调 ===
 $wsWorker->onWorkerStart = function (Worker $worker) use ($roomManager) {
+    // 预载"对局中"房间：进程重启后玩家重连可恢复未结束的对局
+    $roomManager->preloadPlayingRooms();
+
     echo sprintf(
-        "[%s] WebSocket 服务已启动，监听 websocket://0.0.0.0:8282 (PID: %d)\n",
+        "[%s] WebSocket 服务已启动，监听 websocket://0.0.0.0:8282 (PID: %d)，恢复对局 %d 间\n",
         date('Y-m-d H:i:s'),
-        getmypid()
+        getmypid(),
+        count($roomManager->getRestoredRoomIds())
     );
 
     // 定时任务：每 60 秒清理空房间
@@ -133,6 +137,11 @@ $wsWorker->onWorkerStart = function (Worker $worker) use ($roomManager) {
     // 定时任务：每 30 秒检测心跳超时连接（90 秒无消息则关闭）
     \Workerman\Timer::add(30, function () use ($roomManager) {
         $roomManager->closeIdleConnections(90);
+    });
+
+    // 定时任务：每 60 秒扫描"恢复后无人接管"的停滞对局并自动收敛
+    \Workerman\Timer::add(60, function () use ($roomManager) {
+        $roomManager->sweepStalledRooms();
     });
 
     // 服务端主动心跳：每 25 秒向所有已认证连接发送 ping 探测
@@ -155,6 +164,14 @@ $wsWorker->onWorkerStart = function (Worker $worker) use ($roomManager) {
 // === Worker 停止回调（平滑重启前落盘 + 通知在线用户） ===
 $wsWorker->onWorkerStop = function (Worker $worker) use ($roomManager) {
     echo sprintf("[%s] WebSocket 服务正在停止 (PID: %d)\n", date('Y-m-d H:i:s'), getmypid());
+
+    // 平滑重启前：把所有房间最新状态立即写回 DB，重启后可恢复对局
+    try {
+        $roomManager->persistAllRooms();
+        echo "[RoomManager] 已将所有房间状态写回数据库\n";
+    } catch (\Throwable $e) {
+        echo "[RoomManager] 停止时落盘失败: " . $e->getMessage() . "\n";
+    }
 
     // 向所有在线用户广播服务重启提示，客户端可提示"房间即将刷新"
     foreach ($roomManager->getAllConnections() as $conn) {

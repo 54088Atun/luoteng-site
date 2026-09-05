@@ -10,7 +10,23 @@
       <span>⏳ {{ turnTimerText }}</span>
       <span>🀄 剩余 {{ store.remainingTiles }} 张</span>
       <span>🐔 {{ chickenText }}</span>
-      <router-link to="/games/mahjong">退出</router-link>
+      <button type="button" class="mj-info-exit" @click="askLeave">退出</button>
+    </div>
+
+    <!-- 退出二次确认 -->
+    <div v-if="exitVisible" class="mj-exit-overlay" role="dialog" aria-modal="true" aria-label="退出对局确认">
+      <div class="mj-exit-card">
+        <div class="mj-exit-title">确定要退出本局吗？</div>
+        <p class="mj-exit-msg">
+          对局尚未结束，退出将中止本局，其余玩家会回到大厅（本局不做豆子结算）。
+        </p>
+        <div class="mj-exit-actions">
+          <button type="button" class="mj-settle-btn mj-settle-btn-primary" :disabled="leaving" @click="confirmLeave">
+            {{ leaving ? '退出中…' : '退出对局' }}
+          </button>
+          <button type="button" class="mj-settle-btn mj-settle-btn-secondary" @click="exitVisible = false">继续游戏</button>
+        </div>
+      </div>
     </div>
 
     <div class="mj-game-wrap">
@@ -107,6 +123,39 @@ const showReconnect = computed(() => {
   return store.reconnecting || (!!store.wsError && store.wsError !== '')
 })
 
+// 退出对局二次确认
+const exitVisible = ref(false)
+const leaving = ref(false)
+
+function askLeave() {
+  if (store.showSettlement) {
+    // 已结算：直接返回大厅，无需确认
+    router.replace('/games/mahjong')
+    return
+  }
+  exitVisible.value = true
+}
+
+async function confirmLeave() {
+  if (leaving.value) return
+  leaving.value = true
+  // 1) 先经 WS 通知服务端：进行中的对局会被中止并通知其他玩家
+  try {
+    store.ws?.leaveRoom()
+  } catch (e) {
+    // 忽略：WS 不可用时走 HTTP 清理
+  }
+  // 2) HTTP 清理本玩家在房间的座位/房主转移
+  try {
+    await store.leaveRoomHttp(roomId.value)
+  } catch (e) {
+    // 断线 + 30s 服务端兜底也会释放座位
+  }
+  exitVisible.value = false
+  leaving.value = false
+  router.replace('/games/mahjong')
+}
+
 const turnSeconds = computed(() => {
   const ms = Math.max(0, store.turnDeadline - now.value)
   return Math.ceil(ms / 1000)
@@ -156,11 +205,12 @@ const isLiuJu = computed(() => {
   const s = settlement.value
   return s.type === 'draw' || store.gameState?.winner === null || store.gameState?.winner === undefined
 })
+const isAbort = computed(() => settlement.value?.type === 'abort' || settlement.value?.reason?.includes('中止'))
 const scoreUnit = computed(() => (store.roomMode === 'match' ? '豆' : '分'))
 
 function scoreDelta(pos) {
   const s = settlement.value
-  if (isLiuJu.value) return (s.scores || [])[pos] || 0
+  if (isLiuJu.value || isAbort.value) return (s.scores || [])[pos] || 0
   return (s.scoreDeltas || [])[pos] || 0
 }
 
@@ -173,11 +223,13 @@ function isTing(pos) {
 }
 
 const settleTitle = computed(() => {
+  if (isAbort.value) return '对局中止'
   if (isLiuJu.value) return '荒庄（流局）'
   return store.gameState?.winner === store.myPos ? '🎉 恭喜胡牌！' : '对局结束'
 })
 
 const settleSubtitle = computed(() => {
+  if (isAbort.value) return settlement.value.reason || '本局未结算'
   if (isLiuJu.value) {
     return settlement.value.allTing ? '全部听牌，庄家连庄' : '未听牌玩家赔付听牌玩家'
   }
@@ -187,6 +239,11 @@ const settleSubtitle = computed(() => {
 const settleDetails = computed(() => {
   const s = settlement.value
   let details = ''
+  if (isAbort.value) {
+    details += '本局因玩家离开而中止，不进行豆子结算。\n'
+    details += '返回大厅后可重新开局。'
+    return details
+  }
   if (!isLiuJu.value) {
     details += `鸡牌数: ${s.chickenCount || 0} 只`
     if (s.gangChickenCount) details += `（含杠牌鸡 ${s.gangChickenCount} 只）`
@@ -223,7 +280,7 @@ const settleDetails = computed(() => {
 })
 
 const showNextRound = computed(() => {
-  return store.roomMode === 'private'
+  return store.roomMode === 'private' && !isAbort.value
 })
 
 function normalizeAvatar(src) {
