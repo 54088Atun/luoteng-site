@@ -107,20 +107,23 @@ mnt.load()
 }
 
 .page-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 58%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--border));
   border-radius: var(--radius);
   padding: 1.5rem;
   text-align: center;
   color: var(--text);
   text-decoration: none;
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
   transition: all 0.3s;
 }
 
 .page-card:hover {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
   box-shadow: 0 0 24px var(--accent-glow);
   transform: translateY(-2px);
+  background: color-mix(in srgb, var(--surface) 74%, transparent);
 }
 
 .page-icon {

@@ -308,18 +308,22 @@ useScrollRevealGroup(pagesRef, { selector: '.page-card' })
 }
 
 .gallery-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 58%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--border));
   border-radius: var(--radius);
   overflow: hidden;
   text-decoration: none;
   color: inherit;
-  transition: transform 0.3s, box-shadow 0.3s;
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
+  transition: transform 0.3s, box-shadow 0.3s, background 0.3s, border-color 0.3s;
 }
 
 .gallery-card:hover {
   transform: translateY(-4px);
   box-shadow: var(--shadow);
+  background: color-mix(in srgb, var(--surface) 74%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
 }
 
 .gallery-more-card {
@@ -348,7 +352,7 @@ useScrollRevealGroup(pagesRef, { selector: '.page-card' })
 
 .card-image {
   aspect-ratio: 4 / 3;
-  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -400,19 +404,23 @@ useScrollRevealGroup(pagesRef, { selector: '.page-card' })
 }
 
 .page-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 58%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--border));
   border-radius: var(--radius);
   padding: 1.5rem;
   text-align: center;
   text-decoration: none;
   color: inherit;
-  transition: transform 0.3s, box-shadow 0.3s;
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
+  transition: transform 0.3s, box-shadow 0.3s, background 0.3s, border-color 0.3s;
 }
 
 .page-card:hover {
   transform: translateY(-4px);
   box-shadow: var(--shadow);
+  background: color-mix(in srgb, var(--surface) 74%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
 }
 
 .page-icon {
