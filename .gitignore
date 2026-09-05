@@ -14,7 +14,6 @@ desktop.ini
 .env.local
 .env.*.local
 config.local.php
-/api/ai-keys.local.php
 /config/db_config.php
 /db_config.php
 /redis_config.php
