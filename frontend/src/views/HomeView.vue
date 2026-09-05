@@ -20,8 +20,8 @@
       <span>A corner to house all the unfinished.</span>
     </p>
     <div class="hero-actions">
-      <router-link to="/gallery" class="btn-primary">浏览作品集</router-link>
-      <router-link to="/extras" class="btn-secondary">看看小页面</router-link>
+      <router-link to="/gallery" class="btn-primary" v-magnet="{ max: 9 }">浏览作品集</router-link>
+      <router-link to="/extras" class="btn-secondary" v-magnet="{ max: 9 }">看看小页面</router-link>
     </div>
   </section>
 

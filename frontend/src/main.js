@@ -7,6 +7,7 @@ import router from './router'
 import App from './App.vue'
 import './styles/main.css'
 import './styles/admin-dark.css'
+import magnet from './directives/magnet.js'
 import { initErrorMonitor } from '@/utils/errorMonitor.js'
 import { useThemeStore } from '@/stores/theme.js'
 
@@ -18,6 +19,7 @@ app.use(createPinia())
 const theme = useThemeStore()
 theme.init()
 
+app.use(magnet)
 app.use(router)
 app.use(ElementPlus, { locale: zhCn, zIndex: 3000 })
 
