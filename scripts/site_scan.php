@@ -47,7 +47,7 @@ if (is_file($sitemap)) {
 
 // 2. 内置补充页面（sitemap 未覆盖但重要的前台入口）
 $extraPaths = [
-    '/pages/admin_login.html',   // 后台登录页（应 200，无鉴权）
+    '/admin/login',              // 后台登录页（SPA，应 200）
     '/api/check_session.php',    // 会话检查接口
     '/api/get_artworks.php',     // 作品列表接口
     '/api/announcement.php',     // 公告接口
