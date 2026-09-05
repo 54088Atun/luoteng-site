@@ -24,7 +24,7 @@
         .modal-box input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
         .empty-state { text-align: center; padding: 4rem 2rem; color: var(--text-dim); }
     </style>
-    <script src="../js/check_closed.js?v=4"></script>
+    <script src="../js/check_closed.js?v=6"></script>
 </head>
 <body>
 

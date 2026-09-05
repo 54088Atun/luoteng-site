@@ -63,16 +63,16 @@
   <section id="pages" ref="pagesRef" class="section">
     <h2 class="section-title">小小众小页面</h2>
     <div class="pages-grid">
-      <a href="/pages/fortune.html" class="page-card" data-mnt-key="fortune" data-reveal>
+      <router-link to="/extras/fortune" class="page-card" data-mnt-key="fortune" data-reveal>
         <div class="page-icon">🀄</div>
         <h3>每日一筒</h3>
         <p>抽一张今日麻将签</p>
-      </a>
-      <a href="/pages/spicy-meter.html" class="page-card" data-mnt-key="spicy-meter" data-reveal>
+      </router-link>
+      <router-link to="/extras/luck-meter" class="page-card" data-mnt-key="spicy-meter" data-reveal>
         <div class="page-icon">🌶️</div>
         <h3>牌运测试</h3>
         <p>测测你的今日牌运</p>
-      </a>
+      </router-link>
       <router-link to="/extras/confession" class="page-card" data-mnt-key="confession" data-reveal>
         <div class="page-icon">💌</div>
         <h3>告白墙</h3>

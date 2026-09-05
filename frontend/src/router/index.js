@@ -8,6 +8,11 @@ import ContactView from '@/views/ContactView.vue'
 import ExtrasView from '@/views/ExtrasView.vue'
 import ConfessionView from '@/views/ConfessionView.vue'
 import MoodboardView from '@/views/MoodboardView.vue'
+import FortuneView from '@/views/FortuneView.vue'
+import LuckMeterView from '@/views/LuckMeterView.vue'
+import MahjongCountdownView from '@/views/MahjongCountdownView.vue'
+import RainView from '@/views/RainView.vue'
+import SecretView from '@/views/SecretView.vue'
 import ProfileView from '@/views/ProfileView.vue'
 import GameCenterView from '@/views/GameCenterView.vue'
 import GamePlayerView from '@/views/GamePlayerView.vue'
@@ -77,6 +82,36 @@ const routes = [
     name: 'Moodboard',
     component: MoodboardView,
     meta: { title: '心情板 - 陆筒工作室', maintenanceKey: 'moodboard' }
+  },
+  {
+    path: '/extras/fortune',
+    name: 'Fortune',
+    component: FortuneView,
+    meta: { title: '每日一筒 - 陆筒工作室', maintenanceKey: 'fortune', requiresAuth: true }
+  },
+  {
+    path: '/extras/luck-meter',
+    name: 'LuckMeter',
+    component: LuckMeterView,
+    meta: { title: '牌运测试 - 陆筒工作室', maintenanceKey: 'spicy-meter', requiresAuth: true }
+  },
+  {
+    path: '/extras/countdown',
+    name: 'MahjongCountdown',
+    component: MahjongCountdownView,
+    meta: { title: '摸牌倒计时 - 陆筒工作室', maintenanceKey: 'clock', requiresAuth: true }
+  },
+  {
+    path: '/extras/rain',
+    name: 'Rain',
+    component: RainView,
+    meta: { title: '听雨 - 陆筒工作室', maintenanceKey: 'rain', requiresAuth: true }
+  },
+  {
+    path: '/extras/secret',
+    name: 'Secret',
+    component: SecretView,
+    meta: { title: '你发现了秘密 - 陆筒工作室', maintenanceKey: 'secret', requiresAuth: true }
   },
   {
     path: '/profile',

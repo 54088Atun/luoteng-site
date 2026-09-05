@@ -48,7 +48,7 @@
         }
         .site-toggle.closed .toggle-label { color: var(--accent); }
     </style>
-    <script src="../js/check_closed.js?v=4"></script>
+    <script src="../js/check_closed.js?v=6"></script>
 </head>
 <body>
 

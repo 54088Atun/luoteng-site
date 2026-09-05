@@ -7,36 +7,36 @@
     </section>
 
     <section class="pages-grid">
-      <a data-mnt-key="fortune" href="/pages/fortune.html" class="page-card">
+      <router-link data-mnt-key="fortune" to="/extras/fortune" class="page-card">
         <div class="page-icon">🀄</div>
         <h3>每日一筒</h3>
-        <p>抽一张今日麻将签</p>
-      </a>
-      <a data-mnt-key="clock" href="/pages/clock.html" class="page-card">
+        <p>抽一张今日麻将签，AI 帮你解今日签文</p>
+      </router-link>
+      <router-link data-mnt-key="clock" to="/extras/countdown" class="page-card">
         <div class="page-icon">⏰</div>
         <h3>摸牌倒计时</h3>
         <p>距离牌局开始还有...</p>
-      </a>
+      </router-link>
       <router-link data-mnt-key="moodboard" to="/extras/moodboard" class="page-card">
         <div class="page-icon">📌</div>
         <h3>心情板</h3>
         <p>随便贴点什么</p>
       </router-link>
-      <a data-mnt-key="spicy-meter" href="/pages/spicy-meter.html" class="page-card">
+      <router-link data-mnt-key="spicy-meter" to="/extras/luck-meter" class="page-card">
         <div class="page-icon">🌶️</div>
         <h3>牌运测试</h3>
-        <p>测测你的今日牌运</p>
-      </a>
+        <p>测测今日牌运，AI 运势点评</p>
+      </router-link>
       <router-link data-mnt-key="confession" to="/extras/confession" class="page-card">
         <div class="page-icon">💌</div>
         <h3>告白墙</h3>
         <p>匿名说点什么</p>
       </router-link>
-      <a data-mnt-key="rain" href="/pages/rain.html" class="page-card">
+      <router-link data-mnt-key="rain" to="/extras/rain" class="page-card">
         <div class="page-icon">🌧️</div>
         <h3>听雨</h3>
-        <p>白噪音放松</p>
-      </a>
+        <p>白噪音放松，AI 陪你安静片刻</p>
+      </router-link>
       <a data-mnt-key="wuweiqiyue" href="/pages/wuweiqiyue.html" class="page-card">
         <div class="page-icon">🎯</div>
         <h3>无畏契约准星生成器</h3>

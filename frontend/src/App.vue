@@ -23,7 +23,7 @@
 
 <script setup>
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import MaintenanceView from '@/views/MaintenanceView.vue'
 import { useAuthStore } from '@/stores/auth.js'
@@ -34,6 +34,7 @@ import AnnouncementModal from '@/components/AnnouncementModal.vue'
 import MaintenanceNotice from '@/components/MaintenanceNotice.vue'
 
 const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 const mnt = useMaintenance()
 const { state, load } = mnt
@@ -59,6 +60,25 @@ const isAdminOnClosedSite = computed(
 
 // 站点全局 meta（favicon / SEO）随后台配置同步
 useSiteMeta()
+
+// 彩蛋：全局 Konami 代码 ↑↑↓↓←→←→BA → 隐藏小页面
+const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']
+let konamiIdx = 0
+function onKeydown(e) {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
+  if (k === KONAMI[konamiIdx]) {
+    konamiIdx++
+    if (konamiIdx === KONAMI.length) {
+      konamiIdx = 0
+      if (!route.path.startsWith('/extras/secret') && !route.path.startsWith('/admin')) {
+        window.scrollTo(0, 0)
+        router.push('/extras/secret')
+      }
+    }
+  } else {
+    konamiIdx = k === 'ArrowUp' ? 1 : 0
+  }
+}
 
 // 应用启动时检查登录态 + 拉取维护状态；每 15 秒轮询，后台开关即时生效
 let mntTimer = null
@@ -107,12 +127,14 @@ onMounted(async () => {
   bootReady.value = true
   window.addEventListener('focus', onFocus)
   document.addEventListener('click', onEntryClick, true)
+  document.addEventListener('keydown', onKeydown)
   mntTimer = setInterval(() => load(true), 15000)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('focus', onFocus)
   document.removeEventListener('click', onEntryClick, true)
+  document.removeEventListener('keydown', onKeydown)
   if (mntTimer) clearInterval(mntTimer)
 })
 </script>

@@ -519,7 +519,8 @@ document.addEventListener('keydown', e => {
         konamiIndex++;
         if (konamiIndex === konamiCode.length) {
             konamiIndex = 0;
-            window.location.href = 'pages/secret.html';
+            // 隐藏小页已迁移为 Vue 路由
+            window.location.href = '/extras/secret';
         }
     } else {
         konamiIndex = 0;

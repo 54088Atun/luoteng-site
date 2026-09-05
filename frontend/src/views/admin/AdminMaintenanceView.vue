@@ -159,14 +159,14 @@ const pageGroups = [
     desc: '分散的轻量小页面与趣味页',
     items: [
       { key: 'extras', name: '小页面总览', path: '/extras' },
-      { key: 'fortune', name: '每日一筒', path: '/pages/fortune.html' },
-      { key: 'spicy-meter', name: '牌运测试', path: '/pages/spicy-meter.html' },
+      { key: 'fortune', name: '每日一筒', path: '/extras/fortune' },
+      { key: 'spicy-meter', name: '牌运测试', path: '/extras/luck-meter' },
       { key: 'confession', name: '告白墙', path: '/extras/confession' },
       { key: 'moodboard', name: '心情板', path: '/extras/moodboard' },
-      { key: 'clock', name: '摸牌倒计时', path: 'pages/clock.html' },
-      { key: 'rain', name: '听雨', path: 'pages/rain.html' },
-      { key: 'wuweiqiyue', name: '无畏契约准星生成器', path: 'pages/wuweiqiyue.html' },
-      { key: 'secret', name: '悄悄话', path: 'pages/secret.html' }
+      { key: 'clock', name: '摸牌倒计时', path: '/extras/countdown' },
+      { key: 'rain', name: '听雨', path: '/extras/rain' },
+      { key: 'wuweiqiyue', name: '无畏契约准星生成器', path: '/pages/wuweiqiyue.html' },
+      { key: 'secret', name: '悄悄话', path: '/extras/secret' }
     ]
   },
   {
