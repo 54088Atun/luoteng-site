@@ -28,6 +28,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'list') {
     foreach ($data as &$r) {
         $r['content'] = h($r['content']);
         $r['contact'] = h($r['contact']);
+        // 观察者仅查看：联系方式属隐私数据，按 **** 脱敏
+        $r['contact'] = mask_privacy($r['contact']);
     }
     unset($r);
     json_out(['success' => true, 'data' => $data]);

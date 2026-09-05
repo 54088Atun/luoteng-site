@@ -69,8 +69,9 @@ if ($dateTo !== '') {
 $where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
 $baseSql = 'SELECT id, admin_id, admin_name, action, detail, ip, created_at FROM admin_logs' . $where;
 
-// ===== CSV 导出（A-05）=====
+// ===== CSV 导出（A-05）：仅管理员/超管可下载（观察者只读不导出）=====
 if ($export) {
+    require_admin();
     $stmt = db()->prepare($baseSql . ' ORDER BY created_at DESC, id DESC LIMIT 50000');
     $stmt->execute($params);
     $rows = $stmt->fetchAll();
@@ -115,9 +116,16 @@ if ($export) {
 // ===== 分页查询 =====
 $result = db_paginate($baseSql . ' ORDER BY created_at DESC, id DESC', $params, $page, 30);
 
+// 观察者仅查看：IP 属隐私数据，列表按 **** 脱敏
+$rows = $result['rows'];
+foreach ($rows as &$row) {
+    $row['ip'] = mask_privacy($row['ip']);
+}
+unset($row);
+
 json_out([
     'ok'       => true,
-    'logs'     => $result['rows'],
+    'logs'     => $rows,
     'total'    => $result['total'],
     'page'     => $result['page'],
     'pages'    => $result['total_pages'],

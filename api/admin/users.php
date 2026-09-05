@@ -37,6 +37,12 @@ if ($method === 'GET') {
     $rows = $result['rows'];
     foreach ($rows as &$r) {
         $r['perms'] = decode_user_perms($r['perms'] ?? null);
+        // 观察者仅查看：手机 / 邮箱等隐私字段掩码显示
+        if (is_observer()) {
+            $r['phone'] = mask_privacy($r['phone'] ?? null);
+            $r['email'] = mask_privacy($r['email'] ?? null);
+            unset($r['perms']);
+        }
     }
     unset($r);
 

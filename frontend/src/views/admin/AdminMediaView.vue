@@ -4,12 +4,13 @@
       <h1 class="page-title">文件 / 媒体库</h1>
       <div class="header-actions">
         <el-upload
+          v-if="!auth.isObserver"
           action="#"
           :http-request="uploadMedia"
           :show-file-list="false"
           :multiple="false"
           accept=".jpg,.jpeg,.png,.gif,.webp,.zip"
-          :disabled="auth.isObserver || uploading"
+          :disabled="uploading"
         >
           <el-button type="primary" :loading="uploading">上传到当前分类</el-button>
         </el-upload>
@@ -31,7 +32,7 @@
 
     <div v-loading="loading" class="media-grid-wrap card">
       <div v-if="filteredFiles.length === 0" class="empty-hint">
-        暂无{{ activeType === 'images' ? '图片' : '文件' }}，点右上角上传。
+        {{ auth.isObserver ? `暂无${activeType === 'images' ? '图片' : '文件'}` : `暂无${activeType === 'images' ? '图片' : '文件'}，点右上角上传。` }}
       </div>
       <div v-else class="media-grid">
         <div v-for="f in filteredFiles" :key="f.url" class="media-item">
@@ -54,7 +55,13 @@
                 effect="plain"
                 :type="f.referenced ? 'success' : 'info'"
               >{{ f.referenced ? `已引用 ${f.refs}` : '未引用' }}</el-tag>
-              <button class="copy-btn" type="button" title="复制图片地址" @click="copyUrl(f.url)">
+              <button
+                v-if="!auth.isObserver"
+                class="copy-btn"
+                type="button"
+                title="复制图片地址"
+                @click="copyUrl(f.url)"
+              >
                 📋 复制地址
               </button>
             </div>

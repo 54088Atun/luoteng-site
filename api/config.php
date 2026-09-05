@@ -127,3 +127,19 @@ function require_super_admin(): void {
         json_out(['ok'=>false,'msg'=>'仅超级管理员可操作'],403);
     }
 }
+
+// ===== 观察者只读策略工具（A-09）=====
+
+/** 当前会话是否观察者（仅查看角色） */
+function is_observer(): bool {
+    return ($_SESSION['role'] ?? '') === 'observer';
+}
+
+/**
+ * 隐私字段掩码：观察者视角下非空值一律替换为 ****。
+ * 用于在读取接口响应层做权威脱敏（手机 / 邮箱 / IP / 联系方式等）。
+ */
+function mask_privacy($value) {
+    if (!is_observer()) return $value;
+    return ($value === null || $value === '') ? $value : '****';
+}

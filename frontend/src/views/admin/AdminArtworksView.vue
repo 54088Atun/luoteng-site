@@ -48,8 +48,8 @@
         <el-table-column prop="created_at" label="创建时间" width="170" />
         <el-table-column label="操作" width="240" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="move(row, 'up')">上移</el-button>
-            <el-button link type="primary" size="small" @click="move(row, 'down')">下移</el-button>
+            <el-button v-if="!auth.isObserver" link type="primary" size="small" @click="move(row, 'up')">上移</el-button>
+            <el-button v-if="!auth.isObserver" link type="primary" size="small" @click="move(row, 'down')">下移</el-button>
             <el-button v-if="!auth.isObserver" link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
             <el-button
               v-if="!auth.isObserver"

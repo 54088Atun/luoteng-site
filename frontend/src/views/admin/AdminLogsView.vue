@@ -51,7 +51,8 @@
     <div class="table-card card">
       <div class="table-head">
         <span class="total-info">共 {{ total }} 条记录</span>
-        <el-button type="success" plain :loading="exporting" @click="handleExport">
+        <el-tag v-if="auth.isObserver" type="info" effect="plain" size="small">观察者仅查看，不可导出</el-tag>
+        <el-button v-else type="success" plain :loading="exporting" @click="handleExport">
           <el-icon><Download /></el-icon>
           导出 CSV
         </el-button>
@@ -86,7 +87,7 @@
         </el-table-column>
         <el-table-column label="IP" width="140">
           <template #default="{ row }">
-            <span class="ip-text">{{ row.ip }}</span>
+            <span class="ip-text">{{ auth.isObserver ? '****' : (row.ip || '') }}</span>
           </template>
         </el-table-column>
         <el-table-column prop="created_at" label="时间" width="180" />
@@ -106,8 +107,10 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Download } from '@element-plus/icons-vue'
 import { useAdminApi } from '@/api/admin'
+import { useAuthStore } from '@/stores/auth.js'
 
 const adminApi = useAdminApi()
+const auth = useAuthStore()
 
 const logs = ref([])
 const total = ref(0)
@@ -225,6 +228,10 @@ const handleNext = () => {
 
 // CSV 导出：原生 fetch 拿 Blob（与 useApi 的 JSON 解析分离），携带同源会话
 const handleExport = async () => {
+  if (auth.isObserver) {
+    ElMessage.warning('观察者仅可查看，不可导出')
+    return
+  }
   exporting.value = true
   try {
     const params = new URLSearchParams({ export: '1' })

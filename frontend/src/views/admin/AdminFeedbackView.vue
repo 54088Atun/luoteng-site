@@ -44,7 +44,7 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column prop="contact" label="联系方式" min-width="150">
+      <el-table-column v-if="!auth.isObserver" prop="contact" label="联系方式" min-width="150">
         <template #default="{ row }">
           <span class="secondary-text">{{ row.contact || '-' }}</span>
         </template>
