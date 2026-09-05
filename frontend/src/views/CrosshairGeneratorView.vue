@@ -496,6 +496,12 @@
     <!-- 底部 -->
     <footer class="app-footer">
       <p>🎯 无畏契约准星生成器 Pro | 基于你的个人习惯定制专属准星</p>
+      <p class="footer-beian">
+        <a href="https://beian.mps.gov.cn/#/query/webSearch?code=52012102005239" rel="noreferrer" target="_blank">
+          <img src="/images/beian.png" alt="公安备案图标" width="16" height="16" loading="lazy" />
+          贵公网安备52012102005239号
+        </a>
+      </p>
       <router-link to="/extras" class="back-to-site">← 返回小小众小页面</router-link>
     </footer>
   </div>
@@ -2212,6 +2218,34 @@ onUnmounted(() => {
   color: #666;
   font-size: 13px;
   border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+/* 公安备案：图标与文字同行居中，固定小尺寸，避免块级图片错位 */
+.app-footer .footer-beian {
+  margin-top: 8px;
+}
+
+.app-footer .footer-beian a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: #999;
+  text-decoration: none;
+  transition: opacity 0.2s;
+}
+
+.app-footer .footer-beian a:hover {
+  opacity: 0.8;
+}
+
+.app-footer .footer-beian img {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  vertical-align: middle;
+  border: 0;
 }
 
 .app-footer .back-to-site {
