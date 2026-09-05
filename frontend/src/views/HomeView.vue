@@ -1,6 +1,5 @@
 <template>
   <div class="home-page">
-    <BannerCarousel />
     <section class="hero">
     <img src="/images/logo3D.png" alt="陆筒工作室" class="hero-logo" width="120" height="120" />
     <h1 class="decode-title" aria-label="陆筒工作室">
@@ -25,6 +24,9 @@
       <router-link to="/extras" class="btn-secondary">看看小页面</router-link>
     </div>
   </section>
+
+  <!-- 轮播 Banner（A-04）：位于作品集上方 -->
+  <BannerCarousel />
 
   <!-- 作品集预览 -->
   <section id="gallery" ref="galleryRef" class="section">
