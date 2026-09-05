@@ -39,6 +39,11 @@ if ($provider === 'auto') {
     $provider = $defaultProvider;
 }
 
+// 当前仅配置 DeepSeek：其它 provider 直接拒绝
+if (!isset($keys[$provider]['apiKey']) || $keys[$provider]['apiKey'] === '') {
+    json_out(['ok' => false, 'msg' => "未配置 {$provider} 密钥，请检查 api/ai-keys.local.php"], 500);
+}
+
 try {
     if ($provider === 'deepseek') {
         $reply = callDeepSeek($prompt, $temperature, $keys['deepseek'], $timeout);

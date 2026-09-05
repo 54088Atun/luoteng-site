@@ -35,9 +35,12 @@ if (mb_strlen($text, 'UTF-8') > 2000) {
 
 $keysFile = __DIR__ . '/../ai-keys.local.php';
 if (!file_exists($keysFile)) {
-    json_error('AI 密钥未配置，请联系超级管理员在服务器配置 ai-keys.local.php');
+    json_error('AI 密钥未配置：请在服务器 api/ai-keys.local.php 填入 DeepSeek API Key');
 }
 $keys = require $keysFile;
+if (empty($keys['deepseek']['apiKey'])) {
+    json_error('AI 密钥未配置：请在服务器 api/ai-keys.local.php 的 deepseek.apiKey 填入真实 Key');
+}
 $defaultProvider = $keys['default'] ?? 'deepseek';
 $timeout = (int)($keys['timeout'] ?? 20);
 

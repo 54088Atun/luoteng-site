@@ -25,9 +25,13 @@ function loadSettings(string $path, array $defaults): array {
             }
         }
     }
-    // 补齐默认值，避免前端拿到空字段
+    // 补默认值：默认非空而存储为空字符串时视为「未设置」，让默认值生效
     foreach ($defaults as $key => $val) {
         if (!array_key_exists($key, $settings)) {
+            $settings[$key] = $val;
+            continue;
+        }
+        if (is_string($val) && $val !== '' && (!is_string($settings[$key]) || $settings[$key] === '')) {
             $settings[$key] = $val;
         }
     }
@@ -52,7 +56,7 @@ function saveSettings(string $path, array $data): void {
 function validateConfig(array $input, array &$errors): array {
     $allowed = [
         'site_name', 'sub_title', 'domain', 'test_domain',
-        'icp', 'beian_text', 'owner', 'favicon', 'logo_2d', 'logo_3d',
+        'icp', 'beian_text', 'beian_icon', 'owner', 'favicon', 'logo_2d', 'logo_3d',
         'contact_qq_group', 'contact_email',
         'seo_keywords', 'seo_description', 'footer_tagline'
     ];
@@ -78,7 +82,7 @@ function validateConfig(array $input, array &$errors): array {
         $errors['contact_email'] = '邮箱格式不正确';
     }
 
-    foreach (['favicon', 'logo_2d', 'logo_3d'] as $imgKey) {
+    foreach (['favicon', 'logo_2d', 'logo_3d', 'beian_icon'] as $imgKey) {
         if (!empty($out[$imgKey]) && !preg_match('#^(/|https?://)#', $out[$imgKey])) {
             $errors[$imgKey] = '图片路径须以 / 或 http(s):// 开头';
         }

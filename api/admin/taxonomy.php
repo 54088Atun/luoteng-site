@@ -8,6 +8,8 @@
  */
 require __DIR__ . '/../config.php';
 
+$pdo = db();
+
 $categoriesFile = __DIR__ . '/../../artwork_categories.json';
 
 function defaultCategories(): array {
@@ -68,17 +70,22 @@ if ($method === 'GET') {
 
     if ($type === 'tags') {
         ensureTagsColumn($pdo);
-        // 聚合所有已发布作品的 tags（JSON 数组字符串）
-        $stmt = $pdo->query("SELECT tags FROM artworks WHERE status = 'published' AND tags IS NOT NULL AND tags != ''");
+        // 聚合所有已发布作品的 tags（JSON 数组字符串）；tags 列不可用时降级为空
         $counts = [];
-        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $raw) {
-            $tags = json_decode($raw, true);
-            if (!is_array($tags)) continue;
-            foreach ($tags as $t) {
-                $t = trim((string)$t);
-                if ($t === '') continue;
-                $counts[$t] = ($counts[$t] ?? 0) + 1;
+        try {
+            $stmt = $pdo->query("SELECT tags FROM artworks WHERE status = 'published' AND tags IS NOT NULL AND tags != ''");
+            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $raw) {
+                $tags = json_decode($raw, true);
+                if (!is_array($tags)) continue;
+                foreach ($tags as $t) {
+                    $t = trim((string)$t);
+                    if ($t === '') continue;
+                    $counts[$t] = ($counts[$t] ?? 0) + 1;
+                }
             }
+        } catch (\Throwable $e) {
+            // 表/列未就绪时静默降级
+            error_log('[taxonomy] tags 聚合失败: ' . $e->getMessage());
         }
         arsort($counts);
         $tags = [];
@@ -90,8 +97,13 @@ if ($method === 'GET') {
 
     // 分类列表 + 每个分类的作品数
     $categories = loadCategories($categoriesFile);
-    $stmt = $pdo->query("SELECT category, COUNT(*) AS c FROM artworks GROUP BY category");
-    $usage = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+    $usage = [];
+    try {
+        $stmt = $pdo->query("SELECT category, COUNT(*) AS c FROM artworks GROUP BY category");
+        $usage = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+    } catch (\Throwable $e) {
+        error_log('[taxonomy] 分类计数失败: ' . $e->getMessage());
+    }
     foreach ($categories as &$cat) {
         $cat['count'] = (int)($usage[$cat['name']] ?? 0);
     }

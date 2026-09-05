@@ -8,12 +8,19 @@ require_once __DIR__ . '/../../config.php';
 $cfg = require __DIR__ . '/../../config/site_config.php';
 $settingsFile = __DIR__ . '/../../site_settings.json';
 
-// 加载运行时可覆盖的自定义配置
+// 加载运行时可覆盖的自定义配置（空字符串不覆盖非空默认值，保证备案等字段开箱可见）
 if (file_exists($settingsFile)) {
     $raw = file_get_contents($settingsFile);
     if ($raw !== false) {
         $settings = json_decode($raw, true);
         if (is_array($settings)) {
+            foreach ($cfg as $key => $val) {
+                if (is_string($val) && $val !== ''
+                    && array_key_exists($key, $settings)
+                    && (!is_string($settings[$key]) || $settings[$key] === '')) {
+                    unset($settings[$key]);
+                }
+            }
             $cfg = array_merge($cfg, $settings);
         }
     }

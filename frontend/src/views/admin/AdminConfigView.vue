@@ -105,6 +105,9 @@
             </el-form-item>
           </el-col>
         </el-row>
+        <el-form-item label="公安备案图标" prop="beian_icon">
+          <image-input v-model="form.beian_icon" :disabled="isObserver" />
+        </el-form-item>
       </el-card>
 
       <el-card class="admin-card" shadow="never">
@@ -171,6 +174,7 @@ const form = reactive({
   contact_qq_group: '',
   icp: '',
   beian_text: '',
+  beian_icon: '',
   seo_keywords: '',
   seo_description: '',
   footer_tagline: ''
@@ -192,7 +196,8 @@ const rules = {
   ],
   favicon: [{ validator: pathValidator, trigger: 'blur' }],
   logo_2d: [{ validator: pathValidator, trigger: 'blur' }],
-  logo_3d: [{ validator: pathValidator, trigger: 'blur' }]
+  logo_3d: [{ validator: pathValidator, trigger: 'blur' }],
+  beian_icon: [{ validator: pathValidator, trigger: 'blur' }]
 }
 
 function pathValidator(_rule, value, callback) {
@@ -222,6 +227,7 @@ async function load() {
         contact_qq_group: cfg.contact_qq_group ?? '',
         icp: cfg.icp ?? '',
         beian_text: cfg.beian_text ?? '',
+        beian_icon: cfg.beian_icon ?? '',
         seo_keywords: cfg.seo_keywords ?? '',
         seo_description: cfg.seo_description ?? '',
         footer_tagline: cfg.footer_tagline ?? ''

@@ -43,6 +43,14 @@ if (!file_exists($keysFile)) {
 }
 
 $keys = require $keysFile;
+// 仅保留 DeepSeek：无可用 Key 时走 FAQ 兜底（不报错，客服窗口始终可用）
+if (empty($keys['deepseek']['apiKey'])) {
+    json_success([
+        'reply'      => faqFallback($message),
+        'fallback'   => true,
+        'configured' => false,
+    ]);
+}
 $defaultProvider = $keys['default'] ?? 'deepseek';
 $timeout = (int)($keys['timeout'] ?? 12);
 
