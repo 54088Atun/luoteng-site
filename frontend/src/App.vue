@@ -1,27 +1,40 @@
 <template>
-  <component :is="layout" v-if="layout">
-    <router-view v-slot="{ Component: ViewComponent }">
-      <transition name="page" mode="out-in" @before-leave="onTl('leave')" @before-enter="onTl('enter')" @after-leave="onTl('after-leave')" @after-enter="onTl('after-enter')">
-        <component :is="ViewComponent" v-if="ViewComponent" :key="route.path" />
-      </transition>
-    </router-view>
-  </component>
-  <router-view v-else />
-  <AuthModal />
-  <AnnouncementModal />
+  <template v-if="bootReady">
+    <!-- 全站闭站：前台任意页面都由维护页接管（后台 /admin 保留，供管理员操作/登录） -->
+    <MaintenanceView v-if="showMaintenance" />
+    <template v-else>
+      <div v-if="isAdminOnClosedSite" class="mnt-admin-flag">
+        ⚠ 网站维护中 · 仅管理员可见
+      </div>
+      <component :is="layout" v-if="layout">
+        <router-view v-slot="{ Component: ViewComponent }">
+          <transition name="page" mode="out-in" @before-leave="onTl('leave')" @before-enter="onTl('enter')" @after-leave="onTl('after-leave')" @after-enter="onTl('after-enter')">
+            <component :is="ViewComponent" v-if="ViewComponent" :key="route.path" />
+          </transition>
+        </router-view>
+      </component>
+      <router-view v-else />
+      <AuthModal />
+      <AnnouncementModal />
+    </template>
+  </template>
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
+import MaintenanceView from '@/views/MaintenanceView.vue'
 import { useAuthStore } from '@/stores/auth.js'
 import { useSiteMeta } from '@/composables/useSiteMeta.js'
+import { useMaintenance } from '@/composables/useMaintenance.js'
 import AuthModal from '@/components/AuthModal.vue'
 import AnnouncementModal from '@/components/AnnouncementModal.vue'
 
 const route = useRoute()
 const auth = useAuthStore()
+const { state, load } = useMaintenance()
+const bootReady = ref(false)
 
 // 根据路由元信息切换布局；显式 null 表示不使用任何布局
 const layout = computed(() => {
@@ -29,12 +42,38 @@ const layout = computed(() => {
   return route.meta.layout || DefaultLayout
 })
 
+const isAdminArea = computed(() => route.path.startsWith('/admin'))
+
+// 闭站时前台全量进入维护页；后台路径始终可用（含管理员登录页）
+const showMaintenance = computed(
+  () => state.closed && !state.adminBypass && !isAdminArea.value
+)
+
+// 管理员（可绕过）停留在前台时显示顶部提示条
+const isAdminOnClosedSite = computed(
+  () => state.closed && state.adminBypass && !isAdminArea.value
+)
+
 // 站点全局 meta（favicon / SEO）随后台配置同步
 useSiteMeta()
 
-// 应用启动时检查登录态
-onMounted(() => {
+// 应用启动时检查登录态 + 拉取维护状态；每 15 秒轮询，后台开关即时生效
+let mntTimer = null
+function onFocus() {
+  load(true)
+}
+
+onMounted(async () => {
   auth.checkSession()
+  await load()
+  bootReady.value = true
+  window.addEventListener('focus', onFocus)
+  mntTimer = setInterval(() => load(true), 15000)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('focus', onFocus)
+  if (mntTimer) clearInterval(mntTimer)
 })
 </script>
 
@@ -68,5 +107,20 @@ onMounted(() => {
     opacity: 1;
     transform: none;
   }
+}
+</style>
+
+<style scoped>
+.mnt-admin-flag {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 9990;
+  text-align: center;
+  padding: 6px;
+  font-size: 13px;
+  background: linear-gradient(135deg, #8cb4c5, #6a9aaa);
+  color: #fff;
 }
 </style>

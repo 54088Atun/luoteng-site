@@ -1,5 +1,5 @@
 // 闭站检测 - 在需要保护的页面 head 中引入即可
-// <script src="../js/check_closed.js?v=4"></script>
+// <script src="../js/check_closed.js?v=5"></script>
 (function () {
     // 使用绝对路径，消除相对路径解析歧义
     fetch('/api/admin/site_status.php', { credentials: 'same-origin' })
@@ -25,13 +25,13 @@
                             document.title = '[维护中] ' + document.title;
                         }
                     } else {
-                        // 非管理员：跳转到维护页
-                        window.location.href = '/index.php';
+                        // 非管理员：进入统一维护页（Vue SPA /maintenance 路由）
+                        window.location.href = '/maintenance';
                     }
                 })
                 .catch(function () {
-                    // check_session 失败（未登录等），跳转维护页
-                    window.location.href = '/index.php';
+                    // check_session 失败（未登录等），进入统一维护页
+                    window.location.href = '/maintenance';
                 });
         })
         .catch(function () {});

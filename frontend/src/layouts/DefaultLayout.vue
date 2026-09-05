@@ -11,40 +11,18 @@
     <FooterBar />
     <ChatBot />
     <BackToTop />
-    <MaintenanceOverlay />
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, onBeforeUnmount } from 'vue'
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import NavBar from '@/components/NavBar.vue'
 import FooterBar from '@/components/FooterBar.vue'
 import ChatBot from '@/components/ChatBot.vue'
 import BackToTop from '@/components/BackToTop.vue'
-import MaintenanceOverlay from '@/components/MaintenanceOverlay.vue'
-import { useMaintenance } from '@/composables/useMaintenance.js'
 
 const route = useRoute()
-const { load } = useMaintenance()
-
-// 进入前台即拉取一次闭站 / 维护开关状态（幂等，模块级缓存）
-// 窗口重新聚焦 + 30s 轮询强刷，保证后台开关在前台及时生效
-let mntTimer = null
-onMounted(() => {
-  load()
-  window.addEventListener('focus', onFocusRefresh)
-  mntTimer = setInterval(() => load(true), 30000)
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('focus', onFocusRefresh)
-  if (mntTimer) clearInterval(mntTimer)
-})
-
-function onFocusRefresh() {
-  load(true)
-}
 
 // 前台各路由均为单层记录，取匹配链末端组件的 default 导出
 const viewComponent = computed(() => {

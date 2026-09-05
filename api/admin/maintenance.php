@@ -110,6 +110,12 @@ function loadMaintenance(string $path): array {
     $default = [
         'gallery' => true,
         'pages' => [
+            // 首页·内容
+            'gallery-page' => true,
+            'artwork' => true,
+            'changelog' => true,
+            // 小小众小页面（二级）
+            'extras' => true,
             'fortune' => true,
             'clock' => true,
             'moodboard' => true,
@@ -117,14 +123,12 @@ function loadMaintenance(string $path): array {
             'confession' => true,
             'rain' => true,
             'wuweiqiyue' => true,
-            'games' => true,
-            'contact' => true,
-            'mahjong' => true,
-            'artwork' => true,
-            'extras' => true,
-            'gallery-page' => true,
-            'profile' => true,
             'secret' => true,
+            // 互动·服务
+            'games' => true,
+            'mahjong' => true,
+            'contact' => true,
+            'profile' => true,
         ]
     ];
     if (!file_exists($path)) {

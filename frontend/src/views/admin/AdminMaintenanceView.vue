@@ -43,12 +43,22 @@
       </div>
     </el-card>
 
-    <el-card class="admin-card" shadow="never">
+    <!-- 前台页面：一级分组（首页·内容 / 小小众页面 / 互动·服务）-->
+    <el-card
+      v-for="group in pageGroups"
+      :key="group.key"
+      class="admin-card page-group"
+      shadow="never"
+    >
       <template #header>
-        <span>小小众小页面</span>
+        <div class="group-header">
+          <span>{{ group.label }}</span>
+          <el-tag v-if="groupDesc(group)" size="small" effect="plain" type="info">{{ groupDesc(group) }}</el-tag>
+        </div>
       </template>
+      <div class="group-banner">{{ group.desc }}</div>
       <div
-        v-for="page in pagesConfig"
+        v-for="page in group.items"
         :key="page.key"
         class="toggle-row"
       >
@@ -131,18 +141,52 @@ const siteForm = reactive({ announcement: '', resumeAt: '' })
 const isObserver = computed(() => auth.user?.role === 'observer')
 const canEditSite = computed(() => auth.user?.role === 'super_admin')
 
-const pagesConfig = [
-  { key: 'fortune', name: '每日一筒', path: 'pages/fortune.html' },
-  { key: 'clock', name: '摸牌倒计时', path: 'pages/clock.html' },
-  { key: 'moodboard', name: '心情板', path: 'pages/moodboard.html' },
-  { key: 'spicy-meter', name: '牌运测试', path: 'pages/spicy-meter.html' },
-  { key: 'confession', name: '告白墙', path: 'pages/confession.html' },
-  { key: 'rain', name: '听雨', path: 'pages/rain.html' },
-  { key: 'wuweiqiyue', name: '无畏契约准星生成器', path: 'pages/wuweiqiyue.html' },
-  { key: 'games', name: '经典小游戏合集', path: '/games' },
-  { key: 'contact', name: '联系我们', path: 'pages/contact.html' },
-  { key: 'mahjong', name: '一键麻将', path: '/games/mahjong' }
+// 前台页面分组（一级 → 二级），与后端 loadMaintenance 默认键一一对应
+const pageGroups = [
+  {
+    key: 'content',
+    label: '内容 · 作品集',
+    desc: '作品集页、作品详情与更新日志',
+    items: [
+      { key: 'gallery-page', name: '作品集页', path: '/gallery' },
+      { key: 'artwork', name: '作品详情', path: '/artwork/:id' },
+      { key: 'changelog', name: '更新日志', path: '/changelog' }
+    ]
+  },
+  {
+    key: 'mini',
+    label: '小小众小页面',
+    desc: '分散的轻量小页面与趣味页',
+    items: [
+      { key: 'extras', name: '小页面总览', path: '/extras' },
+      { key: 'fortune', name: '每日一筒', path: '/pages/fortune.html' },
+      { key: 'spicy-meter', name: '牌运测试', path: '/pages/spicy-meter.html' },
+      { key: 'confession', name: '告白墙', path: '/extras/confession' },
+      { key: 'moodboard', name: '心情板', path: '/extras/moodboard' },
+      { key: 'clock', name: '摸牌倒计时', path: 'pages/clock.html' },
+      { key: 'rain', name: '听雨', path: 'pages/rain.html' },
+      { key: 'wuweiqiyue', name: '无畏契约准星生成器', path: 'pages/wuweiqiyue.html' },
+      { key: 'secret', name: '悄悄话', path: 'pages/secret.html' }
+    ]
+  },
+  {
+    key: 'service',
+    label: '互动 · 服务',
+    desc: '游戏、麻将与个人服务',
+    items: [
+      { key: 'games', name: '游戏中心', path: '/games' },
+      { key: 'mahjong', name: '一键麻将', path: '/games/mahjong' },
+      { key: 'contact', name: '联系我们', path: '/contact' },
+      { key: 'profile', name: '个人中心', path: '/profile' }
+    ]
+  }
 ]
+
+// 某组当前关闭数量（用于组头提示）
+function groupDesc(group) {
+  const closed = group.items.filter((p) => state.maintenance.pages[p.key] === false)
+  return closed.length ? `${closed.length} 个已关闭` : ''
+}
 
 // 已在闭站时的摘要展示
 const siteDetailText = computed(() => {
@@ -358,5 +402,23 @@ onMounted(load)
   color: var(--text-dim);
   line-height: 1.6;
   margin-top: 4px;
+}
+
+.group-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.group-banner {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  padding: 10px 0 2px;
+  border-bottom: 1px dashed color-mix(in srgb, var(--accent) 14%, transparent);
+  margin-bottom: 4px;
+}
+
+.page-group + .page-group {
+  margin-top: -10px;
 }
 </style>

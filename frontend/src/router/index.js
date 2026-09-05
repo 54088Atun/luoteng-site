@@ -16,6 +16,7 @@ import MahjongLobbyView from '@/views/mahjong/MahjongLobbyView.vue'
 import MahjongRoomView from '@/views/mahjong/MahjongRoomView.vue'
 import MahjongGameView from '@/views/mahjong/MahjongGameView.vue'
 import NotFoundView from '@/views/NotFoundView.vue'
+import MaintenanceView from '@/views/MaintenanceView.vue'
 import AdminLayout from '@/layouts/AdminLayout.vue'
 import AdminLoginView from '@/views/admin/AdminLoginView.vue'
 import AdminDashboardView from '@/views/admin/AdminDashboardView.vue'
@@ -117,7 +118,13 @@ const routes = [
     path: '/changelog',
     name: 'Changelog',
     component: ChangelogView,
-    meta: { title: '更新日志 - 陆筒工作室' }
+    meta: { title: '更新日志 - 陆筒工作室', maintenanceKey: 'changelog' }
+  },
+  {
+    path: '/maintenance',
+    name: 'Maintenance',
+    component: MaintenanceView,
+    meta: { title: '网站维护中 - 陆筒工作室', layout: null }
   },
   {
     path: '/admin/login',
