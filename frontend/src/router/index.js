@@ -28,6 +28,7 @@ import AdminMahjongView from '@/views/admin/AdminMahjongView.vue'
 import AdminConfigView from '@/views/admin/AdminConfigView.vue'
 import AdminCategoriesView from '@/views/admin/AdminCategoriesView.vue'
 import AdminBackupView from '@/views/admin/AdminBackupView.vue'
+import AdminNavView from '@/views/admin/AdminNavView.vue'
 
 const routes = [
   {
@@ -200,6 +201,12 @@ const routes = [
         name: 'AdminConfig',
         component: AdminConfigView,
         meta: { title: '站点配置 - 管理后台' }
+      },
+      {
+        path: 'nav',
+        name: 'AdminNav',
+        component: AdminNavView,
+        meta: { title: '导航管理 - 管理后台' }
       },
       {
         path: 'backup',

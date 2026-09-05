@@ -54,6 +54,10 @@
           <el-icon><Setting /></el-icon>
           <span>站点配置</span>
         </el-menu-item>
+        <el-menu-item index="/admin/nav">
+          <el-icon><Menu /></el-icon>
+          <span>导航管理</span>
+        </el-menu-item>
         <el-menu-item index="/admin/backup">
           <el-icon><FolderOpened /></el-icon>
           <span>数据备份</span>
@@ -96,7 +100,7 @@ import { useAuthStore } from '@/stores/auth.js'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import {
   DataLine, User, Picture, ChatDotRound, Document,
-  Message, Bell, EditPen, Tools, Grid, Setting, CollectionTag, FolderOpened
+  Message, Bell, EditPen, Tools, Grid, Setting, CollectionTag, FolderOpened, Menu
 } from '@element-plus/icons-vue'
 
 const route = useRoute()

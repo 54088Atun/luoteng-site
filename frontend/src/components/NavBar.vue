@@ -18,10 +18,18 @@
     </button>
 
     <div class="nav-links" :class="{ open: menuOpen }">
-      <router-link to="/" exact-active-class="active" @click="closeMenu">首页 <i>Home</i></router-link>
-      <router-link to="/gallery" active-class="active" @click="closeMenu">作品集 <i>Works</i></router-link>
-      <router-link to="/extras" active-class="active" @click="closeMenu">小小众页面 <i>Extras</i></router-link>
-      <router-link to="/contact" active-class="active" @click="closeMenu">联系我们 <i>Contact</i></router-link>
+      <template v-for="nav in navItems" :key="nav.id">
+        <router-link
+          v-if="nav.type !== 'external'"
+          :to="nav.path"
+          :exact-active-class="nav.match === 'exact' ? 'active' : ''"
+          :active-class="nav.match === 'prefix' ? 'active' : ''"
+          @click="closeMenu"
+        >{{ nav.label }}<i>{{ enHint(nav) }}</i></router-link>
+        <a v-else :href="nav.url" target="_blank" rel="noopener" @click="closeMenu">
+          {{ nav.label }}<i>{{ enHint(nav) }}</i>
+        </a>
+      </template>
       <router-link v-if="auth.canAccessAdmin" to="/admin" active-class="active" @click="closeMenu">管理后台</router-link>
     </div>
 
@@ -47,10 +55,11 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
 import { useSiteStatus } from '@/composables/useSiteStatus.js'
+import { useSiteApi } from '@/api/site.js'
 import ThemeToggle from './ThemeToggle.vue'
 import QuickNavModal from './QuickNavModal.vue'
 
@@ -58,8 +67,30 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const { config } = useSiteStatus()
+const { getNav } = useSiteApi()
 
 const menuOpen = ref(false)
+// A-02：导航项来自后台配置（api/nav.php）；加载失败时使用本地默认四项
+const navItems = ref([
+  { id: 'home', label: '首页', type: 'internal', path: '/', match: 'exact' },
+  { id: 'gallery', label: '作品集', type: 'internal', path: '/gallery', match: 'prefix' },
+  { id: 'extras', label: '小小众页面', type: 'internal', path: '/extras', match: 'prefix' },
+  { id: 'contact', label: '联系我们', type: 'internal', path: '/contact', match: 'prefix' }
+])
+
+// 默认菜单的英文小字提示；后台自定义菜单无对应翻译时留空
+const EN_HINTS = { 首页: 'Home', 作品集: 'Works', '小小众页面': 'Extras', 联系我们: 'Contact' }
+const enHint = (nav) => EN_HINTS[nav.label] || ''
+
+async function loadNav() {
+  try {
+    const res = await getNav()
+    const list = res.success ? (res.data?.frontend || []) : []
+    if (Array.isArray(list) && list.length) navItems.value = list
+  } catch (e) {
+    // 加载失败保留默认导航
+  }
+}
 
 const siteName = computed(() => config.value?.sub_title || '陆筒工作室')
 const logoSrc = computed(() => config.value?.logo_2d || '/images/logo2D.png')
@@ -73,6 +104,8 @@ const avatarSrc = computed(() => {
   if (avatar.includes('/')) return '/' + avatar
   return '/uploads/avatars/' + avatar
 })
+
+onMounted(loadNav)
 
 function toggleMenu() {
   menuOpen.value = !menuOpen.value

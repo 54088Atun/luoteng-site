@@ -152,6 +152,27 @@ export function useAdminApi() {
     backupUrl,
     backupTables: ['users', 'artworks', 'artwork_images', 'comments', 'announcements', 'confessions', 'moods', 'feedback', 'page_visits', 'admin_logs', 'changelogs'],
 
+    // 前台导航管理（A-02）
+    getNavConfig() {
+      return get('/admin/nav_config.php')
+    },
+
+    addNavItem(data) {
+      return post('/admin/nav_config.php', { action: 'add', ...data })
+    },
+
+    updateNavItem(data) {
+      return post('/admin/nav_config.php', { action: 'update', ...data })
+    },
+
+    deleteNavItem(id) {
+      return post('/admin/nav_config.php', { action: 'delete', id })
+    },
+
+    moveNavItem(id, direction) {
+      return post('/admin/nav_config.php', { action: 'move', id, direction })
+    },
+
     // 日志管理（changelog）
     getChangelogs(params = {}) {
       return get('/admin/changelog.php?' + qs(params))
