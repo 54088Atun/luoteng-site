@@ -34,24 +34,41 @@
 # ============================================================
 set -euo pipefail
 
-TARGET_DIR="${1:-}"
-BRANCH="${2:-master}"
-# PHP 二进制（可由 webhook.php 作为第 3 参传入；独立运行时自动探测）
-PHP_BIN="${3:-}"
-shift 3 || true
-
+# ---- 参数解析（flags 与位置参数解耦，顺序无关） ----
+# 兼容两种写法：
+#   旧式：bash deploy.sh <dir> <branch> [<php_bin>] [flags...]
+#   推荐：bash deploy.sh <dir> <branch> --no-reset [--composer] ...
+# flags 从全部参数中提取；位置参数依次为 目标目录 / 分支 / PHP_BIN。
+# --xxx 无论出现在第几位都不会被误当成 PHP_BIN（修复 2026-09-06 生产误走强同步）。
+TARGET_DIR=""
+BRANCH=""
+PHP_BIN=""
 RUN_COMPOSER=false
 RUN_FRONTEND_BUILD=false
 RESTART_WS=false
 NO_RESET=false
+_positional=0
 for arg in "$@"; do
     case "$arg" in
         --composer)   RUN_COMPOSER=true ;;
         --frontend)   RUN_FRONTEND_BUILD=true ;;
         --restart-ws) RESTART_WS=true ;;
         --no-reset)   NO_RESET=true ;;
+        --*)          echo "警告：忽略未知参数 $arg" ;;
+        *)
+            # 非 flag 参数按序：1=目标目录 2=分支 3=PHP_BIN（可空）
+            _positional=$((_positional + 1))
+            case "$_positional" in
+                1) TARGET_DIR="$arg" ;;
+                2) BRANCH="$arg" ;;
+                3) PHP_BIN="$arg" ;;
+                *) echo "警告：忽略多余参数 $arg" ;;
+            esac
+            ;;
     esac
 done
+[ -z "$BRANCH" ] && BRANCH="master"
+unset _positional
 
 if [ -z "$PHP_BIN" ] || [ ! -x "$PHP_BIN" ]; then
     if [ -x "/www/server/php/82/bin/php" ]; then
