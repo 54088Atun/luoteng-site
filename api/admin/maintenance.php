@@ -10,11 +10,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
     $siteClosed = false;
     $closedAt = null;
+    $announcement = '';
+    $resumeAt = null;
     if (file_exists($closedFile)) {
         $data = json_decode(file_get_contents($closedFile), true);
         if ($data && !empty($data['closed'])) {
             $siteClosed = true;
             $closedAt = $data['closed_at'] ?? null;
+            $announcement = $data['announcement'] ?? '';
+            $resumeAt = $data['resume_at'] ?? null;
         }
     }
 
@@ -22,6 +26,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         'ok' => true,
         'site_closed' => $siteClosed,
         'closed_at' => $closedAt,
+        'announcement' => $announcement,
+        'resume_at' => $resumeAt,
         'maintenance' => $maintenance
     ]);
 }
@@ -38,6 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     // 全站闭站开关 → 操作 site_closed.json（影响所有用户，仅超级管理员）
+    // 开启时可携带 announcement（维护公告）与 resume_at（预计恢复时间）
     if ($target === 'site') {
         require_super_admin();
         $closed = false;
@@ -54,12 +61,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             json_out(['ok' => true, 'site_closed' => false, 'msg' => '网站已开放']);
         } else {
             // 当前开放 → 关闭
-            file_put_contents($closedFile, json_encode([
+            $announcement = trim((string)($body['announcement'] ?? ''));
+            $resumeAt = trim((string)($body['resume_at'] ?? ''));
+            if (mb_strlen($announcement, 'UTF-8') > 200) {
+                json_out(['ok' => false, 'msg' => '维护公告不能超过 200 字'], 400);
+            }
+            if ($resumeAt !== '' && !strtotime($resumeAt)) {
+                json_out(['ok' => false, 'msg' => '预计恢复时间格式不正确'], 400);
+            }
+            $flag = [
                 'closed' => true,
-                'closed_at' => date('Y-m-d H:i:s')
-            ], JSON_UNESCAPED_UNICODE));
-            admin_log('site_close', '全站闭站');
-            json_out(['ok' => true, 'site_closed' => true, 'msg' => '网站已关闭']);
+                'closed_at' => date('Y-m-d H:i:s'),
+            ];
+            if ($announcement !== '') $flag['announcement'] = $announcement;
+            if ($resumeAt !== '') $flag['resume_at'] = $resumeAt;
+            file_put_contents($closedFile, json_encode($flag, JSON_UNESCAPED_UNICODE));
+            admin_log('site_close', '全站闭站' . ($resumeAt !== '' ? '，预计 ' . $resumeAt . ' 恢复' : ''));
+            json_out(['ok' => true, 'site_closed' => true, 'resume_at' => $resumeAt, 'announcement' => $announcement, 'msg' => '网站已关闭']);
         }
     }
 

@@ -9,15 +9,18 @@
       <div class="toggle-row">
         <div>
           <div class="toggle-name">全站闭站</div>
-          <div class="toggle-desc">关闭后所有前台页面将显示闭站提示</div>
+          <div class="toggle-desc">关闭后所有前台页面将显示维护页；可设置维护公告与预计恢复时间</div>
         </div>
         <el-switch
-          v-model="state.site_closed"
+          :model-value="state.site_closed"
           :disabled="!canEditSite"
           active-text="站点已关闭"
           inactive-text="站点运行中"
-          @change="toggle('site')"
+          @change="onSiteSwitchChange"
         />
+      </div>
+      <div v-if="state.site_closed && siteDetailText" class="site-detail">
+        {{ siteDetailText }}
       </div>
     </el-card>
 
@@ -62,6 +65,45 @@
         />
       </div>
     </el-card>
+
+    <!-- 闭站设置：维护公告 + 预计恢复时间 -->
+    <el-dialog
+      v-model="siteDialogVisible"
+      title="关闭网站"
+      width="500px"
+      :close-on-click-modal="false"
+    >
+      <div class="dialog-tip">关闭期间所有访客将看到维护页，管理员与超管仍可访问。确认关闭可补充以下信息（选填）。</div>
+      <el-form label-position="top">
+        <el-form-item label="维护公告">
+          <el-input
+            v-model="siteForm.announcement"
+            type="textarea"
+            :rows="3"
+            maxlength="200"
+            show-word-limit
+            placeholder="例：正在升级数据库与缓存服务，预计很快完成…（留空则显示默认文案）"
+          />
+        </el-form-item>
+        <el-form-item label="预计恢复时间">
+          <el-date-picker
+            v-model="siteForm.resumeAt"
+            type="datetime"
+            placeholder="选择预计恢复时间"
+            value-format="YYYY-MM-DD HH:mm:ss"
+            format="YYYY-MM-DD HH:mm"
+            style="width: 100%"
+            :disabled-date="disablePastDate"
+            :shortcuts="timeShortcuts"
+          />
+          <div class="field-hint">不填则维护页不显示倒计时；建议填写以便访客知道何时恢复。</div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="cancelSiteClose">取消</el-button>
+        <el-button type="danger" :loading="siteSubmitting" @click="confirmSiteClose">确认关闭网站</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -79,6 +121,12 @@ const state = reactive({
   site_closed: false,
   maintenance: { gallery: true, pages: {} }
 })
+const siteDetail = reactive({ announcement: '', resume_at: '' })
+
+// 闭站弹窗
+const siteDialogVisible = ref(false)
+const siteSubmitting = ref(false)
+const siteForm = reactive({ announcement: '', resumeAt: '' })
 
 const isObserver = computed(() => auth.user?.role === 'observer')
 const canEditSite = computed(() => auth.user?.role === 'super_admin')
@@ -96,6 +144,57 @@ const pagesConfig = [
   { key: 'mahjong', name: '一键麻将', path: '/games/mahjong' }
 ]
 
+// 已在闭站时的摘要展示
+const siteDetailText = computed(() => {
+  const parts = []
+  if (state.site_closed) {
+    if (siteDetail.announcement) parts.push(`公告：${siteDetail.announcement}`)
+    if (siteDetail.resume_at) parts.push(`预计 ${siteDetail.resume_at} 恢复`)
+  }
+  return parts.join(' · ')
+})
+
+// 恢复时间快捷项
+const timeShortcuts = [
+  {
+    text: '30 分钟后',
+    value: () => new Date(Date.now() + 30 * 60000)
+  },
+  {
+    text: '1 小时后',
+    value: () => new Date(Date.now() + 60 * 60000)
+  },
+  {
+    text: '2 小时后',
+    value: () => new Date(Date.now() + 2 * 3600000)
+  },
+  {
+    text: '4 小时后',
+    value: () => new Date(Date.now() + 4 * 3600000)
+  },
+  {
+    text: '明天上午 9 点',
+    value: () => {
+      const d = new Date()
+      d.setDate(d.getDate() + 1)
+      d.setHours(9, 0, 0, 0)
+      return d
+    }
+  }
+]
+
+function disablePastDate(date) {
+  return date.getTime() < Date.now() - 3600000
+}
+
+// 默认预计恢复 = 1 小时后，取整到分钟
+function defaultResumeAt() {
+  const d = new Date(Date.now() + 3600000)
+  d.setSeconds(0, 0)
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:00`
+}
+
 async function load() {
   loading.value = true
   try {
@@ -103,6 +202,8 @@ async function load() {
     if (res.success) {
       state.site_closed = res.data.site_closed
       state.maintenance = res.data.maintenance
+      siteDetail.announcement = res.data.announcement || ''
+      siteDetail.resume_at = res.data.resume_at || ''
     } else {
       ElMessage.error(res.message || '加载维护状态失败')
     }
@@ -113,17 +214,57 @@ async function load() {
   }
 }
 
-async function toggle(target) {
-  if (target === 'site' && !canEditSite.value) {
+// 全站开关：开启 → 弹窗补公告与恢复时间；关闭 → 直接开放
+async function onSiteSwitchChange(val) {
+  if (!canEditSite.value) {
     ElMessage.warning('仅超级管理员可操作全站闭站')
+    state.site_closed = !val
     return
   }
+  if (val) {
+    await load()
+    siteForm.announcement = siteDetail.announcement || ''
+    siteForm.resumeAt = siteDetail.resume_at || defaultResumeAt()
+    siteDialogVisible.value = true
+    return
+  }
+  await doSiteToggle({})
+}
+
+function cancelSiteClose() {
+  siteDialogVisible.value = false
+  state.site_closed = false
+}
+
+async function confirmSiteClose() {
+  siteSubmitting.value = true
+  try {
+    await doSiteToggle({
+      announcement: siteForm.announcement.trim(),
+      resume_at: siteForm.resumeAt || ''
+    })
+    siteDialogVisible.value = false
+  } finally {
+    siteSubmitting.value = false
+  }
+}
+
+async function doSiteToggle(extra) {
+  const res = await toggleMaintenance('site', extra)
+  if (res.success) {
+    ElMessage.success(res.msg || '操作成功')
+    await load()
+  } else {
+    ElMessage.error(res.message || '操作失败')
+    await load()
+  }
+}
+
+async function toggle(target) {
   const res = await toggleMaintenance(target)
   if (res.success) {
     ElMessage.success(res.msg || '操作成功')
-    if (target === 'site') {
-      state.site_closed = res.data.site_closed
-    } else if (target === 'gallery') {
+    if (target === 'gallery') {
       state.maintenance.gallery = res.data.gallery
     }
   } else {
@@ -188,5 +329,34 @@ onMounted(load)
   color: var(--text-dim);
   font-size: 0.8rem;
   margin-top: 2px;
+}
+
+.site-detail {
+  margin: -6px 0 10px;
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  line-height: 1.7;
+  color: var(--text-dim);
+  background: color-mix(in srgb, var(--accent2) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent2) 28%, transparent);
+  border-radius: 8px;
+  word-break: break-all;
+}
+
+.dialog-tip {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  background: color-mix(in srgb, var(--accent2) 10%, transparent);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-bottom: 14px;
+  line-height: 1.7;
+}
+
+.field-hint {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  line-height: 1.6;
+  margin-top: 4px;
 }
 </style>

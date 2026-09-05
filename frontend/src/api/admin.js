@@ -28,8 +28,8 @@ export function useAdminApi() {
       return get('/admin/maintenance.php')
     },
 
-    toggleMaintenance(target) {
-      return post('/admin/maintenance.php', { action: 'toggle', target })
+    toggleMaintenance(target, extra = {}) {
+      return post('/admin/maintenance.php', { action: 'toggle', target, ...extra })
     },
 
     // 站点全局配置（A-01）

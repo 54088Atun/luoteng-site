@@ -12,6 +12,8 @@ const state = reactive({
   closed: false,
   announcement: '',
   adminBypass: false,
+  closedAt: null,
+  resumeAt: null,
   // 维护开关
   gallery: true,
   pages: {}
@@ -41,6 +43,8 @@ export function useMaintenance() {
           state.closed = !!status.closed
           state.announcement = status.announcement || ''
           state.adminBypass = !!status.admin_bypass
+          state.closedAt = status.closed_at || null
+          state.resumeAt = status.resume_at || null
         }
         if (maintenance) {
           state.gallery = maintenance.gallery !== false
