@@ -58,7 +58,8 @@ function validateConfig(array $input, array &$errors): array {
         'site_name', 'sub_title', 'domain', 'test_domain',
         'icp', 'beian_text', 'beian_icon', 'owner', 'favicon', 'logo_2d', 'logo_3d',
         'contact_qq_group', 'contact_email',
-        'seo_keywords', 'seo_description', 'footer_tagline'
+        'seo_keywords', 'seo_description', 'footer_tagline',
+    'banners_enabled'
     ];
 
     $out = [];

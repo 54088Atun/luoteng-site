@@ -60,7 +60,7 @@ const TABLE_LABELS = {
   feedback: '反馈',
   page_visits: '页面访问',
   admin_logs: '操作日志',
-  changelogs: '更新日志'
+  changelog: '更新日志'
 }
 
 const checkedTables = ref(Object.keys(TABLE_LABELS))

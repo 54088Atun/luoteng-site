@@ -1,6 +1,9 @@
 <template>
   <div v-if="banners.length > 1" class="banner-carousel">
-    <div class="carousel-viewport">
+    <div
+      class="carousel-viewport"
+      :style="viewportStyle(banners[Math.max(idx, 0)])"
+    >
       <a
         v-for="(b, i) in banners"
         :key="b.id"
@@ -12,7 +15,12 @@
         @mouseenter="pause"
         @mouseleave="play"
       >
-        <img :src="b.image" :alt="b.title || '轮播图'" loading="lazy" />
+        <img
+          :src="b.image"
+          :alt="b.title || '轮播图'"
+          loading="lazy"
+          :style="imageStyle(b)"
+        />
         <div v-if="b.title || b.subtitle" class="banner-caption">
           <div v-if="b.title" class="banner-title">{{ b.title }}</div>
           <div v-if="b.subtitle" class="banner-subtitle">{{ b.subtitle }}</div>
@@ -32,11 +40,17 @@
   <div v-else-if="banners.length === 1" class="banner-carousel">
     <a
       class="banner-slide single"
+      :style="viewportStyle(banners[0])"
       :href="linkOf(banners[0])"
       :target="banners[0].type === 'external' ? '_blank' : undefined"
       :rel="banners[0].type === 'external' ? 'noopener' : undefined"
     >
-      <img :src="banners[0].image" :alt="banners[0].title || '轮播图'" loading="lazy" />
+      <img
+        :src="banners[0].image"
+        :alt="banners[0].title || '轮播图'"
+        loading="lazy"
+        :style="imageStyle(banners[0])"
+      />
       <div v-if="banners[0].title || banners[0].subtitle" class="banner-caption">
         <div v-if="banners[0].title" class="banner-title">{{ banners[0].title }}</div>
         <div v-if="banners[0].subtitle" class="banner-subtitle">{{ banners[0].subtitle }}</div>
@@ -53,6 +67,32 @@ const { getBanners } = useSiteApi()
 const banners = ref([])
 const idx = ref(0)
 let timer = null
+
+// 比例字符串（16/9）→ aspect-ratio 值；auto 则不给固定比例（高度随图）
+const DEFAULT_RATIO = '16/9'
+
+function ratioValue(ratio) {
+  const r = ratio || ''
+  if (!r || r === 'auto') return ''
+  const m = /^\s*([\d.]+)\s*\/\s*([\d.]+)\s*$/.exec(r)
+  if (!m) return ''
+  const a = parseFloat(m[1])
+  const b = parseFloat(m[2])
+  if (!a || !b) return ''
+  return `${a} / ${b}`
+}
+
+function viewportStyle(b) {
+  if (!b) return {}
+  const rv = ratioValue(b.ratio || DEFAULT_RATIO)
+  return rv ? { aspectRatio: rv } : {}
+}
+
+function imageStyle(b) {
+  // 展示方式映射到 object-fit；auto 比例时图片高度自适应，cover 兜底
+  const fitMap = { cover: 'cover', contain: 'contain', fill: 'fill' }
+  return { objectFit: fitMap[b.fit] || 'cover' }
+}
 
 function linkOf(b) {
   if (!b.path && !b.url) return undefined
@@ -105,7 +145,8 @@ onUnmounted(pause)
 
 .carousel-viewport {
   position: relative;
-  aspect-ratio: 21 / 9;
+  /* 默认比例（无配置/旧数据时）；有 style 内联覆盖时以行内为准 */
+  aspect-ratio: 16 / 9;
 }
 
 .banner-slide {
@@ -125,7 +166,7 @@ onUnmounted(pause)
 .banner-slide.single {
   position: relative;
   opacity: 1;
-  aspect-ratio: 21 / 9;
+  /* 同样可被行内 aspect-ratio 覆盖 */
 }
 
 .banner-slide img {

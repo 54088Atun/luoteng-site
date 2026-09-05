@@ -71,6 +71,29 @@
         </el-form-item>
         <el-row :gutter="12">
           <el-col :span="12">
+            <el-form-item label="铺满方式">
+              <el-select v-model="form.fit" style="width: 100%">
+                <el-option label="铺满裁剪（cover，推荐）" value="cover" />
+                <el-option label="完整显示（contain）" value="contain" />
+                <el-option label="拉伸铺满（fill）" value="fill" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="画面比例">
+              <el-select v-model="form.ratio" filterable allow-create default-first-option style="width: 100%">
+                <el-option label="原图比例（auto）" value="auto" />
+                <el-option label="宽幅 21:9" value="21/9" />
+                <el-option label="横幅 16:9" value="16/9" />
+                <el-option label="方形 4:3" value="4/3" />
+                <el-option label="正方形 1:1" value="1/1" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <p class="form-tip">画面比例可直接输入如 3/2、2/1 自定义；选「原图比例」时高度随图片自适应。</p>
+        <el-row :gutter="12">
+          <el-col :span="12">
             <el-form-item label="标题">
               <el-input v-model="form.title" maxlength="60" placeholder="主标题（可空）" />
             </el-form-item>
@@ -123,6 +146,8 @@ const emptyForm = () => ({
   image: '',
   title: '',
   subtitle: '',
+  fit: 'cover',
+  ratio: 'auto',
   type: 'internal',
   path: '',
   url: '',
@@ -162,6 +187,8 @@ function openEdit(row) {
     image: row.image,
     title: row.title,
     subtitle: row.subtitle,
+    fit: row.fit || 'cover',
+    ratio: row.ratio || 'auto',
     type: row.type,
     path: row.path,
     url: row.url,
@@ -174,6 +201,10 @@ async function save() {
   const f = form.value
   if (!/^(\/|https?:\/\/)/.test(f.image)) {
     ElMessage.warning('请填写以 / 或 http 开头的图片地址')
+    return
+  }
+  if (f.ratio !== 'auto' && !/^\d+(\.\d+)?\s*\/\s*\d+(\.\d+)?$/.test(f.ratio)) {
+    ElMessage.warning('画面比例格式应为 auto 或如 16/9、4/3')
     return
   }
   if (f.type === 'internal' && f.path && !/^\//.test(f.path)) {
@@ -255,6 +286,7 @@ onMounted(load)
 .page-title-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
 .page-title { font-size: 24px; font-weight: 600; color: var(--text); margin: 0; }
 .card-header { display: flex; align-items: center; justify-content: space-between; }
+.form-tip { margin: -6px 0 12px; font-size: 0.75rem; color: var(--text-dim); }
 .admin-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
 .admin-card :deep(.el-card__header) { color: var(--text); border-bottom: 1px solid var(--border); font-weight: 600; }
 .banner-thumb { width: 140px; height: 60px; border-radius: 6px; }

@@ -85,7 +85,7 @@ function mediaRefs(string $url): int {
         $stmt->execute(["%{$url}%"]);
         $count += (int)$stmt->fetchColumn();
 
-        $stmt = $pdo->prepare("SELECT COUNT(*) FROM changelogs WHERE content LIKE ?");
+        $stmt = $pdo->prepare("SELECT COUNT(*) FROM changelog WHERE content LIKE ?");
         $stmt->execute(["%{$url}%"]);
         $count += (int)$stmt->fetchColumn();
 

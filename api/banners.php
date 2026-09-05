@@ -24,6 +24,8 @@ foreach ($items as $it) {
         'image'  => $it['image'],
         'title'  => $it['title'] ?? '',
         'subtitle' => $it['subtitle'] ?? '',
+        'fit'    => $it['fit'] ?? 'cover',
+        'ratio'  => $it['ratio'] ?? 'auto',
         'type'   => ($it['type'] ?? 'internal') === 'external' ? 'external' : 'internal',
         'path'   => $it['path'] ?? '',
         'url'    => $it['url'] ?? '',

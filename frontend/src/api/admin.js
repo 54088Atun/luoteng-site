@@ -150,7 +150,7 @@ export function useAdminApi() {
 
     // 数据备份导出（A-08）
     backupUrl,
-    backupTables: ['users', 'artworks', 'artwork_images', 'comments', 'announcements', 'confessions', 'moods', 'feedback', 'page_visits', 'admin_logs', 'changelogs'],
+    backupTables: ['users', 'artworks', 'artwork_images', 'comments', 'announcements', 'confessions', 'moods', 'feedback', 'page_visits', 'admin_logs', 'changelog'],
 
     // 前台导航管理（A-02）
     getNavConfig() {

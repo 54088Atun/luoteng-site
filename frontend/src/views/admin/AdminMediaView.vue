@@ -281,6 +281,17 @@ onMounted(load)
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  margin: 6px -4px -6px;
+  padding: 6px 8px;
+  background: color-mix(in srgb, var(--text-dim) 8%, transparent);
+  border-radius: 6px;
+}
+
+.media-copy :deep(.el-button--primary.is-link) {
+  --el-button-text-color: var(--accent);
+  color: var(--accent);
+  padding: 0;
+  font-weight: 600;
 }
 
 .media-delete {
