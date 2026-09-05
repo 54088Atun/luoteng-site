@@ -257,6 +257,12 @@ router.beforeEach(async (to) => {
     if (!auth.canAccessAdmin) {
       return { path: '/admin/login', query: { redirect: to.fullPath } }
     }
+    // A-09：模块级写权限 —— 仅限制 admin/backend（观察者只读全模块、超管全权）
+    const perm = adminPathPerm(to.path)
+    const role = auth.user?.role
+    if (perm && (role === 'admin' || role === 'backend') && !auth.canManageModule(perm)) {
+      return { path: '/admin/dashboard' }
+    }
   }
 
   // 需要登录的路由
@@ -267,5 +273,27 @@ router.beforeEach(async (to) => {
     }
   }
 })
+
+// 后台路径 → 模块（A-09，与后端 current_admin_module 语义一致）
+function adminPathPerm(path) {
+  const map = [
+    ['/admin/users', 'users'],
+    ['/admin/artworks', 'artworks'],
+    ['/admin/categories', 'categories'],
+    ['/admin/comments', 'comments'],
+    ['/admin/feedback', 'feedback'],
+    ['/admin/announcement', 'announcements'],
+    ['/admin/changelog', 'changelog'],
+    ['/admin/mahjong', 'mahjong'],
+    ['/admin/maintenance', 'maintenance'],
+    ['/admin/config', 'config'],
+    ['/admin/nav', 'nav'],
+    ['/admin/backup', 'backup'],
+    ['/admin/media', 'media'],
+    ['/admin/banners', 'banners']
+  ]
+  const hit = map.find(([p]) => path.startsWith(p))
+  return hit ? hit[1] : null
+}
 
 export default router

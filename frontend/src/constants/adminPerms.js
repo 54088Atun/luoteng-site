@@ -1,0 +1,18 @@
+// A-09：后台可写模块常量（与后端 api/config.php ADMIN_MODULES 保持一致）
+export const ADMIN_MODULES = {
+  users: '用户管理',
+  artworks: '作品管理',
+  categories: '分类标签',
+  comments: '评论管理',
+  feedback: '反馈管理',
+  announcements: '公告管理',
+  changelog: '日志管理',
+  mahjong: '麻将管理',
+  maintenance: '维护管理',
+  config: '站点配置',
+  nav: '导航管理',
+  backup: '数据备份',
+  media: '媒体库',
+  banners: '轮播管理',
+  ai: 'AI 文案助手'
+}

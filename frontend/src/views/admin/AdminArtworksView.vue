@@ -92,11 +92,11 @@
         </el-form-item>
         <el-form-item label="描述" prop="description">
           <el-input v-model="form.description" type="textarea" :rows="3" placeholder="请输入作品描述" />
-          <ai-writer-bar v-model="form.description" context="作品集卡片展示的一句话描述" />
+          <ai-writer-bar v-model="form.description" context="作品集卡片展示的一句话描述" perm="artworks" />
         </el-form-item>
         <el-form-item label="内容" prop="content">
           <el-input v-model="form.content" type="textarea" :rows="4" placeholder="请输入作品内容" />
-          <ai-writer-bar v-model="form.content" context="作品详情页的详细介绍" />
+          <ai-writer-bar v-model="form.content" context="作品详情页的详细介绍" perm="artworks" />
         </el-form-item>
         <el-form-item label="分类" prop="category">
           <el-select v-model="form.category" placeholder="请选择分类" allow-create filterable>

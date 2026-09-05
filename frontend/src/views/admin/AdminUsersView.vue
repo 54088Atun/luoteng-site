@@ -103,6 +103,22 @@
             <el-option label="超级管理员" value="super_admin" />
           </el-select>
         </el-form-item>
+        <el-form-item v-if="form.role === 'admin'" label="模块权限">
+          <div class="perm-block">
+            <el-checkbox v-model="permsRestricted" @change="onPermsRestrictChange">
+              仅开放部分模块（不勾选 = 全部模块可管理）
+            </el-checkbox>
+            <template v-if="permsRestricted">
+              <div class="perm-grid">
+                <el-checkbox
+                  v-for="(label, key) in ADMIN_MODULES"
+                  :key="key"
+                  v-model="form.perms[key]"
+                >{{ label }}</el-checkbox>
+              </div>
+            </template>
+          </div>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
@@ -113,10 +129,11 @@
 </template>
 
 <script setup>
-import { reactive, ref, computed, onMounted, nextTick } from 'vue'
+import { reactive, ref, computed, onMounted, nextTick, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth.js'
 import { useAdminApi } from '@/api/admin.js'
+import { ADMIN_MODULES } from '@/constants/adminPerms.js'
 
 const auth = useAuthStore()
 const { getUsers, updateUser, deleteUser } = useAdminApi()
@@ -144,8 +161,36 @@ const form = reactive({
   nickname: '',
   phone: '',
   email: '',
-  role: 'user'
+  role: 'user',
+  perms: {}
 })
+
+const permsRestricted = ref(false)
+
+function freshPerms(all = true) {
+  const p = {}
+  Object.keys(ADMIN_MODULES).forEach((k) => {
+    p[k] = all
+  })
+  return p
+}
+
+// 角色切换为 admin 时初始化权限
+watch(
+  () => form.role,
+  (role, old) => {
+    if (role === 'admin' && old !== 'admin' && Object.keys(form.perms).length === 0) {
+      form.perms = freshPerms(true)
+      permsRestricted.value = false
+    }
+  }
+)
+
+function onPermsRestrictChange() {
+  if (permsRestricted.value && Object.keys(form.perms).length === 0) {
+    form.perms = freshPerms(true)
+  }
+}
 
 const rules = {
   username: [
@@ -231,6 +276,13 @@ function openEdit(row) {
   form.phone = row.phone || ''
   form.email = row.email || ''
   form.role = row.role || 'user'
+
+  // A-09：管理员权限回显
+  const perm = row.role === 'admin' ? row.perms : null
+  const restricted = perm && typeof perm === 'object' && Object.keys(perm).length > 0
+  form.perms = restricted ? { ...perm } : freshPerms(true)
+  permsRestricted.value = restricted
+
   dialogVisible.value = true
   nextTick(() => formRef.value?.clearValidate())
 }
@@ -240,14 +292,18 @@ async function submit() {
   if (!valid) return
 
   submitting.value = true
-  const res = await updateUser({
+  const payload = {
     user_id: form.user_id,
     username: form.username,
     nickname: form.nickname,
     phone: form.phone,
     email: form.email,
     role: form.role
-  })
+  }
+  // A-09：仅管理员保存模块权限；不限制时传 null（全模块）
+  payload.perms = form.role === 'admin' && permsRestricted.value ? { ...form.perms } : null
+
+  const res = await updateUser(payload)
   submitting.value = false
 
   if (res.ok) {
@@ -337,5 +393,19 @@ onMounted(load)
 .readonly-hint {
   color: var(--text-dim);
   font-size: 0.75rem;
+}
+
+.perm-block {
+  width: 100%;
+}
+
+.perm-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px 12px;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
 }
 </style>

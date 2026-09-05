@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/../config.php';
 require_admin();
+ensure_perms_column();
 
 $pdo = db();
 $isSuperAdmin = ($_SESSION['role'] ?? '') === 'super_admin';
@@ -27,13 +28,19 @@ if ($method === 'GET') {
     $whereSQL = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
     $result = db_paginate(
-        "SELECT id, username, nickname, phone, email, role, created_at, last_login FROM users $whereSQL ORDER BY created_at DESC",
+        "SELECT id, username, nickname, phone, email, role, perms, created_at, last_login FROM users $whereSQL ORDER BY created_at DESC",
         $params,
         $page,
         20
     );
 
-    json_out(['ok' => true, 'users' => $result['rows'], 'total' => $result['total'], 'page' => $result['page'], 'per_page' => $result['per_page']]);
+    $rows = $result['rows'];
+    foreach ($rows as &$r) {
+        $r['perms'] = decode_user_perms($r['perms'] ?? null);
+    }
+    unset($r);
+
+    json_out(['ok' => true, 'users' => $rows, 'total' => $result['total'], 'page' => $result['page'], 'per_page' => $result['per_page']]);
 }
 
 // POST: 操作需要超级管理员
@@ -58,6 +65,7 @@ if ($method === 'POST') {
         $newPhone = trim($data['phone'] ?? '');
         $newEmail = trim($data['email'] ?? '');
         $newRole = $data['role'] ?? '';
+        $newPerms = $data['perms'] ?? null; // A-09：仅 admin 记录模块权限；null = 全模块
 
         if ($newUsername === '' || $newNickname === '') {
             json_out(['ok' => false, 'msg' => '用户名和昵称不能为空'], 400);
@@ -75,6 +83,20 @@ if ($method === 'POST') {
             json_out(['ok' => false, 'msg' => '邮箱格式不正确'], 400);
         }
 
+        // 权限白名单校验：仅允许 ADMIN_MODULES 内的键且值为布尔
+        $permsJson = null;
+        if ($newPerms !== null && $newPerms !== '') {
+            $permsArr = is_array($newPerms) ? $newPerms : json_decode((string)$newPerms, true);
+            if (!is_array($permsArr)) {
+                json_out(['ok' => false, 'msg' => '权限格式不正确'], 400);
+            }
+            $clean = [];
+            foreach (ADMIN_MODULES as $key => $label) {
+                $clean[$key] = !empty($permsArr[$key]);
+            }
+            $permsJson = json_encode($clean, JSON_UNESCAPED_UNICODE);
+        }
+
         // 检查用户名唯一性
         $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ? AND id != ?');
         $stmt->execute([$newUsername, $targetId]);
@@ -82,8 +104,8 @@ if ($method === 'POST') {
             json_out(['ok' => false, 'msg' => '用户名已存在'], 400);
         }
 
-        $pdo->prepare('UPDATE users SET username = ?, nickname = ?, phone = ?, email = ?, role = ? WHERE id = ?')
-            ->execute([$newUsername, $newNickname, $newPhone, $newEmail, $newRole, $targetId]);
+        $pdo->prepare('UPDATE users SET username = ?, nickname = ?, phone = ?, email = ?, role = ?, perms = ? WHERE id = ?')
+            ->execute([$newUsername, $newNickname, $newPhone, $newEmail, $newRole, $permsJson, $targetId]);
         admin_log('update_user', json_encode(['user_id' => $targetId, 'username' => $newUsername, 'role' => $newRole]));
         json_out(['ok' => true, 'msg' => '用户信息已更新']);
     }

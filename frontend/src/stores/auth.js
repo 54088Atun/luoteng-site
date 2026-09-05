@@ -21,6 +21,17 @@ export const useAuthStore = defineStore('auth', () => {
     return role === 'admin' || role === 'backend' || role === 'super_admin' || role === 'observer'
   })
   const isObserver = computed(() => user.value?.role === 'observer')
+  const isSuperAdmin = computed(() => user.value?.role === 'super_admin')
+
+  // A-09：管理员模块写权限。perms 为空(null) = 全模块；仅对 admin/backend 生效。
+  function canManageModule(module) {
+    const role = user.value?.role
+    if (role === 'super_admin') return true
+    if (role !== 'admin' && role !== 'backend') return false
+    const perms = user.value?.perms
+    if (!perms || typeof perms !== 'object' || Object.keys(perms).length === 0) return true
+    return !!perms[module]
+  }
 
   // 检查当前会话
   async function checkSession() {
@@ -60,6 +71,8 @@ export const useAuthStore = defineStore('auth', () => {
     isAdmin,
     canAccessAdmin,
     isObserver,
+    isSuperAdmin,
+    canManageModule,
     checkSession,
     setUser,
     logout

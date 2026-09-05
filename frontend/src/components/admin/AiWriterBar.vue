@@ -1,5 +1,5 @@
 <template>
-  <div class="ai-writer-bar">
+  <div v-if="visibleByPerm" class="ai-writer-bar">
     <span class="ai-label">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M12 2 14.5 9.5 22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2z" />
@@ -47,14 +47,26 @@
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useApi } from '@/composables/useApi.js'
+import { useAuthStore } from '@/stores/auth.js'
+
+const auth = useAuthStore()
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
   context: { type: String, default: '' },
-  disabled: { type: Boolean, default: false }
+  disabled: { type: Boolean, default: false },
+  // A-09：所属模块 key（announcements / artworks / ...），无权限时整条隐藏
+  perm: { type: String, default: '' }
 })
 
 const emit = defineEmits(['update:modelValue'])
+
+// 观察者/受限管理员不显示 AI 操作条（仅前端提示，后端另有门禁）
+const visibleByPerm = computed(() => {
+  if (auth.isObserver) return false
+  if (!props.perm) return true
+  return auth.canManageModule(props.perm)
+})
 
 const { post } = useApi()
 

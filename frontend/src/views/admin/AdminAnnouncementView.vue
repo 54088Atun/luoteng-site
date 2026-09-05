@@ -61,11 +61,11 @@
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
         <el-form-item label="标题" prop="title">
           <el-input v-model="form.title" maxlength="255" placeholder="请输入公告标题" />
-          <ai-writer-bar v-model="form.title" context="公告标题" />
+          <ai-writer-bar v-model="form.title" context="公告标题" perm="announcements" />
         </el-form-item>
         <el-form-item label="内容" prop="content">
           <el-input v-model="form.content" type="textarea" :rows="5" placeholder="请输入公告内容（支持换行）" />
-          <ai-writer-bar v-model="form.content" context="网站公告内容，面向所有访客" />
+          <ai-writer-bar v-model="form.content" context="网站公告内容，面向所有访客" perm="announcements" />
         </el-form-item>
       </el-form>
       <template #footer>

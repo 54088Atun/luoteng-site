@@ -14,19 +14,19 @@
           <el-icon><DataLine /></el-icon>
           <span>数据概览</span>
         </el-menu-item>
-        <el-menu-item v-if="!auth.isObserver" index="/admin/users">
+        <el-menu-item v-if="visibleMenu('users')" index="/admin/users">
           <el-icon><User /></el-icon>
           <span>用户管理</span>
         </el-menu-item>
-        <el-menu-item index="/admin/artworks">
+        <el-menu-item v-if="visibleMenu('artworks')" index="/admin/artworks">
           <el-icon><Picture /></el-icon>
           <span>作品管理</span>
         </el-menu-item>
-        <el-menu-item index="/admin/categories">
+        <el-menu-item v-if="visibleMenu('categories')" index="/admin/categories">
           <el-icon><CollectionTag /></el-icon>
           <span>分类标签</span>
         </el-menu-item>
-        <el-menu-item index="/admin/comments">
+        <el-menu-item v-if="visibleMenu('comments')" index="/admin/comments">
           <el-icon><ChatDotRound /></el-icon>
           <span>评论管理</span>
         </el-menu-item>
@@ -34,43 +34,43 @@
           <el-icon><Document /></el-icon>
           <span>操作日志</span>
         </el-menu-item>
-        <el-menu-item index="/admin/feedback">
+        <el-menu-item v-if="visibleMenu('feedback')" index="/admin/feedback">
           <el-icon><Message /></el-icon>
           <span>反馈管理</span>
         </el-menu-item>
-        <el-menu-item index="/admin/announcement">
+        <el-menu-item v-if="visibleMenu('announcements')" index="/admin/announcement">
           <el-icon><Bell /></el-icon>
           <span>公告管理</span>
         </el-menu-item>
-        <el-menu-item index="/admin/changelog">
+        <el-menu-item v-if="visibleMenu('changelog')" index="/admin/changelog">
           <el-icon><EditPen /></el-icon>
           <span>日志管理</span>
         </el-menu-item>
-        <el-menu-item index="/admin/maintenance">
+        <el-menu-item v-if="visibleMenu('maintenance')" index="/admin/maintenance">
           <el-icon><Tools /></el-icon>
           <span>维护管理</span>
         </el-menu-item>
-        <el-menu-item index="/admin/config">
+        <el-menu-item v-if="visibleMenu('config')" index="/admin/config">
           <el-icon><Setting /></el-icon>
           <span>站点配置</span>
         </el-menu-item>
-        <el-menu-item index="/admin/nav">
+        <el-menu-item v-if="visibleMenu('nav')" index="/admin/nav">
           <el-icon><Menu /></el-icon>
           <span>导航管理</span>
         </el-menu-item>
-        <el-menu-item index="/admin/backup">
+        <el-menu-item v-if="visibleMenu('backup')" index="/admin/backup">
           <el-icon><FolderOpened /></el-icon>
           <span>数据备份</span>
         </el-menu-item>
-        <el-menu-item index="/admin/media">
+        <el-menu-item v-if="visibleMenu('media')" index="/admin/media">
           <el-icon><PictureFilled /></el-icon>
           <span>媒体库</span>
         </el-menu-item>
-        <el-menu-item index="/admin/banners">
+        <el-menu-item v-if="visibleMenu('banners')" index="/admin/banners">
           <el-icon><Monitor /></el-icon>
           <span>轮播管理</span>
         </el-menu-item>
-        <el-menu-item index="/admin/mahjong">
+        <el-menu-item v-if="visibleMenu('mahjong')" index="/admin/mahjong">
           <el-icon><Grid /></el-icon>
           <span>麻将管理</span>
         </el-menu-item>
@@ -130,6 +130,13 @@ const roleDisplay = computed(() => {
   if (role === 'observer') return '观察者'
   return '管理员'
 })
+
+// A-09：菜单可见性 —— 观察者除用户管理外全部只读可见；
+// admin/backend 按模块权限过滤（perms 为空=全模块）
+function visibleMenu(key) {
+  if (auth.isObserver) return key !== 'users'
+  return auth.canManageModule(key)
+}
 
 const pageTitle = computed(() => route.meta.title || '管理后台')
 
