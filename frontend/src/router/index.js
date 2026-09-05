@@ -14,6 +14,7 @@ import ChangelogView from '@/views/ChangelogView.vue'
 import MahjongLobbyView from '@/views/mahjong/MahjongLobbyView.vue'
 import MahjongRoomView from '@/views/mahjong/MahjongRoomView.vue'
 import MahjongGameView from '@/views/mahjong/MahjongGameView.vue'
+import NotFoundView from '@/views/NotFoundView.vue'
 import AdminLayout from '@/layouts/AdminLayout.vue'
 import AdminLoginView from '@/views/admin/AdminLoginView.vue'
 import AdminDashboardView from '@/views/admin/AdminDashboardView.vue'
@@ -230,10 +231,12 @@ const routes = [
       }
     ]
   },
-  // 兜底：未匹配路由回首页
+  // 兜底：未匹配路由 → 趣味 404 页（F-10）
   {
     path: '/:pathMatch(.*)*',
-    redirect: '/'
+    name: 'NotFound',
+    component: NotFoundView,
+    meta: { title: '404 - 页面不存在' }
   }
 ]
 
