@@ -56,7 +56,10 @@ export function useScrollReveal(elementRef, options = {}) {
 }
 
 export function useScrollRevealGroup(containerRef, options = {}) {
-  const opts = { ...defaultOptions, ...options, once: true }
+  const opts = { ...defaultOptions, ...options }
+  // once=false 时做双向"渐入渐出"：离开视口淡出、再次进入淡入
+  // （注意 options 传入的 once 生效，不再强制 true）
+  const once = opts.once !== false
   let observer = null
   let mutationObserver = null
   const observed = new WeakSet()
@@ -89,7 +92,10 @@ export function useScrollRevealGroup(containerRef, options = {}) {
           entries.forEach((entry) => {
             if (entry.isIntersecting) {
               entry.target.classList.add(opts.visibleClass)
-              if (opts.once && observer) observer.unobserve(entry.target)
+              if (once) observer.unobserve(entry.target)
+            } else if (!once) {
+              // 双向：完全离开视口后淡出回隐藏态，等待再次进入
+              entry.target.classList.remove(opts.visibleClass)
             }
           })
         },

@@ -197,8 +197,9 @@ function firstImage(work) {
   return work.image_url || ''
 }
 
-useScrollRevealGroup(galleryRef, { selector: '.gallery-card' })
-useScrollRevealGroup(pagesRef, { selector: '.page-card' })
+// 双向滚动显现：卡片进入视口渐入、离开视口渐出
+useScrollRevealGroup(galleryRef, { selector: '.gallery-card', once: false })
+useScrollRevealGroup(pagesRef, { selector: '.page-card', once: false })
 </script>
 
 <style scoped>

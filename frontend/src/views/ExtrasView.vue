@@ -6,48 +6,48 @@
       <router-link to="/" class="btn-home">返回首页</router-link>
     </section>
 
-    <section class="pages-grid">
-      <router-link data-mnt-key="fortune" to="/extras/fortune" class="page-card fx-card card-hover-lift">
+    <section ref="gridRef" class="pages-grid">
+      <router-link data-mnt-key="fortune" to="/extras/fortune" class="page-card fx-card card-hover-lift" data-reveal>
         <div class="page-icon">🀄</div>
         <h3>每日一筒</h3>
         <p>抽一张今日麻将签，AI 帮你解今日签文</p>
       </router-link>
-      <router-link data-mnt-key="clock" to="/extras/countdown" class="page-card fx-card card-hover-lift">
+      <router-link data-mnt-key="clock" to="/extras/countdown" class="page-card fx-card card-hover-lift" data-reveal>
         <div class="page-icon">⏰</div>
         <h3>摸牌倒计时</h3>
         <p>距离牌局开始还有...</p>
       </router-link>
-      <router-link data-mnt-key="moodboard" to="/extras/moodboard" class="page-card fx-card card-hover-lift">
+      <router-link data-mnt-key="moodboard" to="/extras/moodboard" class="page-card fx-card card-hover-lift" data-reveal>
         <div class="page-icon">📌</div>
         <h3>心情板</h3>
         <p>随便贴点什么</p>
       </router-link>
-      <router-link data-mnt-key="spicy-meter" to="/extras/luck-meter" class="page-card fx-card card-hover-lift">
+      <router-link data-mnt-key="spicy-meter" to="/extras/luck-meter" class="page-card fx-card card-hover-lift" data-reveal>
         <div class="page-icon">🌶️</div>
         <h3>牌运测试</h3>
         <p>测测今日牌运，AI 运势点评</p>
       </router-link>
-      <router-link data-mnt-key="confession" to="/extras/confession" class="page-card fx-card card-hover-lift">
+      <router-link data-mnt-key="confession" to="/extras/confession" class="page-card fx-card card-hover-lift" data-reveal>
         <div class="page-icon">💌</div>
         <h3>告白墙</h3>
         <p>匿名说点什么</p>
       </router-link>
-      <router-link data-mnt-key="rain" to="/extras/rain" class="page-card fx-card card-hover-lift">
+      <router-link data-mnt-key="rain" to="/extras/rain" class="page-card fx-card card-hover-lift" data-reveal>
         <div class="page-icon">🌧️</div>
         <h3>听雨</h3>
         <p>白噪音放松，AI 陪你安静片刻</p>
       </router-link>
-      <router-link data-mnt-key="wuweiqiyue" to="/extras/crosshair" class="page-card fx-card card-hover-lift">
+      <router-link data-mnt-key="wuweiqiyue" to="/extras/crosshair" class="page-card fx-card card-hover-lift" data-reveal>
         <div class="page-icon">🎯</div>
         <h3>无畏契约准星生成器</h3>
         <p>DPI / 反应 / 瞄准测试，智能生成准星</p>
       </router-link>
-      <router-link data-mnt-key="games" to="/games" class="page-card fx-card card-hover-lift">
+      <router-link data-mnt-key="games" to="/games" class="page-card fx-card card-hover-lift" data-reveal>
         <div class="page-icon">🎮</div>
         <h3>小游戏合集</h3>
         <p>精选 H5 小游戏随心玩</p>
       </router-link>
-      <router-link data-mnt-key="mahjong" to="/games/mahjong" class="page-card fx-card card-hover-lift">
+      <router-link data-mnt-key="mahjong" to="/games/mahjong" class="page-card fx-card card-hover-lift" data-reveal>
         <div class="page-icon">🀄</div>
         <h3>麻将游戏</h3>
         <p>贵阳捉鸡·重庆·成都·广东·北方</p>
@@ -57,10 +57,16 @@
 </template>
 
 <script setup>
+import { ref } from 'vue'
 import { useMaintenance } from '@/composables/useMaintenance.js'
+import { useScrollRevealGroup } from '@/composables/useScrollReveal.js'
 
 const mnt = useMaintenance()
 mnt.load()
+
+const gridRef = ref(null)
+// 双向滚动显现：卡片进视口渐入、出视口渐出
+useScrollRevealGroup(gridRef, { selector: '.page-card', once: false })
 </script>
 
 <style scoped>
@@ -158,3 +164,4 @@ mnt.load()
   }
 }
 </style>
+

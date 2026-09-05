@@ -58,6 +58,7 @@
           :key="work.id"
           :to="`/artwork/${work.id}`"
           class="gallery-card fx-card card-hover-lift"
+          data-reveal
         >
           <div class="card-image">
             <img
@@ -93,6 +94,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useArtworkApi } from '@/api/artworks.js'
+import { useScrollRevealGroup } from '@/composables/useScrollReveal.js'
 
 const { getArtworks, getTaxonomy } = useArtworkApi()
 
@@ -109,6 +111,11 @@ const activeCategory = ref('')
 const activeTag = ref('')
 
 const totalPages = computed(() => Math.ceil(artworks.value.length / perPage.value) || 1)
+
+const gridRef = ref(null)
+
+// 双向滚动显现：卡片进视口渐入、出视口渐出；列表为异步加载，容器用 ref 让 mutation 自动接管
+useScrollRevealGroup(gridRef, { selector: '.gallery-card', once: false })
 
 const paginatedArtworks = computed(() => {
   const start = (currentPage.value - 1) * perPage.value

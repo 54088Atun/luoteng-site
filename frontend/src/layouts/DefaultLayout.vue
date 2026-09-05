@@ -1,6 +1,8 @@
 <template>
   <div class="app-wrapper">
     <div class="bg-particles"></div>
+    <!-- 背景烟花：仅氛围型页面启用（专注页/游戏页排除） -->
+    <Fireworks :active="ambientFireworks" />
     <NavBar />
     <main class="main-content">
       <!-- 页面切换过渡（F-06）：直接渲染匹配路由组件，保证过渡可靠触发 -->
@@ -21,6 +23,7 @@ import NavBar from '@/components/NavBar.vue'
 import FooterBar from '@/components/FooterBar.vue'
 import ChatBot from '@/components/ChatBot.vue'
 import BackToTop from '@/components/BackToTop.vue'
+import Fireworks from '@/components/Fireworks.vue'
 
 const route = useRoute()
 
@@ -29,6 +32,13 @@ const viewComponent = computed(() => {
   const matched = route.matched
   const last = matched[matched.length - 1]
   return (last && last.components && last.components.default) || null
+})
+
+// 背景烟花开关：需要专注/安静/游戏操作体验的页面关闭，其余氛围型页面开启
+const AMBIENT_EXCLUDE = ['/games', '/extras/rain', '/extras/crosshair', '/admin']
+const ambientFireworks = computed(() => {
+  const p = route.path
+  return !AMBIENT_EXCLUDE.some((prefix) => p.startsWith(prefix))
 })
 
 // === 卡片 spotlight：鼠标在 .fx-card 上移动时写入 --mx/--my，供全局光晕使用 ===
