@@ -100,7 +100,7 @@ async function rejectFriend(requesterUid) {
   const formData = new FormData()
   formData.append('action', 'reject')
   formData.append('requester_uid', requesterUid)
-  const res = await store.post('/api/mj/friends.php', formData)
+  const res = await store.post(`${store.API_BASE}/friends.php`, formData)
   const data = res.data || res
   if (data.ok) await load()
 }
@@ -110,7 +110,7 @@ async function removeFriend(friendUid, nickname) {
   const formData = new FormData()
   formData.append('action', 'remove')
   formData.append('friend_uid', friendUid)
-  const res = await store.post('/api/mj/friends.php', formData)
+  const res = await store.post(`${store.API_BASE}/friends.php`, formData)
   const data = res.data || res
   if (data.ok) await load()
 }
@@ -124,7 +124,7 @@ async function searchFriends() {
   const formData = new FormData()
   formData.append('action', 'search')
   formData.append('nickname', nickname)
-  const res = await store.post('/api/mj/friends.php', formData)
+  const res = await store.post(`${store.API_BASE}/friends.php`, formData)
   const data = res.data || res
   searchLoading.value = false
   if (!data.ok) {

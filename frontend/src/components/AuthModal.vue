@@ -105,8 +105,28 @@ function setMode(m) {
 function close() {
   const q = { ...route.query }
   delete q.action
+  const redirect = q.redirect
+  delete q.redirect
   message.value = ''
+  // 登录前被守卫/麻将踢到登录页时，成功后返回原页面
+  if (redirect && redirect.startsWith('/')) {
+    router.replace(redirect)
+    return
+  }
   router.replace({ query: q })
+}
+
+// 登录成功后补签麻将 WS 凭证（mj_jwt），避免进房间被 401 误判未登录
+async function refreshMjJwt() {
+  try {
+    const r = await fetch('/api/mj/auth_jwt.php', { credentials: 'same-origin' })
+    const d = await r.json()
+    if (d.ok && d.token) {
+      try { localStorage.setItem('mj_jwt', d.token) } catch (e) { /* ignore */ }
+    }
+  } catch (e) {
+    // 麻将凭证为非关键路径，失败不影响主站登录
+  }
 }
 
 watch(visible, (isVisible) => {
@@ -131,6 +151,7 @@ async function handleLogin() {
   if (res.success) {
     auth.setUser(res.user)
     await auth.checkSession()
+    await refreshMjJwt()
     showMessage(res.message || '登录成功', 'success')
     setTimeout(close, 600)
   } else {
@@ -164,6 +185,7 @@ async function handleRegister() {
   if (res.success) {
     auth.setUser(res.user)
     await auth.checkSession()
+    await refreshMjJwt()
     showMessage(res.message || '注册成功', 'success')
     setTimeout(close, 600)
   } else {

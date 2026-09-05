@@ -316,7 +316,7 @@ function onCanvasClick(e) {
 onMounted(async () => {
   await auth.checkSession()
   if (!auth.isLoggedIn) {
-    router.replace({ path: '/', query: { action: 'login' } })
+    router.replace({ path: '/', query: { action: 'login', redirect: route.fullPath } })
     return
   }
   if (!roomId.value) {
@@ -326,6 +326,8 @@ onMounted(async () => {
   store.gameType = gameType.value
   store.loadBeans()
   await store.syncRoom(roomId.value)
+  // 确保麻将 WS 凭证（mj_jwt）已就绪，避免连 WS 被 401 误踢回登录
+  await store.ensureMjJwt()
   store.connectWS(roomId.value)
 
   const ok = await init()

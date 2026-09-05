@@ -11,7 +11,7 @@ function getJWT() {
   }
 }
 
-function setJWT(token) {
+export function setJWT(token) {
   try {
     if (token) localStorage.setItem('mj_jwt', token)
   } catch (e) {

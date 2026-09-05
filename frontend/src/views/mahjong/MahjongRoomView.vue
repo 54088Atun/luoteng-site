@@ -315,11 +315,13 @@ let unwatchStatus = null
 onMounted(async () => {
   await auth.checkSession()
   if (!auth.isLoggedIn) {
-    router.replace({ path: '/', query: { action: 'login' } })
+    router.replace({ path: '/', query: { action: 'login', redirect: route.fullPath } })
     return
   }
   store.loadBeans()
   await loadRoom()
+  // 确保麻将 WS 凭证（mj_jwt）已就绪，避免连 WS 被 401 误踢回登录
+  await store.ensureMjJwt()
   connect()
   store.loadPendingInvites()
 

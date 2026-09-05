@@ -343,7 +343,8 @@ router.beforeEach(async (to) => {
   if (to.meta.requiresAuth) {
     await auth.checkSession()
     if (!auth.isLoggedIn) {
-      return { path: '/', query: { action: 'login' } }
+      // redirect 供登录成功后跳回原页面
+      return { path: '/', query: { action: 'login', redirect: to.fullPath } }
     }
   }
 })

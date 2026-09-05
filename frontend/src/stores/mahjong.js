@@ -1,7 +1,7 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import { useRouter } from 'vue-router'
-import { MahjongWSClient } from '@/composables/useMahjongWS.js'
+import { MahjongWSClient, setJWT } from '@/composables/useMahjongWS.js'
 import { useApi } from '@/composables/useApi.js'
 import { reportError } from '@/utils/errorMonitor.js'
 
@@ -104,6 +104,41 @@ export const useMahjongStore = defineStore('mahjong', () => {
   }
 
   // ===== HTTP API =====
+  /**
+   * 确保存在可用的麻将 JWT（基于主站 Session 签发）
+   * 主站登录不会自动产生 mj_jwt，进入房间前必须签发一次，
+   * 否则 WS 认证 401 会把玩家误判为未登录。
+   */
+  let jwtPromise = null
+  let wsAuthRetried = false
+  async function ensureMjJwt(force = false) {
+    if (typeof window === 'undefined') return { ok: false }
+    try {
+      const existing = window.localStorage.getItem('mj_jwt')
+      if (!force && existing) return { ok: true, fromCache: true }
+    } catch (e) {
+      // ignore
+    }
+    if (jwtPromise) return jwtPromise
+    jwtPromise = (async () => {
+      try {
+        const res = await get(`${API_BASE}/auth_jwt.php`)
+        const data = res.data || res
+        if (data.ok && data.token) {
+          setJWT(data.token)
+          wsAuthRetried = false
+          return { ok: true, fromCache: false }
+        }
+        return { ok: false, error: data.error || '获取麻将凭证失败' }
+      } catch (e) {
+        return { ok: false, error: e?.message || '获取麻将凭证失败' }
+      } finally {
+        jwtPromise = null
+      }
+    })()
+    return jwtPromise
+  }
+
   async function loadBeans() {
     const res = await get(`${API_BASE}/getBeans.php`)
     beans.value = typeof res.data?.beans === 'number' ? res.data.beans : null
@@ -242,7 +277,21 @@ export const useMahjongStore = defineStore('mahjong', () => {
     client.on('error', (err) => {
       wsError.value = err.message || 'WebSocket 错误'
       if (err.code === 401) {
-        router.push({ path: '/', query: { action: 'login' } })
+        const currentPath = router.currentRoute.value.fullPath
+        // 主站 Session 有效但 mj_jwt 缺失/过期：先补签再重连一次，避免误踢回登录
+        if (!wsAuthRetried) {
+          wsAuthRetried = true
+          ensureMjJwt(true).then((r) => {
+            if (r.ok && client === ws.value && !client.intentionalClose) {
+              wsError.value = null
+              client.reconnectNow()
+            } else if (!r.ok) {
+              router.push({ path: '/', query: { action: 'login', redirect: currentPath } })
+            }
+          })
+        } else {
+          router.push({ path: '/', query: { action: 'login', redirect: currentPath } })
+        }
       }
     })
     client.on('state_sync', (msg) => onStateSync(msg))
@@ -655,6 +704,10 @@ export const useMahjongStore = defineStore('mahjong', () => {
     actionButtons,
 
     // methods
+    API_BASE,
+    get,
+    post,
+    ensureMjJwt,
     getPlayerByPosition,
     getPlayerName,
     isPlayerTingReported,

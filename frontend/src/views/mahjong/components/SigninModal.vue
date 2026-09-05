@@ -102,7 +102,7 @@ async function loadSigninData() {
 
 async function doSignin() {
   if (todaySigned.value) return
-  const res = await store.post(`${store.API_BASE}/signin.php`, new URLSearchParams({ action: 'sign' }))
+  const res = await store.post(`${store.API_BASE}/signin.php`, { action: 'sign' })
   const data = res.data || res
   if (data.error === 'already_signed') {
     alert('今日已签到！')
@@ -118,8 +118,7 @@ async function doSignin() {
 }
 
 async function claimMilestone(days) {
-  const params = new URLSearchParams({ action: 'claim_bonus', milestone: days })
-  const res = await store.post(`${store.API_BASE}/signin.php`, params)
+  const res = await store.post(`${store.API_BASE}/signin.php`, { action: 'claim_bonus', milestone: days })
   const data = res.data || res
   if (!data.ok) {
     alert(data.error || '领取失败')
