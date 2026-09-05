@@ -1,10 +1,20 @@
 import { useApi } from '@/composables/useApi.js'
 
+// 与 useApi 相同的 API 基础路径（导出 Blob 时需拼出完整 URL）
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
+
 export function useAdminApi() {
   const { get, post, request } = useApi()
 
   function qs(params) {
     return new URLSearchParams(params).toString()
+  }
+
+  function backupUrl(type, tables) {
+    const params = new URLSearchParams({ type })
+    if (tables && tables.length) params.set('tables', tables.join(','))
+    const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE
+    return `${base}/admin/backup.php?${params.toString()}`
   }
 
   return {
@@ -137,6 +147,10 @@ export function useAdminApi() {
     getLogActions() {
       return get('/admin/logs.php?list_actions=1')
     },
+
+    // 数据备份导出（A-08）
+    backupUrl,
+    backupTables: ['users', 'artworks', 'artwork_images', 'comments', 'announcements', 'confessions', 'moods', 'feedback', 'page_visits', 'admin_logs', 'changelogs'],
 
     // 日志管理（changelog）
     getChangelogs(params = {}) {
