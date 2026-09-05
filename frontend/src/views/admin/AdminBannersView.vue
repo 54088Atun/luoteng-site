@@ -1,0 +1,270 @@
+<template>
+  <div v-loading="loading" class="admin-banners">
+    <div class="page-title-row">
+      <h1 class="page-title">轮播 Banner 管理</h1>
+      <el-button v-if="!auth.isObserver" type="primary" @click="openAdd">新增 Banner</el-button>
+    </div>
+
+    <el-alert
+      v-if="!hasFile && !loading"
+      title="首次使用：请在下方新增 Banner，并上传图片到媒体库后填写图片地址。"
+      type="info"
+      show-icon
+      :closable="false"
+      style="margin-bottom: 16px"
+    />
+
+    <el-card class="admin-card" shadow="never">
+      <template #header>
+        <div class="card-header">
+          <span>首页轮播（{{ enabledCount }}/{{ items.length }} 启用）</span>
+        </div>
+      </template>
+
+      <el-table :data="items" stripe style="width: 100%" empty-text="暂无轮播，点右上角新增">
+        <el-table-column label="排序" width="150">
+          <template #default="{ row }">
+            <el-button size="small" text :disabled="isFirst(row)" @click="move(row, 'up')">↑</el-button>
+            <el-button size="small" text :disabled="isLast(row)" @click="move(row, 'down')">↓</el-button>
+          </template>
+        </el-table-column>
+        <el-table-column label="预览" width="160">
+          <template #default="{ row }">
+            <el-image :src="row.image" fit="cover" class="banner-thumb" :preview-src-list="[row.image]" />
+          </template>
+        </el-table-column>
+        <el-table-column label="标题" min-width="160">
+          <template #default="{ row }">
+            <div class="banner-title">{{ row.title || '（无标题）' }}</div>
+            <div v-if="row.subtitle" class="banner-subtitle">{{ row.subtitle }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column label="跳转" min-width="160">
+          <template #default="{ row }">
+            <el-tag size="small" effect="plain" :type="row.type === 'external' ? 'warning' : ''">
+              {{ row.type === 'external' ? '外链' : '站内' }}
+            </el-tag>
+            <span class="link-text">{{ row.type === 'external' ? row.url : (row.path || '无') }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="显示" width="80">
+          <template #default="{ row }">
+            <el-switch :model-value="row.enabled" :disabled="auth.isObserver" @change="toggle(row)" />
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="130">
+          <template #default="{ row }">
+            <template v-if="!auth.isObserver">
+              <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
+              <el-button link type="danger" size="small" @click="confirmDelete(row)">删除</el-button>
+            </template>
+            <span v-else class="text-gray-400 text-xs">仅查看</span>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-card>
+
+    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑 Banner' : '新增 Banner'" width="520px">
+      <el-form label-position="top">
+        <el-form-item label="图片地址" required>
+          <el-input v-model="form.image" placeholder="/uploads/images/xxx.png 或 https://..." />
+        </el-form-item>
+        <el-row :gutter="12">
+          <el-col :span="12">
+            <el-form-item label="标题">
+              <el-input v-model="form.title" maxlength="60" placeholder="主标题（可空）" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="副标题">
+              <el-input v-model="form.subtitle" maxlength="120" placeholder="副标题（可空）" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-form-item label="点击跳转">
+          <el-radio-group v-model="form.type">
+            <el-radio value="internal">站内路由</el-radio>
+            <el-radio value="external">外部链接</el-radio>
+            <el-radio value="none">不跳转</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item v-if="form.type === 'internal'" label="站内地址">
+          <el-input v-model="form.path" placeholder="/gallery（留空则不跳转）" />
+        </el-form-item>
+        <el-form-item v-else-if="form.type === 'external'" label="外链地址">
+          <el-input v-model="form.url" placeholder="https://..." />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="save">保存</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { useAuthStore } from '@/stores/auth.js'
+import { useAdminApi } from '@/api/admin.js'
+
+const auth = useAuthStore()
+const adminApi = useAdminApi()
+
+const loading = ref(false)
+const saving = ref(false)
+const items = ref([])
+const dialogVisible = ref(false)
+const hasFile = ref(true)
+
+const emptyForm = () => ({
+  id: '',
+  image: '',
+  title: '',
+  subtitle: '',
+  type: 'internal',
+  path: '',
+  url: '',
+  enabled: true
+})
+const form = ref(emptyForm())
+
+const enabledCount = computed(() => items.value.filter(i => i.enabled).length)
+const isFirst = (row) => items.value.findIndex(i => i.id === row.id) === 0
+const isLast = (row) => items.value.findIndex(i => i.id === row.id) === items.value.length - 1
+
+async function load() {
+  loading.value = true
+  try {
+    const res = await adminApi.getBanners()
+    if (res.success) {
+      items.value = res.data?.items || []
+      hasFile.value = !!res.data?.file_exists
+    } else {
+      ElMessage.error(res.message || '加载轮播失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '加载轮播失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+function openAdd() {
+  form.value = emptyForm()
+  dialogVisible.value = true
+}
+
+function openEdit(row) {
+  form.value = {
+    id: row.id,
+    image: row.image,
+    title: row.title,
+    subtitle: row.subtitle,
+    type: row.type,
+    path: row.path,
+    url: row.url,
+    enabled: row.enabled
+  }
+  dialogVisible.value = true
+}
+
+async function save() {
+  const f = form.value
+  if (!/^(\/|https?:\/\/)/.test(f.image)) {
+    ElMessage.warning('请填写以 / 或 http 开头的图片地址')
+    return
+  }
+  if (f.type === 'internal' && f.path && !/^\//.test(f.path)) {
+    ElMessage.warning('站内地址须以 / 开头')
+    return
+  }
+  if (f.type === 'external' && !/^https?:\/\//i.test(f.url)) {
+    ElMessage.warning('外链地址须以 http(s):// 开头')
+    return
+  }
+  // 「无跳转」归一化为站内 + 空 path
+  const payload = { ...f }
+  if (payload.type === 'none') {
+    payload.type = 'internal'
+    payload.path = ''
+    payload.url = ''
+  }
+  saving.value = true
+  try {
+    const res = payload.id
+      ? await adminApi.updateBanner(payload)
+      : await adminApi.addBanner(payload)
+    if (res.success) {
+      ElMessage.success(res.message || '保存成功')
+      dialogVisible.value = false
+      load()
+    } else {
+      ElMessage.error(res.message || '保存失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function toggle(row) {
+  if (auth.isObserver) return
+  const res = await adminApi.toggleBanner(row.id)
+  if (res.success) {
+    load()
+  } else {
+    ElMessage.error(res.message || '操作失败')
+  }
+}
+
+async function move(row, direction) {
+  const res = await adminApi.moveBanner(row.id, direction)
+  if (res.success) {
+    load()
+  } else {
+    ElMessage.error(res.message || '操作失败')
+  }
+}
+
+function confirmDelete(row) {
+  ElMessageBox.confirm(`确定删除该 Banner 吗？`, '删除确认', {
+    confirmButtonText: '删除',
+    cancelButtonText: '取消',
+    type: 'warning'
+  })
+    .then(async () => {
+      const res = await adminApi.deleteBanner(row.id)
+      if (res.success) {
+        ElMessage.success(res.message || '已删除')
+        load()
+      } else {
+        ElMessage.error(res.message || '删除失败')
+      }
+    })
+    .catch(() => {})
+}
+
+onMounted(load)
+</script>
+
+<style scoped>
+.admin-banners { padding: 24px; color: var(--text); }
+.page-title-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.page-title { font-size: 24px; font-weight: 600; color: var(--text); margin: 0; }
+.card-header { display: flex; align-items: center; justify-content: space-between; }
+.admin-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.admin-card :deep(.el-card__header) { color: var(--text); border-bottom: 1px solid var(--border); font-weight: 600; }
+.banner-thumb { width: 140px; height: 60px; border-radius: 6px; }
+.banner-title { font-weight: 600; }
+.banner-subtitle { font-size: 0.75rem; color: var(--text-dim); margin-top: 2px; }
+.link-text { font-size: 0.8rem; color: var(--text-dim); margin-left: 6px; }
+:deep(.el-table) { background: transparent; --el-table-row-hover-bg-color: var(--surface-hover); --el-table-header-bg-color: var(--surface); --el-table-tr-bg-color: var(--surface); --el-table-border-color: var(--border); color: var(--text); }
+:deep(.el-table th.el-table__cell) { background: var(--surface); color: var(--text); }
+:deep(.el-table td.el-table__cell) { background: var(--surface); color: var(--text); border-bottom-color: var(--border); }
+:deep(.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell) { background: var(--bg); }
+.text-gray-400 { color: var(--text-dim); }
+.text-xs { font-size: 0.75rem; }
+</style>

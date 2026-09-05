@@ -1,5 +1,6 @@
 <template>
   <div class="home-page">
+    <BannerCarousel />
     <section class="hero">
     <img src="/images/logo3D.png" alt="陆筒工作室" class="hero-logo" width="120" height="120" />
     <h1 class="decode-title" aria-label="陆筒工作室">
@@ -98,6 +99,7 @@
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { useArtworkApi } from '@/api/artworks.js'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal.js'
+import BannerCarousel from '@/components/BannerCarousel.vue'
 
 const { getArtworks } = useArtworkApi()
 

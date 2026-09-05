@@ -260,6 +260,31 @@ export function useAdminApi() {
 
     deleteMedia(url) {
       return request(`/admin/media.php?url=${encodeURIComponent(url)}`, { method: 'DELETE' })
+    },
+
+    // 首页轮播管理（A-04）
+    getBanners() {
+      return get('/admin/banners.php')
+    },
+
+    addBanner(data) {
+      return post('/admin/banners.php', { action: 'add', ...data })
+    },
+
+    updateBanner(data) {
+      return post('/admin/banners.php', { action: 'update', ...data })
+    },
+
+    deleteBanner(id) {
+      return post('/admin/banners.php', { action: 'delete', id })
+    },
+
+    toggleBanner(id) {
+      return post('/admin/banners.php', { action: 'toggle', id })
+    },
+
+    moveBanner(id, direction) {
+      return post('/admin/banners.php', { action: 'move', id, direction })
     }
   }
 }

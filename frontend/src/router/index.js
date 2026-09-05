@@ -30,6 +30,7 @@ import AdminCategoriesView from '@/views/admin/AdminCategoriesView.vue'
 import AdminBackupView from '@/views/admin/AdminBackupView.vue'
 import AdminNavView from '@/views/admin/AdminNavView.vue'
 import AdminMediaView from '@/views/admin/AdminMediaView.vue'
+import AdminBannersView from '@/views/admin/AdminBannersView.vue'
 
 const routes = [
   {
@@ -220,6 +221,12 @@ const routes = [
         name: 'AdminMedia',
         component: AdminMediaView,
         meta: { title: '媒体库 - 管理后台' }
+      },
+      {
+        path: 'banners',
+        name: 'AdminBanners',
+        component: AdminBannersView,
+        meta: { title: '轮播管理 - 管理后台' }
       }
     ]
   },

@@ -18,5 +18,9 @@ export function useSiteApi() {
     return get('/site_status.php')
   }
 
-  return { getConfig, getNav, getStatus }
+  function getBanners() {
+    return get('/banners.php')
+  }
+
+  return { getConfig, getNav, getStatus, getBanners }
 }
