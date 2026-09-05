@@ -1,6 +1,6 @@
 # luoteng.top 前端（Vue 3 + Vite）
 
-这是陆筒工作室官网的 Vue 3 前端工程，位于 `luoteng.top.test/frontend/`，用于逐步替换原有 PHP/HTML 页面。
+这是陆筒工作室官网的 Vue 3 前端工程，位于仓库 `frontend/` 目录（仓库同时部署到 `luoteng.top` 生产与 `test.luoteng.top` 测试，构建产物 `dist/` 提交入库）。
 
 ## 技术栈
 
@@ -39,7 +39,7 @@ frontend/
 
 ```bash
 # 进入工程目录
-cd luoteng.top.test/frontend
+cd frontend
 
 # 安装依赖（首次）
 npm install --cache ./.npm-cache

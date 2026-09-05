@@ -5,9 +5,13 @@
  * 使用方法：
  *   1. 复制本文件为 deploy.config.php：cp deploy.config.example.php deploy.config.php
  *   2. 修改 secret 为强随机字符串（Gitee Webhook 中填同一个值）
- *   3. 确认 target_dir 指向测试环境站点目录
+ *   3. 确认 target_dir 指向目标站点目录
  *
  * 注意：deploy.config.php 已被 .gitignore 忽略，不会提交到仓库。
+ *
+ * 测试 / 生产两套配置参考：
+ *   测试环境：target_dir=/www/wwwroot/luoteng.top.test，safe_pull=false（强同步）
+ *   生产环境：target_dir=/www/wwwroot/luoteng.top，   safe_pull=true （安全 pull，禁止 reset/clean）
  */
 
 return [

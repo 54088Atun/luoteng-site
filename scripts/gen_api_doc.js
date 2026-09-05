@@ -1,8 +1,10 @@
 const fs = require('fs');
 const path = require('path');
 
-const API_DIR = 'd:/MyInformation/Job/MyServer/luoteng.top.test/api';
-const OUTPUT = 'd:/MyInformation/Job/MyServer/luoteng.top.test/output/API接口文档.md';
+// 基于脚本所在目录定位仓库路径，仓库克隆到任意目录均可直接运行
+const REPO_ROOT = path.resolve(__dirname, '..');
+const API_DIR = path.join(REPO_ROOT, 'api');
+const OUTPUT = path.join(REPO_ROOT, 'output', 'API接口文档.md');
 
 function walk(dir, prefix = '') {
   const items = [];
