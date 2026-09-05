@@ -13,6 +13,7 @@ import LuckMeterView from '@/views/LuckMeterView.vue'
 import MahjongCountdownView from '@/views/MahjongCountdownView.vue'
 import RainView from '@/views/RainView.vue'
 import SecretView from '@/views/SecretView.vue'
+import CrosshairGeneratorView from '@/views/CrosshairGeneratorView.vue'
 import ProfileView from '@/views/ProfileView.vue'
 import GameCenterView from '@/views/GameCenterView.vue'
 import GamePlayerView from '@/views/GamePlayerView.vue'
@@ -112,6 +113,12 @@ const routes = [
     name: 'Secret',
     component: SecretView,
     meta: { title: '你发现了秘密 - 陆筒工作室', maintenanceKey: 'secret', requiresAuth: true }
+  },
+  {
+    path: '/extras/crosshair',
+    name: 'CrosshairGenerator',
+    component: CrosshairGeneratorView,
+    meta: { title: '无畏契约准星生成器 - 陆筒工作室', layout: null, maintenanceKey: 'wuweiqiyue', requiresAuth: true }
   },
   {
     path: '/profile',

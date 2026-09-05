@@ -37,11 +37,11 @@
         <h3>听雨</h3>
         <p>白噪音放松，AI 陪你安静片刻</p>
       </router-link>
-      <a data-mnt-key="wuweiqiyue" href="/pages/wuweiqiyue.html" class="page-card">
+      <router-link data-mnt-key="wuweiqiyue" to="/extras/crosshair" class="page-card">
         <div class="page-icon">🎯</div>
         <h3>无畏契约准星生成器</h3>
-        <p>自定义你的准星</p>
-      </a>
+        <p>DPI / 反应 / 瞄准测试，智能生成准星</p>
+      </router-link>
       <router-link data-mnt-key="games" to="/games" class="page-card">
         <div class="page-icon">🎮</div>
         <h3>小游戏合集</h3>

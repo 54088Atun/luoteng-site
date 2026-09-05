@@ -241,13 +241,13 @@ async function handleMaintenancePanel() {
     // 清空上次渲染，每次进入都重新拉取最新状态
     document.getElementById('pageToggles').innerHTML = '';
     var pagesConfig = [
-        {key:'fortune', name:'每日一筒', path:'pages/fortune.html'},
-        {key:'clock', name:'摸牌倒计时', path:'pages/clock.html'},
-        {key:'moodboard', name:'心情板', path:'pages/moodboard.html'},
-        {key:'spicy-meter', name:'牌运测试', path:'pages/spicy-meter.html'},
-        {key:'confession', name:'告白墙', path:'pages/confession.html'},
-        {key:'rain', name:'听雨', path:'pages/rain.html'},
-        {key:'wuweiqiyue', name:'无畏契约准星生成器', path:'pages/wuweiqiyue.html'},
+        {key:'fortune', name:'每日一筒', path:'/extras/fortune'},
+        {key:'clock', name:'摸牌倒计时', path:'/extras/countdown'},
+        {key:'moodboard', name:'心情板', path:'/extras/moodboard'},
+        {key:'spicy-meter', name:'牌运测试', path:'/extras/luck-meter'},
+        {key:'confession', name:'告白墙', path:'/extras/confession'},
+        {key:'rain', name:'听雨', path:'/extras/rain'},
+        {key:'wuweiqiyue', name:'无畏契约准星生成器', path:'/extras/crosshair'},
         {key:'games', name:'经典小游戏合集', path:'/games'},
         {key:'contact', name:'联系我们', path:'pages/contact.html'},
         {key:'mahjong', name:'一键麻将', path:'/games/mahjong'},
