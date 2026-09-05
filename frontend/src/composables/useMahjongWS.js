@@ -1,7 +1,15 @@
 import { ref, computed } from 'vue'
 import { reportError } from '@/utils/errorMonitor.js'
 
-const WS_URL = import.meta.env.VITE_WS_URL || 'wss://luoteng.top/ws'
+// WS 地址：优先显式环境变量，否则按当前站点域名自动派生。
+// 测试站(test.luoteng.top)自动连 wss://test.luoteng.top/ws，生产自动连 wss://luoteng.top/ws，
+// 保证 WS 与 HTTP API 落在同一服务器/数据库，避免"房间不存在/开局不了"。
+function defaultWsUrl() {
+  if (typeof window === 'undefined') return 'wss://luoteng.top/ws'
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+  return `${proto}//${window.location.host}/ws`
+}
+const WS_URL = import.meta.env.VITE_WS_URL || defaultWsUrl()
 
 function getJWT() {
   try {
