@@ -4,22 +4,65 @@
 
     <div class="toolbar card">
       <el-input
-        v-model="actionQuery"
-        placeholder="搜索操作类型（如 delete_artwork、update_role）..."
+        v-model="filters.keyword"
+        placeholder="关键词（详情/动作）..."
         clearable
-        class="search-input"
+        class="kw-input"
         @keyup.enter="handleSearch"
+        @clear="handleSearch"
+      />
+      <el-input
+        v-model="filters.adminName"
+        placeholder="操作人"
+        clearable
+        class="name-input"
+        @keyup.enter="handleSearch"
+        @clear="handleSearch"
+      />
+      <el-select
+        v-model="filters.action"
+        placeholder="操作类型"
+        clearable
+        filterable
+        class="action-select"
+        @change="handleSearch"
+      >
+        <el-option
+          v-for="a in actionOptions"
+          :key="a.action"
+          :label="actionLabel(a.action)"
+          :value="a.action"
+        />
+      </el-select>
+      <el-date-picker
+        v-model="filters.dateRange"
+        type="daterange"
+        range-separator="至"
+        start-placeholder="开始日期"
+        end-placeholder="结束日期"
+        value-format="YYYY-MM-DD"
+        class="date-range"
+        @change="handleSearch"
       />
       <el-button type="primary" @click="handleSearch">搜索</el-button>
+      <el-button @click="handleReset">重置</el-button>
     </div>
 
     <div class="table-card card">
+      <div class="table-head">
+        <span class="total-info">共 {{ total }} 条记录</span>
+        <el-button type="success" plain :loading="exporting" @click="handleExport">
+          <el-icon><Download /></el-icon>
+          导出 CSV
+        </el-button>
+      </div>
+
       <el-table
         v-loading="loading"
         :data="logs"
         stripe
         style="width: 100%"
-        empty-text="暂无日志"
+        empty-text="暂无符合条件的日志"
       >
         <el-table-column prop="id" label="ID" width="80" />
         <el-table-column label="管理员" width="140">
@@ -29,7 +72,13 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="action" label="动作" width="180" />
+        <el-table-column label="动作" width="150">
+          <template #default="{ row }">
+            <el-tooltip :content="row.action" placement="top">
+              <span class="action-text">{{ actionLabel(row.action) }}</span>
+            </el-tooltip>
+          </template>
+        </el-table-column>
         <el-table-column label="详情" min-width="240" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="detail-text">{{ row.detail }}</span>
@@ -44,27 +93,18 @@
       </el-table>
 
       <div class="pagination-bar">
-        <el-button
-          :disabled="page <= 1"
-          @click="handlePrev"
-        >
-          上一页
-        </el-button>
+        <el-button :disabled="page <= 1" @click="handlePrev">上一页</el-button>
         <span class="page-info">第 {{ page }} / {{ pages }} 页</span>
-        <el-button
-          :disabled="page >= pages"
-          @click="handleNext"
-        >
-          下一页
-        </el-button>
+        <el-button :disabled="page >= pages" @click="handleNext">下一页</el-button>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import { Download } from '@element-plus/icons-vue'
 import { useAdminApi } from '@/api/admin'
 
 const adminApi = useAdminApi()
@@ -73,23 +113,71 @@ const logs = ref([])
 const total = ref(0)
 const page = ref(1)
 const pages = ref(1)
-const perPage = ref(20)
-const actionQuery = ref('')
 const loading = ref(false)
+const exporting = ref(false)
+
+const filters = reactive({
+  keyword: '',
+  adminName: '',
+  action: '',
+  dateRange: []
+})
+
+const actionOptions = ref([])
+
+// 操作类型 → 中文可读名（未知动作回退原名）
+const ACTION_LABELS = {
+  login: '登录',
+  save_artwork: '新增作品',
+  update_artwork: '编辑作品',
+  delete_artwork: '删除作品',
+  save_changelog: '新增日志',
+  update_changelog: '编辑日志',
+  toggle_changelog: '启停日志',
+  delete_changelog: '删除日志',
+  update_comment: '评论审核',
+  delete_comment: '删除评论',
+  mj_close_room: '关闭麻将房',
+  mj_reset_beans: '重置麻将豆',
+  site_config_update: '更新站点配置',
+  site_open: '开放站点',
+  site_close: '关闭站点',
+  toggle_gallery: '切换作品集',
+  toggle_page: '页面开关',
+  taxonomy_add_category: '新增分类',
+  taxonomy_rename_category: '重命名分类',
+  taxonomy_delete_category: '删除分类',
+  update_user: '编辑用户',
+  update_role: '修改角色',
+  delete_user: '删除用户',
+  ai_writer: 'AI 文案'
+}
+
+function actionLabel(action) {
+  return ACTION_LABELS[action] || action
+}
+
+function buildQuery() {
+  const q = { page: page.value }
+  if (filters.keyword.trim()) q.keyword = filters.keyword.trim()
+  if (filters.adminName.trim()) q.admin_name = filters.adminName.trim()
+  if (filters.action) q.action = filters.action
+  if (filters.dateRange && filters.dateRange.length === 2) {
+    q.date_from = filters.dateRange[0]
+    q.date_to = filters.dateRange[1]
+  }
+  return q
+}
 
 const fetchLogs = async () => {
   loading.value = true
   try {
-    const res = await adminApi.getLogs({
-      page: page.value,
-      action: actionQuery.value.trim()
-    })
+    const res = await adminApi.getLogs(buildQuery())
     if (res.ok) {
       logs.value = res.logs || []
       total.value = res.total || 0
       page.value = res.page || 1
       pages.value = res.pages || 1
-      perPage.value = res.per_page || 20
     } else {
       ElMessage.error('获取日志失败')
     }
@@ -100,7 +188,23 @@ const fetchLogs = async () => {
   }
 }
 
+const fetchActions = async () => {
+  const res = await adminApi.getLogActions()
+  if (res.ok && Array.isArray(res.actions)) {
+    actionOptions.value = res.actions
+  }
+}
+
 const handleSearch = () => {
+  page.value = 1
+  fetchLogs()
+}
+
+const handleReset = () => {
+  filters.keyword = ''
+  filters.adminName = ''
+  filters.action = ''
+  filters.dateRange = []
   page.value = 1
   fetchLogs()
 }
@@ -119,7 +223,54 @@ const handleNext = () => {
   }
 }
 
+// CSV 导出：原生 fetch 拿 Blob（与 useApi 的 JSON 解析分离），携带同源会话
+const handleExport = async () => {
+  exporting.value = true
+  try {
+    const params = new URLSearchParams({ export: '1' })
+    if (filters.keyword.trim()) params.set('keyword', filters.keyword.trim())
+    if (filters.adminName.trim()) params.set('admin_name', filters.adminName.trim())
+    if (filters.action) params.set('action', filters.action)
+    if (filters.dateRange && filters.dateRange.length === 2) {
+      params.set('date_from', filters.dateRange[0])
+      params.set('date_to', filters.dateRange[1])
+    }
+
+    const base = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
+    const res = await fetch(`${base}/admin/logs.php?${params.toString()}`, {
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+
+    if (!res.ok) {
+      const text = await res.text()
+      ElMessage.error(text.includes('无权限') ? '无权限导出' : '导出失败，请检查筛选条件')
+      return
+    }
+
+    const blob = await res.blob()
+    const cd = res.headers.get('Content-Disposition') || ''
+    const m = /filename="?([^";]+)"?/.exec(cd)
+    const filename = m ? m[1] : `admin_logs_${Date.now()}.csv`
+
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+    ElMessage.success('已导出 CSV（最多 5 万条，如需更多请缩小筛选范围）')
+  } catch (err) {
+    ElMessage.error(err?.message || '导出失败')
+  } finally {
+    exporting.value = false
+  }
+}
+
 onMounted(() => {
+  fetchActions()
   fetchLogs()
 })
 </script>
@@ -152,14 +303,44 @@ onMounted(() => {
   gap: 12px;
   padding: 16px;
   margin-bottom: 16px;
+  flex-wrap: wrap;
 }
 
-.search-input {
-  width: 360px;
+.kw-input {
+  width: 220px;
+}
+
+.name-input {
+  width: 140px;
+}
+
+.action-select {
+  width: 180px;
+}
+
+.date-range {
+  width: 280px;
 }
 
 .table-card {
   padding: 16px;
+}
+
+.table-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.total-info {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.action-text {
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-size: 12px;
 }
 
 .detail-text {
@@ -218,12 +399,15 @@ onMounted(() => {
   border-color: var(--accent2);
 }
 
-:deep(.el-input__wrapper) {
+:deep(.el-input__wrapper),
+:deep(.el-select .el-input__wrapper),
+:deep(.el-date-editor .el-input__wrapper) {
   background-color: var(--bg);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-dim) 25%, transparent) inset;
 }
 
-:deep(.el-input__inner) {
+:deep(.el-input__inner),
+:deep(.el-textarea__inner) {
   color: var(--text);
 }
 
@@ -235,5 +419,19 @@ onMounted(() => {
   background-color: color-mix(in srgb, var(--accent) 12%, transparent);
   border-color: color-mix(in srgb, var(--accent) 25%, transparent);
   color: var(--accent);
+}
+
+:deep(.el-date-editor .el-range-input),
+:deep(.el-date-editor .el-range-separator) {
+  color: var(--text);
+}
+
+@media (max-width: 768px) {
+  .kw-input,
+  .name-input,
+  .action-select,
+  .date-range {
+    width: 100%;
+  }
 }
 </style>

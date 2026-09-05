@@ -1,28 +1,107 @@
 <?php
 /**
- * 操作日志查询 API
- * 登录后台用户均可查
+ * 操作日志查询 / 导出 API（A-05）
+ * 登录后台用户均可查；导出（export=1）返回 CSV 附件。
+ *
+ * 筛选参数：
+ *   admin_name 管理员名（模糊）
+ *   action     操作类型（精确）
+ *   keyword    关键词（对 detail / action 模糊）
+ *   date_from  开始日期 YYYY-MM-DD（含当天 00:00:00）
+ *   date_to    结束日期 YYYY-MM-DD（含当天 23:59:59）
+ *   page / export=1
+ * 另支持 list_actions=1 返回操作类型分布（供筛选下拉）。
  */
 require __DIR__ . '/../config.php';
 require_backend();
 
-$action = trim($_GET['action'] ?? '');
-$page   = max(1, (int)($_GET['page'] ?? 1));
+$method = $_SERVER['REQUEST_METHOD'];
 
-$where  = '';
-$params = [];
-
-if ($action !== '') {
-    $where  = 'WHERE action = ?';
-    $params = [$action];
+// 操作类型分布（下拉选项来源）
+if ($_GET['list_actions'] ?? 0) {
+    $stmt = db()->query(
+        "SELECT action, COUNT(*) AS cnt FROM admin_logs
+         GROUP BY action ORDER BY cnt DESC, action ASC LIMIT 100"
+    );
+    json_out(['ok' => true, 'actions' => $stmt->fetchAll()]);
 }
 
-$result = db_paginate(
-    "SELECT id, admin_id, admin_name, action, detail, ip, created_at FROM admin_logs $where ORDER BY created_at DESC",
-    $params,
-    $page,
-    30
-);
+if ($method !== 'GET') {
+    json_out(['ok' => false, 'msg' => '请求方式不支持'], 405);
+}
+
+$adminName = trim($_GET['admin_name'] ?? '');
+$action    = trim($_GET['action'] ?? '');
+$keyword   = trim($_GET['keyword'] ?? '');
+$dateFrom  = trim($_GET['date_from'] ?? '');
+$dateTo    = trim($_GET['date_to'] ?? '');
+$page      = max(1, (int)($_GET['page'] ?? 1));
+$export    = (bool)($_GET['export'] ?? false);
+
+// 校验时间格式，非法时忽略
+if ($dateFrom !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) $dateFrom = '';
+if ($dateTo   !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo))   $dateTo = '';
+
+$conditions = [];
+$params     = [];
+
+if ($adminName !== '') {
+    $conditions[] = 'admin_name LIKE ?';
+    $params[] = "%{$adminName}%";
+}
+if ($action !== '') {
+    $conditions[] = 'action = ?';
+    $params[] = $action;
+}
+if ($keyword !== '') {
+    $conditions[] = '(detail LIKE ? OR action LIKE ?)';
+    array_push($params, "%{$keyword}%", "%{$keyword}%");
+}
+if ($dateFrom !== '') {
+    $conditions[] = 'created_at >= ?';
+    $params[] = $dateFrom . ' 00:00:00';
+}
+if ($dateTo !== '') {
+    $conditions[] = 'created_at <= ?';
+    $params[] = $dateTo . ' 23:59:59';
+}
+
+$where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
+$baseSql = 'SELECT id, admin_id, admin_name, action, detail, ip, created_at FROM admin_logs' . $where;
+
+// ===== CSV 导出（A-05）=====
+if ($export) {
+    $stmt = db()->prepare($baseSql . ' ORDER BY created_at DESC, id DESC LIMIT 50000');
+    $stmt->execute($params);
+    $rows = $stmt->fetchAll();
+
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="admin_logs_' . date('Ymd_His') . '.csv"');
+    header('Cache-Control: no-store');
+
+    $out = fopen('php://output', 'w');
+    if ($out === false) {
+        json_error('无法创建导出流', null, 500);
+    }
+    // UTF-8 BOM：保证 Excel 直接打开不乱码
+    fwrite($out, "\xEF\xBB\xBF");
+    fputcsv($out, ['ID', '管理员', '操作类型', '详情', 'IP', '时间']);
+    foreach ($rows as $r) {
+        fputcsv($out, [
+            $r['id'],
+            $r['admin_name'],
+            $r['action'],
+            $r['detail'],
+            $r['ip'],
+            $r['created_at'],
+        ]);
+    }
+    fclose($out);
+    exit;
+}
+
+// ===== 分页查询 =====
+$result = db_paginate($baseSql . ' ORDER BY created_at DESC, id DESC', $params, $page, 30);
 
 json_out([
     'ok'       => true,

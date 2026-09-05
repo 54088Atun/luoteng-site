@@ -133,6 +133,11 @@ export function useAdminApi() {
       return get('/admin/logs.php?' + qs(params))
     },
 
+    // 操作类型分布（A-05 筛选下拉）
+    getLogActions() {
+      return get('/admin/logs.php?list_actions=1')
+    },
+
     // 日志管理（changelog）
     getChangelogs(params = {}) {
       return get('/admin/changelog.php?' + qs(params))
