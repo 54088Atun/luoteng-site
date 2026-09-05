@@ -100,6 +100,7 @@ else
     git clean -fd \
         --exclude=config/db_config.php \
         --exclude=api/ai-keys.local.php \
+        --exclude=api/deepseek.key \
         --exclude=redis_config.php \
         --exclude=uploads \
         --exclude=frontend/node_modules \
