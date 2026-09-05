@@ -21,11 +21,11 @@
         <form v-if="mode === 'login'" class="auth-form" @submit.prevent="handleLogin">
           <label>
             账号
-            <input v-model="loginForm.account" type="text" placeholder="用户名 / 手机号 / 邮箱" required />
+            <input v-model="loginForm.account" type="text" autocomplete="username" placeholder="用户名 / 手机号 / 邮箱" required />
           </label>
           <label>
             密码
-            <input v-model="loginForm.password" type="password" placeholder="请输入密码" required />
+            <input v-model="loginForm.password" type="password" autocomplete="current-password" placeholder="请输入密码" required />
           </label>
           <button type="submit" class="auth-submit" :disabled="submitting">
             {{ submitting ? '登录中...' : '登录' }}
@@ -36,27 +36,27 @@
         <form v-else class="auth-form" @submit.prevent="handleRegister">
           <label>
             用户名
-            <input v-model="registerForm.username" type="text" placeholder="留空将自动生成" />
+            <input v-model="registerForm.username" type="text" autocomplete="username" placeholder="留空将自动生成" />
           </label>
           <label>
             昵称
-            <input v-model="registerForm.nickname" type="text" placeholder="留空将自动生成" />
+            <input v-model="registerForm.nickname" type="text" autocomplete="nickname" placeholder="留空将自动生成" />
           </label>
           <label>
             手机号
-            <input v-model="registerForm.phone" type="tel" placeholder="手机号或邮箱至少填一项" />
+            <input v-model="registerForm.phone" type="tel" autocomplete="tel" placeholder="手机号或邮箱至少填一项" />
           </label>
           <label>
             邮箱
-            <input v-model="registerForm.email" type="email" placeholder="手机号或邮箱至少填一项" />
+            <input v-model="registerForm.email" type="email" autocomplete="email" placeholder="手机号或邮箱至少填一项" />
           </label>
           <label>
             密码
-            <input v-model="registerForm.password" type="password" placeholder="8-20 位，不含空格" required />
+            <input v-model="registerForm.password" type="password" autocomplete="new-password" placeholder="8-20 位，不含空格" required />
           </label>
           <label>
             确认密码
-            <input v-model="registerForm.confirm_password" type="password" placeholder="再次输入密码" required />
+            <input v-model="registerForm.confirm_password" type="password" autocomplete="new-password" placeholder="再次输入密码" required />
           </label>
           <button type="submit" class="auth-submit" :disabled="submitting">
             {{ submitting ? '注册中...' : '注册' }}

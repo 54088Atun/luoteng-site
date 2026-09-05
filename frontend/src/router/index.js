@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
+import { useMaintenance } from '@/composables/useMaintenance.js'
 import HomeView from '@/views/HomeView.vue'
 import GalleryView from '@/views/GalleryView.vue'
 import ArtworkDetailView from '@/views/ArtworkDetailView.vue'
@@ -44,73 +45,73 @@ const routes = [
     path: '/gallery',
     name: 'Gallery',
     component: GalleryView,
-    meta: { title: '作品集 - 陆筒工作室' }
+    meta: { title: '作品集 - 陆筒工作室', maintenanceKey: 'gallery-page' }
   },
   {
     path: '/artwork/:id',
     name: 'ArtworkDetail',
     component: ArtworkDetailView,
-    meta: { title: '作品详情 - 陆筒工作室' }
+    meta: { title: '作品详情 - 陆筒工作室', maintenanceKey: 'artwork' }
   },
   {
     path: '/contact',
     name: 'Contact',
     component: ContactView,
-    meta: { title: '联系我们 - 陆筒工作室' }
+    meta: { title: '联系我们 - 陆筒工作室', maintenanceKey: 'contact' }
   },
   {
     path: '/extras',
     name: 'Extras',
     component: ExtrasView,
-    meta: { title: '小小众小页面 - 陆筒工作室' }
+    meta: { title: '小小众小页面 - 陆筒工作室', maintenanceKey: 'extras' }
   },
   {
     path: '/extras/confession',
     name: 'Confession',
     component: ConfessionView,
-    meta: { title: '告白墙 - 陆筒工作室' }
+    meta: { title: '告白墙 - 陆筒工作室', maintenanceKey: 'confession' }
   },
   {
     path: '/extras/moodboard',
     name: 'Moodboard',
     component: MoodboardView,
-    meta: { title: '心情板 - 陆筒工作室' }
+    meta: { title: '心情板 - 陆筒工作室', maintenanceKey: 'moodboard' }
   },
   {
     path: '/profile',
     name: 'Profile',
     component: ProfileView,
-    meta: { title: '个人中心 - 陆筒工作室' }
+    meta: { title: '个人中心 - 陆筒工作室', maintenanceKey: 'profile' }
   },
   {
     path: '/games',
     name: 'Games',
     component: GameCenterView,
-    meta: { title: '小游戏合集 - 陆筒工作室' }
+    meta: { title: '小游戏合集 - 陆筒工作室', maintenanceKey: 'games' }
   },
   {
     path: '/games/:id',
     name: 'GamePlayer',
     component: GamePlayerView,
-    meta: { title: '游戏中 - 陆筒工作室' }
+    meta: { title: '游戏中 - 陆筒工作室', maintenanceKey: 'games' }
   },
   {
     path: '/games/mahjong',
     name: 'MahjongLobby',
     component: MahjongLobbyView,
-    meta: { title: '麻将大厅 - 陆筒工作室', requiresAuth: true }
+    meta: { title: '麻将大厅 - 陆筒工作室', requiresAuth: true, maintenanceKey: 'mahjong' }
   },
   {
     path: '/games/mahjong/room/:roomId',
     name: 'MahjongRoom',
     component: MahjongRoomView,
-    meta: { title: '麻将房间 - 陆筒工作室', requiresAuth: true }
+    meta: { title: '麻将房间 - 陆筒工作室', requiresAuth: true, maintenanceKey: 'mahjong' }
   },
   {
     path: '/games/mahjong/game/:roomId',
     name: 'MahjongGame',
     component: MahjongGameView,
-    meta: { title: '麻将对局 - 陆筒工作室', requiresAuth: true }
+    meta: { title: '麻将对局 - 陆筒工作室', requiresAuth: true, maintenanceKey: 'mahjong' }
   },
   {
     path: '/changelog',
@@ -248,9 +249,20 @@ const router = createRouter({
   }
 })
 
+// 后台维护管理联动（前台）：页面级开关关闭时直接回首页，首页/后台不受此拦截
+const { load: loadMaintenance, pageOpen } = useMaintenance()
+
 // 根据路由元信息动态设置页面标题
 router.beforeEach(async (to) => {
   document.title = to.meta.title || '陆筒工作室 | Luto Studio'
+
+  // 页面维护开关：目标页面对应的 key 被后台关闭 → 重定向首页
+  if (to.meta.maintenanceKey) {
+    await loadMaintenance()
+    if (!pageOpen(to.meta.maintenanceKey)) {
+      return { path: '/' }
+    }
+  }
 
   const auth = useAuthStore()
 

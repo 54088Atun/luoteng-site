@@ -29,7 +29,7 @@
   <BannerCarousel />
 
   <!-- 作品集预览 -->
-  <section id="gallery" ref="galleryRef" class="section">
+  <section id="gallery" ref="galleryRef" class="section" v-show="galleryOn">
     <h2 class="section-title">作品集</h2>
     <div v-if="galleryLoading" class="section-loading">加载中...</div>
     <div v-else class="gallery-grid">
@@ -62,32 +62,32 @@
   <section id="pages" ref="pagesRef" class="section">
     <h2 class="section-title">小小众小页面</h2>
     <div class="pages-grid">
-      <a href="/pages/fortune.html" class="page-card" data-reveal>
+      <a href="/pages/fortune.html" class="page-card" data-reveal v-show="mntPageOn('fortune')">
         <div class="page-icon">🀄</div>
         <h3>每日一筒</h3>
         <p>抽一张今日麻将签</p>
       </a>
-      <a href="/pages/spicy-meter.html" class="page-card" data-reveal>
+      <a href="/pages/spicy-meter.html" class="page-card" data-reveal v-show="mntPageOn('spicy-meter')">
         <div class="page-icon">🌶️</div>
         <h3>牌运测试</h3>
         <p>测测你的今日牌运</p>
       </a>
-      <router-link to="/extras/confession" class="page-card" data-reveal>
+      <router-link to="/extras/confession" class="page-card" data-reveal v-show="mntPageOn('confession')">
         <div class="page-icon">💌</div>
         <h3>告白墙</h3>
         <p>匿名说点什么</p>
       </router-link>
-      <router-link to="/games" class="page-card" data-reveal>
+      <router-link to="/games" class="page-card" data-reveal v-show="mntPageOn('games')">
         <div class="page-icon">🎮</div>
         <h3>小游戏合集</h3>
         <p>精选 H5 小游戏随心玩</p>
       </router-link>
-      <router-link to="/contact" class="page-card" data-reveal>
+      <router-link to="/contact" class="page-card" data-reveal v-show="mntPageOn('contact')">
         <div class="page-icon">📧</div>
         <h3>联系我们</h3>
         <p>有问题？发邮件吧</p>
       </router-link>
-      <router-link to="/extras" class="page-card more-card" data-reveal>
+      <router-link to="/extras" class="page-card more-card" data-reveal v-show="mntPageOn('extras')">
         <div class="page-icon">🔍</div>
         <h3>查看更多小页面</h3>
         <p>发掘更多有趣工具 →</p>
@@ -98,12 +98,21 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useArtworkApi } from '@/api/artworks.js'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal.js'
+import { useMaintenance } from '@/composables/useMaintenance.js'
 import BannerCarousel from '@/components/BannerCarousel.vue'
 
 const { getArtworks } = useArtworkApi()
+
+/* ---------------- 维护管理联动（作品集 / 小页面开关） ---------------- */
+const mnt = useMaintenance()
+const galleryOn = computed(() => !mnt.state.ready || mnt.state.gallery !== false)
+function mntPageOn(key) {
+  return !mnt.state.ready || mnt.state.pages[key] !== false
+}
+mnt.load()
 
 /* ---------------- F-04 首页标题解码动画 ---------------- */
 const TITLE_FINAL = [...'陆筒工作室']
