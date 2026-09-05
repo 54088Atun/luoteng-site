@@ -26,6 +26,36 @@ $dailyVisits = $pdo->query("
     ORDER BY date
 ")->fetchAll();
 
+// ===== A-10 访问分析（近 30 日，数据源：登录用户访问记录）=====
+
+// 近 30 日每日访问趋势
+$daily30 = $pdo->query("
+    SELECT DATE(visited_at) as date, COUNT(*) as cnt
+    FROM page_visits
+    WHERE visited_at >= DATE_SUB(CURDATE(), INTERVAL 29 DAY)
+    GROUP BY DATE(visited_at)
+    ORDER BY date
+")->fetchAll();
+
+// 近 30 日热门页面 TOP10
+$topPages = $pdo->query("
+    SELECT page_name, page_url, COUNT(*) as cnt
+    FROM page_visits
+    WHERE visited_at >= DATE_SUB(CURDATE(), INTERVAL 29 DAY)
+    GROUP BY page_name, page_url
+    ORDER BY cnt DESC
+    LIMIT 10
+")->fetchAll();
+
+// 近 30 日访问时段分布（0-23 点）
+$hourlyDist = $pdo->query("
+    SELECT HOUR(visited_at) as hour, COUNT(*) as cnt
+    FROM page_visits
+    WHERE visited_at >= DATE_SUB(CURDATE(), INTERVAL 29 DAY)
+    GROUP BY HOUR(visited_at)
+    ORDER BY hour
+")->fetchAll();
+
 // 最近注册用户
 $recentUsers = $pdo->query('SELECT id, username, nickname, role, created_at FROM users ORDER BY created_at DESC LIMIT 10')->fetchAll();
 
@@ -54,6 +84,9 @@ json_out(['ok' => true, 'data' => [
     ],
     'role_dist' => $roleDist,
     'daily_visits' => $dailyVisits,
+    'daily_30' => $daily30,
+    'top_pages' => $topPages,
+    'hourly_dist' => $hourlyDist,
     'recent_users' => $recentUsers,
     'recent_visits' => $recentVisits,
     'recent_logs' => $recentLogs

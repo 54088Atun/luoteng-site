@@ -27,10 +27,28 @@
         <v-chart class="chart-box" :option="roleOption" autoresize />
       </el-card>
       <el-card class="chart-card" shadow="never">
-        <template #header><span>近7日访问趋势</span></template>
+        <template #header>
+          <span class="chart-title-line">近 30 日访问趋势</span>
+        </template>
         <v-chart class="chart-box" :option="dailyOption" autoresize />
       </el-card>
     </div>
+
+    <div class="charts-row">
+      <el-card class="chart-card" shadow="never">
+        <template #header>
+          <span class="chart-title-line">热门页面 TOP10（近 30 日）</span>
+        </template>
+        <v-chart class="chart-box" :option="topPagesOption" autoresize />
+      </el-card>
+      <el-card class="chart-card" shadow="never">
+        <template #header>
+          <span class="chart-title-line">访问时段分布（近 30 日）</span>
+        </template>
+        <v-chart class="chart-box" :option="hourlyOption" autoresize />
+      </el-card>
+    </div>
+    <p class="data-tip">访问统计口径：已登录用户在站内的浏览记录（recordVisit）；未登录访客暂不计入。</p>
 
     <div class="panel-row">
       <el-card class="panel-card" shadow="never">
@@ -76,7 +94,7 @@ import {
 } from '@element-plus/icons-vue'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
-import { PieChart, LineChart } from 'echarts/charts'
+import { PieChart, LineChart, BarChart } from 'echarts/charts'
 import {
   TooltipComponent, LegendComponent, GridComponent,
   TitleComponent
@@ -88,6 +106,7 @@ use([
   CanvasRenderer,
   PieChart,
   LineChart,
+  BarChart,
   TooltipComponent,
   LegendComponent,
   GridComponent,
@@ -102,6 +121,9 @@ const data = reactive({
   stats: {},
   role_dist: [],
   daily_visits: [],
+  daily_30: [],
+  top_pages: [],
+  hourly_dist: [],
   recent_users: [],
   recent_visits: [],
   recent_logs: []
@@ -175,7 +197,7 @@ const roleOption = computed(() => {
 })
 
 const dailyOption = computed(() => {
-  const filled = fillLast7Days(data.daily_visits)
+  const filled = fillLastNDays(data.daily_30, 30)
   const dates = filled.map(v => v.date.substring(5))
   const values = filled.map(v => v.cnt)
   return {
@@ -216,13 +238,102 @@ const dailyOption = computed(() => {
   }
 })
 
-function fillLast7Days(list) {
+// 热门页面 TOP10（横向条形，按访问量倒序）
+const topPagesOption = computed(() => {
+  const list = [...data.top_pages].reverse()
+  const maxLen = 14
+  return {
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    grid: { left: '3%', right: '6%', bottom: '3%', top: '3%', containLabel: true },
+    xAxis: {
+      type: 'value',
+      minInterval: 1,
+      axisLabel: { color: '#999' },
+      splitLine: { lineStyle: { color: '#2a2a2a' } }
+    },
+    yAxis: {
+      type: 'category',
+      data: list.map(v => trimLabel(v.page_name || v.page_url, maxLen)),
+      axisLabel: { color: '#ccc', fontSize: 12 },
+      axisLine: { lineStyle: { color: '#444' } }
+    },
+    series: [{
+      type: 'bar',
+      data: list.map(v => v.cnt),
+      barWidth: '60%',
+      itemStyle: {
+        borderRadius: [0, 4, 4, 0],
+        color: {
+          type: 'linear', x: 0, y: 0, x2: 1, y2: 0,
+          colorStops: [
+            { offset: 0, color: '#3498db' },
+            { offset: 1, color: '#8CB4C5' }
+          ]
+        }
+      },
+      label: { show: true, position: 'right', color: '#aaa', fontSize: 12 }
+    }]
+  }
+})
+
+// 访问时段分布（0-23 点）
+const hourlyOption = computed(() => {
+  const map = new Map(data.hourly_dist.map(v => [parseInt(v.hour), parseInt(v.cnt)]))
+  const hours = Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}时`)
+  const values = Array.from({ length: 24 }, (_, i) => map.get(i) || 0)
+  return {
+    tooltip: { trigger: 'axis' },
+    grid: { left: '3%', right: '4%', bottom: '8%', top: '8%', containLabel: true },
+    xAxis: {
+      type: 'category',
+      data: hours,
+      axisLabel: { color: '#999', interval: 3 },
+      axisLine: { lineStyle: { color: '#444' } }
+    },
+    yAxis: {
+      type: 'value',
+      minInterval: 1,
+      axisLabel: { color: '#999' },
+      splitLine: { lineStyle: { color: '#2a2a2a' } }
+    },
+    series: [{
+      type: 'bar',
+      data: values,
+      barWidth: '55%',
+      itemStyle: {
+        borderRadius: [3, 3, 0, 0],
+        color: {
+          type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+          colorStops: [
+            { offset: 0, color: '#C9A96E' },
+            { offset: 1, color: '#8CB4C5' }
+          ]
+        }
+      }
+    }]
+  }
+})
+
+function trimLabel(text, max) {
+  const s = String(text || '未知页面')
+  return s.length > max ? s.slice(0, max) + '…' : s
+}
+
+// 按本地时区补齐最近 N 天（避免 toISOString 的 UTC 偏差导致跨天错位）
+function localDateStr(d) {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+function fillLastNDays(list, days) {
   const result = []
   const map = new Map(list.map(v => [v.date, parseInt(v.cnt)]))
-  for (let i = 6; i >= 0; i--) {
+  for (let i = days - 1; i >= 0; i--) {
     const d = new Date()
     d.setDate(d.getDate() - i)
-    const dateStr = d.toISOString().slice(0, 10)
+    const dateStr = localDateStr(d)
     result.push({ date: dateStr, cnt: map.get(dateStr) || 0 })
   }
   return result
@@ -329,5 +440,15 @@ onMounted(load)
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
   gap: 20px;
+}
+
+.data-tip {
+  margin: -8px 0 20px;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+
+.chart-title-line {
+  font-size: 0.95rem;
 }
 </style>
