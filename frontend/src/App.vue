@@ -16,6 +16,7 @@ import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import { useAuthStore } from '@/stores/auth.js'
+import { useSiteMeta } from '@/composables/useSiteMeta.js'
 import AuthModal from '@/components/AuthModal.vue'
 import AnnouncementModal from '@/components/AnnouncementModal.vue'
 
@@ -27,6 +28,9 @@ const layout = computed(() => {
   if (route.meta.layout === null) return null
   return route.meta.layout || DefaultLayout
 })
+
+// 站点全局 meta（favicon / SEO）随后台配置同步
+useSiteMeta()
 
 // 应用启动时检查登录态
 onMounted(() => {

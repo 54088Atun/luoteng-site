@@ -7,17 +7,57 @@ $pdo = db();
 
 $method = $_SERVER['REQUEST_METHOD'];
 
+// A-03：幂等确保 artworks.tags 列存在
+$ensureTags = function (PDO $pdo) {
+    static $checked = false;
+    if ($checked) return;
+    $checked = true;
+    try {
+        $stmt = $pdo->query("SHOW COLUMNS FROM artworks LIKE 'tags'");
+        if ($stmt->fetch() === false) {
+            $pdo->exec("ALTER TABLE artworks ADD COLUMN tags TEXT NULL AFTER category");
+        }
+    } catch (\Exception $e) {
+        // 静默降级
+    }
+};
+$ensureTags($pdo);
+
+/**
+ * 将前端传入的 tags（数组或逗号分隔字符串）规范化为 JSON 数组字符串
+ */
+function normalize_tags($input): string {
+    if (is_string($input)) {
+        $input = preg_split('/[,，、]/u', $input);
+    }
+    if (!is_array($input)) return '[]';
+    $out = [];
+    foreach ($input as $t) {
+        $t = trim((string)$t);
+        if ($t !== '' && mb_strlen($t, 'UTF-8') <= 20 && !in_array($t, $out, true)) {
+            $out[] = $t;
+        }
+    }
+    return json_encode(array_slice($out, 0, 20), JSON_UNESCAPED_UNICODE);
+}
+
 if ($method === 'GET') {
     $id = (int)($_GET['id'] ?? 0);
 
     // 单条查询（含 images）
     if ($id > 0) {
-        $stmt = $pdo->prepare('SELECT id, title, description, content, image_url, file_url, category, status, sort_order, created_at FROM artworks WHERE id = ?');
+        $stmt = $pdo->prepare('SELECT id, title, description, content, image_url, file_url, category, tags, status, sort_order, created_at FROM artworks WHERE id = ?');
         $stmt->execute([$id]);
         $artwork = $stmt->fetch();
         if (!$artwork) {
             json_out(['ok' => false, 'msg' => '作品不存在'], 404);
         }
+        $tagList = [];
+        if (!empty($artwork['tags'])) {
+            $decoded = json_decode($artwork['tags'], true);
+            if (is_array($decoded)) $tagList = $decoded;
+        }
+        $artwork['tags'] = $tagList;
 
         $stmt = $pdo->prepare('SELECT id, image_url, sort_order FROM artwork_images WHERE artwork_id = ? ORDER BY sort_order ASC');
         $stmt->execute([$id]);
@@ -44,7 +84,7 @@ if ($method === 'GET') {
     $search = $_GET['search'] ?? '';
     $status = $_GET['status'] ?? '';
 
-    $baseSql = 'SELECT id, title, description, content, image_url, file_url, category, status, sort_order, created_at FROM artworks';
+    $baseSql = 'SELECT id, title, description, content, image_url, file_url, category, tags, status, sort_order, created_at FROM artworks';
     $conditions = [];
     $params = [];
 
@@ -65,6 +105,16 @@ if ($method === 'GET') {
 
     $result = db_paginate($baseSql, $params, $page, 12);
     $artworks = $result['rows'];
+
+    foreach ($artworks as &$row) {
+        $tagList = [];
+        if (!empty($row['tags'])) {
+            $decoded = json_decode($row['tags'], true);
+            if (is_array($decoded)) $tagList = $decoded;
+        }
+        $row['tags'] = $tagList;
+    }
+    unset($row);
 
     json_out(['ok' => true, 'artworks' => $artworks, 'total' => $result['total'], 'page' => $result['page'], 'per_page' => $result['per_page']]);
 }
@@ -120,7 +170,9 @@ elseif ($method === 'POST') {
         $sortOrder = (int)$stmt->fetchColumn();
     }
 
-    $stmt = $pdo->prepare('INSERT INTO artworks (title, description, content, image_url, file_url, category, status, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+    $tagsJson = normalize_tags($data['tags'] ?? []);
+
+    $stmt = $pdo->prepare('INSERT INTO artworks (title, description, content, image_url, file_url, category, tags, status, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
     $stmt->execute([
         $title,
         $data['description'] ?? '',
@@ -128,10 +180,12 @@ elseif ($method === 'POST') {
         $data['image_url'] ?? '',
         $data['file_url'] ?? '',
         $data['category'] ?? '插画',
+        $tagsJson,
         $data['status'] ?? 'published',
         $sortOrder
     ]);
     $id = $pdo->lastInsertId();
+    cache_delete_prefix('artworks:');
     admin_log('save_artwork', json_encode(['id' => (int)$id, 'title' => $title]));
     json_out(['ok' => true, 'id' => (int)$id, 'msg' => '创建成功']);
 }
@@ -143,7 +197,9 @@ elseif ($method === 'PUT') {
     $id = (int)($data['id'] ?? 0);
     if ($id <= 0) json_out(['ok' => false, 'msg' => 'ID无效'], 400);
 
-    $stmt = $pdo->prepare('UPDATE artworks SET title=?, description=?, content=?, image_url=?, file_url=?, category=?, status=?, sort_order=? WHERE id=?');
+    $tagsJson = normalize_tags($data['tags'] ?? []);
+
+    $stmt = $pdo->prepare('UPDATE artworks SET title=?, description=?, content=?, image_url=?, file_url=?, category=?, tags=?, status=?, sort_order=? WHERE id=?');
     $stmt->execute([
         $data['title'] ?? '',
         $data['description'] ?? '',
@@ -151,10 +207,12 @@ elseif ($method === 'PUT') {
         $data['image_url'] ?? '',
         $data['file_url'] ?? '',
         $data['category'] ?? '插画',
+        $tagsJson,
         $data['status'] ?? 'published',
         (int)($data['sort_order'] ?? 0),
         $id
     ]);
+    cache_delete_prefix('artworks:');
     admin_log('update_artwork', json_encode(['id' => $id, 'title' => $data['title'] ?? '']));
     json_out(['ok' => true, 'msg' => '更新成功']);
 }

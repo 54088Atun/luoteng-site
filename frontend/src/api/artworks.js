@@ -4,10 +4,19 @@ export function useArtworkApi() {
   const { get, post, del } = useApi()
 
   return {
-    // 获取作品列表（支持搜索）
-    getArtworks(search = '') {
-      const qs = search ? `?search=${encodeURIComponent(search)}` : ''
+    // 获取作品列表（支持搜索 / 分类 / 标签筛选）
+    getArtworks(search = '', filters = {}) {
+      const params = new URLSearchParams()
+      if (search) params.set('search', search)
+      if (filters.category) params.set('category', filters.category)
+      if (filters.tag) params.set('tag', filters.tag)
+      const qs = params.toString() ? `?${params.toString()}` : ''
       return get(`/get_artworks.php${qs}`)
+    },
+
+    // 获取分类与标签云（A-03）
+    getTaxonomy() {
+      return get('/artwork_taxonomy.php')
     },
 
     // 获取作品详情

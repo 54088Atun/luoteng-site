@@ -1,9 +1,9 @@
 <template>
   <nav class="navbar">
     <router-link to="/" class="nav-logo">
-      <img src="/images/logo2D.png" alt="陆筒工作室" width="32" height="32" />
-      <span>陆筒工作室</span>
-      <small>Luto Studio</small>
+      <img :src="logoSrc" :alt="siteName" width="32" height="32" />
+      <span>{{ siteName }}</span>
+      <small>{{ subTitle }}</small>
     </router-link>
 
     <button
@@ -50,14 +50,19 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
+import { useSiteStatus } from '@/composables/useSiteStatus.js'
 import ThemeToggle from './ThemeToggle.vue'
 import QuickNavModal from './QuickNavModal.vue'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
+const { config } = useSiteStatus()
 
 const menuOpen = ref(false)
+
+const siteName = computed(() => config.value?.sub_title || '陆筒工作室')
+const logoSrc = computed(() => config.value?.logo_2d || '/images/logo2D.png')
 
 const displayName = computed(() => auth.user?.nickname || auth.user?.username || '用户')
 

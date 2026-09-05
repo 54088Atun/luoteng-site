@@ -92,16 +92,38 @@
         </el-form-item>
         <el-form-item label="描述" prop="description">
           <el-input v-model="form.description" type="textarea" :rows="3" placeholder="请输入作品描述" />
+          <ai-writer-bar v-model="form.description" context="作品集卡片展示的一句话描述" />
         </el-form-item>
         <el-form-item label="内容" prop="content">
           <el-input v-model="form.content" type="textarea" :rows="4" placeholder="请输入作品内容" />
+          <ai-writer-bar v-model="form.content" context="作品详情页的详细介绍" />
         </el-form-item>
         <el-form-item label="分类" prop="category">
-          <el-select v-model="form.category" placeholder="请选择分类">
-            <el-option label="插画" value="插画" />
-            <el-option label="设计" value="设计" />
-            <el-option label="漫画" value="漫画" />
-            <el-option label="其他" value="其他" />
+          <el-select v-model="form.category" placeholder="请选择分类" allow-create filterable>
+            <el-option
+              v-for="c in categoryOptions"
+              :key="c.name"
+              :label="c.name"
+              :value="c.name"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="标签" prop="tags">
+          <el-select
+            v-model="form.tags"
+            multiple
+            filterable
+            allow-create
+            default-first-option
+            placeholder="输入标签后回车，最多 20 个"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="t in tagSuggestions"
+              :key="t.name"
+              :label="t.name"
+              :value="t.name"
+            />
           </el-select>
         </el-form-item>
         <el-form-item label="状态" prop="status">
@@ -153,6 +175,7 @@ import { reactive, ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAdminApi } from '@/api/admin.js'
 import { useAuthStore } from '@/stores/auth.js'
+import AiWriterBar from '@/components/admin/AiWriterBar.vue'
 
 const adminApi = useAdminApi()
 const auth = useAuthStore()
@@ -184,9 +207,26 @@ const form = reactive({
   image_url: '',
   file_url: '',
   category: '插画',
+  tags: [],
   status: 'draft',
   sort_order: 0
 })
+
+const categoryOptions = ref([])
+const tagSuggestions = ref([])
+
+async function loadTaxonomy() {
+  try {
+    const [catRes, tagRes] = await Promise.all([
+      adminApi.getCategories(),
+      adminApi.getTagCloud()
+    ])
+    if (catRes.success) categoryOptions.value = catRes.data?.categories || []
+    if (tagRes.success) tagSuggestions.value = tagRes.data?.tags || []
+  } catch (e) {
+    // 静默失败，不阻断作品管理
+  }
+}
 
 const rules = {
   title: [{ required: true, message: '请输入标题', trigger: 'blur' }],
@@ -245,7 +285,8 @@ function resetForm() {
   form.content = ''
   form.image_url = ''
   form.file_url = ''
-  form.category = '插画'
+  form.category = categoryOptions.value[0]?.name || '插画'
+  form.tags = []
   form.status = 'draft'
   form.sort_order = 0
   if (formRef.value) {
@@ -273,6 +314,7 @@ async function openEdit(row) {
         image_url: res.artwork.image_url || '',
         file_url: res.artwork.file_url || '',
         category: res.artwork.category || '插画',
+        tags: Array.isArray(res.artwork.tags) ? res.artwork.tags : [],
         status: res.artwork.status || 'draft',
         sort_order: res.artwork.sort_order || 0
       })
@@ -298,6 +340,7 @@ async function handleSave() {
       image_url: form.image_url,
       file_url: form.file_url,
       category: form.category,
+      tags: form.tags,
       status: form.status,
       sort_order: form.sort_order
     }
@@ -409,6 +452,7 @@ async function uploadFile(options) {
 }
 
 onMounted(() => {
+  loadTaxonomy()
   loadData()
 })
 </script>

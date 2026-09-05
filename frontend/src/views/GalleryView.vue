@@ -23,6 +23,31 @@
         />
       </div>
 
+      <div v-if="categories.length" class="filter-bar">
+        <button
+          class="filter-chip"
+          :class="{ active: !activeCategory }"
+          @click="selectCategory('')"
+        >全部</button>
+        <button
+          v-for="cat in categories"
+          :key="cat"
+          class="filter-chip"
+          :class="{ active: activeCategory === cat }"
+          @click="selectCategory(cat)"
+        >{{ cat }}</button>
+      </div>
+
+      <div v-if="tags.length" class="tag-bar">
+        <span
+          v-for="t in tags"
+          :key="t.name"
+          class="tag-chip"
+          :class="{ active: activeTag === t.name }"
+          @click="selectTag(t.name)"
+        >#{{ t.name }}</span>
+      </div>
+
       <div v-if="loading" class="gallery-loading">加载中...</div>
       <div v-else-if="artworks.length === 0" class="gallery-empty">
         {{ search ? '未找到匹配作品' : '暂无作品' }}
@@ -47,6 +72,9 @@
             <span class="card-tag">{{ work.category }}</span>
             <h3>{{ work.title }}</h3>
             <p>{{ work.description }}</p>
+            <div v-if="work.tags && work.tags.length" class="card-tags">
+              <span v-for="t in work.tags.slice(0, 4)" :key="t" class="mini-tag">#{{ t }}</span>
+            </div>
           </div>
         </router-link>
       </div>
@@ -66,7 +94,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useArtworkApi } from '@/api/artworks.js'
 
-const { getArtworks } = useArtworkApi()
+const { getArtworks, getTaxonomy } = useArtworkApi()
 
 const artworks = ref([])
 const loading = ref(false)
@@ -74,6 +102,11 @@ const search = ref('')
 const currentPage = ref(1)
 const perPage = ref(9)
 const icons = ['🎨', '📷', '✏️', '🖌️', '📐', '🖊️']
+
+const categories = ref([])
+const tags = ref([])
+const activeCategory = ref('')
+const activeTag = ref('')
 
 const totalPages = computed(() => Math.ceil(artworks.value.length / perPage.value) || 1)
 
@@ -83,8 +116,17 @@ const paginatedArtworks = computed(() => {
 })
 
 onMounted(() => {
+  loadTaxonomy()
   loadArtworks()
 })
+
+async function loadTaxonomy() {
+  const res = await getTaxonomy()
+  if (res.success && res.data) {
+    categories.value = res.data.categories || []
+    tags.value = res.data.tags || []
+  }
+}
 
 let searchTimer = null
 function onSearchInput() {
@@ -99,9 +141,24 @@ function onPerPageChange() {
   currentPage.value = 1
 }
 
+function selectCategory(cat) {
+  activeCategory.value = cat
+  currentPage.value = 1
+  loadArtworks()
+}
+
+function selectTag(tag) {
+  activeTag.value = activeTag.value === tag ? '' : tag
+  currentPage.value = 1
+  loadArtworks()
+}
+
 async function loadArtworks() {
   loading.value = true
-  const res = await getArtworks(search.value.trim())
+  const res = await getArtworks(search.value.trim(), {
+    category: activeCategory.value,
+    tag: activeTag.value
+  })
   loading.value = false
   if (res.ok && res.artworks) {
     artworks.value = res.artworks
@@ -195,6 +252,72 @@ function goPage(action) {
 .gallery-search input:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-glow);
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 0.75rem;
+}
+
+.filter-chip {
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.filter-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.filter-chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+
+.tag-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 1.5rem;
+}
+
+.tag-chip {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+
+.tag-chip:hover {
+  color: var(--accent);
+}
+
+.tag-chip.active {
+  color: var(--accent);
+  background: var(--accent-glow);
+}
+
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 0.5rem;
+}
+
+.mini-tag {
+  font-size: 0.72rem;
+  color: var(--text-dim);
 }
 
 .gallery-loading,

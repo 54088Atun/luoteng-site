@@ -43,9 +43,11 @@
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
         <el-form-item label="标题" prop="title">
           <el-input v-model="form.title" maxlength="255" placeholder="请输入公告标题" />
+          <ai-writer-bar v-model="form.title" context="公告标题" />
         </el-form-item>
         <el-form-item label="内容" prop="content">
           <el-input v-model="form.content" type="textarea" :rows="5" placeholder="请输入公告内容（支持换行）" />
+          <ai-writer-bar v-model="form.content" context="网站公告内容，面向所有访客" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -61,6 +63,7 @@ import { reactive, ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth.js'
 import { useAdminApi } from '@/api/admin.js'
+import AiWriterBar from '@/components/admin/AiWriterBar.vue'
 
 const auth = useAuthStore()
 const { getAnnouncements, createAnnouncement, updateAnnouncement, toggleAnnouncement, deleteAnnouncement } = useAdminApi()

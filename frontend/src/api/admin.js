@@ -22,6 +22,15 @@ export function useAdminApi() {
       return post('/admin/maintenance.php', { action: 'toggle', target })
     },
 
+    // 站点全局配置（A-01）
+    getSiteConfig() {
+      return get('/admin/site_config.php')
+    },
+
+    updateSiteConfig(data) {
+      return post('/admin/site_config.php', data)
+    },
+
     // 公告管理
     getAnnouncements() {
       return get('/announcement.php?action=all')
@@ -176,6 +185,27 @@ export function useAdminApi() {
 
     resetMahjongBeans(uid, beans) {
       return post('/admin/mahjong.php', { action: 'reset_beans', uid, beans })
+    },
+
+    // 作品分类/标签（A-03）
+    getCategories() {
+      return get('/admin/taxonomy.php?type=categories')
+    },
+
+    getTagCloud() {
+      return get('/admin/taxonomy.php?type=tags')
+    },
+
+    addCategory(name) {
+      return post('/admin/taxonomy.php', { action: 'add', name })
+    },
+
+    renameCategory(oldName, newName) {
+      return post('/admin/taxonomy.php', { action: 'rename', old_name: oldName, new_name: newName })
+    },
+
+    deleteCategory(name, fallback = '其他') {
+      return post('/admin/taxonomy.php', { action: 'delete', name, fallback })
     },
 
     // 通用上传

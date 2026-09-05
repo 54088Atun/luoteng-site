@@ -9,6 +9,7 @@
       </transition>
     </main>
     <FooterBar />
+    <ChatBot />
   </div>
 </template>
 
@@ -17,6 +18,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import NavBar from '@/components/NavBar.vue'
 import FooterBar from '@/components/FooterBar.vue'
+import ChatBot from '@/components/ChatBot.vue'
 
 const route = useRoute()
 

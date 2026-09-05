@@ -39,6 +39,9 @@
       <span class="tag">{{ artwork.category }}</span>
       <h1>{{ artwork.title }}</h1>
       <p v-if="artwork.description" class="desc">{{ artwork.description }}</p>
+      <div v-if="artwork.tags && artwork.tags.length" class="detail-tags">
+        <span v-for="t in artwork.tags" :key="t" class="detail-tag">#{{ t }}</span>
+      </div>
       <!-- eslint-disable-next-line vue/no-v-html --><!-- 内容已在前端通过 escapeHtml 转义，仅保留换行格式 -->
       <div v-if="isLoggedIn && artwork.content" class="content" v-html="escapedContent"></div>
       <div class="artwork-actions">
@@ -367,6 +370,21 @@ async function deleteComment(commentId) {
 .desc {
   color: var(--text-dim);
   margin-bottom: 1rem;
+}
+
+.detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 1rem;
+}
+
+.detail-tag {
+  font-size: 0.8rem;
+  color: var(--accent);
+  background: var(--accent-glow);
+  padding: 2px 10px;
+  border-radius: 999px;
 }
 
 .content {

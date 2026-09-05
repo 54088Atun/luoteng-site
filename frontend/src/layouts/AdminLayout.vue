@@ -22,6 +22,10 @@
           <el-icon><Picture /></el-icon>
           <span>作品管理</span>
         </el-menu-item>
+        <el-menu-item index="/admin/categories">
+          <el-icon><CollectionTag /></el-icon>
+          <span>分类标签</span>
+        </el-menu-item>
         <el-menu-item index="/admin/comments">
           <el-icon><ChatDotRound /></el-icon>
           <span>评论管理</span>
@@ -45,6 +49,10 @@
         <el-menu-item index="/admin/maintenance">
           <el-icon><Tools /></el-icon>
           <span>维护管理</span>
+        </el-menu-item>
+        <el-menu-item index="/admin/config">
+          <el-icon><Setting /></el-icon>
+          <span>站点配置</span>
         </el-menu-item>
         <el-menu-item index="/admin/mahjong">
           <el-icon><Grid /></el-icon>
@@ -84,7 +92,7 @@ import { useAuthStore } from '@/stores/auth.js'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import {
   DataLine, User, Picture, ChatDotRound, Document,
-  Message, Bell, EditPen, Tools, Grid
+  Message, Bell, EditPen, Tools, Grid, Setting, CollectionTag
 } from '@element-plus/icons-vue'
 
 const route = useRoute()

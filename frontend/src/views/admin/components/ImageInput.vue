@@ -1,0 +1,94 @@
+<template>
+  <div class="image-input">
+    <el-input
+      :model-value="modelValue"
+      placeholder="/images/logo2D.png 或 https://..."
+      clearable
+      :disabled="disabled"
+      @update:model-value="$emit('update:modelValue', $event)"
+    />
+    <el-upload
+      action="#"
+      :auto-upload="false"
+      :show-file-list="false"
+      :disabled="disabled || uploading"
+      accept="image/*"
+      @change="handleChange"
+    >
+      <el-button :loading="uploading" :disabled="disabled" size="small">
+        上传
+      </el-button>
+    </el-upload>
+    <img v-if="previewUrl" :src="previewUrl" alt="预览" class="image-preview" />
+  </div>
+</template>
+
+<script setup>
+import { ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
+import { useAdminApi } from '@/api/admin.js'
+
+const props = defineProps({
+  modelValue: { type: String, default: '' },
+  disabled: { type: Boolean, default: false }
+})
+
+const emit = defineEmits(['update:modelValue'])
+
+const { uploadFile } = useAdminApi()
+const uploading = ref(false)
+
+const previewUrl = computed(() => {
+  const val = props.modelValue || ''
+  return val.startsWith('/') || val.startsWith('http') ? val : ''
+})
+
+async function handleChange(uploadFile) {
+  const raw = uploadFile.raw
+  if (!raw) return
+  if (!raw.type.startsWith('image/')) {
+    ElMessage.warning('请选择图片文件')
+    return
+  }
+
+  uploading.value = true
+  try {
+    const formData = new FormData()
+    formData.append('file', raw)
+    const res = await uploadFile(formData)
+    if (res.success && res.data?.url) {
+      emit('update:modelValue', res.data.url)
+      ElMessage.success('上传成功')
+    } else {
+      ElMessage.error(res.message || '上传失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '上传失败')
+  } finally {
+    uploading.value = false
+  }
+}
+</script>
+
+<style scoped>
+.image-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.image-input .el-input {
+  flex: 1;
+  min-width: 180px;
+}
+
+.image-preview {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+</style>

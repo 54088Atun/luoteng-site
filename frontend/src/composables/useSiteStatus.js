@@ -19,7 +19,8 @@ export function useSiteStatus() {
     try {
       const res = await getConfig()
       if (res.success) {
-        config.value = res.data
+        config.value = res.data?.config || null
+        status.value = res.data?.status || status.value
       } else {
         error.value = res.message || '加载站点配置失败'
       }

@@ -25,6 +25,8 @@ import AdminLogsView from '@/views/admin/AdminLogsView.vue'
 import AdminFeedbackView from '@/views/admin/AdminFeedbackView.vue'
 import AdminChangelogView from '@/views/admin/AdminChangelogView.vue'
 import AdminMahjongView from '@/views/admin/AdminMahjongView.vue'
+import AdminConfigView from '@/views/admin/AdminConfigView.vue'
+import AdminCategoriesView from '@/views/admin/AdminCategoriesView.vue'
 
 const routes = [
   {
@@ -157,6 +159,12 @@ const routes = [
         meta: { title: '作品管理 - 管理后台' }
       },
       {
+        path: 'categories',
+        name: 'AdminCategories',
+        component: AdminCategoriesView,
+        meta: { title: '分类标签 - 管理后台' }
+      },
+      {
         path: 'comments',
         name: 'AdminComments',
         component: AdminCommentsView,
@@ -185,6 +193,12 @@ const routes = [
         name: 'AdminMahjong',
         component: AdminMahjongView,
         meta: { title: '麻将管理 - 管理后台' }
+      },
+      {
+        path: 'config',
+        name: 'AdminConfig',
+        component: AdminConfigView,
+        meta: { title: '站点配置 - 管理后台' }
       }
     ]
   },

@@ -1,17 +1,31 @@
 <template>
   <footer class="footer">
-    <p>© 2026 陆筒工作室 | Luto Studio · 六圆点构筑的私人创作隔间</p>
-    <p>
-      <a href="https://beian.miit.gov.cn/" rel="noreferrer" target="_blank">黔ICP备2025046386号-2</a>
+    <p>© {{ year }} {{ studioName }} | Luto Studio · {{ tagline }}</p>
+    <p v-if="icp">
+      <a href="https://beian.miit.gov.cn/" rel="noreferrer" target="_blank">{{ icp }}</a>
     </p>
-    <p>
+    <p v-if="beianText">
       <a class="beian-link" href="https://beian.mps.gov.cn/#/query/webSearch?code=52012102005239" rel="noreferrer" target="_blank">
         <img src="/images/beian.png" alt="备案图标" loading="lazy" />
-        贵公网安备52012102005239号
+        {{ beianText }}
       </a>
     </p>
   </footer>
 </template>
+
+<script setup>
+import { computed } from 'vue'
+import { useSiteStatus } from '@/composables/useSiteStatus.js'
+
+const { config } = useSiteStatus()
+
+const year = new Date().getFullYear()
+
+const studioName = computed(() => config.value?.sub_title || '陆筒工作室')
+const tagline = computed(() => config.value?.footer_tagline || '六圆点构筑的私人创作隔间')
+const icp = computed(() => config.value?.icp || '')
+const beianText = computed(() => config.value?.beian_text || '')
+</script>
 
 <style scoped>
 .footer {

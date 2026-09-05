@@ -19,17 +19,41 @@ $isAdmin = match (true) {
     })(),
 };
 
-$sql = 'SELECT id, title, description, content, image_url, file_url, category, ai_style, ai_tags, is_ai, status, sort_order, created_at FROM artworks WHERE id = ?';
+// A-03：优先读取 tags 列；旧库无此列时降级为不含 tags 的查询
+$sql = 'SELECT id, title, description, content, image_url, file_url, category, ai_style, ai_tags, tags, is_ai, status, sort_order, created_at FROM artworks WHERE id = ?';
 if (!$isAdmin) {
     $sql .= " AND status = 'published'";
 }
-$stmt = $pdo->prepare($sql);
-$stmt->execute([$id]);
-$artwork = $stmt->fetch();
+try {
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([$id]);
+    $artwork = $stmt->fetch();
+} catch (\Throwable $e) {
+    $sql = 'SELECT id, title, description, content, image_url, file_url, category, ai_style, ai_tags, is_ai, status, sort_order, created_at FROM artworks WHERE id = ?';
+    if (!$isAdmin) {
+        $sql .= " AND status = 'published'";
+    }
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([$id]);
+    $artwork = $stmt->fetch();
+    if ($artwork) {
+        $artwork['tags'] = null;
+    }
+}
 
 if (!$artwork) {
     json_out(data: ['ok' => false, 'msg' => '作品不存在'], code: 404);
 }
+
+// tags JSON 列 → 数组（旧库无此列时 $artwork['tags'] 不存在，按空数组处理）
+$tagList = [];
+if (!empty($artwork['tags'])) {
+    $decoded = json_decode($artwork['tags'], true);
+    if (is_array($decoded)) {
+        $tagList = array_values(array_filter(array_map('strval', $decoded)));
+    }
+}
+$artwork['tags'] = $tagList;
 
 $stmt = $pdo->prepare('SELECT id, image_url, sort_order FROM artwork_images WHERE artwork_id = ? ORDER BY sort_order ASC');
 $stmt->execute([$id]);
