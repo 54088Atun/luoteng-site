@@ -19,6 +19,71 @@ const state = reactive({
   pages: {}
 })
 
+// 页面 key → 展示名（与后台维护管理分组一致）
+const PAGE_NAMES = {
+  gallery: '作品集',
+  'gallery-page': '作品集页',
+  artwork: '作品详情',
+  changelog: '更新日志',
+  extras: '小页面总览',
+  fortune: '每日一筒',
+  clock: '摸牌倒计时',
+  moodboard: '心情板',
+  'spicy-meter': '牌运测试',
+  confession: '告白墙',
+  rain: '听雨',
+  wuweiqiyue: '无畏契约准星生成器',
+  secret: '悄悄话',
+  games: '游戏中心',
+  mahjong: '一键麻将',
+  contact: '联系我们',
+  profile: '个人中心'
+}
+
+function pageName(key) {
+  return PAGE_NAMES[key] || '该页面'
+}
+
+// 维护提示弹窗（点击被关闭页面时弹出，前台入口不再隐藏）
+const notice = reactive({
+  visible: false,
+  key: '',
+  name: ''
+})
+
+// 前台路径 → 维护 key（用于全局入口点击拦截；不含首页 /，其入口各自标记 data-mnt-key）
+const HREF_KEYS = [
+  ['/gallery', 'gallery-page'],
+  ['/artwork/', 'artwork'],
+  ['/extras/confession', 'confession'],
+  ['/extras/moodboard', 'moodboard'],
+  ['/extras', 'extras'],
+  ['/changelog', 'changelog'],
+  ['/games/mahjong', 'mahjong'],
+  ['/games', 'games'],
+  ['/contact', 'contact'],
+  ['/profile', 'profile']
+]
+
+function keyForHref(href) {
+  if (!href) return null
+  const path = String(href).split('#')[0].split('?')[0]
+  for (const [prefix, key] of HREF_KEYS) {
+    if (path.startsWith(prefix)) return key
+  }
+  return null
+}
+
+function openPageNotice(key) {
+  notice.key = key
+  notice.name = pageName(key)
+  notice.visible = true
+}
+
+function closePageNotice() {
+  notice.visible = false
+}
+
 let inflight = null
 
 async function fetchJson(path) {
@@ -75,6 +140,11 @@ export function useMaintenance() {
     load,
     pageOpen,
     siteBlocked,
-    galleryOpen: () => (state.ready ? state.gallery !== false : true)
+    galleryOpen: () => (state.ready ? state.gallery !== false : true),
+    notice,
+    openPageNotice,
+    closePageNotice,
+    pageName,
+    keyForHref
   }
 }

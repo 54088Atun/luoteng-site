@@ -16,6 +16,7 @@
       <router-view v-else />
       <AuthModal />
       <AnnouncementModal />
+      <MaintenanceNotice />
     </template>
   </template>
 </template>
@@ -30,10 +31,12 @@ import { useSiteMeta } from '@/composables/useSiteMeta.js'
 import { useMaintenance } from '@/composables/useMaintenance.js'
 import AuthModal from '@/components/AuthModal.vue'
 import AnnouncementModal from '@/components/AnnouncementModal.vue'
+import MaintenanceNotice from '@/components/MaintenanceNotice.vue'
 
 const route = useRoute()
 const auth = useAuthStore()
-const { state, load } = useMaintenance()
+const mnt = useMaintenance()
+const { state, load } = mnt
 const bootReady = ref(false)
 
 // 根据路由元信息切换布局；显式 null 表示不使用任何布局
@@ -63,16 +66,50 @@ function onFocus() {
   load(true)
 }
 
+// 全局入口点击拦截：被维护开关关闭的页面入口不跳转，改为弹出「正在维护」提示
+function onEntryClick(e) {
+  if (!state.ready) return
+  // 跳过维护提示弹窗内部与后台入口
+  if (e.target.closest('.pg-notice-mask')) return
+  const link = e.target.closest('a[href]')
+  if (!link) return
+  const href = link.getAttribute('href') || ''
+  // 外链 / 锚点 / 纯前端文件直接放行
+  if (/^(https?:)?\/\//i.test(href) || href === '#' || href.startsWith('javascript:')) return
+
+  let key = link.dataset?.mntKey || null
+  if (!key) key = mnt.keyForHref(href)
+  if (!key) return
+
+  // 首页作品集区块整体关闭时，区块内卡片全部拦截
+  if (link.closest('#gallery') && state.gallery === false) key = 'gallery'
+  if (key === 'gallery') {
+    if (state.gallery === false) {
+      e.preventDefault()
+      e.stopPropagation()
+      mnt.openPageNotice('gallery')
+    }
+    return
+  }
+  if (!mnt.pageOpen(key)) {
+    e.preventDefault()
+    e.stopPropagation()
+    mnt.openPageNotice(key)
+  }
+}
+
 onMounted(async () => {
   auth.checkSession()
   await load()
   bootReady.value = true
   window.addEventListener('focus', onFocus)
+  document.addEventListener('click', onEntryClick, true)
   mntTimer = setInterval(() => load(true), 15000)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('focus', onFocus)
+  document.removeEventListener('click', onEntryClick, true)
   if (mntTimer) clearInterval(mntTimer)
 })
 </script>

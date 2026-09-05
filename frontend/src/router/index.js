@@ -256,17 +256,18 @@ const router = createRouter({
   }
 })
 
-// 后台维护管理联动（前台）：页面级开关关闭时直接回首页，首页/后台不受此拦截
-const { load: loadMaintenance, pageOpen } = useMaintenance()
+// 后台维护管理联动（前台）：页面级开关关闭时提示维护并回首页，首页/后台不受此拦截
+const { load: loadMaintenance, pageOpen, openPageNotice } = useMaintenance()
 
 // 根据路由元信息动态设置页面标题
 router.beforeEach(async (to) => {
   document.title = to.meta.title || '陆筒工作室 | Luto Studio'
 
-  // 页面维护开关：目标页面对应的 key 被后台关闭 → 重定向首页
+  // 页面维护开关：目标页面对应的 key 被后台关闭 → 弹维护提示并回首页
   if (to.meta.maintenanceKey) {
     await loadMaintenance()
     if (!pageOpen(to.meta.maintenanceKey)) {
+      openPageNotice(to.meta.maintenanceKey)
       return { path: '/' }
     }
   }

@@ -20,16 +20,16 @@
       <span>A corner to house all the unfinished.</span>
     </p>
     <div class="hero-actions">
-      <router-link to="/gallery" class="btn-primary" v-magnet="{ max: 9 }">浏览作品集</router-link>
-      <router-link to="/extras" class="btn-secondary" v-magnet="{ max: 9 }">看看小页面</router-link>
+      <router-link to="/gallery" class="btn-primary" v-magnet="{ max: 9 }" data-mnt-key="gallery-page">浏览作品集</router-link>
+      <router-link to="/extras" class="btn-secondary" v-magnet="{ max: 9 }" data-mnt-key="extras">看看小页面</router-link>
     </div>
   </section>
 
   <!-- 轮播 Banner（A-04）：位于作品集上方 -->
   <BannerCarousel />
 
-  <!-- 作品集预览 -->
-  <section id="gallery" ref="galleryRef" class="section" v-show="galleryOn">
+  <!-- 作品集预览（入口常驻；关闭时点击弹维护提示） -->
+  <section id="gallery" ref="galleryRef" class="section">
     <h2 class="section-title">作品集</h2>
     <div v-if="galleryLoading" class="section-loading">加载中...</div>
     <div v-else class="gallery-grid">
@@ -38,6 +38,7 @@
         :key="work.id"
         :to="`/artwork/${work.id}`"
         class="gallery-card"
+        data-mnt-key="artwork"
         data-reveal
       >
         <div class="card-image">
@@ -50,7 +51,7 @@
           <p>{{ work.description }}</p>
         </div>
       </router-link>
-      <router-link to="/gallery" class="gallery-card gallery-more-card" data-reveal>
+      <router-link to="/gallery" class="gallery-card gallery-more-card" data-mnt-key="gallery-page" data-reveal>
         <div class="page-icon">📂</div>
         <h4>查看更多作品</h4>
         <p>浏览全部作品 →</p>
@@ -58,36 +59,36 @@
     </div>
   </section>
 
-  <!-- 小页面 -->
+  <!-- 小页面（入口常驻；关闭时点击弹维护提示） -->
   <section id="pages" ref="pagesRef" class="section">
     <h2 class="section-title">小小众小页面</h2>
     <div class="pages-grid">
-      <a href="/pages/fortune.html" class="page-card" data-reveal v-show="mntPageOn('fortune')">
+      <a href="/pages/fortune.html" class="page-card" data-mnt-key="fortune" data-reveal>
         <div class="page-icon">🀄</div>
         <h3>每日一筒</h3>
         <p>抽一张今日麻将签</p>
       </a>
-      <a href="/pages/spicy-meter.html" class="page-card" data-reveal v-show="mntPageOn('spicy-meter')">
+      <a href="/pages/spicy-meter.html" class="page-card" data-mnt-key="spicy-meter" data-reveal>
         <div class="page-icon">🌶️</div>
         <h3>牌运测试</h3>
         <p>测测你的今日牌运</p>
       </a>
-      <router-link to="/extras/confession" class="page-card" data-reveal v-show="mntPageOn('confession')">
+      <router-link to="/extras/confession" class="page-card" data-mnt-key="confession" data-reveal>
         <div class="page-icon">💌</div>
         <h3>告白墙</h3>
         <p>匿名说点什么</p>
       </router-link>
-      <router-link to="/games" class="page-card" data-reveal v-show="mntPageOn('games')">
+      <router-link to="/games" class="page-card" data-mnt-key="games" data-reveal>
         <div class="page-icon">🎮</div>
         <h3>小游戏合集</h3>
         <p>精选 H5 小游戏随心玩</p>
       </router-link>
-      <router-link to="/contact" class="page-card" data-reveal v-show="mntPageOn('contact')">
+      <router-link to="/contact" class="page-card" data-mnt-key="contact" data-reveal>
         <div class="page-icon">📧</div>
         <h3>联系我们</h3>
         <p>有问题？发邮件吧</p>
       </router-link>
-      <router-link to="/extras" class="page-card more-card" data-reveal v-show="mntPageOn('extras')">
+      <router-link to="/extras" class="page-card more-card" data-mnt-key="extras" data-reveal>
         <div class="page-icon">🔍</div>
         <h3>查看更多小页面</h3>
         <p>发掘更多有趣工具 →</p>
@@ -98,7 +99,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { useArtworkApi } from '@/api/artworks.js'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal.js'
 import { useMaintenance } from '@/composables/useMaintenance.js'
@@ -108,10 +109,6 @@ const { getArtworks } = useArtworkApi()
 
 /* ---------------- 维护管理联动（作品集 / 小页面开关） ---------------- */
 const mnt = useMaintenance()
-const galleryOn = computed(() => !mnt.state.ready || mnt.state.gallery !== false)
-function mntPageOn(key) {
-  return !mnt.state.ready || mnt.state.pages[key] !== false
-}
 mnt.load()
 
 /* ---------------- F-04 首页标题解码动画 ---------------- */
