@@ -86,11 +86,11 @@ const router = useRouter()
 const { ask } = useAi()
 
 const scenes = [
-  { id: 'rain', emoji: '🌧️', label: '雨声', title: '雨声', desc: '淅淅沥沥，让心静下来', message: '心烦的时候，听听雨声会好一点' },
-  { id: 'thunder', emoji: '⛈️', label: '雷雨', title: '雷雨', desc: '雷鸣雨落，气势磅礴', message: '让雷声盖过一切烦恼' },
-  { id: 'fire', emoji: '🔥', label: '篝火', title: '篝火', desc: '噼啪作响，温暖安心', message: '温暖的火光，驱散心里的寒意' },
-  { id: 'ocean', emoji: '🌊', label: '海浪', title: '海浪', desc: '潮起潮落，循环往复', message: '海浪冲刷一切，带走所有疲惫' },
-  { id: 'cafe', emoji: '☕', label: '咖啡馆', title: '咖啡馆', desc: '杯碟轻响，低声细语', message: '想象坐在安静的咖啡馆，喝一杯热牛奶' }
+  { id: 'rain', emoji: '🌧️', label: '雨声', title: '雨声', desc: '淅淅沥沥，让心静下来', message: '心烦的时候，听听雨声会好一点', src: '/pages/audio/ambient/rain.mp3' },
+  { id: 'thunder', emoji: '⛈️', label: '雷雨', title: '雷雨', desc: '雷鸣雨落，气势磅礴', message: '让雷声盖过一切烦恼', src: '/pages/audio/ambient/thunder.mp3' },
+  { id: 'fire', emoji: '🔥', label: '篝火', title: '篝火', desc: '噼啪作响，温暖安心', message: '温暖的火光，驱散心里的寒意', src: '/pages/audio/ambient/fire.mp3' },
+  { id: 'ocean', emoji: '🌊', label: '海浪', title: '海浪', desc: '潮起潮落，循环往复', message: '海浪冲刷一切，带走所有疲惫', src: '/pages/audio/ambient/ocean.mp3' },
+  { id: 'cafe', emoji: '☕', label: '咖啡馆', title: '咖啡馆', desc: '杯碟轻响，低声细语', message: '想象坐在安静的咖啡馆，喝一杯热牛奶', src: '/pages/audio/ambient/cafe.mp3' }
 ]
 
 const activeId = ref('rain')
@@ -130,136 +130,52 @@ function goLogin() {
   router.push({ query: { ...route.query, action: 'login' } })
 }
 
-// ===== Web Audio：缓冲合成白噪声场景 =====
-// 直接由旧页 rain.html 精简移植；所有音频节点在首次播放（用户手势）时创建。
-let ctx = null
-let srcNode = null
-let srcGain = null
+// ===== 音频播放：本地环境音 MP3（源自 rivea0/ambient-sounds-web-components，MIT）=====
+let audioEl = null
 
-function ensureCtx() {
-  if (!ctx) {
-    const AC = window.AudioContext || window.webkitAudioContext
-    ctx = new AC()
-  }
-  return ctx
+function ensureAudio() {
+  if (audioEl) return audioEl
+  audioEl = new Audio()
+  audioEl.loop = true
+  audioEl.preload = 'auto'
+  audioEl.volume = volume.value / 100
+  return audioEl
 }
 
-function buildNoiseBuffer(audioCtx, type) {
-  const bufferSize = 2 * audioCtx.sampleRate
-  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate)
-  const data = buffer.getChannelData(0)
-
-  switch (type) {
-    case 'thunder':
-      for (let i = 0; i < bufferSize; i++) {
-        let v = (Math.random() * 2 - 1) * 0.4
-        if (Math.random() < 0.0003) v *= 8 // 随机轰鸣大峰值
-        data[i] = v
-      }
-      break
-    case 'fire':
-      for (let i = 0; i < bufferSize; i++) {
-        let v = (Math.random() * 2 - 1) * 0.2
-        if (Math.random() < 0.001) v = (Math.random() - 0.5) * 2 // 偶尔噼啪
-        data[i] = v
-      }
-      break
-    case 'ocean': {
-      // 一阶 IIR 低通近似
-      let lastOut = 0
-      for (let i = 0; i < bufferSize; i++) {
-        const white = (Math.random() * 2 - 1) * 0.3
-        lastOut = white + lastOut * 0.95
-        data[i] = lastOut * 0.5
-      }
-      break
-    }
-    case 'cafe':
-      for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * 0.15
-      break
-    case 'rain':
-    default:
-      for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * 0.3
-      break
-  }
-  return buffer
+function currentSrc() {
+  return activeScene.value.src
 }
 
-// 当前声源快速淡出后回收，避免切场景/暂停时的爆音
-function fadeOutCurrent() {
-  if (!ctx || !srcNode || !srcGain) return
-  const old = srcNode
-  const gain = srcGain
-  srcNode = null
-  srcGain = null
+async function playCurrent() {
+  const el = ensureAudio()
+  el.src = currentSrc()
   try {
-    old.onended = null
-    const t = ctx.currentTime
-    gain.gain.cancelScheduledValues(t)
-    gain.gain.setValueAtTime(Math.max(gain.gain.value, 0.0001), t)
-    gain.gain.linearRampToValueAtTime(0, t + 0.08)
-    old.stop(t + 0.09)
-    old.onended = () => {
-      try { old.disconnect() } catch (e) { /* 已关闭 */ }
-      try { gain.disconnect() } catch (e) { /* 已关闭 */ }
-    }
+    await el.play()
   } catch (e) {
-    try { old.stop() } catch (e2) { /* 已停止 */ }
-    try { old.disconnect() } catch (e2) { /* 已关闭 */ }
-    try { gain.disconnect() } catch (e2) { /* 已关闭 */ }
+    playing.value = false
   }
 }
 
-function playScene(type) {
-  const audioCtx = ensureCtx()
-  fadeOutCurrent() // 播放中切换场景时，与新声源轻微交叠，实现无缝过渡
-  const buffer = buildNoiseBuffer(audioCtx, type)
-  const source = audioCtx.createBufferSource()
-  const gain = audioCtx.createGain()
-  source.buffer = buffer
-  source.loop = true
-  gain.gain.value = volume.value / 100
-  source.connect(gain)
-  gain.connect(audioCtx.destination)
-  source.start()
-  srcNode = source
-  srcGain = gain
-}
-
-function stopAll() {
-  if (srcNode) {
-    try { srcNode.onended = null; srcNode.stop() } catch (e) { /* 已停止 */ }
-    try { srcNode.disconnect() } catch (e) { /* 已关闭 */ }
-    srcNode = null
-  }
-  if (srcGain) {
-    try { srcGain.disconnect() } catch (e) { /* 已关闭 */ }
-    srcGain = null
+function stopPlayback() {
+  if (audioEl) {
+    audioEl.pause()
+    audioEl.removeAttribute('src')
+    audioEl.load()
   }
 }
 
 async function toggle() {
   if (playing.value) {
-    fadeOutCurrent()
+    stopPlayback()
     playing.value = false
     return
   }
-  // AudioContext 只在播放按钮的用户手势中创建/恢复
   playing.value = true
-  try {
-    const audioCtx = ensureCtx()
-    if (audioCtx.state === 'suspended') await audioCtx.resume()
-    if (!playing.value) return // 等待恢复期间已被暂停/卸载
-    playScene(activeId.value)
-  } catch (e) {
-    playing.value = false
-  }
+  await playCurrent()
 }
 
 function onVolume() {
-  if (ctx && srcGain) {
-    srcGain.gain.setTargetAtTime(Math.max(volume.value, 0) / 100, ctx.currentTime, 0.02)
-  }
+  if (audioEl) audioEl.volume = Math.max(0, Math.min(1, volume.value / 100))
 }
 
 function selectScene(id) {
@@ -272,17 +188,17 @@ function selectScene(id) {
   aiError.value = ''
   aiNeedLogin.value = false
   // 播放中则无缝切换声源
-  if (playing.value) playScene(id)
+  if (playing.value) playCurrent()
 }
 
 onUnmounted(() => {
   aiSeq++
   playing.value = false
-  stopAll()
-  if (ctx) {
-    const audioCtx = ctx
-    ctx = null
-    audioCtx.close().catch(() => {})
+  stopPlayback()
+  if (audioEl) {
+    audioEl.removeAttribute('src')
+    audioEl.load()
+    audioEl = null
   }
 })
 </script>

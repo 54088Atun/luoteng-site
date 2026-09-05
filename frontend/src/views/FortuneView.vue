@@ -37,6 +37,19 @@
           <span class="lvl" :class="`lvl-${drawn.level}`">{{ drawn.label }}</span>
           <p class="result-line" v-for="(line, i) in drawn.text.split('\n')" :key="i">{{ line }}</p>
 
+          <div class="rewrite-row">
+            <button
+              v-if="!signWriting && !signDone"
+              type="button"
+              class="rewrite-btn"
+              @click="aiWriteSign"
+            >
+              <span aria-hidden="true">✨</span> AI 现写今日签文
+            </button>
+            <span v-else-if="signWriting" class="rewrite-busy" aria-label="AI 写签中">✨ 正在落笔…</span>
+            <span v-else class="rewrite-done"><span aria-hidden="true">✨</span> 今日签文已由 AI 现写</span>
+          </div>
+
           <div class="ai-area">
             <Transition name="soft" mode="out-in">
               <button
@@ -55,7 +68,7 @@
               </div>
 
               <div v-else-if="loginTip" key="ai-login" class="login-tip">
-                <p class="login-msg">想请 AI 解签，需要先登录陆筒账号。</p>
+                <p class="login-msg">想请 AI 写签解签，需要先登录陆筒账号。</p>
                 <button type="button" class="btn-login" @click="openLogin">去登录</button>
               </div>
 
@@ -123,6 +136,10 @@ const aiText = ref('')
 const aiLoading = ref(false)
 const loginTip = ref(false)
 
+// AI-03：AI 按日期现写今日签文（仅文本生成）
+const signWriting = ref(false)
+const signDone = ref(false)
+
 let tipTimer = null
 
 function localDateStr() {
@@ -169,7 +186,37 @@ function draw() {
     drawing.value = false
     aiText.value = ''
     loginTip.value = false
+    signDone.value = false
+    signWriting.value = false
   }, 760)
+}
+
+async function aiWriteSign() {
+  if (signWriting.value || !drawn.value) return
+  const { label } = drawn.value
+  const date = drawn.value.date || localDateStr()
+  signWriting.value = true
+  signDone.value = false
+  loginTip.value = false
+  const r = await ask(
+    '你是陆筒工作室的AI签文写手：风格温柔治愈、带一点麻将趣味，用中文写两行短签文，第一行点题，第二行给一句行动提醒，两行合计不超过40字；不要引号、不要标题、不要解释、不要落款日期。',
+    `今天是${date}，抽中麻将签「${label}」。请结合日期即兴现写今日签文。`
+  )
+  signWriting.value = false
+  if (r.ok) {
+    drawn.value.text = r.text.replace(/\n{2,}/g, '\n').trim()
+    // 同步写回本地手记（今天那条），再次打开页面仍是 AI 签文
+    const hit = history.value.find((h) => h.date === date)
+    if (hit) {
+      hit.text = drawn.value.text
+      try { localStorage.setItem('fortune_history', JSON.stringify(history.value)) } catch (e) { /* 忽略 */ }
+    }
+    signDone.value = true
+  } else if (r.needLogin) {
+    loginTip.value = true
+  } else {
+    flashTip(r.message || 'AI 走神了，稍后再试')
+  }
 }
 
 function openLogin() {
@@ -444,6 +491,54 @@ onMounted(() => {
   font-size: 1.02rem;
   line-height: 1.9;
   color: var(--text);
+}
+
+/* ===== AI 现写今日签文 ===== */
+.rewrite-row {
+  margin-top: 1rem;
+  min-height: 1.9rem;
+}
+
+.rewrite-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.42em 1.1em;
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--accent);
+  cursor: pointer;
+  background: var(--accent-glow);
+  border: 1px dashed color-mix(in srgb, var(--accent) 50%, var(--border));
+  border-radius: 999px;
+  transition: color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+@media (hover: hover) {
+  .rewrite-btn:hover {
+    color: var(--accent-ink);
+    background: var(--accent);
+    box-shadow: 0 8px 22px -10px var(--accent-glow);
+    transform: translateY(-1px);
+  }
+}
+
+.rewrite-btn:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.rewrite-busy,
+.rewrite-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.rewrite-done {
+  color: color-mix(in srgb, var(--accent2) 86%, var(--text));
 }
 
 /* ===== AI 解签 ===== */

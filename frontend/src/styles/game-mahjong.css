@@ -18,15 +18,22 @@
 
 .mahjong-page {
     margin:0; padding:0; min-height:100vh;
-    background: linear-gradient(135deg, #0a1628 0%, #1a1a2e 50%, #16213e 100%);
+    /* 深海军蓝渐变打底 + 冷暖氛围光斑：玻璃卡片可透可磨，与主站玻璃拟态统一 */
+    background:
+        radial-gradient(ellipse 60% 40% at 12% 0%, rgba(70,120,180,0.30) 0%, transparent 62%),
+        radial-gradient(ellipse 55% 40% at 92% 10%, rgba(243,156,18,0.14) 0%, transparent 55%),
+        radial-gradient(ellipse 70% 55% at 78% 100%, rgba(61,89,171,0.26) 0%, transparent 60%),
+        radial-gradient(ellipse 55% 42% at 6% 96%, rgba(46,134,222,0.18) 0%, transparent 60%),
+        linear-gradient(135deg, #0a1628 0%, #1a1a2e 50%, #16213e 100%);
     color: #e0e0e0;
 }
 
 .mj-header {
     display:flex; align-items:center; justify-content:space-between;
     padding:14px 20px;
-    background: rgba(0,0,0,0.6);
-    backdrop-filter: blur(10px);
+    background: rgba(6,12,24,0.55);
+    backdrop-filter: blur(16px) saturate(160%);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
     border-bottom:1px solid rgba(255,255,255,0.08);
     position:sticky; top:0; z-index:50;
 }
@@ -50,9 +57,11 @@
 .mj-region-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:18px; }
 
 .mj-region-card {
-    background:rgba(255,255,255,0.05);
-    border:1px solid rgba(255,255,255,0.1);
+    background:rgba(255,255,255,0.06);
+    border:1px solid rgba(255,255,255,0.12);
     border-radius:16px; padding:28px 20px; text-align:center;
+    -webkit-backdrop-filter:blur(14px) saturate(160%);
+    backdrop-filter:blur(14px) saturate(160%);
     cursor:pointer; transition:transform var(--dur-slow) var(--ease-out-soft), box-shadow var(--dur-slow) var(--ease-out-soft), border-color var(--dur-slow) var(--ease-out-soft), background-color var(--dur-slow) var(--ease-out-soft), opacity var(--dur-slow) var(--ease-out-soft);
     position:relative; overflow:hidden;
 }
@@ -77,11 +86,27 @@
 .mj-modal { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; }
 .mj-modal-overlay { position:absolute; inset:0; background:rgba(0,0,0,0.7); }
 .mj-modal-content {
-    background:#1a1a2e; border-radius:16px; padding:32px;
+    background: rgba(17,22,38,0.74);
+    border-radius:16px; padding:32px;
     position:relative; z-index:1; max-width:420px; width:90%;
-    text-align:center; border:1px solid rgba(255,255,255,0.1);
+    text-align:center; border:1px solid rgba(255,255,255,0.14);
+    -webkit-backdrop-filter:blur(20px) saturate(160%);
+    backdrop-filter:blur(20px) saturate(160%);
+    box-shadow:0 24px 70px rgba(0,0,0,0.45);
 }
 .mj-modal-content h3 { font-size:20px; color:#fff; margin-bottom:24px; }
+
+/* 玻璃统一：大厅/房间/榜单卡片均做毛玻璃磨砂，层级与主站一致 */
+.mj-mode-btn,
+.mj-room-info,
+.mj-match-wait,
+.mj-player-slot,
+.mj-stat-card,
+.mj-join-modal-content,
+.mj-invite-popup {
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    backdrop-filter: blur(14px) saturate(160%);
+}
 .mj-mode-options { display:flex; gap:16px; margin-bottom:20px; }
 .mj-mode-btn {
     flex:1; padding:20px 16px; border-radius:14px;

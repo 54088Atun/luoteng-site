@@ -108,10 +108,10 @@ const NX = 10 // 棋盘列数
 const NY = 20 // 棋盘行数
 const NU = 5  // 预览区格数
 const SOUNDS = {
-  click: '/pages/games/audio/sounds/click.wav',
-  move: '/pages/games/audio/sounds/move.wav',
-  collect: '/pages/games/audio/sounds/success.wav',
-  fail: '/pages/games/audio/sounds/fail.wav'
+  click: '/pages/games/audio/sounds/click.ogg',
+  move: '/pages/games/audio/sounds/move.ogg',
+  collect: '/pages/games/audio/sounds/success.ogg',
+  fail: '/pages/games/audio/sounds/fail.ogg'
 }
 // 方块配色（深色舞台高对比）
 const PIECE_COLORS = {
@@ -183,7 +183,7 @@ let nextCell = 1
 function startMusic() {
   if (!musicOn.value || state.value !== 'running') return
   if (!bgm) {
-    bgm = new Audio('/pages/games/audio/music/bgm-game.wav')
+    bgm = new Audio('/pages/games/audio/music/bgm-game.mp3')
     bgm.loop = true
   }
   bgm.volume = bgmVolume

@@ -118,9 +118,9 @@ const SPEED_DECAY = 8
 // 最快兜底间隔：140ms/格
 const MIN_SPEED = 140
 const SOUNDS = {
-  click: '/pages/games/audio/sounds/click.wav',
-  collect: '/pages/games/audio/sounds/collect.wav',
-  fail: '/pages/games/audio/sounds/fail.wav'
+  click: '/pages/games/audio/sounds/click.ogg',
+  collect: '/pages/games/audio/sounds/collect.ogg',
+  fail: '/pages/games/audio/sounds/fail.ogg'
 }
 
 // 游戏状态（响应式仅用于 HUD / 覆盖层，逐帧高频数据走闭包）
@@ -138,7 +138,7 @@ let bgm = null
 function startMusic() {
   if (!musicOn.value || state.value !== 'running') return
   if (!bgm) {
-    bgm = new Audio('/pages/games/audio/music/bgm-game.wav')
+    bgm = new Audio('/pages/games/audio/music/bgm-game.mp3')
     bgm.loop = true
   }
   bgm.volume = bgmVolume

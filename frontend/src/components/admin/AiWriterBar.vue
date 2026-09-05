@@ -25,6 +25,19 @@
         :disabled="!canRun"
         @click="run('simplify')"
       >精简</el-button>
+      <el-divider direction="vertical" />
+      <el-button
+        size="small"
+        :loading="loadingAction === 'translate_en'"
+        :disabled="!canRun"
+        @click="run('translate_en')"
+      >译英</el-button>
+      <el-button
+        size="small"
+        :loading="loadingAction === 'translate_ja'"
+        :disabled="!canRun"
+        @click="run('translate_ja')"
+      >译日</el-button>
     </el-button-group>
 
     <transition name="ai-fade">
@@ -74,7 +87,7 @@ const suggestion = ref('')
 const loadingAction = ref('')
 const lastAction = ref('')
 
-const labels = { polish: '润色', expand: '扩写', simplify: '精简' }
+const labels = { polish: '润色', expand: '扩写', simplify: '精简', translate_en: '译英', translate_ja: '译日' }
 const actionLabel = computed(() => labels[lastAction.value] || '')
 
 const canRun = computed(() => props.modelValue.trim().length > 0 && !props.disabled && !loadingAction.value)

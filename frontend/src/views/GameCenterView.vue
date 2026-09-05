@@ -251,8 +251,8 @@ function syncSettingsFromStore() {
   applyBgmVolume()
 }
 
-/* ---- 主页循环背景音乐（与各游戏共享 gameSettings，bgm-main.wav） ---- */
-const BGM_SRC = '/pages/games/audio/music/bgm-main.wav'
+/* ---- 主页循环背景音乐（与各游戏共享 gameSettings，bgm-main.mp3） ---- */
+const BGM_SRC = '/pages/games/audio/music/bgm-main.mp3'
 let bgm = null
 let bgmStarted = false
 let wakeAttached = false
@@ -415,13 +415,31 @@ onUnmounted(() => {
 .game-center {
   --gc-text: var(--text);
   --gc-text-dim: var(--text-dim);
-  --gc-surface: var(--surface);
+  --gc-glass: color-mix(in srgb, var(--surface) 66%, transparent);
+  --gc-surface: var(--gc-glass);
   --gc-border: var(--border);
   --gc-accent: var(--accent);
   --gc-secondary: #50c878;
   min-height: 100vh;
-  background: var(--bg);
+  /* 主站同款氛围光斑 + 底色：让玻璃卡片有东西可透可磨 */
+  background:
+    radial-gradient(ellipse 55% 40% at 10% 6%, color-mix(in srgb, var(--accent) 11%, transparent) 0%, transparent 62%),
+    radial-gradient(ellipse 50% 38% at 92% 12%, color-mix(in srgb, var(--accent2) 11%, transparent) 0%, transparent 62%),
+    radial-gradient(ellipse 70% 55% at 85% 95%, color-mix(in srgb, var(--accent) 8%, transparent) 0%, transparent 60%),
+    var(--bg);
   color: var(--text);
+}
+
+/* 与主站 F-07 一致的玻璃拟态表面 */
+.game-navbar,
+.login-hint,
+.stat-card,
+.game-card,
+.modal-content,
+.leaderboard-game {
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  border-color: color-mix(in srgb, var(--gc-accent) 20%, var(--gc-border));
 }
 
 .game-navbar {

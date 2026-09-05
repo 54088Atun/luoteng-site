@@ -125,6 +125,16 @@
               :value="t.name"
             />
           </el-select>
+          <div v-if="!auth.isObserver && auth.canManageModule('artworks')" class="ai-tag-row">
+            <el-button
+              size="small"
+              type="primary"
+              plain
+              :loading="aiExtracting"
+              @click="aiExtractTagsSummary"
+            >AI 提取标签与摘要</el-button>
+            <span v-if="aiExtractTip" class="ai-tag-tip">{{ aiExtractTip }}</span>
+          </div>
         </el-form-item>
         <el-form-item label="状态" prop="status">
           <el-select v-model="form.status" placeholder="请选择状态">
@@ -175,10 +185,15 @@ import { reactive, ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAdminApi } from '@/api/admin.js'
 import { useAuthStore } from '@/stores/auth.js'
+import { useApi } from '@/composables/useApi.js'
 import AiWriterBar from '@/components/admin/AiWriterBar.vue'
 
 const adminApi = useAdminApi()
 const auth = useAuthStore()
+const { post: aiPost } = useApi()
+
+const aiExtracting = ref(false)
+const aiExtractTip = ref('')
 
 const loading = ref(false)
 const saving = ref(false)
@@ -231,6 +246,73 @@ async function loadTaxonomy() {
 const rules = {
   title: [{ required: true, message: '请输入标题', trigger: 'blur' }],
   status: [{ required: true, message: '请选择状态', trigger: 'change' }]
+}
+
+/* AI-04：AI 提取作品标签与一句话摘要（纯文本，无需图片能力） */
+async function aiExtractTagsSummary() {
+  if (aiExtracting.value) return
+  const source = [form.title, form.description, form.content]
+    .map((s) => (s || '').trim())
+    .filter(Boolean)
+    .join('\n')
+  if (!source) {
+    ElMessage.warning('请先填写标题、描述或内容，再让 AI 提取标签与摘要')
+    return
+  }
+  aiExtracting.value = true
+  aiExtractTip.value = ''
+  try {
+    const res = await aiPost('/admin/ai_writer.php', {
+      action: 'extract_tags',
+      text: source.slice(0, 2000),
+      context: '陆筒工作室作品集：为作品卡片提取展示标签与一句话摘要'
+    })
+    if (!res.success || !res.data?.text) {
+      ElMessage.error(res.message || 'AI 提取失败')
+      return
+    }
+    const out = String(res.data.text).trim()
+    const tagMatch = out.match(/标签[:：]\s*([^\n]+)/)
+    const sumMatch = out.match(/摘要[:：]\s*([^\n]+)/)
+    if (!tagMatch && !sumMatch) {
+      ElMessageBox.alert(out.slice(0, 800), 'AI 返回内容（请手动整理）', { type: 'info' })
+      return
+    }
+    const gotTags = []
+    if (tagMatch) {
+      const had = new Set(form.tags)
+      const parsed = String(tagMatch[1])
+        .split(/[、,，;；|]/u)
+        .map((t) => t.trim())
+        .filter((t) => t && t.length <= 20)
+      const added = parsed.filter((t) => !had.has(t))
+      const merged = [...form.tags, ...added].slice(0, 20)
+      if (merged.length > form.tags.length) {
+        form.tags = merged
+        gotTags.push(...added)
+      }
+    }
+    let summaryUsed = false
+    if (sumMatch && String(sumMatch[1]).trim()) {
+      const summary = String(sumMatch[1]).trim()
+      if (!form.description.trim()) {
+        form.description = summary
+        summaryUsed = true
+      } else {
+        aiExtractTip.value = `摘要建议：${summary}（未覆盖现有描述）`
+      }
+    }
+    const tagCount = gotTags.length || form.tags.length
+    ElMessage.success(
+      summaryUsed
+        ? `已生成 ${tagCount} 个标签并填入摘要`
+        : `已生成 ${tagCount} 个标签`
+    )
+  } catch (e) {
+    ElMessage.error(e?.message || 'AI 服务异常，请稍后再试')
+  } finally {
+    aiExtracting.value = false
+  }
 }
 
 const statusMap = {
@@ -604,5 +686,19 @@ onMounted(() => {
   --el-button-text-color: var(--bg);
   --el-button-hover-bg-color: var(--accent2);
   --el-button-hover-border-color: var(--accent2);
+}
+
+.ai-tag-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.ai-tag-tip {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  line-height: 1.5;
 }
 </style>
