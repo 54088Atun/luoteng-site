@@ -251,6 +251,15 @@ export function useAdminApi() {
     // 通用上传
     uploadFile(formData) {
       return post('/admin/upload.php', formData)
+    },
+
+    // 文件媒体库（A-07）
+    getMedia(type) {
+      return get(`/admin/media.php?type=${type}`)
+    },
+
+    deleteMedia(url) {
+      return request(`/admin/media.php?url=${encodeURIComponent(url)}`, { method: 'DELETE' })
     }
   }
 }

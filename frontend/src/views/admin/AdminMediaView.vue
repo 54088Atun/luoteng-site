@@ -1,0 +1,301 @@
+<template>
+  <div class="admin-media">
+    <div class="page-title-row">
+      <h1 class="page-title">文件 / 媒体库</h1>
+      <div class="header-actions">
+        <el-upload
+          action="#"
+          :http-request="uploadMedia"
+          :show-file-list="false"
+          :multiple="false"
+          accept=".jpg,.jpeg,.png,.gif,.webp,.zip"
+          :disabled="auth.isObserver || uploading"
+        >
+          <el-button type="primary" :loading="uploading">上传到当前分类</el-button>
+        </el-upload>
+      </div>
+    </div>
+
+    <div class="toolbar card">
+      <el-radio-group v-model="activeType" @change="load">
+        <el-radio-button value="images">图片（jpg/png/gif/webp）</el-radio-button>
+        <el-radio-button value="files">文件（zip）</el-radio-button>
+      </el-radio-group>
+      <el-input
+        v-model="search"
+        placeholder="按文件名筛选..."
+        clearable
+        class="search-input"
+      />
+    </div>
+
+    <div v-loading="loading" class="media-grid-wrap card">
+      <div v-if="filteredFiles.length === 0" class="empty-hint">
+        暂无{{ activeType === 'images' ? '图片' : '文件' }}，点右上角上传。
+      </div>
+      <div v-else class="media-grid">
+        <div v-for="f in filteredFiles" :key="f.url" class="media-item">
+          <div class="media-thumb">
+            <el-image
+              v-if="f.url.toLowerCase().match(/\.(jpg|jpeg|png|gif|webp)$/i)"
+              :src="f.url"
+              fit="cover"
+              :preview-src-list="[f.url]"
+              lazy
+            />
+            <span v-else class="file-icon">📦</span>
+          </div>
+          <div class="media-meta">
+            <div class="media-name" :title="f.name">{{ f.name }}</div>
+            <div class="media-sub">{{ formatSize(f.size) }} · {{ f.mtime }}</div>
+            <div class="media-copy">
+              <el-tag
+                size="small"
+                effect="plain"
+                :type="f.referenced ? 'success' : 'info'"
+              >{{ f.referenced ? `已引用 ${f.refs}` : '未引用' }}</el-tag>
+              <el-button link type="primary" size="small" @click="copyUrl(f.url)">复制地址</el-button>
+            </div>
+          </div>
+          <el-button
+            v-if="!auth.isObserver"
+            class="media-delete"
+            type="danger"
+            size="small"
+            circle
+            title="删除"
+            @click="confirmDelete(f)"
+          >×</el-button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { useAuthStore } from '@/stores/auth.js'
+import { useAdminApi } from '@/api/admin.js'
+
+const auth = useAuthStore()
+const adminApi = useAdminApi()
+
+const activeType = ref('images')
+const files = ref([])
+const search = ref('')
+const loading = ref(false)
+const uploading = ref(false)
+
+const filteredFiles = computed(() => {
+  const kw = search.value.trim().toLowerCase()
+  if (!kw) return files.value
+  return files.value.filter(f => f.name.toLowerCase().includes(kw))
+})
+
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B'
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
+  return (bytes / 1024 / 1024).toFixed(2) + ' MB'
+}
+
+async function load() {
+  loading.value = true
+  try {
+    const res = await adminApi.getMedia(activeType.value)
+    if (res.success) {
+      files.value = res.data?.files || []
+    } else {
+      ElMessage.error(res.message || '加载媒体库失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '加载媒体库失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function uploadMedia(options) {
+  uploading.value = true
+  try {
+    const formData = new FormData()
+    formData.append('file', options.file)
+    const res = await adminApi.uploadFile(formData)
+    if (res.success && res.data?.url) {
+      ElMessage.success('上传成功')
+      load()
+    } else {
+      ElMessage.error(res.message || '上传失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '上传失败')
+  } finally {
+    uploading.value = false
+  }
+}
+
+async function confirmDelete(f) {
+  if (f.referenced) {
+    ElMessage.warning(`文件正被 ${f.refs} 处引用，不能删除`)
+    return
+  }
+  try {
+    await ElMessageBox.confirm(`确定删除文件「${f.name}」吗？此操作不可恢复。`, '删除确认', {
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+  } catch {
+    return
+  }
+  const res = await adminApi.deleteMedia(f.url)
+  if (res.success) {
+    ElMessage.success(res.message || '已删除')
+    load()
+  } else {
+    ElMessage.error(res.message || '删除失败')
+  }
+}
+
+function copyUrl(url) {
+  navigator.clipboard?.writeText(url).then(
+    () => ElMessage.success('地址已复制'),
+    () => ElMessage.warning('复制失败，请手动复制：' + url)
+  )
+}
+
+onMounted(load)
+</script>
+
+<style scoped>
+.admin-media {
+  padding: 24px;
+  color: var(--text);
+}
+
+.page-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.page-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text);
+  margin: 0;
+}
+
+.header-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.search-input {
+  width: 240px;
+}
+
+.card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.media-grid-wrap {
+  padding: 16px;
+}
+
+.empty-hint {
+  text-align: center;
+  padding: 60px 0;
+  color: var(--text-dim);
+  font-size: 0.95rem;
+}
+
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+}
+
+.media-item {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg);
+  transition: border-color 0.2s;
+}
+
+.media-item:hover {
+  border-color: var(--accent);
+}
+
+.media-thumb {
+  height: 130px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.media-thumb :deep(.el-image) {
+  width: 100%;
+  height: 100%;
+}
+
+.file-icon {
+  font-size: 2.5rem;
+}
+
+.media-meta {
+  padding: 8px 10px;
+}
+
+.media-name {
+  font-size: 0.8rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.media-sub {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  margin: 3px 0 6px;
+}
+
+.media-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.media-delete {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
+:deep(.el-table) {
+  background: transparent;
+}
+
+:deep(.el-button--primary) {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+</style>

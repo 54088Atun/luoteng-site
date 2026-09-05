@@ -29,6 +29,7 @@ import AdminConfigView from '@/views/admin/AdminConfigView.vue'
 import AdminCategoriesView from '@/views/admin/AdminCategoriesView.vue'
 import AdminBackupView from '@/views/admin/AdminBackupView.vue'
 import AdminNavView from '@/views/admin/AdminNavView.vue'
+import AdminMediaView from '@/views/admin/AdminMediaView.vue'
 
 const routes = [
   {
@@ -213,6 +214,12 @@ const routes = [
         name: 'AdminBackup',
         component: AdminBackupView,
         meta: { title: '数据备份 - 管理后台' }
+      },
+      {
+        path: 'media',
+        name: 'AdminMedia',
+        component: AdminMediaView,
+        meta: { title: '媒体库 - 管理后台' }
       }
     ]
   },
