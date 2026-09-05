@@ -57,7 +57,7 @@
           v-for="(work, i) in paginatedArtworks"
           :key="work.id"
           :to="`/artwork/${work.id}`"
-          class="gallery-card"
+          class="gallery-card fx-card card-hover-lift"
         >
           <div class="card-image">
             <img
@@ -269,7 +269,7 @@ function goPage(action) {
   color: var(--text-dim);
   font-size: 0.85rem;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: color var(--dur-base) var(--ease-soft), border-color var(--dur-base) var(--ease-soft), background-color var(--dur-base) var(--ease-soft);
 }
 
 .filter-chip:hover {
@@ -296,7 +296,7 @@ function goPage(action) {
   cursor: pointer;
   padding: 2px 8px;
   border-radius: 4px;
-  transition: all 0.2s;
+  transition: color var(--dur-base) var(--ease-soft), background-color var(--dur-base) var(--ease-soft);
 }
 
 .tag-chip:hover {
@@ -365,6 +365,13 @@ function goPage(action) {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform var(--dur-slow) var(--ease-soft);
+}
+
+@media (hover: hover) {
+  .gallery-card:hover .card-image img {
+    transform: scale(1.05);
+  }
 }
 
 .card-icon {
@@ -416,7 +423,7 @@ function goPage(action) {
   color: var(--text);
   cursor: pointer;
   font-size: 0.85rem;
-  transition: all 0.2s;
+  transition: color var(--dur-base) var(--ease-soft), border-color var(--dur-base) var(--ease-soft), background-color var(--dur-base) var(--ease-soft);
 }
 
 .gallery-pagination button:hover:not(:disabled) {

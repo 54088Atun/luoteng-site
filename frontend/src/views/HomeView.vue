@@ -51,7 +51,7 @@
           <p>{{ work.description }}</p>
         </div>
       </router-link>
-      <router-link to="/gallery" class="gallery-card gallery-more-card" data-mnt-key="gallery-page" data-reveal>
+      <router-link to="/gallery" class="gallery-card gallery-more-card fx-card card-hover-lift" data-mnt-key="gallery-page" data-reveal>
         <div class="page-icon">📂</div>
         <h4>查看更多作品</h4>
         <p>浏览全部作品 →</p>
@@ -63,32 +63,32 @@
   <section id="pages" ref="pagesRef" class="section">
     <h2 class="section-title">小小众小页面</h2>
     <div class="pages-grid">
-      <router-link to="/extras/fortune" class="page-card" data-mnt-key="fortune" data-reveal>
+      <router-link to="/extras/fortune" class="page-card fx-card card-hover-lift" data-mnt-key="fortune" data-reveal>
         <div class="page-icon">🀄</div>
         <h3>每日一筒</h3>
         <p>抽一张今日麻将签</p>
       </router-link>
-      <router-link to="/extras/luck-meter" class="page-card" data-mnt-key="spicy-meter" data-reveal>
+      <router-link to="/extras/luck-meter" class="page-card fx-card card-hover-lift" data-mnt-key="spicy-meter" data-reveal>
         <div class="page-icon">🌶️</div>
         <h3>牌运测试</h3>
         <p>测测你的今日牌运</p>
       </router-link>
-      <router-link to="/extras/confession" class="page-card" data-mnt-key="confession" data-reveal>
+      <router-link to="/extras/confession" class="page-card fx-card card-hover-lift" data-mnt-key="confession" data-reveal>
         <div class="page-icon">💌</div>
         <h3>告白墙</h3>
         <p>匿名说点什么</p>
       </router-link>
-      <router-link to="/games" class="page-card" data-mnt-key="games" data-reveal>
+      <router-link to="/games" class="page-card fx-card card-hover-lift" data-mnt-key="games" data-reveal>
         <div class="page-icon">🎮</div>
         <h3>小游戏合集</h3>
         <p>精选 H5 小游戏随心玩</p>
       </router-link>
-      <router-link to="/contact" class="page-card" data-mnt-key="contact" data-reveal>
+      <router-link to="/contact" class="page-card fx-card card-hover-lift" data-mnt-key="contact" data-reveal>
         <div class="page-icon">📧</div>
         <h3>联系我们</h3>
         <p>有问题？发邮件吧</p>
       </router-link>
-      <router-link to="/extras" class="page-card more-card" data-mnt-key="extras" data-reveal>
+      <router-link to="/extras" class="page-card more-card fx-card card-hover-lift" data-mnt-key="extras" data-reveal>
         <div class="page-icon">🔍</div>
         <h3>查看更多小页面</h3>
         <p>发掘更多有趣工具 →</p>
@@ -214,6 +214,13 @@ useScrollRevealGroup(pagesRef, { selector: '.page-card' })
   border-radius: 16px;
   object-fit: cover;
   margin: 0 auto 1.5rem;
+  animation: hero-float 6s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes hero-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
 }
 
 .hero h1 {
@@ -267,7 +274,13 @@ useScrollRevealGroup(pagesRef, { selector: '.page-card' })
   border-radius: 8px;
   text-decoration: none;
   font-weight: 600;
-  transition: all 0.3s;
+  transition:
+    transform var(--dur-slow) var(--ease-spring),
+    box-shadow var(--dur-base) var(--ease-soft),
+    border-color var(--dur-base) var(--ease-soft),
+    background-color var(--dur-base) var(--ease-soft),
+    color var(--dur-base) var(--ease-soft);
+  will-change: transform;
 }
 
 .btn-primary {
@@ -276,8 +289,12 @@ useScrollRevealGroup(pagesRef, { selector: '.page-card' })
 }
 
 .btn-primary:hover {
-  box-shadow: 0 0 24px var(--accent-glow);
-  transform: translateY(-1px);
+  box-shadow: 0 10px 26px -6px var(--accent-glow);
+  transform: translateY(-2px);
+}
+
+.btn-primary:active {
+  transform: translateY(0) scale(0.97);
 }
 
 .btn-secondary {
@@ -288,6 +305,12 @@ useScrollRevealGroup(pagesRef, { selector: '.page-card' })
 .btn-secondary:hover {
   border-color: var(--accent);
   color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px -10px var(--accent-glow);
+}
+
+.btn-secondary:active {
+  transform: translateY(0) scale(0.97);
 }
 
 .section {
@@ -316,14 +339,12 @@ useScrollRevealGroup(pagesRef, { selector: '.page-card' })
   color: inherit;
   -webkit-backdrop-filter: blur(14px) saturate(150%);
   backdrop-filter: blur(14px) saturate(150%);
-  transition: transform 0.3s, box-shadow 0.3s, background 0.3s, border-color 0.3s;
 }
 
 .gallery-card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow);
+  box-shadow: 0 12px 34px -12px var(--accent-glow), var(--shadow);
   background: color-mix(in srgb, var(--surface) 74%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
 }
 
 .gallery-more-card {
@@ -363,6 +384,13 @@ useScrollRevealGroup(pagesRef, { selector: '.page-card' })
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform var(--dur-slow) var(--ease-soft);
+}
+
+@media (hover: hover) {
+  .gallery-card:hover .card-image img {
+    transform: scale(1.05);
+  }
 }
 
 .card-icon {
@@ -413,19 +441,26 @@ useScrollRevealGroup(pagesRef, { selector: '.page-card' })
   color: inherit;
   -webkit-backdrop-filter: blur(14px) saturate(150%);
   backdrop-filter: blur(14px) saturate(150%);
-  transition: transform 0.3s, box-shadow 0.3s, background 0.3s, border-color 0.3s;
 }
 
 .page-card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow);
+  box-shadow: 0 12px 34px -12px var(--accent-glow), var(--shadow);
   background: color-mix(in srgb, var(--surface) 74%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
 }
 
+/* 图标悬停轻微上浮 + 放大（配合卡片回弹） */
 .page-icon {
+  display: inline-block;
   font-size: 2.5rem;
   margin-bottom: 0.75rem;
+  transition: transform var(--dur-slow) var(--ease-spring);
+}
+
+@media (hover: hover) {
+  .page-card:hover .page-icon {
+    transform: translateY(-3px) scale(1.08);
+  }
 }
 
 .page-card h3 {

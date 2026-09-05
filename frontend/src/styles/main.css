@@ -19,6 +19,14 @@
   --border: #e5e0d8;
   --radius: 12px;
   --shadow: 0 4px 24px rgba(74, 69, 64, 0.12);
+
+  /* === 动效规范：全站时长与缓动曲线（替换魔法数字） === */
+  --dur-fast: 0.16s;
+  --dur-base: 0.28s;
+  --dur-slow: 0.5s;
+  --ease-out: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --ease-soft: cubic-bezier(0.16, 1, 0.3, 1); /* 进易出缓：进入/显现用 */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* 微回弹：卡片/按钮浮起用 */
 }
 
 [data-theme="dark"] {
@@ -85,7 +93,7 @@ body {
 a {
   color: var(--accent);
   text-decoration: none;
-  transition: color 0.2s;
+  transition: color var(--dur-base) var(--ease-soft);
 }
 
 a:hover {
@@ -96,7 +104,7 @@ button {
   font-family: inherit;
 }
 
-/* 背景动画层 */
+/* 背景动画层：静态底色 + 缓慢漂移的氛围光斑（随主题强调色变色） */
 .bg-particles {
   position: fixed;
   top: 0;
@@ -105,12 +113,75 @@ button {
   height: 100%;
   pointer-events: none;
   z-index: 0;
+  overflow: hidden;
   background:
     radial-gradient(ellipse 60% 45% at 12% 8%, rgba(140, 180, 197, 0.16) 0%, transparent 60%),
     radial-gradient(ellipse 55% 40% at 90% 18%, rgba(201, 169, 110, 0.15) 0%, transparent 60%),
     radial-gradient(ellipse 70% 55% at 85% 88%, rgba(140, 180, 197, 0.10) 0%, transparent 60%),
     radial-gradient(ellipse 60% 45% at 8% 92%, rgba(201, 169, 110, 0.10) 0%, transparent 60%);
   animation: fadeIn 1.5s ease-out;
+}
+
+/* 两大片缓漂光斑：位置/比例极缓慢变化，让背景"呼吸"，避免页面空感 */
+.bg-particles::before,
+.bg-particles::after {
+  content: '';
+  position: absolute;
+  width: 46vmax;
+  height: 46vmax;
+  border-radius: 50%;
+  will-change: transform;
+}
+
+.bg-particles::before {
+  top: -14vmax;
+  left: -10vmax;
+  background: radial-gradient(circle at 38% 40%, color-mix(in srgb, var(--accent) 16%, transparent) 0%, transparent 66%);
+  animation: aura-drift-a 34s var(--ease-out) infinite alternate;
+}
+
+.bg-particles::after {
+  right: -12vmax;
+  bottom: -16vmax;
+  width: 52vmax;
+  height: 52vmax;
+  background: radial-gradient(circle at 60% 55%, color-mix(in srgb, var(--accent2) 15%, transparent) 0%, transparent 68%);
+  animation: aura-drift-b 46s var(--ease-out) infinite alternate;
+}
+
+@keyframes aura-drift-a {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to   { transform: translate3d(9vmax, 7vmax, 0) scale(1.18); }
+}
+
+@keyframes aura-drift-b {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to   { transform: translate3d(-8vmax, -6vmax, 0) scale(0.86); }
+}
+
+/* === 卡片 spotlight 光晕（配合鼠标位置 --mx / --my） === */
+/* 用法：给卡片加 class="fx-card"，光照随光标位置亮起；由 DefaultLayout 全局事件写入变量 */
+.fx-card {
+  position: relative;
+}
+
+.fx-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    300px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--accent) 15%, transparent) 0%,
+    transparent 68%
+  );
+  transition: opacity var(--dur-base) var(--ease-soft);
+}
+
+.fx-card:hover::after {
+  opacity: 1;
 }
 
 /* 通用页面标题 */
@@ -175,36 +246,78 @@ button {
   }
 }
 
-/* 滚动渐入动画 */
+/* 滚动渐入动画：柔和曲线 + 更轻位移，避免生硬 */
 .reveal {
   opacity: 0;
-  transform: translateY(28px);
-  transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+  transform: translateY(18px) scale(0.995);
+  transition:
+    opacity var(--dur-slow) var(--ease-soft),
+    transform var(--dur-slow) var(--ease-soft);
   will-change: opacity, transform;
 }
 
 .reveal-visible {
   opacity: 1;
-  transform: translateY(0);
+  transform: translateY(0) scale(1);
 }
 
 /* 为子元素提供交错动画能力 */
-.reveal-visible .reveal-child:nth-child(1) { transition-delay: 0.05s; }
-.reveal-visible .reveal-child:nth-child(2) { transition-delay: 0.1s; }
-.reveal-visible .reveal-child:nth-child(3) { transition-delay: 0.15s; }
-.reveal-visible .reveal-child:nth-child(4) { transition-delay: 0.2s; }
-.reveal-visible .reveal-child:nth-child(5) { transition-delay: 0.25s; }
-.reveal-visible .reveal-child:nth-child(6) { transition-delay: 0.3s; }
+.reveal-visible .reveal-child:nth-child(1) { transition-delay: 0.04s; }
+.reveal-visible .reveal-child:nth-child(2) { transition-delay: 0.09s; }
+.reveal-visible .reveal-child:nth-child(3) { transition-delay: 0.14s; }
+.reveal-visible .reveal-child:nth-child(4) { transition-delay: 0.19s; }
+.reveal-visible .reveal-child:nth-child(5) { transition-delay: 0.24s; }
+.reveal-visible .reveal-child:nth-child(6) { transition-delay: 0.29s; }
+.reveal-visible .reveal-child:nth-child(7) { transition-delay: 0.34s; }
+.reveal-visible .reveal-child:nth-child(8) { transition-delay: 0.39s; }
+.reveal-visible .reveal-child:nth-child(9) { transition-delay: 0.44s; }
+.reveal-visible .reveal-child:nth-child(10) { transition-delay: 0.49s; }
 
 .reveal-child {
   opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+  transform: translateY(14px);
+  transition:
+    opacity var(--dur-slow) var(--ease-soft),
+    transform var(--dur-slow) var(--ease-soft);
 }
 
 .reveal-visible .reveal-child {
   opacity: 1;
   transform: translateY(0);
+}
+
+/* === 卡片悬停辅助：柔和浮起 + 按压反馈（配合 fx-card 光晕） === */
+/* 只定义共通手感；各页面卡片再叠加自身 hover 变化 */
+.card-hover-lift {
+  transition:
+    transform var(--dur-slow) var(--ease-spring),
+    box-shadow var(--dur-base) var(--ease-soft),
+    background var(--dur-base) var(--ease-soft),
+    border-color var(--dur-base) var(--ease-soft);
+  will-change: transform;
+}
+
+@media (hover: hover) {
+  .card-hover-lift:hover {
+    transform: translateY(-6px);
+  }
+}
+
+.card-hover-lift:active {
+  transform: translateY(-1px) scale(0.985);
+  transition-duration: var(--dur-fast);
+}
+
+/* 无图作品占位 emoji：随卡片悬停轻微放大（Home / Gallery 通用） */
+.card-icon {
+  display: inline-block;
+  transition: transform var(--dur-slow) var(--ease-spring);
+}
+
+@media (hover: hover) {
+  .gallery-card:hover .card-icon {
+    transform: scale(1.08);
+  }
 }
 
 /* 响应式基础 */
@@ -231,7 +344,7 @@ button {
   }
 
   .reveal {
-    transform: translateY(20px);
+    transform: translateY(14px);
   }
 }
 
