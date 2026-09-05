@@ -483,7 +483,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   background: linear-gradient(135deg, var(--accent), var(--accent2));
-  color: var(--bg);
+  color: var(--accent-ink);
   font-size: 0.9rem;
   font-weight: bold;
   border: 2px solid var(--gc-accent);

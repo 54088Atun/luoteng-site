@@ -160,7 +160,7 @@ onBeforeUnmount(() => {
   text-align: center;
   padding: 6px;
   font-size: 13px;
-  background: linear-gradient(135deg, #8cb4c5, #6a9aaa);
-  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: var(--accent-ink);
 }
 </style>

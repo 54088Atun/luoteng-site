@@ -95,6 +95,7 @@
         <div class="header-title">{{ pageTitle }}</div>
         <div class="header-actions">
           <ThemeToggle />
+          <AccentToggle />
           <span class="text-sm text-gray-400">{{ auth.user?.nickname || auth.user?.username }}</span>
           <el-button type="danger" size="small" plain @click="logout">退出</el-button>
         </div>
@@ -115,6 +116,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
 import ThemeToggle from '@/components/ThemeToggle.vue'
+import AccentToggle from '@/components/AccentToggle.vue'
 import {
   DataLine, Picture, Bell, Setting
 } from '@element-plus/icons-vue'

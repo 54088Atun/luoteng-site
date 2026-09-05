@@ -272,7 +272,7 @@ useScrollRevealGroup(pagesRef, { selector: '.page-card' })
 
 .btn-primary {
   background: linear-gradient(135deg, var(--accent), var(--accent2));
-  color: var(--bg);
+  color: var(--accent-ink);
 }
 
 .btn-primary:hover {

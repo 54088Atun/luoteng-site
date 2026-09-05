@@ -144,7 +144,7 @@ onMounted(() => {
   border-radius: 50%;
   border: none;
   background: var(--accent);
-  color: var(--bg);
+  color: var(--accent-ink);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -183,7 +183,7 @@ onMounted(() => {
   justify-content: space-between;
   padding: 12px 14px;
   background: var(--accent);
-  color: var(--bg);
+  color: var(--accent-ink);
 }
 
 .chat-title {
@@ -261,7 +261,7 @@ onMounted(() => {
 
 .msg-row.user .msg-bubble {
   background: var(--accent);
-  color: var(--bg);
+  color: var(--accent-ink);
   border-bottom-right-radius: 4px;
 }
 
@@ -307,7 +307,7 @@ onMounted(() => {
 
 .quick-chip:hover {
   background: var(--accent);
-  color: var(--bg);
+  color: var(--accent-ink);
   border-color: var(--accent);
 }
 
@@ -340,7 +340,7 @@ onMounted(() => {
   border-radius: 50%;
   border: none;
   background: var(--accent);
-  color: var(--bg);
+  color: var(--accent-ink);
   cursor: pointer;
   display: flex;
   align-items: center;

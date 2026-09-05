@@ -277,7 +277,7 @@ function reset() {
 
 .mode-btn.active {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-ink);
   border-color: var(--accent);
   box-shadow: 0 0 16px var(--accent-glow);
 }
@@ -398,7 +398,7 @@ function reset() {
 
 .restart-btn:hover {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-ink);
   box-shadow: 0 0 20px var(--accent-glow);
 }
 

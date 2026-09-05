@@ -2,7 +2,9 @@ import { ref, watch, computed } from 'vue'
 import { defineStore } from 'pinia'
 
 const STORAGE_KEY = 'luto-theme'
+const ACCENT_KEY = 'luto-accent'
 const VALID_THEMES = ['light', 'dark', 'system']
+const VALID_ACCENTS = ['teal', 'gold', 'rose']
 
 function resolveTheme(value) {
   if (value === 'system' || !VALID_THEMES.includes(value)) {
@@ -16,11 +18,19 @@ export const useThemeStore = defineStore('theme', () => {
   const mode = ref(VALID_THEMES.includes(stored) ? stored : 'system')
   const resolved = ref(resolveTheme(mode.value))
 
+  const storedAccent = localStorage.getItem(ACCENT_KEY) || 'teal'
+  const accent = ref(VALID_ACCENTS.includes(storedAccent) ? storedAccent : 'teal')
+
   const isDark = computed(() => resolved.value === 'dark')
 
   function apply(themeValue) {
     resolved.value = resolveTheme(themeValue)
     document.documentElement.setAttribute('data-theme', resolved.value)
+    applyAccentAttr()
+  }
+
+  function applyAccentAttr() {
+    document.documentElement.setAttribute('data-accent', accent.value)
   }
 
   function setTheme(value) {
@@ -28,6 +38,19 @@ export const useThemeStore = defineStore('theme', () => {
     mode.value = value
     localStorage.setItem(STORAGE_KEY, value)
     apply(value)
+  }
+
+  function setAccent(value) {
+    if (!VALID_ACCENTS.includes(value)) return
+    accent.value = value
+    localStorage.setItem(ACCENT_KEY, value)
+    applyAccentAttr()
+  }
+
+  function cycleAccent() {
+    const order = VALID_ACCENTS
+    const next = order[(order.indexOf(accent.value) + 1) % order.length]
+    setAccent(next)
   }
 
   function toggle() {
@@ -62,7 +85,10 @@ export const useThemeStore = defineStore('theme', () => {
     mode,
     resolved,
     isDark,
+    accent,
     setTheme,
+    setAccent,
+    cycleAccent,
     toggle,
     cycle,
     init

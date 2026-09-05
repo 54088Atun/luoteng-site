@@ -417,7 +417,7 @@ function goPage(action) {
 
 .gallery-pagination button:hover:not(:disabled) {
   background: var(--accent);
-  color: var(--bg);
+  color: var(--accent-ink);
   border-color: var(--accent);
 }
 

@@ -336,7 +336,7 @@ watch(() => auth.isLoggedIn, (loggedIn) => {
   height: 80px;
   border-radius: 50%;
   background: var(--accent);
-  color: var(--bg);
+  color: var(--accent-ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -444,7 +444,7 @@ watch(() => auth.isLoggedIn, (loggedIn) => {
   padding: 0.7rem 2rem;
   border-radius: 8px;
   background: var(--accent);
-  color: var(--bg);
+  color: var(--accent-ink);
   border: none;
   font-weight: 700;
   cursor: pointer;
@@ -598,7 +598,7 @@ watch(() => auth.isLoggedIn, (loggedIn) => {
   padding: 0.6rem 1.25rem;
   border-radius: 8px;
   background: var(--accent);
-  color: var(--bg);
+  color: var(--accent-ink);
   border: none;
   font-weight: 600;
   cursor: pointer;

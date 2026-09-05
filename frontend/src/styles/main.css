@@ -14,6 +14,8 @@
   --accent: #8cb4c5;
   --accent-glow: rgba(140, 180, 197, 0.3);
   --accent2: #c9a96e;
+  /* 强调色表面上的前景文字（青/金/粉三套均适用，深色墨字保证对比度） */
+  --accent-ink: #101418;
   --border: #e5e0d8;
   --radius: 12px;
   --shadow: 0 4px 24px rgba(74, 69, 64, 0.12);
@@ -30,6 +32,35 @@
   --accent2: #d4b57a;
   --border: #2a2f3a;
   --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+}
+
+/* === F-02 强调色切换（data-accent 三个维度，叠加在明暗之上） === */
+/* 浅色 · 暖金 */
+html[data-accent='gold'] {
+  --accent: #b8924f;
+  --accent-glow: rgba(184, 146, 79, 0.28);
+  --accent2: #7fa8b8;
+}
+
+/* 深色 · 暖金 */
+html[data-theme='dark'][data-accent='gold'] {
+  --accent: #d2ae6f;
+  --accent-glow: rgba(210, 174, 111, 0.24);
+  --accent2: #8cb4c5;
+}
+
+/* 浅色 · 雾粉 */
+html[data-accent='rose'] {
+  --accent: #c08da4;
+  --accent-glow: rgba(192, 141, 164, 0.28);
+  --accent2: #a89bc7;
+}
+
+/* 深色 · 雾粉 */
+html[data-theme='dark'][data-accent='rose'] {
+  --accent: #d6a3b8;
+  --accent-glow: rgba(214, 163, 184, 0.22);
+  --accent2: #b3a6d1;
 }
 
 * {

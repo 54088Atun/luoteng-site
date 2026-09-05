@@ -132,7 +132,7 @@ function close() {
 
 .pg-btn.primary {
   background: var(--accent);
-  color: var(--bg);
+  color: var(--accent-ink);
   box-shadow: 0 6px 16px -6px var(--accent-glow);
 }
 

@@ -211,7 +211,7 @@ onMounted(() => {
   border: none;
   border-radius: 8px;
   background: linear-gradient(135deg, var(--accent), var(--accent2));
-  color: var(--bg);
+  color: var(--accent-ink);
   font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;

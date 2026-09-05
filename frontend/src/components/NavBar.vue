@@ -35,6 +35,7 @@
 
     <div class="nav-user" :class="{ open: menuOpen }">
       <QuickNavModal />
+      <AccentToggle />
       <ThemeToggle />
       <template v-if="auth.isLoggedIn">
         <router-link to="/profile" class="user-greeting" @click="closeMenu">
@@ -61,6 +62,7 @@ import { useAuthStore } from '@/stores/auth.js'
 import { useSiteStatus } from '@/composables/useSiteStatus.js'
 import { useSiteApi } from '@/api/site.js'
 import ThemeToggle from './ThemeToggle.vue'
+import AccentToggle from './AccentToggle.vue'
 import QuickNavModal from './QuickNavModal.vue'
 
 const auth = useAuthStore()
@@ -403,6 +405,13 @@ async function logoutAndClose() {
     justify-content: center;
     padding: 0.65rem 1rem;
     height: auto;
+  }
+
+  .nav-user :deep(.theme-toggle),
+  .nav-user :deep(.accent-toggle) {
+    width: 100%;
+    justify-content: center;
+    padding: 0.55rem 1rem;
   }
 
   .user-greeting {

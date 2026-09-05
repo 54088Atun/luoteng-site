@@ -63,9 +63,9 @@
 }
 
 [data-theme="dark"] .admin-layout .el-pagination.is-background .el-pager li.is-active {
-  background-color: #8CB4C5;
-  color: #0d1117;
-  border-color: #8CB4C5;
+  background-color: var(--accent);
+  color: #101418;
+  border-color: var(--accent);
 }
 
 [data-theme="dark"] .admin-layout .el-pagination__total,
@@ -112,7 +112,7 @@
 }
 
 [data-theme="dark"] .admin-layout .el-select-dropdown__item.selected {
-  color: #8CB4C5;
+  color: var(--accent);
 }
 
 /* 弹窗 */
@@ -150,7 +150,7 @@
 }
 
 [data-theme="dark"] .admin-layout .el-tabs--border-card > .el-tabs__header .el-tabs__item.is-active {
-  color: #8CB4C5;
+  color: var(--accent);
   background-color: #151b23;
 }
 
@@ -171,20 +171,20 @@
 }
 
 /* ---------- 两种主题通用：品牌强调色按钮 ---------- */
-/* 主按钮：使用品牌强调色（深/浅主题下文字均为深色，对比度足够） */
+/* 主按钮：使用品牌强调色（跟随 data-accent 切换；文字保持深色保证对比度） */
 .admin-layout .el-button--primary {
-  --el-button-bg-color: #8CB4C5;
-  --el-button-border-color: #8CB4C5;
-  --el-button-text-color: #0d1117;
-  --el-button-hover-bg-color: #a3c6d4;
-  --el-button-hover-border-color: #a3c6d4;
-  --el-button-active-bg-color: #7ba8bb;
-  --el-button-active-border-color: #7ba8bb;
+  --el-button-bg-color: var(--accent);
+  --el-button-border-color: var(--accent);
+  --el-button-text-color: #101418;
+  --el-button-hover-bg-color: color-mix(in srgb, var(--accent) 82%, #fff);
+  --el-button-hover-border-color: color-mix(in srgb, var(--accent) 82%, #fff);
+  --el-button-active-bg-color: color-mix(in srgb, var(--accent) 88%, #000);
+  --el-button-active-border-color: color-mix(in srgb, var(--accent) 88%, #000);
 }
 
 /* 文字链接按钮保持可读 */
 .admin-layout .el-button.is-link {
-  color: #8CB4C5;
+  color: var(--accent);
 }
 
 .admin-layout .el-button.is-link:hover {

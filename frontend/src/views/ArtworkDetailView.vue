@@ -397,7 +397,7 @@ async function deleteComment(commentId) {
   padding: 0.6rem 1.25rem;
   border-radius: 6px;
   background: var(--accent);
-  color: var(--bg);
+  color: var(--accent-ink);
   text-decoration: none;
 }
 
@@ -417,7 +417,7 @@ async function deleteComment(commentId) {
   border: none;
   border-radius: 6px;
   background: var(--accent);
-  color: var(--bg);
+  color: var(--accent-ink);
   cursor: pointer;
 }
 
@@ -453,7 +453,7 @@ async function deleteComment(commentId) {
   border: none;
   border-radius: 6px;
   background: var(--accent);
-  color: var(--bg);
+  color: var(--accent-ink);
   cursor: pointer;
 }
 

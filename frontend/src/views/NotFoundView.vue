@@ -162,13 +162,13 @@
 
 .nf-primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-ink);
   box-shadow: 0 6px 18px -4px var(--accent-glow);
 }
 
 .nf-primary:hover {
   background: var(--accent2);
-  color: #fff;
+  color: var(--accent-ink);
   transform: translateY(-2px);
 }
 

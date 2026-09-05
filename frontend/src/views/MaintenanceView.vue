@@ -502,7 +502,7 @@ onBeforeUnmount(() => {
 
 .welfare-links a:hover {
   background: var(--accent);
-  color: var(--bg);
+  color: var(--accent-ink);
   border-color: var(--accent);
 }
 
