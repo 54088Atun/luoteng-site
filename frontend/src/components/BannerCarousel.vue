@@ -38,6 +38,24 @@
         @click="goTo(i)"
       ></button>
     </div>
+    <button
+      v-if="banners.length > 1"
+      class="banner-arrow prev"
+      type="button"
+      aria-label="上一张"
+      @click="goStep(-1)"
+    >
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
+    </button>
+    <button
+      v-if="banners.length > 1"
+      class="banner-arrow next"
+      type="button"
+      aria-label="下一张"
+      @click="goStep(1)"
+    >
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+    </button>
   </div>
 </template>
 
@@ -91,6 +109,14 @@ function linkOf(b) {
 
 function goTo(i) {
   idx.value = i
+}
+
+// 左右翻页：步进并重置自动轮播计时，避免翻页后立即被定时器覆盖
+function goStep(dir) {
+  const n = banners.value.length
+  if (n <= 1) return
+  idx.value = (idx.value + dir + n) % n
+  play()
 }
 
 function pause() {
@@ -223,6 +249,65 @@ onUnmounted(pause)
   background: #fff;
   width: 18px;
   border-radius: 4px;
+}
+
+/* 左右翻页按钮：半透明毛玻璃，常驻显示，悬停加强 */
+.banner-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 50%;
+  color: #fff;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.18);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  transition: background 0.25s, box-shadow 0.25s, transform 0.25s;
+}
+
+.banner-arrow.prev {
+  left: 14px;
+}
+
+.banner-arrow.next {
+  right: 14px;
+}
+
+.banner-arrow:hover {
+  background: rgba(255, 255, 255, 0.34);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  transform: translateY(-50%) scale(1.08);
+}
+
+.banner-arrow:active {
+  transform: translateY(-50%) scale(0.96);
+}
+
+.banner-arrow:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.9);
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .banner-arrow {
+    width: 32px;
+    height: 32px;
+  }
+  .banner-arrow.prev {
+    left: 8px;
+  }
+  .banner-arrow.next {
+    right: 8px;
+  }
 }
 
 @media (max-width: 768px) {
