@@ -10,6 +10,7 @@
     </main>
     <FooterBar />
     <ChatBot />
+    <BackToTop />
   </div>
 </template>
 
@@ -19,6 +20,7 @@ import { useRoute } from 'vue-router'
 import NavBar from '@/components/NavBar.vue'
 import FooterBar from '@/components/FooterBar.vue'
 import ChatBot from '@/components/ChatBot.vue'
+import BackToTop from '@/components/BackToTop.vue'
 
 const route = useRoute()
 
