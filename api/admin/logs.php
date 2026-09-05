@@ -87,13 +87,25 @@ if ($export) {
     fwrite($out, "\xEF\xBB\xBF");
     fputcsv($out, ['ID', '管理员', '操作类型', '详情', 'IP', '时间']);
     foreach ($rows as $r) {
+        // 时间列前导空格强制 Excel 按文本处理，避免识别为日期导致显示 ### / 序列号
+        $createdAt = ' ' . $r['created_at'];
+
+        // 详情：入库多为 JSON 字符串，还原为中文可读（\uXXXX → 中文）；非 JSON 保持原文
+        $detail = $r['detail'];
+        if (is_string($detail) && str_starts_with(trim($detail), '{')) {
+            $decoded = json_decode($detail, true);
+            if (is_array($decoded)) {
+                $detail = json_encode($decoded, JSON_UNESCAPED_UNICODE);
+            }
+        }
+
         fputcsv($out, [
             $r['id'],
             $r['admin_name'],
             $r['action'],
-            $r['detail'],
+            $detail,
             $r['ip'],
-            $r['created_at'],
+            $createdAt,
         ]);
     }
     fclose($out);
