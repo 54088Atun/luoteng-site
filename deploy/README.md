@@ -2,61 +2,67 @@
 
 实现「本地提交 → Gitee → 服务器自动更新」的完整链路。
 
+当前架构：**Vue 前端构建产物随 git 同步**（`frontend/dist` 提交入库），服务器 Nginx docroot 指向 `frontend/dist`；PHP API / 麻将 WS 由仓库代码提供。部署流程为「git 同步 + 可选构建/重启」，无独立 zip 解压步骤。
+
 ## 架构
 
 ```
 本地开发机                    Gitee                       服务器（宝塔）
 ┌──────────────┐   push   ┌──────────────┐   Webhook   ┌────────────────────────────┐
-│ git commit   │ ───────▶ │ luoteng-site │ ───────────▶ │ webhook.php（校验 Token）   │
-│ git push     │          │ 私有仓库      │  POST JSON   │   └─▶ deploy.sh             │
-└──────────────┘          └──────────────┘              │        └─▶ 测试环境 git pull │
-                                                        └────────────────────────────┘
+│ npm run build │ ──────▶ │ luoteng-site │ ───────────▶ │ webhook.php（校验 Token）   │
+│ git commit    │          │ 私有仓库      │  POST JSON   │   └─▶ deploy-worker.sh      │
+│ git push      │          └──────────────┘              │        └─▶ deploy.sh        │
+└──────────────┘                                          │    git 同步 + 可选 npm build│
+                                                          └────────────────────────────┘
 ```
+
+工作方式：
+1. 前端改动 → 本地 `cd frontend && npm run build` → 提交 `frontend/src` 与 `frontend/dist` 产物。
+2. 后端（`api/ ws/` 等）改动 → 直接提交。
+3. `deploy.config.php` 可配置 `run_frontend_build=true`，让服务器代为 `npm install + npm run build`（2C2G 机器较慢，默认建议本地构建）。
+4. WebSocket 代码变更时配置 `restart_ws=true`，部署后自动重启麻将服务（会短暂中断对局，重启后自动恢复）。
 
 ## 一、服务器端准备（一次性）
 
-以下操作在服务器上执行，按顺序完成：
-
-### 1. 创建测试环境站点目录并克隆仓库
+### 1. 创建站点目录并克隆仓库
 
 ```bash
-# 用 SSH 方式克隆（推荐，使用部署公钥，无需输密码）
 cd /www/wwwroot
 git clone git@gitee.com:Atun54088/luoteng-site.git luoteng.top.test
 cd luoteng.top.test
-
-# 创建运行所需目录与文件
-mkdir -p uploads
+mkdir -p uploads logs
 ```
 
-> 若不想配置 SSH 部署公钥，也可用 HTTPS 克隆，但每次 pull 需要凭据。
-> 推荐在 Gitee → 仓库 → 管理 → 部署公钥管理 中添加服务器公钥（`cat ~/.ssh/id_ed25519.pub`），只读权限即可。
+> 推荐 Gitee → 仓库 → 管理 → 部署公钥管理中配置服务器公钥（`cat ~/.ssh/id_ed25519.pub`），只读权限即可。
 
 ### 2. 放置敏感配置（仓库已忽略，必须手动创建）
 
 ```bash
-# 从生产环境复制（生产环境需先解压/还原），或手动编辑：
 #   config/db_config.php   —— 数据库连接（测试库建议用独立的测试数据库）
-#   api/ai-keys.local.php  —— AI 密钥（测试环境可留空占位）
+#   api/ai-keys.local.php  —— AI 密钥
 #   redis_config.php       —— Redis 配置（可选）
 ```
 
-### 3. 创建 Webhook 配置（含密钥，不入库）
+### 3. 创建 Webhook 配置
 
 ```bash
-cd /www/wwwroot/luoteng.top.test
 cp deploy/deploy.config.example.php deploy/deploy.config.php
-# 修改 secret 为强随机串（生成命令：php -r "echo bin2hex(random_bytes(32));"）
-# 确认 target_dir = /www/wwwroot/luoteng.top.test
+# secret 改为强随机串（php -r "echo bin2hex(random_bytes(32));"）
+# target_dir = /www/wwwroot/luoteng.top.test
+# 可选：run_composer / run_frontend_build / restart_ws / serverchan_key
 vim deploy/deploy.config.php
 ```
 
-### 4. 安装 Composer 依赖
+### 4. 安装依赖并构建前端（首次）
 
 ```bash
-# vendor/ 不在仓库中，首次需手动安装
-cd /www/wwwroot/luoteng.top.test
-php /www/server/php/82/bin/php composer.phar install --no-dev   # 或：composer install --no-dev
+# PHP 依赖
+/www/server/php/82/bin/php /www/server/php/82/bin/composer install --no-dev   # 或 composer install --no-dev
+
+# 前端依赖与构建（服务器已有 Node 时；否则在本地构建后提交 frontend/dist）
+cd /www/wwwroot/luoteng.top.test/frontend
+npm install
+npm run build
 ```
 
 ### 5. 初始化测试数据库
@@ -71,12 +77,14 @@ mysql -u<用户名> -p <测试库名> < sql/optimize_indexes_final.sql
 
 ### 6. 配置 Nginx（宝塔）
 
-在宝塔中添加测试站点，根目录指向 `/www/wwwroot/luoteng.top.test`：
+在宝塔中添加测试站点，**网站目录/运行目录指向 `/www/wwwroot/luoteng.top.test/frontend/dist`**：
 
-- **域名**：建议用独立域名或子域名（如 `test.luoteng.top`），不要把测试环境绑到生产域名。
-- **PHP 版本**：8.2（与生产一致）。
-- **伪静态**：无需额外配置（原生 PHP 页面）。
-- **Webhook 入口**：`https://test.luoteng.top/deploy/webhook.php` 必须可访问。若担心暴露，可添加 Nginx 规则限制仅允许 POST：
+- **域名**：建议独立子域名（如 `test.luoteng.top`），不与生产混绑。
+- **PHP 版本**：8.2（与生产一致；`/api/` 与 `.php` 走 PHP-FPM）。
+- **SPA fallback**：非文件路由回退 `frontend/dist/index.html`（Vue history 路由必需）。
+- **WebSocket 反代**：`location /ws → 127.0.0.1:8282`（麻将对局必需，附 Upgrade 头）。
+- 完整参考见仓库内 `test.luoteng.top.nginx.conf` / `luoteng.top.nginx.conf`。
+- **Webhook 入口**：`https://test.luoteng.top/deploy/webhook.php` 必须可访问。若担心暴露，可限制仅 POST：
 
 ```nginx
 location = /deploy/webhook.php {
@@ -87,11 +95,14 @@ location = /deploy/webhook.php {
 }
 ```
 
-### 7. 测试部署脚本可执行权限
+### 7. 安装部署脚本与 WebSocket 服务
 
 ```bash
 chmod +x /www/wwwroot/luoteng.top.test/deploy/deploy.sh
 bash /www/wwwroot/luoteng.top.test/deploy/deploy.sh /www/wwwroot/luoteng.top.test master
+
+# 麻将 WebSocket（systemd 托管，或 scripts/mj_ws.sh）
+bash /www/wwwroot/luoteng.top.test/scripts/mj_ws.sh start -d
 ```
 
 ## 二、Gitee 端配置（一次性）
@@ -107,7 +118,9 @@ bash /www/wwwroot/luoteng.top.test/deploy/deploy.sh /www/wwwroot/luoteng.top.tes
 ## 三、日常使用
 
 ```bash
-# 本地开发 → 提交 → 推送（服务器会自动更新测试环境）
+# 前端改动后先在本地构建（产物随提交同步到服务器）
+cd frontend && npm run build
+cd ..
 git add .
 git commit -m "更新说明"
 git push
@@ -116,7 +129,6 @@ git push
 验证自动部署是否生效：
 
 ```bash
-# 在服务器查看部署日志
 tail -n 30 /www/wwwroot/deploy-logs/webhook.log
 ```
 
@@ -126,10 +138,11 @@ tail -n 30 /www/wwwroot/deploy-logs/webhook.log
 | --- | --- |
 | Webhook 密钥 | 使用强随机串（32 字节 hex），切勿使用默认占位值 |
 | 日志目录 | `/www/wwwroot/deploy-logs/` 需 `www` 用户可写 |
-| 测试环境权限 | `deploy.sh` 会强制 `git reset --hard`，**切勿在生产目录执行** |
+| 测试环境权限 | `deploy.sh` 强同步模式会 `git reset --hard`，**切勿在生产目录执行** |
 | 生产环境隔离 | 生产站点不部署 `deploy/webhook.php`，或部署后立即删除入口 |
-| 敏感文件 | `deploy/deploy.config.php`、`config/db_config.php` 等已被 `.gitignore` 忽略，不会入库 |
-| WebSocket | 若 `ws/` 代码有变更，将 `deploy.config.php` 中 `restart_ws` 设为 `true`，部署后自动重启麻将服务（会中断进行中的牌局） |
+| 敏感文件 | `deploy/deploy.config.php`、`config/db_config.php` 等已被 `.gitignore` 忽略，且 `deploy.sh` 的 `git clean` 用 `--exclude` 保护 |
+| 构建产物 | `frontend/dist` 提交入库；`frontend/dist-deploy.zip` 为历史遗留（当前脚本已不使用），可删除减仓 |
+| WebSocket | `ws/` 代码变更后把 `restart_ws` 设为 `true`，部署结束自动重启（对局自动恢复） |
 
 ## 五、故障排查
 
@@ -137,7 +150,8 @@ tail -n 30 /www/wwwroot/deploy-logs/webhook.log
 | --- | --- | --- |
 | Webhook 测试返回 403 | 密码不一致 | 对比 Gitee 密码与 `deploy.config.php` 的 `secret` |
 | 返回 500「缺少 deploy.config.php」 | 未执行第 3 步 | 复制 example 并填写 |
-| 返回 429 | 上一次部署未完成 | 等待完成或手动检查进程 |
+| 返回 429 | 上一次部署未完成 | 等待完成或检查 worker 计划任务 |
 | git pull 失败（权限） | 目录属主不是 www | `chown -R www:www /www/wwwroot/luoteng.top.test` |
-| composer 失败 | 网络或 vendor 缓存 | 手动在测试目录执行 `composer install --no-dev` |
+| 前端改动线上没生效 | 忘记本地 `npm run build` 并提交 `frontend/dist` | 重新构建后提交推送；或配置 `run_frontend_build` |
+| 麻将 WS 连不上 / 房间不存在 | 站点缺 `/ws` 反代，或 WS 服务连的库与 API 不一致 | 按第 6 步补 `location /ws`；确认 WS 与 API 同库同服 |
 | 部署后页面 500 | 敏感配置缺失 | 检查 `config/db_config.php` 等是否就位 |

@@ -19,7 +19,7 @@
         Header set Expires "0"
     </FilesMatch>
 
-    # CSS/JS 缓存 1 个月（通过 ?v= 版本号刷新）
+    # CSS/JS 缓存 1 个月（生产为 Nginx 环境，此文件仅作 Apache 备用）
     <FilesMatch "\.(css|js)$">
         Header set Cache-Control "public, max-age=2592000, immutable"
     </FilesMatch>
