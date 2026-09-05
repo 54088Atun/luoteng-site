@@ -17,11 +17,29 @@
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column label="状态" width="90">
+      <el-table-column label="状态" width="80">
         <template #default="{ row }">
           <el-tag :type="row.is_active == 1 ? 'success' : 'info'" size="small">
             {{ row.is_active == 1 ? '激活' : '关闭' }}
           </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="展示次数" width="90" align="center">
+        <template #default="{ row }">
+          {{ row.view_count || 0 }}
+        </template>
+      </el-table-column>
+      <el-table-column label="关闭次数" width="90" align="center">
+        <template #default="{ row }">
+          {{ row.close_count || 0 }}
+        </template>
+      </el-table-column>
+      <el-table-column label="触达率" width="100" align="center">
+        <template #default="{ row }">
+          <span v-if="(row.view_count || 0) > 0" class="rate-text">
+            {{ Math.round(((row.close_count || 0) / row.view_count) * 100) }}%
+          </span>
+          <span v-else class="text-gray-400">-</span>
         </template>
       </el-table-column>
       <el-table-column prop="created_at" label="创建时间" width="160" />
@@ -197,6 +215,11 @@ onMounted(load)
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-dim);
+}
+
+.rate-text {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .text-gray-400 {

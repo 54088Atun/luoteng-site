@@ -22,7 +22,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useApi } from '@/composables/useApi.js'
 
 const { get } = useApi()
@@ -31,9 +31,26 @@ const announcements = ref([])
 const currentIndex = ref(0)
 const dismissedIds = ref(new Set())
 const loading = ref(false)
+// A-06：记录已上报「展示」的公告，同一会话避免重复计数
+const trackedViews = ref(new Set())
 
 const current = computed(() => announcements.value[currentIndex.value] || null)
 const visible = computed(() => !!current.value && !dismissedIds.value.has(String(current.value.id)))
+
+function track(id, type) {
+  if (!id) return
+  // 展示类埋点仅一次/会话；关闭类每次真实操作都计
+  if (type === 'view') {
+    if (trackedViews.value.has(String(id))) return
+    trackedViews.value.add(String(id))
+  }
+  get(`/announcement.php?action=track&id=${id}&type=${type}`).catch(() => {})
+}
+
+// 公告真正弹出时上报一次展示
+watch(visible, (v) => {
+  if (v && current.value) track(current.value.id, 'view')
+})
 
 function loadDismissed() {
   try {
@@ -71,6 +88,8 @@ function next() {
 
 function close() {
   if (current.value) {
+    // 用户主动关闭（点 × / 我知道了 / 遮罩）计一次关闭
+    track(current.value.id, 'close')
     saveDismissed(current.value.id)
   }
   next()

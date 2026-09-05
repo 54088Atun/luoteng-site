@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/config.php';
 
-// 自动建表
+// 自动建表（新表含统计列；旧表由 ensureStatsColumns 惰性补齐）
 try {
     $db = db();
     $db->exec("CREATE TABLE IF NOT EXISTS announcements (
@@ -9,10 +9,31 @@ try {
         title VARCHAR(255) NOT NULL,
         content TEXT NOT NULL,
         is_active TINYINT DEFAULT 1,
+        view_count INT NOT NULL DEFAULT 0,
+        close_count INT NOT NULL DEFAULT 0,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 } catch (Exception $e) {
     json_out(['success' => false, 'message' => '数据库初始化失败: ' . $e->getMessage()], 500);
+}
+
+// A-06：幂等补齐统计列（旧表升级用）
+function ensureStatsColumns(): void {
+    static $checked = false;
+    if ($checked) return;
+    $checked = true;
+    try {
+        $pdo = db();
+        foreach (['view_count INT NOT NULL DEFAULT 0', 'close_count INT NOT NULL DEFAULT 0'] as $colDef) {
+            $col = explode(' ', $colDef)[0];
+            $stmt = $pdo->query("SHOW COLUMNS FROM announcements LIKE '{$col}'");
+            if ($stmt->fetch() === false) {
+                $pdo->exec("ALTER TABLE announcements ADD COLUMN {$colDef}");
+            }
+        }
+    } catch (Exception $e) {
+        // 静默降级，不影响公告主流程
+    }
 }
 
 $action = isset($_GET['action']) ? $_GET['action'] : '';
@@ -25,9 +46,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === '') {
     json_out(['success' => true, 'data' => $data]);
 }
 
+// GET ?action=track — 公开埋点（A-06）：展示 / 关闭计数，带限流
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'track') {
+    ratelimit('ann_track', 30, 60);
+    $id = (int)($_GET['id'] ?? 0);
+    $type = $_GET['type'] ?? '';
+    if ($id <= 0 || !in_array($type, ['view', 'close'], true)) {
+        json_out(['success' => false, 'message' => '参数无效'], 400);
+    }
+    ensureStatsColumns();
+    $db = db();
+    $col = $type === 'close' ? 'close_count' : 'view_count';
+    $db->prepare("UPDATE announcements SET {$col} = {$col} + 1 WHERE id = ?")->execute([$id]);
+    json_out(['success' => true, 'message' => 'ok']);
+}
+
 // GET ?action=all — 后台用户（含观察者），获取全部公告
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'all') {
     require_backend();
+    ensureStatsColumns();
     $db = db();
     $stmt = $db->query("SELECT * FROM announcements ORDER BY created_at DESC");
     $data = $stmt->fetchAll();
