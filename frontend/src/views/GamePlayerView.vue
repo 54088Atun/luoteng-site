@@ -9,13 +9,17 @@
     <div v-if="gameId" class="game-stage">
       <component :is="gameComponent" v-if="gameComponent" />
       <iframe
-        v-else
+        v-else-if="gameUrl"
         :src="gameUrl"
         class="game-frame"
         frameborder="0"
         allowfullscreen
         :title="gameTitle"
       ></iframe>
+      <div v-else class="game-error">
+        该游戏尚未迁移到新版游戏中心，敬请期待<br />
+        <router-link to="/games">返回游戏中心</router-link>
+      </div>
     </div>
 
     <div v-else class="game-error">
@@ -37,7 +41,8 @@ const game = computed(() => {
 })
 
 const gameTitle = computed(() => game.value?.name || '小游戏')
-const gameUrl = computed(() => game.value?.url || `/pages/games/${gameId.value}.html`)
+// 仅显式配置 url（2048 / 泡泡龙等 iframe 引入）的游戏才有嵌入地址，不再回退到旧静态页面
+const gameUrl = computed(() => game.value?.url || '')
 
 // 已迁移为 Vue 组件的游戏列表
 const VUE_GAMES = {

@@ -48,8 +48,6 @@ if (is_file($sitemap)) {
 // 2. 内置补充页面（sitemap 未覆盖但重要的前台入口）
 $extraPaths = [
     '/pages/admin_login.html',   // 后台登录页（应 200，无鉴权）
-    '/pages/games/mahjong/room.html',   // 麻将房间页（模板页，应 200）
-    '/pages/games/mahjong/game.html',   // 麻将对局页
     '/api/check_session.php',    // 会话检查接口
     '/api/get_artworks.php',     // 作品列表接口
     '/api/announcement.php',     // 公告接口

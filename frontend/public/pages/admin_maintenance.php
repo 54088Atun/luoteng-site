@@ -108,9 +108,9 @@ var pagesConfig = [
     {key:'confession', name:'告白墙', path:'pages/confession.html'},
     {key:'rain', name:'听雨', path:'pages/rain.html'},
     {key:'wuweiqiyue', name:'无畏契约准星生成器', path:'pages/wuweiqiyue.html'},
-    {key:'games', name:'经典小游戏合集', path:'pages/games/index.php'},
+    {key:'games', name:'经典小游戏合集', path:'/games'},
     {key:'contact', name:'联系我们', path:'pages/contact.html'},
-    {key:'mahjong', name:'一键麻将', path:'pages/games/mahjong.html'}
+    {key:'mahjong', name:'一键麻将', path:'/games/mahjong'}
 ];
 
 var maintenanceState = {};

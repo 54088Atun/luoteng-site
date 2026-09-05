@@ -72,133 +72,49 @@
     <lastmod>2026-08-18</lastmod>
   </url>
 
-  <!-- 小游戏合集与麻将大厅 -->
+  <!-- 游戏中心（新版 Vue 页面） -->
   <url>
-    <loc>https://luoteng.top/pages/games/index.php</loc>
+    <loc>https://luoteng.top/games</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <lastmod>2026-08-18</lastmod>
   </url>
   <url>
-    <loc>https://luoteng.top/pages/games/mahjong.html</loc>
+    <loc>https://luoteng.top/games/mahjong</loc>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
     <lastmod>2026-08-18</lastmod>
   </url>
 
-  <!-- 经典小游戏（20 款） -->
+  <!-- 已迁移的单游戏（贪吃蛇 / 井字棋 / 俄罗斯方块 / 2048 / 泡泡龙） -->
   <url>
-    <loc>https://luoteng.top/pages/games/breakout.html</loc>
+    <loc>https://luoteng.top/games/snake</loc>
     <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
+    <priority>0.6</priority>
     <lastmod>2026-08-18</lastmod>
   </url>
   <url>
-    <loc>https://luoteng.top/pages/games/flappybird.html</loc>
+    <loc>https://luoteng.top/games/tictactoe</loc>
     <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
+    <priority>0.6</priority>
     <lastmod>2026-08-18</lastmod>
   </url>
   <url>
-    <loc>https://luoteng.top/pages/games/fruitcatcher.html</loc>
+    <loc>https://luoteng.top/games/tetris</loc>
     <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
+    <priority>0.6</priority>
     <lastmod>2026-08-18</lastmod>
   </url>
   <url>
-    <loc>https://luoteng.top/pages/games/game2048.html</loc>
+    <loc>https://luoteng.top/games/game2048</loc>
     <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
+    <priority>0.6</priority>
     <lastmod>2026-08-18</lastmod>
   </url>
   <url>
-    <loc>https://luoteng.top/pages/games/jumpgame.html</loc>
+    <loc>https://luoteng.top/games/bubbles</loc>
     <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-    <lastmod>2026-08-18</lastmod>
-  </url>
-  <url>
-    <loc>https://luoteng.top/pages/games/mazerunner.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-    <lastmod>2026-08-18</lastmod>
-  </url>
-  <url>
-    <loc>https://luoteng.top/pages/games/memorymatch.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-    <lastmod>2026-08-18</lastmod>
-  </url>
-  <url>
-    <loc>https://luoteng.top/pages/games/minesweeper.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-    <lastmod>2026-08-18</lastmod>
-  </url>
-  <url>
-    <loc>https://luoteng.top/pages/games/numberguess.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-    <lastmod>2026-08-18</lastmod>
-  </url>
-  <url>
-    <loc>https://luoteng.top/pages/games/pacman.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-    <lastmod>2026-08-18</lastmod>
-  </url>
-  <url>
-    <loc>https://luoteng.top/pages/games/pong.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-    <lastmod>2026-08-18</lastmod>
-  </url>
-  <url>
-    <loc>https://luoteng.top/pages/games/racer.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-    <lastmod>2026-08-18</lastmod>
-  </url>
-  <url>
-    <loc>https://luoteng.top/pages/games/rhythmtap.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-    <lastmod>2026-08-18</lastmod>
-  </url>
-  <url>
-    <loc>https://luoteng.top/pages/games/slidingpuzzle.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-    <lastmod>2026-08-18</lastmod>
-  </url>
-  <url>
-    <loc>https://luoteng.top/pages/games/snake.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-    <lastmod>2026-08-18</lastmod>
-  </url>
-  <url>
-    <loc>https://luoteng.top/pages/games/spaceshooter.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-    <lastmod>2026-08-18</lastmod>
-  </url>
-  <url>
-    <loc>https://luoteng.top/pages/games/tetris.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-    <lastmod>2026-08-18</lastmod>
-  </url>
-  <url>
-    <loc>https://luoteng.top/pages/games/tictactoe.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-    <lastmod>2026-08-18</lastmod>
-  </url>
-  <url>
-    <loc>https://luoteng.top/pages/games/watersort.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
+    <priority>0.6</priority>
     <lastmod>2026-08-18</lastmod>
   </url>
 </urlset>

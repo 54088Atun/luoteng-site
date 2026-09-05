@@ -702,7 +702,7 @@ function initMobileTabbar() {
     var items = [
         { label: '首页', icon: ICONS.home, href: base + 'index.html', active: path === '/' || path.endsWith('/index.html') || path.endsWith('/index.php') },
         { label: '作品集', icon: ICONS.grid, href: base + 'pages/gallery.html', active: path.indexOf('/pages/gallery') !== -1 },
-        { label: '游戏', icon: ICONS.gamepad, href: base + 'pages/games/index.php', active: path.indexOf('/pages/games/') !== -1 },
+        { label: '游戏', icon: ICONS.gamepad, href: '/games', active: path.indexOf('/games') !== -1 && path !== '/games/mahjong' },
         { label: '小小众', icon: ICONS.layers, href: base + 'pages/extras.html', active: path.indexOf('/pages/extras') !== -1 },
         { label: '我的', icon: ICONS.user, href: base + 'pages/profile.html', active: path.indexOf('/pages/profile') !== -1 }
     ];
