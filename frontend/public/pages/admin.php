@@ -162,7 +162,7 @@
     <script src="../js/admin-content.js?v=1" defer></script>
     <script src="../js/admin-game.js?v=1" defer></script>
     <script src="../js/admin-changelog.js?v=1" defer></script>
-    <script src="../js/check_closed.js?v=5"></script>
+    <script src="../js/check_closed.js?v=6"></script>
 </head>
 <body>
 

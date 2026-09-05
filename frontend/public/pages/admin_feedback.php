@@ -43,7 +43,7 @@
             .unread-count { animation: none; }
         }
     </style>
-    <script src="../js/check_closed.js?v=5"></script>
+    <script src="../js/check_closed.js?v=6"></script>
 </head>
 <body>
 

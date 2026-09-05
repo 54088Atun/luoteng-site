@@ -51,7 +51,25 @@ const notice = reactive({
   name: ''
 })
 
-// 前台路径 → 维护 key（用于全局入口点击拦截；不含首页 /，其入口各自标记 data-mnt-key）
+// 旧静态页面文件 → 维护 key（check_closed.js 页面级遮罩与 SPA 点击拦截共用同一套键）
+const PAGE_FILE_KEYS = {
+  'gallery.html': 'gallery-page',
+  'artwork.html': 'artwork',
+  'changelog.html': 'changelog',
+  'contact.html': 'contact',
+  'profile.html': 'profile',
+  'extras.html': 'extras',
+  'fortune.html': 'fortune',
+  'clock.html': 'clock',
+  'moodboard.html': 'moodboard',
+  'spicy-meter.html': 'spicy-meter',
+  'confession.html': 'confession',
+  'rain.html': 'rain',
+  'wuweiqiyue.html': 'wuweiqiyue',
+  'secret.html': 'secret'
+}
+
+// 前台路由路径 → 维护 key（Vue 路由 / 后台导航动态项）
 const HREF_KEYS = [
   ['/gallery', 'gallery-page'],
   ['/artwork/', 'artwork'],
@@ -68,11 +86,18 @@ const HREF_KEYS = [
 function keyForHref(href) {
   if (!href) return null
   const path = String(href).split('#')[0].split('?')[0]
+  // 1) 旧静态页：按文件名精确匹配（兼容 /pages/xxx.html、../pages/xxx.html 等）
+  const m = /\/([^/]+\.html)$/.exec(path)
+  if (m && PAGE_FILE_KEYS[m[1]]) return PAGE_FILE_KEYS[m[1]]
+  // 2) Vue 路由前缀
   for (const [prefix, key] of HREF_KEYS) {
     if (path.startsWith(prefix)) return key
   }
   return null
 }
+
+// 当前页面路径 → 维护 key（check_closed.js 静态页自检使用；Vue 路由由守卫处理）
+// 注：页面级维护不拦截已登录的 管理员/超管（与全站闭站的 admin_bypass 一致）
 
 function openPageNotice(key) {
   notice.key = key

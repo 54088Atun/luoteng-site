@@ -36,8 +36,8 @@
         <el-switch
           v-model="state.maintenance.gallery"
           :disabled="isObserver"
-          active-text="已关闭"
-          inactive-text="运行中"
+          active-text="运行中"
+          inactive-text="已关闭"
           @change="toggle('gallery')"
         />
       </div>
@@ -69,8 +69,8 @@
         <el-switch
           :model-value="state.maintenance.pages[page.key]"
           :disabled="isObserver"
-          active-text="已关闭"
-          inactive-text="运行中"
+          active-text="运行中"
+          inactive-text="已关闭"
           @change="togglePage(page.key, $event)"
         />
       </div>

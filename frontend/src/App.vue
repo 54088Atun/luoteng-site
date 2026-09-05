@@ -66,9 +66,12 @@ function onFocus() {
   load(true)
 }
 
+// 页面级维护仅限制普通访客；管理员/超管可正常预览（与全站闭站 bypass 一致）
+const isMntBypass = () => ['super_admin', 'admin'].includes(auth.user?.role)
+
 // 全局入口点击拦截：被维护开关关闭的页面入口不跳转，改为弹出「正在维护」提示
 function onEntryClick(e) {
-  if (!state.ready) return
+  if (!state.ready || isMntBypass()) return
   // 跳过维护提示弹窗内部与后台入口
   if (e.target.closest('.pg-notice-mask')) return
   const link = e.target.closest('a[href]')

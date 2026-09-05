@@ -263,16 +263,21 @@ const { load: loadMaintenance, pageOpen, openPageNotice } = useMaintenance()
 router.beforeEach(async (to) => {
   document.title = to.meta.title || '陆筒工作室 | Luto Studio'
 
+  const auth = useAuthStore()
+
   // 页面维护开关：目标页面对应的 key 被后台关闭 → 弹维护提示并回首页
+  // 管理员/超管放行（可预览被维护页面）；会话未加载时先确认身份再判定
   if (to.meta.maintenanceKey) {
-    await loadMaintenance()
-    if (!pageOpen(to.meta.maintenanceKey)) {
-      openPageNotice(to.meta.maintenanceKey)
-      return { path: '/' }
+    if (!auth.user) await auth.checkSession()
+    const role = auth.user?.role
+    if (role !== 'super_admin' && role !== 'admin') {
+      await loadMaintenance()
+      if (!pageOpen(to.meta.maintenanceKey)) {
+        openPageNotice(to.meta.maintenanceKey)
+        return { path: '/' }
+      }
     }
   }
-
-  const auth = useAuthStore()
 
   // 后台路由需要管理员/观察者权限
   if (to.meta.requiresAdmin) {
