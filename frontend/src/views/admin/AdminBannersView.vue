@@ -73,25 +73,38 @@
           <el-col :span="12">
             <el-form-item label="铺满方式">
               <el-select v-model="form.fit" style="width: 100%">
-                <el-option label="铺满裁剪（cover，推荐）" value="cover" />
+                <el-option label="铺满裁剪（cover）" value="cover" />
                 <el-option label="完整显示（contain）" value="contain" />
                 <el-option label="拉伸铺满（fill）" value="fill" />
+                <el-option label="原图尺寸（none）" value="none" />
+                <el-option label="缩小完整显示（scale-down）" value="scale-down" />
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="画面比例">
               <el-select v-model="form.ratio" filterable allow-create default-first-option style="width: 100%">
-                <el-option label="原图比例（auto）" value="auto" />
                 <el-option label="宽幅 21:9" value="21/9" />
                 <el-option label="横幅 16:9" value="16/9" />
                 <el-option label="方形 4:3" value="4/3" />
                 <el-option label="正方形 1:1" value="1/1" />
+                <el-option label="原图比例（auto）" value="auto" />
               </el-select>
             </el-form-item>
           </el-col>
         </el-row>
-        <p class="form-tip">画面比例可直接输入如 3/2、2/1 自定义；选「原图比例」时高度随图片自适应。</p>
+        <el-row :gutter="12">
+          <el-col :span="12">
+            <el-form-item label="对齐方向">
+              <el-select v-model="form.position" style="width: 100%">
+                <el-option label="居中（推荐）" value="center" />
+                <el-option label="顶部对齐" value="top" />
+                <el-option label="底部对齐" value="bottom" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <p class="form-tip">画面比例可直接输入如 3/2、2/1 自定义；选「原图比例」时高度随图片自适应。contain / cover 与对齐方向共同决定图片留边或裁切方向。</p>
         <el-row :gutter="12">
           <el-col :span="12">
             <el-form-item label="标题">
@@ -147,7 +160,8 @@ const emptyForm = () => ({
   title: '',
   subtitle: '',
   fit: 'cover',
-  ratio: 'auto',
+  position: 'center',
+  ratio: '16/9',
   type: 'internal',
   path: '',
   url: '',
@@ -188,7 +202,8 @@ function openEdit(row) {
     title: row.title,
     subtitle: row.subtitle,
     fit: row.fit || 'cover',
-    ratio: row.ratio || 'auto',
+    position: row.position || 'center',
+    ratio: row.ratio || '16/9',
     type: row.type,
     path: row.path,
     url: row.url,

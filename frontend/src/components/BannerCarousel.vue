@@ -1,19 +1,21 @@
 <template>
-  <div v-if="banners.length > 1" class="banner-carousel">
-    <div
-      class="carousel-viewport"
-      :style="viewportStyle(banners[Math.max(idx, 0)])"
-    >
+  <div
+    v-if="banners.length"
+    class="banner-carousel"
+    @mouseenter="pause"
+    @mouseleave="play"
+  >
+    <div class="carousel-stack">
       <a
         v-for="(b, i) in banners"
         :key="b.id"
         class="banner-slide"
-        :class="{ active: i === idx }"
+        :class="{ active: i === idx, fixed: !!ratioValue(b.ratio) }"
+        :style="slideStyle(b)"
         :href="linkOf(b)"
         :target="b.type === 'external' ? '_blank' : undefined"
         :rel="b.type === 'external' ? 'noopener' : undefined"
-        @mouseenter="pause"
-        @mouseleave="play"
+        :aria-hidden="i !== idx"
       >
         <img
           :src="b.image"
@@ -27,7 +29,7 @@
         </div>
       </a>
     </div>
-    <div class="banner-dots">
+    <div v-if="banners.length > 1" class="banner-dots">
       <button
         v-for="(b, i) in banners"
         :key="'d' + b.id"
@@ -36,26 +38,6 @@
         @click="goTo(i)"
       ></button>
     </div>
-  </div>
-  <div v-else-if="banners.length === 1" class="banner-carousel">
-    <a
-      class="banner-slide single"
-      :style="viewportStyle(banners[0])"
-      :href="linkOf(banners[0])"
-      :target="banners[0].type === 'external' ? '_blank' : undefined"
-      :rel="banners[0].type === 'external' ? 'noopener' : undefined"
-    >
-      <img
-        :src="banners[0].image"
-        :alt="banners[0].title || '轮播图'"
-        loading="lazy"
-        :style="imageStyle(banners[0])"
-      />
-      <div v-if="banners[0].title || banners[0].subtitle" class="banner-caption">
-        <div v-if="banners[0].title" class="banner-title">{{ banners[0].title }}</div>
-        <div v-if="banners[0].subtitle" class="banner-subtitle">{{ banners[0].subtitle }}</div>
-      </div>
-    </a>
   </div>
 </template>
 
@@ -68,9 +50,16 @@ const banners = ref([])
 const idx = ref(0)
 let timer = null
 
-// 比例字符串（16/9）→ aspect-ratio 值；auto 则不给固定比例（高度随图）
-const DEFAULT_RATIO = '16/9'
+const FIT_MAP = {
+  cover: 'cover',
+  contain: 'contain',
+  fill: 'fill',
+  none: 'none',
+  'scale-down': 'scale-down'
+}
+const POS_MAP = { center: 'center', top: 'top', bottom: 'bottom' }
 
+// 比例字符串（16/9 / 1/1）→ CSS aspect-ratio；空或 auto 返回空（按原图比例）
 function ratioValue(ratio) {
   const r = ratio || ''
   if (!r || r === 'auto') return ''
@@ -82,16 +71,17 @@ function ratioValue(ratio) {
   return `${a} / ${b}`
 }
 
-function viewportStyle(b) {
-  if (!b) return {}
-  const rv = ratioValue(b.ratio || DEFAULT_RATIO)
+// 固定比例帧：仅给 <a> 自身 aspect-ratio（class=fixed 时图片 absolute 填充）
+function slideStyle(b) {
+  const rv = ratioValue(b.ratio)
   return rv ? { aspectRatio: rv } : {}
 }
 
+// 图片填充方式与对齐
 function imageStyle(b) {
-  // 展示方式映射到 object-fit；auto 比例时图片高度自适应，cover 兜底
-  const fitMap = { cover: 'cover', contain: 'contain', fill: 'fill' }
-  return { objectFit: fitMap[b.fit] || 'cover' }
+  const fit = FIT_MAP[b.fit] || 'cover'
+  const pos = POS_MAP[b.position] || 'center'
+  return { objectFit: fit, objectPosition: pos }
 }
 
 function linkOf(b) {
@@ -143,37 +133,43 @@ onUnmounted(pause)
   background: var(--surface);
 }
 
-.carousel-viewport {
-  position: relative;
-  /* 默认比例（无配置/旧数据时）；有 style 内联覆盖时以行内为准 */
-  aspect-ratio: 16 / 9;
+/* grid 堆叠：容器高度由当前可见(active)那张决定，实现逐张不同比例 */
+.carousel-stack {
+  display: grid;
 }
 
 .banner-slide {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transition: opacity 0.6s ease;
+  grid-area: 1 / 1;
+  position: relative;
   display: block;
   text-decoration: none;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
 }
 
 .banner-slide.active {
   opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
   z-index: 1;
 }
 
-.banner-slide.single {
-  position: relative;
-  opacity: 1;
-  /* 同样可被行内 aspect-ratio 覆盖 */
-}
-
-.banner-slide img {
+/* 有固定比例帧：图片绝对填充，按 object-fit/position 展示 */
+.banner-slide.fixed img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
   display: block;
+}
+
+/* auto（原图比例）：无帧，图片自然撑开容器宽度 */
+.banner-slide:not(.fixed) img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .banner-caption {
@@ -185,6 +181,7 @@ onUnmounted(pause)
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.55));
   color: #fff;
   text-align: center;
+  pointer-events: none;
 }
 
 .banner-title {
@@ -229,10 +226,6 @@ onUnmounted(pause)
 }
 
 @media (max-width: 768px) {
-  .carousel-viewport,
-  .banner-slide.single {
-    aspect-ratio: 16 / 9;
-  }
   .banner-title {
     font-size: 1.1rem;
   }

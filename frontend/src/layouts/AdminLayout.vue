@@ -14,66 +14,75 @@
           <el-icon><DataLine /></el-icon>
           <span>数据概览</span>
         </el-menu-item>
-        <el-menu-item v-if="visibleMenu('users')" index="/admin/users">
-          <el-icon><User /></el-icon>
-          <span>用户管理</span>
-        </el-menu-item>
-        <el-menu-item v-if="visibleMenu('artworks')" index="/admin/artworks">
-          <el-icon><Picture /></el-icon>
-          <span>作品管理</span>
-        </el-menu-item>
-        <el-menu-item v-if="visibleMenu('categories')" index="/admin/categories">
-          <el-icon><CollectionTag /></el-icon>
-          <span>分类标签</span>
-        </el-menu-item>
-        <el-menu-item v-if="visibleMenu('comments')" index="/admin/comments">
-          <el-icon><ChatDotRound /></el-icon>
-          <span>评论管理</span>
-        </el-menu-item>
-        <el-menu-item index="/admin/logs">
-          <el-icon><Document /></el-icon>
-          <span>操作日志</span>
-        </el-menu-item>
-        <el-menu-item v-if="visibleMenu('feedback')" index="/admin/feedback">
-          <el-icon><Message /></el-icon>
-          <span>反馈管理</span>
-        </el-menu-item>
-        <el-menu-item v-if="visibleMenu('announcements')" index="/admin/announcement">
-          <el-icon><Bell /></el-icon>
-          <span>公告管理</span>
-        </el-menu-item>
-        <el-menu-item v-if="visibleMenu('changelog')" index="/admin/changelog">
-          <el-icon><EditPen /></el-icon>
-          <span>日志管理</span>
-        </el-menu-item>
-        <el-menu-item v-if="visibleMenu('maintenance')" index="/admin/maintenance">
-          <el-icon><Tools /></el-icon>
-          <span>维护管理</span>
-        </el-menu-item>
-        <el-menu-item v-if="visibleMenu('config')" index="/admin/config">
-          <el-icon><Setting /></el-icon>
-          <span>站点配置</span>
-        </el-menu-item>
-        <el-menu-item v-if="visibleMenu('nav')" index="/admin/nav">
-          <el-icon><Menu /></el-icon>
-          <span>导航管理</span>
-        </el-menu-item>
-        <el-menu-item v-if="visibleMenu('backup')" index="/admin/backup">
-          <el-icon><FolderOpened /></el-icon>
-          <span>数据备份</span>
-        </el-menu-item>
-        <el-menu-item v-if="visibleMenu('media')" index="/admin/media">
-          <el-icon><PictureFilled /></el-icon>
-          <span>媒体库</span>
-        </el-menu-item>
-        <el-menu-item v-if="visibleMenu('banners')" index="/admin/banners">
-          <el-icon><Monitor /></el-icon>
-          <span>轮播管理</span>
-        </el-menu-item>
-        <el-menu-item v-if="visibleMenu('mahjong')" index="/admin/mahjong">
-          <el-icon><Grid /></el-icon>
-          <span>麻将管理</span>
-        </el-menu-item>
+
+        <!-- 内容管理 -->
+        <el-sub-menu v-if="menuVisible(['artworks', 'categories', 'banners', 'media', 'comments', 'changelog'])" index="grp-content">
+          <template #title>
+            <el-icon><Picture /></el-icon>
+            <span>内容管理</span>
+          </template>
+          <el-menu-item v-if="visibleMenu('artworks')" index="/admin/artworks">
+            <span>作品管理</span>
+          </el-menu-item>
+          <el-menu-item v-if="visibleMenu('categories')" index="/admin/categories">
+            <span>分类标签</span>
+          </el-menu-item>
+          <el-menu-item v-if="visibleMenu('banners')" index="/admin/banners">
+            <span>轮播 Banner</span>
+          </el-menu-item>
+          <el-menu-item v-if="visibleMenu('media')" index="/admin/media">
+            <span>媒体库</span>
+          </el-menu-item>
+          <el-menu-item v-if="visibleMenu('comments')" index="/admin/comments">
+            <span>评论管理</span>
+          </el-menu-item>
+          <el-menu-item v-if="visibleMenu('changelog')" index="/admin/changelog">
+            <span>更新日志</span>
+          </el-menu-item>
+        </el-sub-menu>
+
+        <!-- 运营互动 -->
+        <el-sub-menu v-if="menuVisible(['announcements', 'feedback', 'mahjong'])" index="grp-ops">
+          <template #title>
+            <el-icon><Bell /></el-icon>
+            <span>运营互动</span>
+          </template>
+          <el-menu-item v-if="visibleMenu('announcements')" index="/admin/announcement">
+            <span>公告管理</span>
+          </el-menu-item>
+          <el-menu-item v-if="visibleMenu('feedback')" index="/admin/feedback">
+            <span>反馈管理</span>
+          </el-menu-item>
+          <el-menu-item v-if="visibleMenu('mahjong')" index="/admin/mahjong">
+            <span>麻将管理</span>
+          </el-menu-item>
+        </el-sub-menu>
+
+        <!-- 系统设置 -->
+        <el-sub-menu v-if="menuVisible(['users', 'config', 'nav', 'maintenance', 'backup'])" index="grp-system">
+          <template #title>
+            <el-icon><Setting /></el-icon>
+            <span>系统设置</span>
+          </template>
+          <el-menu-item v-if="visibleMenu('users')" index="/admin/users">
+            <span>用户管理</span>
+          </el-menu-item>
+          <el-menu-item v-if="visibleMenu('config')" index="/admin/config">
+            <span>站点配置</span>
+          </el-menu-item>
+          <el-menu-item v-if="visibleMenu('nav')" index="/admin/nav">
+            <span>导航管理</span>
+          </el-menu-item>
+          <el-menu-item v-if="visibleMenu('maintenance')" index="/admin/maintenance">
+            <span>维护管理</span>
+          </el-menu-item>
+          <el-menu-item v-if="visibleMenu('backup')" index="/admin/backup">
+            <span>数据备份</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/logs">
+            <span>操作日志</span>
+          </el-menu-item>
+        </el-sub-menu>
       </el-menu>
       <div class="sidebar-footer">
         <span>{{ roleDisplay }}</span>
@@ -107,8 +116,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import {
-  DataLine, User, Picture, ChatDotRound, Document,
-  Message, Bell, EditPen, Tools, Grid, Setting, CollectionTag, FolderOpened, Menu, PictureFilled, Monitor
+  DataLine, Picture, Bell, Setting
 } from '@element-plus/icons-vue'
 
 const route = useRoute()
@@ -136,6 +144,11 @@ const roleDisplay = computed(() => {
 function visibleMenu(key) {
   if (auth.isObserver) return key !== 'users'
   return auth.canManageModule(key)
+}
+
+// 分组可见性：组内任一菜单可见即显示（操作日志对所有后台角色只读开放）
+function menuVisible(keys) {
+  return keys.some((k) => (k === 'logs' ? true : visibleMenu(k)))
 }
 
 const pageTitle = computed(() => route.meta.title || '管理后台')
@@ -195,6 +208,17 @@ async function logout() {
   color: var(--text-dim);
 }
 
+.admin-menu :deep(.el-sub-menu__title) {
+  gap: 10px;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.admin-menu :deep(.el-sub-menu__title:hover) {
+  color: var(--text);
+  background: var(--surface-hover) !important;
+}
+
 .admin-menu :deep(.el-menu-item:hover) {
   color: var(--text);
   background: var(--surface-hover) !important;
@@ -203,6 +227,12 @@ async function logout() {
 .admin-menu :deep(.el-menu-item.is-active) {
   color: var(--accent) !important;
   background: var(--surface-hover) !important;
+}
+
+/* 子菜单层级缩进 + 图标隐藏 */
+.admin-menu :deep(.el-menu--inline .el-menu-item) {
+  padding-left: 40px !important;
+  font-size: 0.9rem;
 }
 
 .sidebar-footer {

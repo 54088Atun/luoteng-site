@@ -34,8 +34,11 @@ function normalizeBanner(array $raw): array {
     if (mb_strlen($title, 'UTF-8') > 60) json_error('标题不能超过 60 字');
     if (mb_strlen($subtitle, 'UTF-8') > 120) json_error('副标题不能超过 120 字');
 
-    // A-04b：展示方式 —— fit(铺满裁剪/cover) | contain(完整显示) | fill(拉伸铺满)
-    $fit = ($raw['fit'] ?? 'cover') === 'contain' ? 'contain' : (($raw['fit'] ?? 'cover') === 'fill' ? 'fill' : 'cover');
+    // A-04b：展示方式 —— cover 铺满裁剪 | contain 完整显示 | fill 拉伸铺满 | none 原尺寸 | scale-down 缩小完整显示
+    $fitMap = ['cover', 'contain', 'fill', 'none', 'scale-down'];
+    $fit = in_array($raw['fit'] ?? 'cover', $fitMap, true) ? $raw['fit'] : 'cover';
+    // 对齐方式（cover/contain 裁剪与留边方向）：center 居中 | top 顶部 | bottom 底部
+    $position = in_array($raw['position'] ?? 'center', ['center', 'top', 'bottom'], true) ? $raw['position'] : 'center';
     // 画面比例：auto(原图比例) 或自定义如 21/9、16/9、4/3、1/1
     $ratio = trim((string)($raw['ratio'] ?? ''));
     if ($ratio !== '' && $ratio !== 'auto' && !preg_match('#^\d+(\.\d+)?\s*/\s*\d+(\.\d+)?$#', $ratio)) {
@@ -61,6 +64,7 @@ function normalizeBanner(array $raw): array {
         'title'      => $title,
         'subtitle'   => $subtitle,
         'fit'        => $fit,
+        'position'   => $position,
         'ratio'      => $ratio === '' ? 'auto' : $ratio,
         'type'       => $type,
         'path'       => $path,

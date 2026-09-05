@@ -54,7 +54,9 @@
                 effect="plain"
                 :type="f.referenced ? 'success' : 'info'"
               >{{ f.referenced ? `已引用 ${f.refs}` : '未引用' }}</el-tag>
-              <el-button link type="primary" size="small" @click="copyUrl(f.url)">复制地址</el-button>
+              <button class="copy-btn" type="button" title="复制图片地址" @click="copyUrl(f.url)">
+                📋 复制地址
+              </button>
             </div>
           </div>
           <el-button
@@ -285,13 +287,28 @@ onMounted(load)
   padding: 6px 8px;
   background: color-mix(in srgb, var(--text-dim) 8%, transparent);
   border-radius: 6px;
+  position: relative;
+  z-index: 1;
 }
 
-.media-copy :deep(.el-button--primary.is-link) {
-  --el-button-text-color: var(--accent);
+.copy-btn {
+  flex-shrink: 0;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
   color: var(--accent);
-  padding: 0;
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.copy-btn:hover {
+  background: var(--accent);
+  color: var(--bg);
+  border-color: var(--accent);
 }
 
 .media-delete {
