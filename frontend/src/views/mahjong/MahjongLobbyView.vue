@@ -442,7 +442,8 @@ function renderMjStats(data) {
     const y = padT + ih - (ih * d.count / maxC)
     return `${x.toFixed(1)},${y.toFixed(1)}`
   })
-  const area = pts.length ? `${padL},${padT + ih} L${pts.join(' L')} L${padL + iw},${padT + ih} Z` : ''
+  // SVG path 必须以 M 起点：左下角 → 沿线数据点 → 右下角闭合
+  const area = pts.length ? `M${padL},${padT + ih} L${pts.join(' L')} L${padL + iw},${padT + ih} Z` : ''
   html += '<div class="mj-stat-card mj-trend-card">'
   html += '<h4>近7天胡牌趋势</h4>'
   html += `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="近7天每日胡牌次数趋势图" class="mj-trend-svg">`
@@ -541,7 +542,8 @@ function renderMjStats2(data) {
     const y = padT + ih - (ih * d.count / maxC)
     return `${x.toFixed(1)},${y.toFixed(1)}`
   })
-  const area = pts.length ? `${padL},${padT + ih} L${pts.join(' L')} L${padL + iw},${padT + ih} Z` : ''
+  // SVG path 必须以 M 起点：左下角 → 沿线数据点 → 右下角闭合
+  const area = pts.length ? `M${padL},${padT + ih} L${pts.join(' L')} L${padL + iw},${padT + ih} Z` : ''
   html += '<div class="mj-stat-card"><h4>近30天每日胡牌趋势</h4>'
   html += `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="近30天每日胡牌次数趋势图" class="mj-trend-svg">`
   html += '<defs><linearGradient id="mjTrendFill2" x1="0" y1="0" x2="0" y2="1">'

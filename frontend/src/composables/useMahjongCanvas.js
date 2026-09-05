@@ -260,7 +260,23 @@ export function useMahjongCanvas() {
 
     ctx.fillStyle = 'rgba(0,0,0,0.45)'
     ctx.beginPath()
-    ctx.roundRect(x - metrics.width / 2 - pad, y - 12, metrics.width + pad * 2, 24, 8)
+    if (typeof ctx.roundRect === 'function') {
+      // 现代浏览器原生圆角矩形
+      ctx.roundRect(x - metrics.width / 2 - pad, y - 12, metrics.width + pad * 2, 24, 8)
+    } else {
+      // 兼容旧内核（Safari <16 / 老 WebView）：手动画圆角路径
+      const rx = x - metrics.width / 2 - pad
+      const ry = y - 12
+      const rw = metrics.width + pad * 2
+      const rh = 24
+      const r = 8
+      ctx.moveTo(rx + r, ry)
+      ctx.arcTo(rx + rw, ry, rx + rw, ry + rh, r)
+      ctx.arcTo(rx + rw, ry + rh, rx, ry + rh, r)
+      ctx.arcTo(rx, ry + rh, rx, ry, r)
+      ctx.arcTo(rx, ry, rx + rw, ry, r)
+      ctx.closePath()
+    }
     ctx.fill()
 
     ctx.fillStyle = isCurrent ? '#f1c40f' : '#fff'
@@ -292,7 +308,8 @@ export function useMahjongCanvas() {
       for (let j = 0; j < tiles.length; j++) {
         const tx = vertical ? gx : gx + j * (tileSize + 2)
         const ty = vertical ? gy + j * (tileSize * 1.35 + 2) : gy
-        const isFrom = j === fromIdx && fromPos >= 0 && fromPos !== (typeof window !== 'undefined' ? undefined : 0)
+        // 碰/杠等来自别家的牌在第一张上做黄点标记
+        const isFrom = j === fromIdx && fromPos >= 0
         drawTile(tx, ty, tiles[j], tileSize, false, false)
         if (isFrom) {
           ctx.fillStyle = '#f1c40f'
