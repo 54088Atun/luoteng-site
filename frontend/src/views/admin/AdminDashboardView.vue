@@ -382,8 +382,8 @@ onMounted(load)
 
 .stat-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
   margin-bottom: 20px;
 }
 
@@ -414,8 +414,8 @@ onMounted(load)
 
 .charts-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
   margin-bottom: 20px;
 }
 
@@ -438,7 +438,7 @@ onMounted(load)
 
 .panel-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  grid-template-columns: 1fr;
   gap: 20px;
 }
 
@@ -458,44 +458,53 @@ onMounted(load)
     margin-bottom: 14px;
   }
 
-  /* KPI 高密度 3 列（移动保持多列小卡） */
+  /* KPI 与桌面同列：一排 6 个，卡片等比缩小 */
   .stat-cards {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
     margin-bottom: 14px;
   }
 
   .stat-card {
-    padding: 12px 4px 10px;
+    padding: 10px 2px 8px;
     border-radius: 10px;
   }
 
   .stat-icon {
-    margin-bottom: 4px;
+    margin-bottom: 3px;
+  }
+
+  .stat-icon svg {
+    width: 15px !important;
+    height: 15px !important;
   }
 
   .stat-num {
-    font-size: 1.2rem;
-    letter-spacing: -0.01em;
+    font-size: 0.95rem;
+    letter-spacing: -0.02em;
   }
 
   .stat-label {
-    font-size: 0.72rem;
+    font-size: 0.6rem;
     margin-top: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
+  /* 图表与桌面同列：一排 2 个 */
   .charts-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
     margin-bottom: 12px;
   }
 
   .chart-box {
-    height: 230px;
+    height: 190px;
   }
 
   .panel-row {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: 1fr;
     gap: 12px;
   }
 
