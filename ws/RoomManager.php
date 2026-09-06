@@ -15,6 +15,11 @@ const MJ_ROOM_ACTIVE_TIMEOUT = 1800; // 30 分钟
 const MJ_ROOM_ABANDON_TIMEOUT = 300; // 5 分钟
 /** 常量：房间等级锁的键名前缀（Redis 可选） */
 const MJ_ROOM_RESTORE_KEY = 'mj_ws_room_restore';
+/** 常量：等待房断线保留宽限（秒），超时后清座离桌 */
+const MJ_ROOM_RECONNECT_GRACE_WAITING = 30;
+/** 常量：对局中断线保留宽限（秒）。宽限内重连即续跑原局，
+ *  避免轻度网络抖动 / 移动端切后台即中止整场对局 */
+const MJ_ROOM_RECONNECT_GRACE_PLAYING = 180;
 
 class RoomManager
 {
@@ -980,5 +985,31 @@ class RoomManager
                 }
             }
         }
+    }
+
+    /**
+     * 安排掉线清理：按房间状态给予不同重连宽限。
+     * - 对局中（playing 且未结算）：宽限 180s，重连即续跑原局，
+     *   避免短暂断网/切后台即整局中止。
+     * - 等待房/其它：短宽限后清座离桌，防止僵尸座位。
+     */
+    public function scheduleOfflineCleanup(Connection $conn): void
+    {
+        $roomId = $conn->getRoomId();
+        $isPlaying = false;
+        if ($roomId !== null && isset($this->rooms[$roomId])) {
+            $st = $this->rooms[$roomId]['state'] ?? [];
+            $isPlaying = ($this->rooms[$roomId]['status'] ?? '') === 'playing'
+                && !empty($st) && empty($st['settled']);
+        }
+        $grace = $isPlaying ? MJ_ROOM_RECONNECT_GRACE_PLAYING : MJ_ROOM_RECONNECT_GRACE_WAITING;
+
+        \Workerman\Timer::add($grace, function () use ($conn) {
+            // 已由新连接接管（重连成功）或已主动离开：无需清理
+            if ($conn->isReplaced() || !$conn->isReconnecting()) {
+                return;
+            }
+            $this->leaveRoom($conn);
+        }, [], false);
     }
 }

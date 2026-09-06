@@ -106,15 +106,11 @@ $wsWorker->onClose = function (TcpConnection $rawConnection) use ($roomManager) 
         return;
     }
 
-    // 先标记离线（保留短时间重连窗口）
+    // 先标记离线（保留重连窗口）
     $roomManager->setPlayerOffline($conn);
 
-    // 30 秒后若仍未重连，正式离开房间
-    \Workerman\Timer::add(30, function () use ($conn, $roomManager) {
-        if ($conn->isReconnecting()) {
-            $roomManager->leaveRoom($conn);
-        }
-    }, [], false);
+    // 按房间状态安排掉线清理：对局中宽限 180s（重连即续跑），等待房 30s
+    $roomManager->scheduleOfflineCleanup($conn);
 };
 
 // === Worker 启动回调 ===
@@ -156,6 +152,52 @@ $wsWorker->onWorkerStart = function (Worker $worker) use ($roomManager) {
                 $conn->send(['type' => 'ping', 'ts' => time()]);
             } catch (\Throwable $e) {
                 // 发送失败：连接已失效，交给 closeIdleConnections 兜底清理
+            }
+        }
+    });
+
+    // AI 回合停滞守护：每 15 秒巡检一次"进行中"房间。
+    // BotTrigger 依赖动作链式触发；一旦某次递归/广播漏调，AI 回合会永久卡死
+    // （表现为"打一会就中断"）。此处对超 25s 无推进且轮到 AI 的房间强制补触发。
+    \Workerman\Timer::add(15, function () use ($roomManager, $botTrigger) {
+        $now = time();
+        foreach ($roomManager->getActiveRooms() as $roomId) {
+            $status = $roomManager->getRoomStatus($roomId);
+            $state = $roomManager->getRoomState($roomId);
+            if ($status !== 'playing' || !$state || !empty($state['settled'])) {
+                continue;
+            }
+            $cp = (int)($state['currentPlayer'] ?? -1);
+            $updatedAt = (int)($state['updatedAt'] ?? 0);
+            $stale = $now - $updatedAt;
+
+            // 判断是否有"需要 AI 推进"的环节：
+            // - 有等待响应的动作：其中至少一个响应者是 AI（真人响应仍由客户端按钮决定，不代劳）
+            // - 无等待动作：当前回合轮到 AI
+            $needsAi = false;
+            if (!empty($state['activeActions'])) {
+                foreach ($state['activeActions'] as $act) {
+                    $pi = (int)($act['player'] ?? -1);
+                    if ($pi >= 0 && $roomManager->isBot($roomId, $pi)) {
+                        $needsAi = true;
+                        break;
+                    }
+                }
+            } else {
+                $needsAi = $cp >= 0 && $roomManager->isBot($roomId, $cp);
+            }
+
+            if ($stale > 25 && $needsAi) {
+                echo sprintf(
+                    "[Guard] 房间 %s AI 推进停滞 %ds，强制补触发\n",
+                    $roomId,
+                    $stale
+                );
+                try {
+                    $botTrigger->checkAndTrigger($roomId);
+                } catch (\Throwable $e) {
+                    error_log('[Guard] 补触发异常 room=' . $roomId . ': ' . $e->getMessage());
+                }
             }
         }
     });
