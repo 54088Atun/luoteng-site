@@ -307,6 +307,13 @@ const { load: loadMaintenance, pageOpen, openPageNotice } = useMaintenance()
 router.beforeEach(async (to) => {
   document.title = to.meta.title || '陆筒工作室 | Luto Studio'
 
+  // 后台专属依赖（Element Plus）在首次进入 /admin 时动态注入，
+  // 前台首屏不加载 UI 库；@/layouts/AdminLayout 及各后台页均为懒加载，时序安全
+  if (to.path.startsWith('/admin')) {
+    const { ensureElementPlus } = await import('@/plugins/elementPlus.js')
+    await ensureElementPlus()
+  }
+
   const auth = useAuthStore()
 
   // 页面维护开关：目标页面对应的 key 被后台关闭 → 弹维护提示并回首页
