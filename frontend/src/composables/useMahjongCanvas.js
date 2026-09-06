@@ -3,6 +3,18 @@ import { ref, nextTick } from 'vue'
 const LOGICAL_W = 1100
 const LOGICAL_H = 750
 
+// 圆角矩形路径（不依赖 ctx.roundRect 原生支持，统一走 path）
+function roundRect(ctx, x, y, w, h, r) {
+  const rr = Math.max(0, Math.min(r, w / 2, h / 2))
+  ctx.beginPath()
+  ctx.moveTo(x + rr, y)
+  ctx.arcTo(x + w, y, x + w, y + h, rr)
+  ctx.arcTo(x + w, y + h, x, y + h, rr)
+  ctx.arcTo(x, y + h, x, y, rr)
+  ctx.arcTo(x, y, x + w, y, rr)
+  ctx.closePath()
+}
+
 export function useMahjongCanvas() {
   const canvasRef = ref(null)
   const ctxRef = ref(null)
@@ -45,14 +57,27 @@ export function useMahjongCanvas() {
     ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H)
     const W = LOGICAL_W, H = LOGICAL_H
 
-    ctx.fillStyle = '#0d5e2e'
+    // 桌面：中心径向提亮 + 四角加深，营造毛毡立体感
+    const felt = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, H * 0.62)
+    felt.addColorStop(0, '#157a42')
+    felt.addColorStop(0.62, '#0e5f31')
+    felt.addColorStop(1, '#0a3d1e')
+    ctx.fillStyle = felt
     ctx.fillRect(0, 0, W, H)
 
-    ctx.fillStyle = '#0a3d1e'
-    ctx.fillRect(240, 150, W - 480, H - 300)
-    ctx.strokeStyle = '#1a6b3a'
-    ctx.lineWidth = 3
-    ctx.strokeRect(240, 150, W - 480, H - 300)
+    // 中心牌河浅色托盘：柔和内阴影
+    const cx0 = 250, cy0 = 155, cw = W - 500, ch = H - 310
+    const tray = ctx.createLinearGradient(cx0, cy0, cx0, cy0 + ch)
+    tray.addColorStop(0, 'rgba(255,255,255,0.075)')
+    tray.addColorStop(0.5, 'rgba(255,255,255,0.028)')
+    tray.addColorStop(1, 'rgba(0,0,0,0.10)')
+    ctx.fillStyle = tray
+    roundRect(ctx, cx0, cy0, cw, ch, 22)
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(255,255,255,0.10)'
+    ctx.lineWidth = 1.5
+    roundRect(ctx, cx0, cy0, cw, ch, 22)
+    ctx.stroke()
 
     for (let i = 0; i < 4; i++) {
       const relPos = (i - myPos + 4) % 4
@@ -335,12 +360,47 @@ export function useMahjongCanvas() {
 
   function drawTile(x, y, tile, size, flipped, selected) {
     const ctx = ctxRef.value
-    ctx.fillStyle = selected ? '#ffeaa7' : '#f5f0e8'
-    ctx.fillRect(x, y, size, size * 1.4)
-    ctx.strokeStyle = selected ? '#f39c12' : '#999'
+    const w = size
+    const h = size * 1.4
+    const r = Math.max(3, size * 0.14)
+
+    // 牌底投影（轻微下沉感）
+    ctx.save()
+    ctx.shadowColor = 'rgba(0,0,0,0.35)'
+    ctx.shadowBlur = selected ? 10 : 5
+    ctx.shadowOffsetY = selected ? 3 : 2
+
+    const bg = ctx.createLinearGradient(x, y, x, y + h)
+    if (selected) {
+      bg.addColorStop(0, '#fff6d8')
+      bg.addColorStop(1, '#ffe1a0')
+    } else {
+      bg.addColorStop(0, '#fbf7ef')
+      bg.addColorStop(1, '#e8e0d0')
+    }
+    ctx.fillStyle = bg
+    roundRect(ctx, x, y, w, h, r)
+    ctx.fill()
+    ctx.restore()
+
+    // 细描边：选中金边，普通暖灰
+    ctx.strokeStyle = selected ? '#e6a817' : 'rgba(120,105,80,0.5)'
     ctx.lineWidth = selected ? 2 : 1
-    ctx.strokeRect(x, y, size, size * 1.4)
-    if (!flipped) drawTileFace(x + size / 2, y + size * 0.7, tile, size * 0.45)
+    roundRect(ctx, x, y, w, h, r)
+    ctx.stroke()
+
+    // 左上高光
+    ctx.save()
+    roundRect(ctx, x + 2, y + 2, w - 4, h * 0.32, r * 0.7)
+    ctx.clip()
+    const gl = ctx.createLinearGradient(0, y, 0, y + h * 0.4)
+    gl.addColorStop(0, 'rgba(255,255,255,0.55)')
+    gl.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = gl
+    ctx.fillRect(x, y, w, h * 0.4)
+    ctx.restore()
+
+    if (!flipped) drawTileFace(x + w / 2, y + h / 2, tile, size * 0.45)
   }
 
   function drawTileFace(cx, cy, tile, fontSize) {
@@ -348,12 +408,29 @@ export function useMahjongCanvas() {
     const ctx = ctxRef.value
     const suit = Math.floor(tile / 100)
     const num = tile % 100
-    const colors = { 1: '#e74c3c', 2: '#27ae60', 3: '#3498db' }
-    ctx.fillStyle = colors[suit] || '#000'
-    ctx.font = `bold ${fontSize}px sans-serif`
+    const colors = { 1: '#b93a32', 2: '#1e7a45', 3: '#2060a8', 4: '#333' }
+    // 字牌（suit=4）用墨色 + 宫色底，风牌/箭牌给一点暖调
+    ctx.font = `bold ${fontSize}px "PingFang SC","Microsoft YaHei",sans-serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     const text = suit === 4 ? ['', '东', '南', '西', '北', '白', '发', '中'][num] : num
+    // 字牌：加一点宫色圆底，观感更接近实体牌
+    if (suit === 4 && num >= 1 && num <= 7) {
+      ctx.save()
+      ctx.fillStyle = num <= 4 ? 'rgba(30,110,180,0.10)' : 'rgba(200,120,40,0.14)'
+      ctx.beginPath()
+      ctx.arc(cx, cy, fontSize * 0.62, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
+    // 细阴影叠加深色文字，保证在各种牌底可读
+    ctx.save()
+    ctx.shadowColor = 'rgba(255,255,255,0.6)'
+    ctx.shadowBlur = 0
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'
+    ctx.fillText(String(text), cx + 0.5, cy + 0.5)
+    ctx.restore()
+    ctx.fillStyle = colors[suit] || '#333'
     ctx.fillText(String(text), cx, cy)
   }
 
@@ -421,6 +498,7 @@ export function useMahjongCanvas() {
     setupCanvas,
     drawGame,
     formatTile,
-    getClickedTileIndex
+    getClickedTileIndex,
+    roundRect
   }
 }

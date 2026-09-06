@@ -801,11 +801,18 @@
 .mj-game-wrap { padding:10px; }
 .mj-info-bar {
     display:flex; justify-content:space-between; align-items:center;
-    padding:8px 16px; color:#fff; font-size:14px; flex-wrap:wrap; gap:6px;
-    background:rgba(0,0,0,0.45);
-    backdrop-filter: blur(6px);
+    padding:7px 12px; color:#eaf2ec; font-size:13.5px; flex-wrap:wrap; gap:5px;
+    background:rgba(10,20,34,0.50);
+    -webkit-backdrop-filter:blur(14px) saturate(150%); backdrop-filter:blur(14px) saturate(150%);
+    border:1px solid rgba(255,255,255,0.08); border-radius:16px;
+    max-width:1100px; width:calc(100% - 140px); margin:4px auto 10px;
+    box-shadow:0 6px 24px rgba(0,0,0,0.25);
 }
-.mj-info-bar a { color:#f39c12; text-decoration:none; }
+.mj-info-bar > span {
+    padding:3px 10px; border-radius:999px; line-height:1.7; white-space:nowrap;
+    background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.05);
+}
+.mj-info-bar a { color:#f5b04c; text-decoration:none; font-weight:600; }
 .mj-info-bar a:hover { text-decoration:underline; }
 
 /* 对局顶栏退出按钮 */
@@ -844,7 +851,10 @@
 .mj-exit-actions .mj-settle-btn-secondary:hover { background:#4a4a6a; }
 #gameCanvas {
     display:block; width:calc(100% - 130px); max-width:1100px; height:auto; margin:0 auto;
-    border-radius:16px; background:#0d5e2e; touch-action:none;
+    border-radius:20px; background:#0d5e2e; touch-action:none;
+    box-shadow:
+        0 0 0 1px rgba(255,255,255,0.07),
+        0 18px 50px rgba(0,0,0,0.45);
 }
 .mj-bottom-bar {
     position:fixed; right:0; top:50%; transform:translateY(-50%);
