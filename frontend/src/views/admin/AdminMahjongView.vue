@@ -76,7 +76,8 @@
           </el-table>
 
           <!-- 移动端房间卡片（窄屏替换表格） -->
-          <div v-if="rooms.length" class="mob-cards">
+          <div v-loading="loading" class="mob-cards" :class="{ 'is-loading': loading }">
+            <template v-if="rooms.length">
             <article v-for="row in rooms" :key="row.id" class="mob-card">
               <div class="mob-head">
                 <div class="mob-avatar mob-tile">🀄</div>
@@ -103,6 +104,8 @@
                 >关闭</button>
               </div>
             </article>
+            </template>
+            <div v-else class="mob-empty">暂无房间</div>
           </div>
 
           <div class="pagination-row">
@@ -129,7 +132,8 @@
           </el-table>
 
           <!-- 移动端对局卡片（窄屏替换表格） -->
-          <div v-if="games.length" class="mob-cards">
+          <div v-loading="loading" class="mob-cards" :class="{ 'is-loading': loading }">
+            <template v-if="games.length">
             <article v-for="row in games" :key="row.id" class="mob-card">
               <div class="mob-head">
                 <div class="mob-avatar mob-tile">🎴</div>
@@ -144,6 +148,8 @@
                 <div class="mob-field"><label>创建时间</label><span>{{ row.created_at }}</span></div>
               </div>
             </article>
+            </template>
+            <div v-else class="mob-empty">暂无对局</div>
           </div>
 
           <div class="pagination-row">
@@ -183,7 +189,8 @@
           </el-table>
 
           <!-- 移动端玩家卡片（窄屏替换表格） -->
-          <div v-if="users.length" class="mob-cards">
+          <div v-loading="loading" class="mob-cards" :class="{ 'is-loading': loading }">
+            <template v-if="users.length">
             <article v-for="row in users" :key="row.uid" class="mob-card">
               <div class="mob-head">
                 <div class="mob-avatar">{{ (row.nickname || row.username || '?').charAt(0).toUpperCase() }}</div>
@@ -201,6 +208,8 @@
                 <button type="button" class="mob-action mob-action--primary" @click="openResetBeans(row)">重置豆子</button>
               </div>
             </article>
+            </template>
+            <div v-else class="mob-empty">暂无玩家</div>
           </div>
 
           <div class="pagination-row">

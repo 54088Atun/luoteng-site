@@ -66,7 +66,8 @@
       </el-table>
 
       <!-- 移动端卡片列表（窄屏替换表格） -->
-      <div v-if="items.length" class="mob-cards">
+      <div v-loading="loading" class="mob-cards" :class="{ 'is-loading': loading }">
+        <template v-if="items.length">
         <article v-for="row in items" :key="row.id" class="mob-card">
           <div class="mob-head">
             <div class="mob-cover">
@@ -105,6 +106,8 @@
           </div>
           <p v-else class="mob-readonly">仅查看</p>
         </article>
+        </template>
+        <div v-else class="mob-empty">暂无作品</div>
       </div>
 
       <div class="pagination-row">

@@ -95,7 +95,8 @@
       </el-table>
 
       <!-- 移动端卡片列表（窄屏替换表格） -->
-      <div v-if="logs.length" class="mob-cards">
+      <div v-loading="loading" class="mob-cards" :class="{ 'is-loading': loading }">
+        <template v-if="logs.length">
         <article v-for="row in logs" :key="row.id" class="mob-card">
           <div class="mob-head">
             <div class="mob-avatar">{{ String(row.admin_name || row.admin_id || '?').charAt(0).toUpperCase() }}</div>
@@ -113,6 +114,8 @@
             <div class="mob-field"><label>IP</label><span>{{ auth.isObserver ? '****' : (row.ip || '—') }}</span></div>
           </div>
         </article>
+        </template>
+        <div v-else class="mob-empty">暂无日志</div>
       </div>
 
       <div class="pagination-bar">

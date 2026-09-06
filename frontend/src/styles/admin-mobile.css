@@ -212,6 +212,20 @@
     gap: 10px;
   }
 
+  /* 加载中（桌面表格的 v-loading 在窄屏被隐藏，遮罩由卡片容器补位） */
+  .mob-cards.is-loading {
+    min-height: 200px;
+    justify-content: center;
+  }
+
+  /* 空数据提示 */
+  .mob-empty {
+    padding: 26px 12px;
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 13px;
+  }
+
   .desk-table {
     display: none !important;
   }

@@ -20,7 +20,8 @@
         <img
           :src="b.image"
           :alt="b.title || '轮播图'"
-          loading="lazy"
+          :loading="i === 0 ? 'eager' : 'lazy'"
+          :fetchpriority="i === 0 ? 'high' : 'auto'"
           :style="imageStyle(b)"
         />
         <div v-if="b.title || b.subtitle" class="banner-caption">

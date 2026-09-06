@@ -83,7 +83,14 @@
             {{ nav.label }}<i>{{ enHint(nav) }}</i>
           </a>
         </template>
-        <router-link v-if="auth.canAccessAdmin" to="/admin" active-class="active" @click="closeMenu">管理后台</router-link>
+        <router-link
+          v-if="auth.canAccessAdmin"
+          to="/admin"
+          active-class="active"
+          @mouseenter="prefetchAdmin"
+          @focus="prefetchAdmin"
+          @click="closeMenu"
+        >管理后台</router-link>
       </div>
     </div>
   </nav>
