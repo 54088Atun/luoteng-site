@@ -38,14 +38,25 @@
         >{{ cat }}</button>
       </div>
 
-      <div v-if="tags.length" class="tag-bar">
-        <span
-          v-for="t in tags"
-          :key="t.name"
-          class="tag-chip"
-          :class="{ active: activeTag === t.name }"
-          @click="selectTag(t.name)"
-        >#{{ t.name }}</span>
+      <div v-if="tags.length" class="tag-block">
+        <div class="tag-bar" :class="{ collapsed: tagCollapsed }">
+          <span
+            v-for="t in visibleTags"
+            :key="t.name"
+            class="tag-chip"
+            :class="{ active: activeTag === t.name }"
+            @click="selectTag(t.name)"
+          >#{{ t.name }}</span>
+        </div>
+        <button
+          v-if="tags.length > TAG_COLLAPSE_AFTER"
+          type="button"
+          class="tag-toggle"
+          @click="tagCollapsed = !tagCollapsed"
+        >
+          {{ tagCollapsed ? `展开全部标签 (${tags.length})` : '收起标签' }}
+          <i :class="['tag-chevron', { up: !tagCollapsed }]" aria-hidden="true">⌄</i>
+        </button>
       </div>
 
       <div v-if="loading" class="gallery-loading">加载中...</div>
@@ -109,6 +120,13 @@ const categories = ref([])
 const tags = ref([])
 const activeCategory = ref('')
 const activeTag = ref('')
+
+// 标签折叠：默认只露出前若干项，超出时提供展开/收起
+const TAG_COLLAPSE_AFTER = 8
+const tagCollapsed = ref(true)
+const visibleTags = computed(() =>
+  tagCollapsed.value ? tags.value.slice(0, TAG_COLLAPSE_AFTER) : tags.value
+)
 
 const totalPages = computed(() => Math.ceil(artworks.value.length / perPage.value) || 1)
 
@@ -294,7 +312,38 @@ function goPage(action) {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
+  align-items: center;
+}
+
+.tag-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-family: inherit;
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: 4px;
+  transition: color var(--dur-base) var(--ease-soft), background-color var(--dur-base) var(--ease-soft);
+}
+
+.tag-toggle:hover {
+  background: var(--accent-glow);
+}
+
+.tag-toggle .tag-chevron {
+  font-style: normal;
+  font-size: 0.9rem;
+  line-height: 1;
+  transition: transform 0.25s var(--ease-soft);
+}
+
+.tag-toggle .tag-chevron.up {
+  transform: rotate(180deg);
 }
 
 .tag-chip {
@@ -478,30 +527,74 @@ function goPage(action) {
   }
 
   .gallery-grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0.75rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .gallery-card {
+    border-radius: 10px;
+  }
+
+  .card-image {
+    aspect-ratio: 4 / 3;
+    border-radius: 8px;
+  }
+
+  .card-icon {
+    font-size: 1.8rem;
   }
 
   .card-body {
-    padding: 0.75rem;
+    padding: 0.45rem 0.35rem 0.3rem;
+  }
+
+  .card-tag {
+    font-size: 0.6rem;
+    padding: 0.1rem 0.35rem;
+    border-radius: 3px;
+    margin-bottom: 0.3rem;
+    letter-spacing: 0.02em;
   }
 
   .card-body h3 {
-    font-size: 1rem;
+    font-size: 0.72rem;
+    line-height: 1.45;
+    margin-bottom: 0.25rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 2.1em;
+    word-break: break-word;
   }
 
-  .card-body p {
-    font-size: 0.8rem;
+  .card-body > p {
+    display: none;
+  }
+
+  .card-tags {
+    gap: 4px;
+    margin-top: 0.2rem;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .mini-tag {
+    font-size: 0.58rem;
   }
 
   .gallery-pagination {
-    gap: 0.35rem;
-    padding: 1.5rem 0 0.5rem;
+    gap: 0.3rem;
+    padding: 1.25rem 0 0.5rem;
   }
 
   .gallery-pagination button {
-    padding: 5px 10px;
-    font-size: 0.8rem;
+    padding: 6px 9px;
+    font-size: 0.75rem;
+  }
+
+  .page-info {
+    font-size: 0.78rem;
   }
 }
 </style>

@@ -102,4 +102,22 @@ async function submit() {
 .w-full {
   width: 100%;
 }
+
+@media (max-width: 768px) {
+  .admin-login-page {
+    padding: 1rem;
+  }
+
+  .login-box {
+    width: 100%;
+    max-width: 360px;
+    padding: 1.75rem 1.25rem;
+    border-radius: 14px;
+  }
+
+  .login-box h2 {
+    margin-bottom: 1.25rem;
+    font-size: 1.25rem;
+  }
+}
 </style>

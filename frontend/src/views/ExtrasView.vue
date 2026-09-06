@@ -156,11 +156,57 @@ useScrollRevealGroup(gridRef, { selector: '.page-card', once: false })
 
 @media (max-width: 768px) {
   .hero {
-    padding-top: 2rem;
+    padding-top: 1.5rem;
+    padding-bottom: 1rem;
   }
 
   .hero h1 {
-    font-size: 2rem;
+    font-size: 1.6rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .hero p {
+    font-size: 0.85rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .btn-home {
+    padding: 0.6rem 1.25rem;
+    font-size: 0.9rem;
+  }
+
+  /* 与桌面同列数：3 列高密度小卡 */
+  .pages-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 0 0.5rem 3rem;
+  }
+
+  .page-card {
+    padding: 0.7rem 0.25rem 0.6rem;
+    border-radius: 10px;
+  }
+
+  .page-icon {
+    font-size: 1.7rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .page-card h3 {
+    font-size: 0.7rem;
+    line-height: 1.35;
+    margin-bottom: 0.2rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .page-card p {
+    font-size: 0.58rem;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 </style>

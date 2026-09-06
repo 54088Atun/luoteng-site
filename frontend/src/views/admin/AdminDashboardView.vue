@@ -451,4 +451,68 @@ onMounted(load)
 .chart-title-line {
   font-size: 0.95rem;
 }
+
+@media (max-width: 768px) {
+  .page-title {
+    font-size: 1.2rem;
+    margin-bottom: 14px;
+  }
+
+  /* KPI 高密度 3 列（移动保持多列小卡） */
+  .stat-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .stat-card {
+    padding: 12px 4px 10px;
+    border-radius: 10px;
+  }
+
+  .stat-icon {
+    margin-bottom: 4px;
+  }
+
+  .stat-num {
+    font-size: 1.2rem;
+    letter-spacing: -0.01em;
+  }
+
+  .stat-label {
+    font-size: 0.72rem;
+    margin-top: 3px;
+  }
+
+  .charts-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .chart-box {
+    height: 230px;
+  }
+
+  .panel-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .data-tip {
+    margin: -2px 0 14px;
+    font-size: 0.68rem;
+    line-height: 1.5;
+  }
+
+  /* 移动列表表格：更小字号防止横向挤压 */
+  .panel-card :deep(.el-table) {
+    font-size: 0.8rem;
+  }
+
+  .panel-card :deep(.el-tag) {
+    transform: scale(0.9);
+    transform-origin: left center;
+  }
+}
 </style>

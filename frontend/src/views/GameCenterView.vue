@@ -946,36 +946,80 @@ onUnmounted(() => {
   }
 
   .games-grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0.75rem;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
   }
 
   .featured-grid {
     max-width: none;
+    grid-template-columns: 1fr;
+    margin-top: 0.5rem;
   }
 
   .game-card {
-    padding: 0.75rem 0.25rem;
-    border-radius: 8px;
+    padding: 0.6rem 0.2rem 0.5rem;
+    border-radius: 10px;
   }
 
   .game-card-icon {
-    font-size: 1.8rem;
+    font-size: 1.7rem;
+    line-height: 1;
     margin-bottom: 0.35rem;
   }
 
   .game-card-title {
-    font-size: 0.85rem;
+    font-size: 0.68rem;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .game-card-description {
-    font-size: 0.7rem;
-    min-height: auto;
-    margin-bottom: 0.35rem;
+    display: none;
   }
 
   .game-card-score {
-    font-size: 0.7rem;
+    font-size: 0.58rem;
+    margin-top: 0.3rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 特色麻将卡：整行宽布局，压缩为左右排版的高密度卡 */
+  .featured-grid .game-card {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    text-align: left;
+    padding: 0.8rem 0.9rem;
+  }
+
+  .featured-grid .game-card-icon {
+    font-size: 2.2rem;
+    margin-bottom: 0;
+    flex: none;
+  }
+
+  .featured-grid .game-card-description {
+    display: block;
+    font-size: 0.75rem;
+    min-height: auto;
+    margin: 0.1rem 0 0.15rem;
+    color: var(--gc-text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .featured-grid .game-card-title {
+    font-size: 0.95rem;
+  }
+
+  .featured-grid .game-card-score {
+    margin-top: 0;
+    font-size: 0.68rem;
   }
 
   .modal-content {
