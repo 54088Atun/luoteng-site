@@ -38,6 +38,7 @@
         :data="items"
         stripe
         style="width: 100%"
+        class="desk-table"
       >
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column prop="version" label="版本号" width="140" />
@@ -88,6 +89,39 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <!-- 移动端卡片列表（窄屏替换表格） -->
+      <div v-if="items.length" class="mob-cards">
+        <article v-for="row in items" :key="row.id" class="mob-card">
+          <div class="mob-head">
+            <div class="mob-avatar">{{ row.version ? String(row.version).trim().charAt(0).toUpperCase() : '📜' }}</div>
+            <div class="mob-main">
+              <p class="mob-name mob-name--single">{{ row.title }}</p>
+              <div class="mob-tags">
+                <span class="mob-tag">{{ row.version }}</span>
+                <el-tag v-if="row.is_active" type="success">激活</el-tag>
+                <el-tag v-else type="info">关闭</el-tag>
+              </div>
+            </div>
+          </div>
+          <p v-if="row.content" class="mob-content">{{ summary(row.content) }}</p>
+          <div class="mob-fields">
+            <div class="mob-field"><label>ID</label><span>{{ row.id }}</span></div>
+            <div class="mob-field"><label>创建时间</label><span>{{ row.created_at }}</span></div>
+          </div>
+          <div v-if="!auth.isObserver" class="mob-actions mob-actions--3">
+            <button type="button" class="mob-action mob-action--primary" @click="openEdit(row)">编辑</button>
+            <button
+              type="button"
+              class="mob-action"
+              :class="row.is_active ? 'mob-action--warn' : ''"
+              @click="toggleStatus(row)"
+            >{{ row.is_active ? '关闭' : '激活' }}</button>
+            <button type="button" class="mob-action mob-action--danger" @click="confirmDelete(row)">删除</button>
+          </div>
+          <p v-else class="mob-readonly">仅查看</p>
+        </article>
+      </div>
 
       <div class="pagination-row">
         <el-pagination
@@ -486,5 +520,48 @@ onMounted(() => {
   --el-button-text-color: var(--bg);
   --el-button-hover-bg-color: var(--accent2);
   --el-button-hover-border-color: var(--accent2);
+}
+
+/* ===== 移动端：表格隐去后让卡片列表自然呈现 ===== */
+@media (max-width: 768px) {
+  .admin-changelog {
+    padding: 0;
+  }
+
+  .card {
+    background: transparent;
+    border: none;
+    padding: 0;
+  }
+
+  .toolbar {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .search-input {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .status-select {
+    width: 0;
+    flex: 1 1 auto;
+  }
+
+  /* 版本首字母/emoji 头像：方形圆角（覆盖全局圆形头像样式） */
+  .mob-avatar {
+    border-radius: 8px;
+    font-size: 17px;
+  }
+
+  .pagination-row {
+    justify-content: center;
+    margin-top: 14px;
+  }
+
+  .page-info {
+    font-size: 12px;
+  }
 }
 </style>

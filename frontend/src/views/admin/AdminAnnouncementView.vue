@@ -1,5 +1,5 @@
 <template>
-  <div v-loading="loading">
+  <div v-loading="loading" class="admin-announcements">
     <div class="page-title-row">
       <h1 class="page-title">公告管理</h1>
       <el-button v-if="!auth.isObserver" type="primary" @click="openCreate">新建公告</el-button>
@@ -7,7 +7,7 @@
 
     <el-empty v-if="!list.length" description="暂无公告" />
 
-    <el-table v-else :data="list" stripe style="width: 100%">
+    <el-table v-else :data="list" stripe style="width: 100%" class="desk-table">
       <el-table-column prop="id" label="ID" width="60" />
       <el-table-column prop="title" label="标题" />
       <el-table-column label="内容摘要" min-width="200">
@@ -56,6 +56,57 @@
         </template>
       </el-table-column>
     </el-table>
+
+    <!-- 移动端卡片列表（窄屏替换表格） -->
+    <div v-if="list.length" class="mob-cards">
+      <article v-for="row in list" :key="row.id" class="mob-card">
+        <div class="mob-head">
+          <div class="mob-avatar mob-avatar--square">📢</div>
+          <div class="mob-main">
+            <p class="mob-name mob-name--single">{{ row.title }}</p>
+            <div class="mob-tags">
+              <el-tag :type="row.is_active == 1 ? 'success' : 'info'" size="small">
+                {{ row.is_active == 1 ? '激活' : '关闭' }}
+              </el-tag>
+            </div>
+          </div>
+        </div>
+
+        <p class="mob-content">{{ row.content }}</p>
+
+        <div class="mob-fields">
+          <div class="mob-field">
+            <label>展示次数</label>
+            <span>{{ row.view_count || 0 }}</span>
+          </div>
+          <div class="mob-field">
+            <label>关闭次数</label>
+            <span>{{ row.close_count || 0 }}</span>
+          </div>
+          <div class="mob-field">
+            <label>触达率</label>
+            <span v-if="(row.view_count || 0) > 0">{{ Math.round(((row.close_count || 0) / row.view_count) * 100) }}%</span>
+            <span v-else>-</span>
+          </div>
+          <div class="mob-field">
+            <label>创建时间</label>
+            <span>{{ row.created_at }}</span>
+          </div>
+        </div>
+
+        <p v-if="auth.isObserver" class="mob-readonly">仅查看</p>
+        <div v-else class="mob-actions mob-actions--3">
+          <button type="button" class="mob-action mob-action--primary" @click="openEdit(row)">编辑</button>
+          <button
+            type="button"
+            class="mob-action"
+            :class="row.is_active == 1 ? 'mob-action--warn' : ''"
+            @click="toggle(row)"
+          >{{ row.is_active == 1 ? '关闭' : '激活' }}</button>
+          <button type="button" class="mob-action mob-action--danger" @click="remove(row)">删除</button>
+        </div>
+      </article>
+    </div>
 
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑公告' : '新建公告'" width="500px">
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
@@ -228,5 +279,28 @@ onMounted(load)
 
 .text-xs {
   font-size: 0.75rem;
+}
+
+/* ===== 移动端卡片：方形徽标 ===== */
+.mob-avatar--square {
+  border-radius: 10px;
+  font-size: 20px;
+  line-height: 1;
+}
+
+/* ===== 移动端：本页无 24px 根内边距与卡片容器，弹窗/表单交全局 admin-mobile.css；
+    桌面表格由 .desk-table 隐去后 .mob-cards 自然呈现，此处仅整理页面留白 ===== */
+@media (max-width: 768px) {
+  .admin-announcements {
+    padding: 0;
+  }
+
+  .admin-announcements .page-title-row {
+    margin-bottom: 12px;
+  }
+
+  .admin-announcements .el-empty {
+    padding: 32px 0;
+  }
 }
 </style>

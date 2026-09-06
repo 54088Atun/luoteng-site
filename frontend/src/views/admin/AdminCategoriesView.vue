@@ -12,7 +12,7 @@
         </div>
       </template>
 
-      <el-table :data="categories" stripe style="width: 100%">
+      <el-table :data="categories" stripe style="width: 100%" class="desk-table">
         <el-table-column prop="sort_order" label="排序" width="80" />
         <el-table-column prop="name" label="分类名称" min-width="160" />
         <el-table-column prop="count" label="作品数" width="100" />
@@ -23,6 +23,30 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <!-- 移动端分类卡片列表（窄屏替换表格） -->
+      <div v-if="categories.length" class="mob-cards">
+        <article v-for="c in categories" :key="c.name" class="mob-card">
+          <div class="mob-head">
+            <div class="mob-avatar">{{ (c.name || '?').charAt(0) }}</div>
+            <div class="mob-main">
+              <p class="mob-name mob-name--single">{{ c.name }}</p>
+              <div class="mob-tags">
+                <span class="mob-tag">{{ c.count || 0 }} 个作品</span>
+              </div>
+            </div>
+          </div>
+          <div class="mob-fields">
+            <div class="mob-field"><label>排序</label><span>{{ c.sort_order || 0 }}</span></div>
+          </div>
+          <div v-if="!auth.isObserver" class="mob-actions mob-actions--2">
+            <button type="button" class="mob-action mob-action--primary" @click="openRename(c)">重命名</button>
+            <button type="button" class="mob-action mob-action--danger" @click="confirmDelete(c)">删除</button>
+          </div>
+          <p v-else class="mob-readonly">仅查看</p>
+        </article>
+      </div>
+      <p v-else class="empty-hint mob-cats-empty">{{ auth.isObserver ? '暂无分类。' : '暂无分类，可点击「新增分类」创建。' }}</p>
     </el-card>
 
     <el-card class="admin-card" shadow="never">
@@ -254,5 +278,46 @@ onMounted(load)
 
 :deep(.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell) {
   background: var(--bg);
+}
+
+/* 移动端分类空态提示：仅窄屏展示 */
+.mob-cats-empty {
+  display: none;
+}
+
+/* ===== 移动端：外框卡片透明、内层 .mob-cards 呈现，窄屏 ≤768px 生效 ===== */
+@media (max-width: 768px) {
+  .admin-categories {
+    padding: 0;
+  }
+
+  .admin-categories .admin-card {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    margin-bottom: 16px;
+  }
+
+  .admin-categories .admin-card :deep(.el-card__header) {
+    padding: 4px 0 10px;
+    border-bottom: none;
+  }
+
+  .admin-categories .admin-card :deep(.el-card__body) {
+    background: transparent;
+    padding: 0;
+  }
+
+  .admin-categories .card-header .el-button {
+    height: 36px;
+    padding: 0 16px;
+  }
+
+  .mob-cats-empty {
+    display: block;
+    text-align: center;
+    padding: 8px 0 2px;
+    font-size: 0.9rem;
+  }
 }
 </style>
