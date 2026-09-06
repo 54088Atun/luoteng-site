@@ -36,6 +36,7 @@
       :data="list"
       stripe
       style="width: 100%"
+      class="desk-table"
       @selection-change="handleSelectionChange"
     >
       <el-table-column type="selection" width="45" :selectable="() => !auth.isObserver" />
@@ -89,6 +90,64 @@
         </template>
       </el-table-column>
     </el-table>
+
+    <!-- 移动端卡片列表（窄屏替换表格，支持批量勾选） -->
+    <div v-if="list.length" class="mob-cards">
+      <article v-for="row in list" :key="row.id" class="mob-card">
+        <div class="mob-head">
+          <div v-if="!auth.isObserver" class="mob-select-row">
+            <el-checkbox
+              :model-value="selectedIds.includes(row.id)"
+              aria-label="选择该评论"
+              @change="(val) => toggleMobileSelect(row, val)"
+            />
+          </div>
+          <el-avatar :size="40" :src="row.user_avatar">
+            <el-icon><User /></el-icon>
+          </el-avatar>
+          <div class="mob-main">
+            <p class="mob-name mob-name--single">{{ row.user_nickname || '匿名用户' }}</p>
+            <p class="mob-sub">{{ row.created_at }}</p>
+          </div>
+        </div>
+
+        <p class="mob-content">{{ row.content }}</p>
+
+        <div class="mob-fields">
+          <div class="mob-field">
+            <label>作品</label>
+            <span>
+              <router-link
+                v-if="row.artwork_id"
+                :to="`/artwork/${row.artwork_id}`"
+                class="artwork-link mob-link"
+              >{{ row.artwork_title || '未命名作品' }}</router-link>
+              <template v-else>—</template>
+            </span>
+          </div>
+          <div class="mob-field">
+            <label>状态</label>
+            <span>
+              <el-tag :type="statusType(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag>
+            </span>
+          </div>
+        </div>
+
+        <div v-if="!auth.isObserver" class="mob-inline-status">
+          <el-select
+            :model-value="row.status"
+            size="small"
+            @change="(val) => updateStatus(row, val)"
+          >
+            <el-option label="已通过" value="approved" />
+            <el-option label="待审核" value="pending" />
+            <el-option label="已删除" value="deleted" />
+          </el-select>
+          <button type="button" class="mob-action mob-action--danger" @click="remove(row)">删除</button>
+        </div>
+        <p v-else class="mob-readonly">仅查看</p>
+      </article>
+    </div>
 
     <div class="pagination-row">
       <el-button :disabled="page <= 1" @click="prevPage">上一页</el-button>
@@ -178,6 +237,17 @@ function nextPage() {
 
 function handleSelectionChange(selection) {
   selectedIds.value = selection.map((row) => row.id)
+}
+
+// 移动端卡片勾选：手动维护 selectedIds，并同步桌面表格选择态
+function toggleMobileSelect(row, checked) {
+  const i = selectedIds.value.indexOf(row.id)
+  if (checked && i === -1) selectedIds.value.push(row.id)
+  if (!checked && i > -1) selectedIds.value.splice(i, 1)
+  if (tableRef.value) {
+    if (checked) tableRef.value.toggleRowSelection(row, true)
+    else tableRef.value.toggleRowSelection(row, false)
+  }
 }
 
 function clearSelection() {
@@ -395,6 +465,56 @@ onMounted(loadList)
 :deep(.el-button--primary:hover) {
   background-color: var(--accent2);
   border-color: var(--accent2);
+}
+
+/* ===== 移动端：搜索/批量条换行全宽 ===== */
+@media (max-width: 768px) {
+  .toolbar {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .toolbar .search-input {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .toolbar .status-select {
+    width: 0;
+    flex: 1 1 auto;
+  }
+
+  .batch-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 10px;
+  }
+
+  .batch-bar .batch-info {
+    width: 100%;
+    font-size: 13px;
+  }
+
+  .batch-bar .el-button {
+    flex: 1 1 0;
+    margin-left: 0 !important;
+    height: 40px;
+  }
+
+  .pagination-row {
+    gap: 12px;
+    margin-top: 14px;
+  }
+
+  .pagination-row .el-button {
+    min-width: 96px;
+    height: 40px;
+  }
+
+  .page-info {
+    font-size: 13px;
+  }
 }
 </style>
 

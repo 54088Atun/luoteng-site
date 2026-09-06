@@ -29,7 +29,7 @@
     </el-card>
 
     <el-card class="table-card" shadow="never">
-      <el-table :data="users" stripe style="width: 100%">
+      <el-table :data="users" stripe style="width: 100%" class="desk-table">
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column prop="username" label="用户名" min-width="120" />
         <el-table-column prop="nickname" label="昵称" min-width="120" />
@@ -64,6 +64,37 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <!-- 移动端卡片列表（窄屏替换表格） -->
+      <div v-if="users.length" class="mob-cards">
+        <article v-for="u in users" :key="u.id" class="mob-card">
+          <div class="mob-head">
+            <div class="mob-avatar">{{ (u.nickname || u.username || '?').charAt(0).toUpperCase() }}</div>
+            <div class="mob-main">
+              <p class="mob-name mob-name--single">{{ u.nickname || '未设置昵称' }}</p>
+              <p v-if="u.username && u.username !== u.nickname" class="mob-sub">@{{ u.username }}</p>
+              <div class="mob-tags">
+                <el-tag :type="roleTagType(u.role)" size="small">{{ roleName(u.role) }}</el-tag>
+              </div>
+            </div>
+          </div>
+          <div class="mob-fields">
+            <div class="mob-field"><label>手机</label><span>{{ u.phone || '—' }}</span></div>
+            <div class="mob-field"><label>邮箱</label><span>{{ u.email || '—' }}</span></div>
+            <div class="mob-field"><label>注册时间</label><span>{{ formatDate(u.created_at) }}</span></div>
+          </div>
+          <div v-if="isSuperAdmin" class="mob-actions mob-actions--2">
+            <button type="button" class="mob-action mob-action--primary" @click="openEdit(u)">编辑</button>
+            <button
+              type="button"
+              class="mob-action mob-action--danger"
+              :disabled="u.id === auth.user?.id || u.role === 'super_admin'"
+              @click="remove(u)"
+            >删除</button>
+          </div>
+          <p v-else class="mob-readonly">仅查看</p>
+        </article>
+      </div>
 
       <div class="pagination-row">
         <el-pagination
@@ -407,5 +438,55 @@ onMounted(load)
   padding: 10px;
   border: 1px dashed var(--border);
   border-radius: 8px;
+}
+
+/* ===== 移动端：搜索工具行整行排布，表格卡片透明以呈现卡片列表 ===== */
+@media (max-width: 768px) {
+  .admin-users {
+    padding: 0;
+  }
+
+  .toolbar-card {
+    border-radius: 12px;
+  }
+
+  .toolbar-card :deep(.el-card__body) {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .toolbar-card :deep(.el-input),
+  .toolbar-card :deep(.el-select) {
+    width: 100% !important;
+    margin-left: 0 !important;
+  }
+
+  .toolbar-card :deep(.el-button) {
+    width: 100%;
+    margin-left: 0 !important;
+    height: 40px;
+  }
+
+  .table-card {
+    background: transparent;
+    border: none;
+    margin-bottom: 12px;
+  }
+
+  .table-card :deep(.el-card__body) {
+    background: transparent;
+    padding: 0;
+  }
+
+  .pagination-row {
+    justify-content: center;
+    margin-top: 6px;
+  }
+
+  .perm-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 </style>
