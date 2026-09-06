@@ -23,23 +23,25 @@ import MahjongRoomView from '@/views/mahjong/MahjongRoomView.vue'
 import MahjongGameView from '@/views/mahjong/MahjongGameView.vue'
 import NotFoundView from '@/views/NotFoundView.vue'
 import MaintenanceView from '@/views/MaintenanceView.vue'
-import AdminLayout from '@/layouts/AdminLayout.vue'
-import AdminLoginView from '@/views/admin/AdminLoginView.vue'
-import AdminDashboardView from '@/views/admin/AdminDashboardView.vue'
-import AdminMaintenanceView from '@/views/admin/AdminMaintenanceView.vue'
-import AdminAnnouncementView from '@/views/admin/AdminAnnouncementView.vue'
-import AdminUsersView from '@/views/admin/AdminUsersView.vue'
-import AdminCommentsView from '@/views/admin/AdminCommentsView.vue'
-import AdminLogsView from '@/views/admin/AdminLogsView.vue'
-import AdminFeedbackView from '@/views/admin/AdminFeedbackView.vue'
-import AdminChangelogView from '@/views/admin/AdminChangelogView.vue'
-import AdminMahjongView from '@/views/admin/AdminMahjongView.vue'
-import AdminConfigView from '@/views/admin/AdminConfigView.vue'
-import AdminCategoriesView from '@/views/admin/AdminCategoriesView.vue'
-import AdminBackupView from '@/views/admin/AdminBackupView.vue'
-import AdminNavView from '@/views/admin/AdminNavView.vue'
-import AdminMediaView from '@/views/admin/AdminMediaView.vue'
-import AdminBannersView from '@/views/admin/AdminBannersView.vue'
+
+// 后台（含 AdminLayout 壳）全部懒加载：ECharts、Element Plus 管理视图代码移出首屏 chunk
+const AdminLayout = () => import('@/layouts/AdminLayout.vue')
+const AdminLoginView = () => import('@/views/admin/AdminLoginView.vue')
+const AdminDashboardView = () => import('@/views/admin/AdminDashboardView.vue')
+const AdminMaintenanceView = () => import('@/views/admin/AdminMaintenanceView.vue')
+const AdminAnnouncementView = () => import('@/views/admin/AdminAnnouncementView.vue')
+const AdminUsersView = () => import('@/views/admin/AdminUsersView.vue')
+const AdminCommentsView = () => import('@/views/admin/AdminCommentsView.vue')
+const AdminLogsView = () => import('@/views/admin/AdminLogsView.vue')
+const AdminFeedbackView = () => import('@/views/admin/AdminFeedbackView.vue')
+const AdminChangelogView = () => import('@/views/admin/AdminChangelogView.vue')
+const AdminMahjongView = () => import('@/views/admin/AdminMahjongView.vue')
+const AdminConfigView = () => import('@/views/admin/AdminConfigView.vue')
+const AdminCategoriesView = () => import('@/views/admin/AdminCategoriesView.vue')
+const AdminBackupView = () => import('@/views/admin/AdminBackupView.vue')
+const AdminNavView = () => import('@/views/admin/AdminNavView.vue')
+const AdminMediaView = () => import('@/views/admin/AdminMediaView.vue')
+const AdminBannersView = () => import('@/views/admin/AdminBannersView.vue')
 
 const routes = [
   {
