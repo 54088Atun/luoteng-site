@@ -91,4 +91,25 @@ async function handleChange(uploadFile) {
   border: 1px solid var(--border);
   background: var(--bg);
 }
+
+/* ===== 移动端：窄屏下输入优先占满整行，按钮独立成行触控放大 ===== */
+@media (max-width: 768px) {
+  .image-input {
+    gap: 8px;
+  }
+
+  .image-input .el-input {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .image-input .el-button {
+    height: 36px;
+  }
+
+  .image-preview {
+    width: 36px;
+    height: 36px;
+  }
+}
 </style>
