@@ -114,7 +114,7 @@ $wsWorker->onClose = function (TcpConnection $rawConnection) use ($roomManager) 
 };
 
 // === Worker 启动回调 ===
-$wsWorker->onWorkerStart = function (Worker $worker) use ($roomManager) {
+$wsWorker->onWorkerStart = function (Worker $worker) use ($roomManager, $botTrigger) {
     // 预载"对局中"房间：进程重启后玩家重连可恢复未结束的对局
     $roomManager->preloadPlayingRooms();
 
