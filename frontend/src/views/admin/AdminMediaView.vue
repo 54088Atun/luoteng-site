@@ -50,11 +50,11 @@
             <div class="media-name" :title="f.name">{{ f.name }}</div>
             <div class="media-sub">{{ formatSize(f.size) }} · {{ f.mtime }}</div>
             <div class="media-copy">
-              <el-tag
-                size="small"
-                effect="plain"
-                :type="f.referenced ? 'success' : 'info'"
-              >{{ f.referenced ? `已引用 ${f.refs}` : '未引用' }}</el-tag>
+              <span
+                class="ref-badge"
+                :class="f.referenced ? 'is-ref' : ''"
+                :title="f.referenced ? `已引用 ${f.refs} 处` : '未被任何作品引用'"
+              >{{ f.referenced ? `已引用 ${f.refs}` : '未引用' }}</span>
               <button
                 v-if="!auth.isObserver"
                 class="copy-btn"
@@ -62,7 +62,7 @@
                 title="复制图片地址"
                 @click="copyUrl(f.url)"
               >
-                📋 复制地址
+                📋
               </button>
             </div>
           </div>
@@ -298,16 +298,37 @@ onMounted(load)
   z-index: 1;
 }
 
+.ref-badge {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ref-badge.is-ref {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .copy-btn {
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
   color: var(--accent);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1;
-  padding: 4px 8px;
-  border-radius: 5px;
+  border-radius: 6px;
   cursor: pointer;
   transition: all 0.2s;
 }
@@ -322,6 +343,115 @@ onMounted(load)
   position: absolute;
   top: 6px;
   right: 6px;
+  width: 26px;
+  height: 26px;
+}
+
+@media (hover: hover) {
+  .media-item:hover .media-delete {
+    opacity: 1;
+  }
+}
+
+/* ===== 移动端：图片流变 3 列缩略图网格 + 工具行整行 ===== */
+@media (max-width: 768px) {
+  .admin-media {
+    padding: 0;
+  }
+
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding: 12px;
+  }
+
+  .toolbar .el-radio-group {
+    display: flex;
+    width: 100%;
+  }
+
+  .toolbar :deep(.el-radio-button) {
+    flex: 1 1 0;
+  }
+
+  .toolbar :deep(.el-radio-button__inner) {
+    width: 100%;
+    padding: 10px 4px;
+    border-radius: 0 !important;
+    white-space: nowrap;
+  }
+
+  .search-input {
+    width: 100%;
+  }
+
+  .media-grid-wrap {
+    background: transparent;
+    border: none;
+    padding: 0;
+  }
+
+  .empty-hint {
+    padding: 40px 0;
+    font-size: 0.85rem;
+  }
+
+  .media-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .media-item {
+    border-radius: 10px;
+  }
+
+  .media-thumb {
+    height: 74px;
+  }
+
+  .file-icon {
+    font-size: 1.6rem;
+  }
+
+  .media-meta {
+    padding: 6px 7px;
+  }
+
+  .media-name {
+    font-size: 0.68rem;
+    line-height: 1.35;
+  }
+
+  .media-sub {
+    font-size: 0.58rem;
+    margin: 2px 0 5px;
+  }
+
+  .media-copy {
+    margin: 4px -3px -5px;
+    padding: 4px 6px;
+    gap: 4px;
+  }
+
+  .ref-badge {
+    font-size: 0.58rem;
+  }
+
+  .copy-btn {
+    min-width: 24px;
+    height: 24px;
+    font-size: 12px;
+    border-radius: 6px;
+  }
+
+  .media-delete {
+    top: 4px;
+    right: 4px;
+    width: 26px;
+    height: 26px;
+  }
 }
 
 :deep(.el-table) {
