@@ -272,22 +272,31 @@ class MessageHandler
         }
 
         $players = $this->roomManager->getPlayers($roomId);
-        if (count($players) < 2) {
-            $conn->send(['type' => 'error', 'code' => 400, 'message' => '至少需要2名玩家']);
+        $roomType = (string)($room['room_type'] ?? 'private');
+        // 快速匹配房：允许房主 1 人直接开局，服务端自动补 AI；
+        // 私人房保持至少 2 人（房主可先「添加人机」凑齐）
+        if (count($players) < 2 && $roomType !== 'match') {
+            $conn->send(['type' => 'error', 'code' => 400, 'message' => '至少需要2名玩家，可添加人机凑齐']);
             return false;
         }
 
-        // 不够4人用 AI 补齐
-        $pos = count($players);
-        while ($pos < 4) {
-            $botUid = 10000 + $pos;
-            $db->prepare('INSERT INTO ' . TABLE_PLAYERS . ' (room_id, uid, position, nickname, is_bot, is_ready) VALUES (?, ?, ?, ?, 1, 1)')
-                ->execute([$roomId, $botUid, $pos, 'AI-' . ['东家','南家','西家','北家'][$pos]]);
+        // 不够4人用 AI 补齐（按空位插入，避免 position 冲突）
+        $posStmt = $db->prepare('SELECT `position` FROM ' . TABLE_PLAYERS . ' WHERE room_id = ?');
+        $posStmt->execute([$roomId]);
+        $takenPos = $posStmt->fetchAll(PDO::FETCH_COLUMN);
+        $maxP = (int)($room['max_players'] ?? 4);
+        if ($maxP <= 0) $maxP = 4;
+        $pos = 0;
+        while (count($takenPos) < $maxP && $pos < $maxP) {
+            if (!in_array($pos, $takenPos, true)) {
+                $botUid = 10000 + $pos;
+                $db->prepare('INSERT INTO ' . TABLE_PLAYERS . ' (room_id, uid, position, nickname, is_bot, is_ready) VALUES (?, ?, ?, ?, 1, 1)')
+                    ->execute([$roomId, $botUid, $pos, 'AI-' . ['东家', '南家', '西家', '北家'][$pos]]);
+                $takenPos[] = $pos;
+            }
             $pos++;
         }
-        if ($pos > count($players)) {
-            $players = $this->roomManager->getPlayers($roomId);
-        }
+        $players = $this->roomManager->getPlayers($roomId);
 
         $settings = json_decode($room['settings'], true) ?: [];
         $prevState = null;

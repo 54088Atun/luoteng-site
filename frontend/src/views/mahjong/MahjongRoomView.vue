@@ -242,8 +242,16 @@ async function startGame() {
 }
 
 async function addBot(pos) {
+  // 优先走 WS 广播：后端会向房间内全员推送最新 state_sync，
+  // 房主界面即时显示新 AI 并解锁「开始游戏」（无需手动刷新）
+  if (store.ws?.connected && store.ws?.authed) {
+    store.ws.addBot(pos)
+    return
+  }
+  // WS 未就绪时回退 HTTP，并主动重拉房间状态
   const res = await store.addBotHttp(pos)
   if (!res?.ok) alert(res?.error || '添加人机失败')
+  else loadRoom()
 }
 
 async function addFriend(uid, nickname) {
