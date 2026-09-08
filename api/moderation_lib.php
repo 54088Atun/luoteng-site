@@ -34,11 +34,12 @@ function ensure_moderation_schema(): void {
             type ENUM('artwork','mini') NOT NULL,
             title VARCHAR(100) NOT NULL,
             payload JSON NOT NULL,
-            status ENUM('pending','approved','rejected','manual') NOT NULL DEFAULT 'pending',
+            status ENUM('pending','approved','rejected','manual','draft') NOT NULL DEFAULT 'pending',
             ai_result TEXT NULL,
             review_reason VARCHAR(300) NOT NULL DEFAULT '',
             reviewer_id INT UNSIGNED DEFAULT NULL,
             reviewed_at DATETIME DEFAULT NULL,
+            trashed_at DATETIME DEFAULT NULL COMMENT '回收站时间（作者删除后保留期起点）',
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (id),
             KEY idx_user (user_id, created_at),
@@ -69,6 +70,17 @@ function ensure_moderation_schema(): void {
         }
         if (!$hasCol('extra_pages', 'author_id')) {
             $pdo->exec("ALTER TABLE extra_pages ADD COLUMN author_id INT UNSIGNED DEFAULT NULL COMMENT '投稿用户ID（官方卡片为NULL）' AFTER sort_order");
+        }
+
+        // 兼容旧表：status 枚举缺 'draft' 时重建；缺 trashed_at 时补列
+        $col = $pdo->prepare("SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'submissions' AND COLUMN_NAME = 'status'");
+        $col->execute();
+        $colType = (string)$col->fetchColumn();
+        if ($colType !== '' && strpos($colType, 'draft') === false) {
+            $pdo->exec("ALTER TABLE submissions MODIFY COLUMN status ENUM('pending','approved','rejected','manual','draft') NOT NULL DEFAULT 'pending'");
+        }
+        if (!$hasCol('submissions', 'trashed_at')) {
+            $pdo->exec("ALTER TABLE submissions ADD COLUMN trashed_at DATETIME DEFAULT NULL COMMENT '回收站时间（作者删除后保留期起点）' AFTER reviewed_at");
         }
     } catch (Throwable $e) {
         error_log('[MODERATION_SCHEMA] ' . $e->getMessage());
@@ -554,7 +566,147 @@ function moderation_approve(PDO $pdo, int $id, int $reviewerId): array {
 }
 
 /**
- * 驳回 / 删除投稿：清理记录与待审图片
+ * 驳回 / 删除投稿：进入回收站（软删），并推送站内消息
+ *
+ * 回收站语义（对齐产品规则）：
+ *   - 投稿因审核驳回 / 人工删除 / 已上架后被下架 → 进入回收站
+ *   - 作者可重新编辑并再次提交（重新提交 = 新审核流）
+ *   - 进入回收站 30 天后物理清理（图片/附件由定时任务调用 cleanup 兜底）
+ *   - 作者在回收站主动删除 → 15 天后悔过期；到期未找回则彻底删除
+ * @param string $deleteAfter 'P30D'|'P15D' 清理周期（默认 P30D）
+ */
+function moderation_trash(PDO $pdo, int $id, string $deleteAfter = 'P30D'): array {
+    $stmt = $pdo->prepare('SELECT id, user_id, type, title, payload, status, trashed_at FROM submissions WHERE id = ?');
+    $stmt->execute([$id]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        return ['ok' => false, 'msg' => '投稿不存在'];
+    }
+    $payload = is_string($row['payload']) ? json_decode($row['payload'], true) : $row['payload'];
+    if (is_array($payload)) {
+        // 若该投稿此前已上架（result_id），下架其公开内容（文件保留，作者找回后可重新上架）
+        if (($row['status'] === 'approved') && !empty($payload['result_id'])) {
+            moderation_unpublish_result($pdo, $row['type'], $payload['result_id']);
+        }
+    }
+    $pdo->prepare('UPDATE submissions SET status = ?, review_reason = ?, trashed_at = NOW(), reviewed_at = NULL WHERE id = ?')
+        ->execute(['draft', $row['status'] === 'approved' ? '已被管理员下架，可在草稿箱重新编辑后提交' : '', $id]);
+
+    // 已上架内容被下架时，向投稿人推送站内信（未上架投稿的驳回/删除通知由调用方按需推送）
+    if ($row['status'] === 'approved') {
+        moderation_notify($pdo, (int)$row['user_id'], ($row['type'] === 'artwork' ? '作品' : '小页面') . '已被下架', '该内容因不符合社区规范已被下架，已保留在你的草稿中，可修改后重新提交。', '/profile?tab=submissions&status=draft');
+    }
+    return ['ok' => true, 'msg' => '已下架并移入回收站', 'trashed_at' => date('Y-m-d H:i:s')];
+}
+
+/**
+ * 已上架内容的物理/逻辑清理（作品/小页面）：
+ *   artwork → artworks 隐藏 或 硬删（含 artwork_images 与物理文件）
+ *   mini    → extra_pages is_active=0 或 硬删
+ * @param bool $hard true=彻底删除行与物理文件（回收站超期/作者清除时），false=仅下架保留
+ */
+function moderation_unpublish_result(PDO $pdo, string $type, $resultId, bool $hard = false): void {
+    if ($type === 'artwork' && (int)$resultId > 0) {
+        try {
+            $rid = (int)$resultId;
+            if ($hard) {
+                // 物理删除 artwork_images 文件与记录，再删 artworks 行
+                $stmt2 = $pdo->prepare('SELECT image_url FROM artwork_images WHERE artwork_id = ?');
+                $stmt2->execute([$rid]);
+                $imgUrls = $stmt2->fetchAll(PDO::FETCH_COLUMN);
+                $stmt3 = $pdo->prepare('SELECT file_url FROM artworks WHERE id = ?');
+                $stmt3->execute([$rid]);
+                $fileRow = $stmt3->fetch();
+                $pdo->prepare('DELETE FROM artwork_images WHERE artwork_id = ?')->execute([$rid]);
+                $pdo->prepare('DELETE FROM comments WHERE artwork_id = ?')->execute([$rid]);
+                $pdo->prepare("DELETE FROM likes WHERE target_type='artwork' AND target_id = ?")->execute([(string)$rid]);
+                $pdo->prepare("DELETE FROM favorites WHERE target_type='artwork' AND target_id = ?")->execute([(string)$rid]);
+                $pdo->prepare('DELETE FROM artworks WHERE id = ?')->execute([$rid]);
+                foreach ($imgUrls as $u) {
+                    @unlink(__DIR__ . '/../' . ltrim((string)$u, '/'));
+                }
+                if ($fileRow && !empty($fileRow['file_url'])) {
+                    @unlink(__DIR__ . '/../' . ltrim($fileRow['file_url'], '/'));
+                }
+            } else {
+                $pdo->prepare("UPDATE artworks SET status='hidden' WHERE id=? AND author_id IS NOT NULL")->execute([$rid]);
+            }
+            cache_delete_prefix('artworks:');
+        } catch (Throwable $e) {
+            error_log('[MODERATION_UNPUB] ' . $e->getMessage());
+        }
+    } elseif ($type === 'mini') {
+        try {
+            $key = (string)$resultId;
+            if ($hard) {
+                $pdo->prepare('DELETE FROM extra_pages WHERE `key` = ? AND author_id IS NOT NULL')->execute([$key]);
+            } else {
+                $pdo->prepare('UPDATE extra_pages SET is_active = 0 WHERE `key` = ? AND author_id IS NOT NULL')->execute([$key]);
+            }
+        } catch (Throwable $e) {
+            error_log('[MODERATION_UNPUB] ' . $e->getMessage());
+        }
+    }
+}
+
+/**
+ * 从回收站恢复草稿（作者/后台）
+ */
+function moderation_restore(PDO $pdo, int $id): array {
+    $stmt = $pdo->prepare('SELECT status FROM submissions WHERE id = ?');
+    $stmt->execute([$id]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        return ['ok' => false, 'msg' => '投稿不存在'];
+    }
+    if ($row['status'] !== 'draft') {
+        return ['ok' => false, 'msg' => '当前状态无需恢复'];
+    }
+    $pdo->prepare("UPDATE submissions SET status='pending', trashed_at = NULL, review_reason = '' WHERE id = ?")->execute([$id]);
+    return ['ok' => true, 'msg' => '已恢复为待审核草稿'];
+}
+
+/**
+ * 彻底删除投稿记录（物理清理图片与附件）——供回收站超期/作者确认删除后调用
+ * 若投稿曾上架（result_id），同时移除已下架的 artworks/extra_pages 行与其物理文件。
+ */
+function moderation_purge(PDO $pdo, int $id): array {
+    $stmt = $pdo->prepare('SELECT payload, status, trashed_at FROM submissions WHERE id = ?');
+    $stmt->execute([$id]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        return ['ok' => false, 'msg' => '投稿不存在'];
+    }
+    $payload = is_string($row['payload']) ? json_decode($row['payload'], true) : $row['payload'];
+    if (is_array($payload) && !empty($payload['result_id'])) {
+        moderation_unpublish_result($pdo, $row['type'] === 'artwork' ? 'artwork' : 'mini', $payload['result_id'], true);
+    }
+    if (is_array($payload)) {
+        moderation_cleanup_payload_images($payload);
+    }
+    $pdo->prepare('DELETE FROM submissions WHERE id = ?')->execute([$id]);
+    return ['ok' => true, 'msg' => '已彻底删除'];
+}
+
+/**
+ * 回收站批量清理（定时任务 / 接口触发）：超过保留期的草稿彻底删除
+ * @param string $olderThan 超过该时长的记录物理清除（默认 30 天）
+ * @return int 清理条数
+ */
+function moderation_purge_expired(string $olderThan = 'P30D'): int {
+    $pdo = db();
+    $deadline = date('Y-m-d H:i:s', strtotime('-' . $olderThan));
+    $stmt = $pdo->prepare("SELECT id FROM submissions WHERE status='draft' AND trashed_at IS NOT NULL AND trashed_at < ?");
+    $stmt->execute([$deadline]);
+    $ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($ids as $id) {
+        moderation_purge($pdo, (int)$id);
+    }
+    return count($ids);
+}
+
+/**
+ * 驳回 / 删除投稿（硬删除：供未上架投稿人工删除等调用）——清理记录与待审图片
  */
 function moderation_remove(PDO $pdo, int $id): array {
     $stmt = $pdo->prepare('SELECT payload, status FROM submissions WHERE id = ?');

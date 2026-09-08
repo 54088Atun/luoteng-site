@@ -21,8 +21,8 @@ $isAdmin = match (true) {
 
 // A-03：优先读取 tags 列；旧库无此列时降级为不含 tags 的查询。
 // 附带作者信息（用户投稿标记）：author_id 列缺失（投稿模块未启用/旧库）时自动降级。
-$baseCols = 'SELECT a.id, a.title, a.description, a.content, a.image_url, a.file_url, a.category, a.ai_style, a.ai_tags, a.tags, a.is_ai, a.status, a.sort_order, a.created_at, a.author_id, u.nickname AS author_name FROM artworks a LEFT JOIN users u ON u.id = a.author_id';
-$baseColsNoTags = 'SELECT a.id, a.title, a.description, a.content, a.image_url, a.file_url, a.category, a.ai_style, a.ai_tags, a.is_ai, a.status, a.sort_order, a.created_at, a.author_id, u.nickname AS author_name FROM artworks a LEFT JOIN users u ON u.id = a.author_id';
+$baseCols = 'SELECT a.id, a.title, a.description, a.content, a.image_url, a.file_url, a.category, a.ai_style, a.ai_tags, a.tags, a.is_ai, a.status, a.sort_order, a.created_at, a.author_id, u.nickname AS author_name, u.username AS author_username, u.avatar AS author_avatar FROM artworks a LEFT JOIN users u ON u.id = a.author_id';
+$baseColsNoTags = 'SELECT a.id, a.title, a.description, a.content, a.image_url, a.file_url, a.category, a.ai_style, a.ai_tags, a.is_ai, a.status, a.sort_order, a.created_at, a.author_id, u.nickname AS author_name, u.username AS author_username, u.avatar AS author_avatar FROM artworks a LEFT JOIN users u ON u.id = a.author_id';
 $sql = $baseCols . ' WHERE a.id = ?';
 if (!$isAdmin) {
     $sql .= " AND a.status = 'published'";
@@ -53,6 +53,8 @@ try {
         if ($artwork) {
             $artwork['author_id'] = null;
             $artwork['author_name'] = null;
+            $artwork['author_username'] = null;
+            $artwork['author_avatar'] = null;
         }
     }
     if ($artwork && !isset($artwork['tags'])) {
@@ -82,6 +84,34 @@ $artwork['images'] = $stmt->fetchAll();
 $stmt = $pdo->prepare('SELECT COUNT(*) FROM comments WHERE artwork_id = ?');
 $stmt->execute([$id]);
 $artwork['comment_count'] = (int)$stmt->fetchColumn();
+
+// 点赞/收藏计数（联动 user_interactions 的键值表）
+try {
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM likes WHERE target_type='artwork' AND target_id = ?");
+    $stmt->execute([(string)$id]);
+    $artwork['like_count'] = (int)$stmt->fetchColumn();
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM favorites WHERE target_type='artwork' AND target_id = ?");
+    $stmt->execute([(string)$id]);
+    $artwork['favorite_count'] = (int)$stmt->fetchColumn();
+} catch (Throwable $e) {
+    $artwork['like_count'] = 0;
+    $artwork['favorite_count'] = 0;
+}
+// 当前用户对该作品的点赞/收藏状态
+$artwork['liked'] = false;
+$artwork['favorited'] = false;
+if (!empty($userId)) {
+    try {
+        $stmt = $pdo->prepare("SELECT 1 FROM likes WHERE target_type='artwork' AND target_id = ? AND user_id = ?");
+        $stmt->execute([(string)$id, $userId]);
+        $artwork['liked'] = (bool)$stmt->fetch();
+        $stmt = $pdo->prepare("SELECT 1 FROM favorites WHERE target_type='artwork' AND target_id = ? AND user_id = ?");
+        $stmt->execute([(string)$id, $userId]);
+        $artwork['favorited'] = (bool)$stmt->fetch();
+    } catch (Throwable $e) {
+        // 表未就绪时忽略
+    }
+}
 
 // 记录作品浏览（创新模块2：热度榜数据源；不影响主流程返回）
 try {

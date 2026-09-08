@@ -40,9 +40,9 @@ if ($method === 'GET') {
     $conds = ['user_id = ?'];
     $params = [$uid];
     if (in_array($type, ['artwork', 'mini'], true)) { $conds[] = 'type = ?'; $params[] = $type; }
-    if (in_array($status, ['pending', 'approved', 'rejected', 'manual'], true)) { $conds[] = 'status = ?'; $params[] = $status; }
+    if (in_array($status, ['pending', 'approved', 'rejected', 'manual', 'draft'], true)) { $conds[] = 'status = ?'; $params[] = $status; }
 
-    $base = 'SELECT id, type, title, payload, status, review_reason, created_at, reviewed_at FROM submissions WHERE ' . implode(' AND ', $conds);
+    $base = 'SELECT id, type, title, payload, status, review_reason, trashed_at, created_at, reviewed_at FROM submissions WHERE ' . implode(' AND ', $conds);
     $totalStmt = $pdo->prepare('SELECT COUNT(*) FROM submissions WHERE ' . implode(' AND ', $conds));
     $totalStmt->execute($params);
     $total = (int)$totalStmt->fetchColumn();
@@ -57,12 +57,12 @@ if ($method === 'GET') {
     }
     unset($r);
 
-    // 状态统计（个人中心徽标）
-    $counts = ['all' => 0, 'approved' => 0, 'reviewing' => 0, 'rejected' => 0];
+    // 状态统计（个人中心徽标；draft=草稿/回收站合并进 reviewing 侧）
+    $counts = ['all' => 0, 'approved' => 0, 'reviewing' => 0, 'rejected' => 0, 'draft' => 0];
     $cs = $pdo->prepare('SELECT status, COUNT(*) c FROM submissions WHERE user_id = ? GROUP BY status');
     $cs->execute([$uid]);
     foreach ($cs as $c) {
-        $key = $c['status'] === 'rejected' ? 'rejected' : (in_array($c['status'], ['approved'], true) ? 'approved' : 'reviewing');
+        $key = $c['status'] === 'rejected' ? 'rejected' : (in_array($c['status'], ['approved'], true) ? 'approved' : (in_array($c['status'], ['draft'], true) ? 'draft' : 'reviewing'));
         $counts[$key] = (int)$c['c'];
         $counts['all'] += (int)$c['c'];
     }
@@ -101,7 +101,7 @@ if ($method === 'POST') {
         }
         $payload['tags'] = array_slice($tags, 0, 20);
 
-        // 图片仅接受本站待审目录 URL（防外链注入），最多 6 张
+        // 图片：新上传仅接受本站待审目录 URL（防外链注入）；复用图需来自本人已上架作品，最多 6 张
         $imgs = [];
         foreach ((array)($data['image_urls'] ?? []) as $u) {
             $u = trim((string)$u);
@@ -109,10 +109,26 @@ if ($method === 'POST') {
                 $imgs[] = $u;
             }
         }
+        $reuseUrls = [];
         if ($imgs === []) {
-            json_out(['ok' => false, 'msg' => '请至少上传一张作品图片'], 400);
+            // 编辑重投场景：沿用本人此前已上架作品的原图
+            $stmtA = $pdo->prepare("SELECT image_url FROM artwork_images ai JOIN artworks a ON a.id = ai.artwork_id
+                                     WHERE a.author_id = ? AND a.status = 'published'");
+            $stmtA->execute([$uid]);
+            $owned = array_fill_keys(array_map('strval', $stmtA->fetchAll(PDO::FETCH_COLUMN)), true);
+            foreach ((array)($data['reuse_urls'] ?? []) as $u) {
+                $u = trim((string)$u);
+                if (isset($owned[$u]) && count($reuseUrls) < 6) {
+                    $reuseUrls[] = $u;
+                }
+            }
+            if ($reuseUrls === []) {
+                json_out(['ok' => false, 'msg' => '请至少上传一张作品图片'], 400);
+            }
+            $payload['image_urls'] = $reuseUrls;
+        } else {
+            $payload['image_urls'] = $imgs;
         }
-        $payload['image_urls'] = $imgs;
 
         // 附件 zip（可选）：仅接受本站待审 zip（subz_ 前缀）
         $fileUrl = trim((string)($data['file_url'] ?? ''));
@@ -186,20 +202,42 @@ if ($method === 'POST') {
     ]);
 }
 
-/* ================= DELETE 删除本人未上架投稿 ================= */
-if ($method === 'DELETE') {
+/* ================= DELETE / POST 动作（删除、恢复草稿、彻底清除） ================= */
+if ($method === 'DELETE' || $method === 'POST') {
     verify_csrf();
-    $id = (int)($_GET['id'] ?? 0);
+    $id = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
+    $action = $_GET['action'] ?? ($_POST['action'] ?? 'delete');
     if ($id <= 0) json_out(['ok' => false, 'msg' => 'ID无效'], 400);
 
     $stmt = $pdo->prepare('SELECT status FROM submissions WHERE id = ? AND user_id = ?');
     $stmt->execute([$id, $uid]);
     $row = $stmt->fetch();
     if (!$row) json_out(['ok' => false, 'msg' => '投稿不存在'], 404);
+
+    // 恢复草稿（驳回/回收站 → 重新进入待审）
+    if ($action === 'restore') {
+        if ($row['status'] === 'approved') {
+            json_out(['ok' => false, 'msg' => '已上架内容无需恢复，如需下架请联系管理员'], 400);
+        }
+        $res = moderation_restore($pdo, $id);
+        json_out($res);
+    }
+
+    // 彻底删除（草稿/回收站，15 天后过期由 moderation_purge_expired 兜底）
+    if ($action === 'purge') {
+        if (!in_array($row['status'], ['draft', 'rejected'], true)) {
+            json_out(['ok' => false, 'msg' => '仅草稿与被驳回的投稿可彻底删除'], 400);
+        }
+        $res = moderation_purge($pdo, $id);
+        json_out($res);
+    }
+
+    // 作者删除（默认路径）：已上架 → 拒绝（引导联系管理员）；其余 → 回收站草稿，15 天内可在个人中心找回
     if ($row['status'] === 'approved') {
         json_out(['ok' => false, 'msg' => '已通过的内容无法删除，如需下架请联系管理员'], 400);
     }
-    $res = moderation_remove($pdo, $id);
+    $res = moderation_trash($pdo, $id, 'P15D');
+    $res['msg'] = $res['ok'] ? '已移入回收站草稿，15 天内可在个人中心恢复；过期将自动清除' : $res['msg'];
     json_out($res);
 }
 

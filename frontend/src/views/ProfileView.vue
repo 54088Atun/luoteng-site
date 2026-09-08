@@ -54,6 +54,11 @@
               </button>
             </div>
           </div>
+          <div class="head-links">
+            <router-link to="/profile/collections" class="head-link">
+              <span class="head-link-icon">♥</span> 我的互动（赞过/收藏/评论）
+            </router-link>
+          </div>
         </section>
 
         <!-- ============ Tab 条 ============ -->
@@ -206,8 +211,11 @@
                       <span class="status-chip" :class="'status-' + row.status">{{ statusText(row.status) }}</span>
                       <span class="sub-time">{{ formatTime(row.created_at) }}</span>
                     </div>
-                    <p v-if="row.review_reason && (row.status === 'rejected' || row.status === 'manual' || row.status === 'pending')" class="sub-reason">
+                    <p v-if="row.review_reason && (row.status === 'rejected' || row.status === 'manual' || row.status === 'pending' || row.status === 'draft')" class="sub-reason">
                       {{ row.review_reason }}
+                    </p>
+                    <p v-if="row.status === 'draft' && row.trashed_at" class="sub-reason sub-reason--trash">
+                      回收站：{{ trashDeadline(row.trashed_at) }} 前可恢复，之后将自动清除
                     </p>
                   </div>
 
@@ -222,7 +230,32 @@
                         {{ viewBusyId === row.id ? '跳转中...' : '查看' }}
                       </button>
                     </template>
+                    <template v-else-if="row.status === 'draft'">
+                      <button
+                        type="button"
+                        class="link-btn restore-btn"
+                        :disabled="actingRow === row.id"
+                        @click="restoreDraft(row)"
+                      >
+                        恢复
+                      </button>
+                      <button
+                        type="button"
+                        class="link-btn danger-btn"
+                        :disabled="actingRow === row.id"
+                        @click="purgeRow(row)"
+                      >
+                        彻底删除
+                      </button>
+                    </template>
                     <template v-else>
+                      <button
+                        type="button"
+                        class="link-btn edit-btn"
+                        @click="editDraft(row)"
+                      >
+                        编辑重投
+                      </button>
                       <button
                         type="button"
                         class="link-btn danger-btn"
@@ -389,11 +422,12 @@ const subPage = ref(1)
 const subFilter = ref('all')
 const subLoading = ref(false)
 const subLoadingMore = ref(false)
-const subCounts = ref({ all: 0, approved: 0, reviewing: 0, rejected: 0 })
+const subCounts = ref({ all: 0, approved: 0, reviewing: 0, rejected: 0, draft: 0 })
 const expandedId = ref(null)
 const subDetails = ref({})
 const detailLoadingId = ref(null)
 const removingId = ref(null)
+const actingRow = ref(null)
 const viewBusyId = ref(null)
 const subMsg = ref('')
 const subMsgType = ref('')
@@ -402,7 +436,8 @@ const FILTERS = [
   { key: 'all', label: '全部', countKey: 'all' },
   { key: 'reviewing', label: '审核中', countKey: 'reviewing' },
   { key: 'approved', label: '已通过', countKey: 'approved' },
-  { key: 'rejected', label: '被驳回', countKey: 'rejected' }
+  { key: 'rejected', label: '被驳回', countKey: 'rejected' },
+  { key: 'draft', label: '回收站', countKey: 'draft' }
 ]
 
 const statCards = [
@@ -412,7 +447,7 @@ const statCards = [
   { key: 'rejected', label: '被驳回' }
 ]
 
-const STATUS_TEXT = { approved: '已通过', rejected: '已驳回', manual: '待人工', pending: '审核中' }
+const STATUS_TEXT = { approved: '已通过', rejected: '已驳回', manual: '待人工', pending: '审核中', draft: '回收站草稿' }
 
 const hasMore = computed(() => subItems.value.length < subTotal.value)
 
@@ -421,7 +456,8 @@ const subEmptyText = computed(() => {
     all: '还没有任何投稿，去创作页投稿吧~',
     reviewing: '暂无审核中的投稿',
     approved: '暂无已通过的投稿',
-    rejected: '暂无被驳回的投稿'
+    rejected: '暂无被驳回的投稿',
+    draft: '回收站是空的'
   }
   return map[subFilter.value] || map.all
 })
@@ -460,6 +496,7 @@ async function requestSubPage(page) {
   const params = { page, per_page: PAGE_SIZE }
   if (subFilter.value === 'approved') params.status = 'approved'
   if (subFilter.value === 'rejected') params.status = 'rejected'
+  if (subFilter.value === 'draft') params.status = 'draft'
   const res = await submissionsApi.myList(params)
   if (res && res.counts) subCounts.value = res.counts
   return { items: (res && res.items) || [], total: (res && res.total) || 0 }
@@ -559,9 +596,10 @@ async function viewPublished(row) {
       d = res.item || {}
       subDetails.value = { ...subDetails.value, [row.id]: d }
     }
-    const payload = d.payload || {}
-    const ref = d.result_ref || payload.result_ref || ''
-    const rid = d.result_id || payload.result_id
+    const item = d || {}
+    const payload = (item.payload && typeof item.payload === 'object') ? item.payload : {}
+    const ref = item.result_ref || payload.result_ref || ''
+    const rid = item.result_id || payload.result_id
     if (ref === 'artwork' && rid) {
       router.push('/artwork/' + rid)
     } else {
@@ -572,15 +610,15 @@ async function viewPublished(row) {
   }
 }
 
-/* 删除未上架投稿 */
+/* 删除投稿 → 移入回收站草稿（15 天内可恢复，过期自动清除） */
 async function confirmRemove(row) {
-  const sure = window.confirm('确认删除投稿「' + row.title + '」？删除后不可恢复。')
+  const sure = window.confirm('确认删除投稿「' + row.title + '」？将移入回收站草稿，15 天内可在个人中心恢复，超期自动清除。')
   if (!sure) return
   removingId.value = row.id
   try {
     const res = await submissionsApi.remove(row.id)
     if (res && res.ok) {
-      setSubMsg('投稿已删除', 'ok')
+      setSubMsg(res.msg || '已移入回收站草稿', 'ok')
       if (expandedId.value === row.id) expandedId.value = null
       await loadSubmissions(true)
     } else {
@@ -591,6 +629,90 @@ async function confirmRemove(row) {
   } finally {
     removingId.value = null
   }
+}
+
+/* 回收站草稿：恢复 → 重新进入待审核 */
+async function restoreDraft(row) {
+  actingRow.value = row.id
+  try {
+    const res = await submissionsApi.restore(row.id)
+    if (res && res.ok) {
+      setSubMsg(res.msg || '已恢复，投稿重新进入审核', 'ok')
+      await loadSubmissions(true)
+    } else {
+      setSubMsg((res && res.msg) || '恢复失败', 'err')
+    }
+  } catch (e) {
+    setSubMsg('恢复失败，请稍后重试', 'err')
+  } finally {
+    actingRow.value = null
+  }
+}
+
+/* 回收站草稿：彻底删除（立即清理，不可恢复） */
+async function purgeRow(row) {
+  const sure = window.confirm('彻底删除投稿「' + row.title + '」？删除后图片与附件将被清除，且不可恢复。')
+  if (!sure) return
+  actingRow.value = row.id
+  try {
+    const res = await submissionsApi.purge(row.id)
+    if (res && res.ok) {
+      setSubMsg(res.msg || '已彻底删除', 'ok')
+      if (expandedId.value === row.id) expandedId.value = null
+      await loadSubmissions(true)
+    } else {
+      setSubMsg((res && res.msg) || '删除失败', 'err')
+    }
+  } catch (e) {
+    setSubMsg('删除失败，请稍后重试', 'err')
+  } finally {
+    actingRow.value = null
+  }
+}
+
+/* 被驳回/草稿内容：跳转投稿页复用原始内容重新编辑提交 */
+async function editDraft(row) {
+  try {
+    let d = subDetails.value[row.id]
+    if (!d) {
+      const res = await submissionsApi.detail(row.id)
+      if (!res || !res.ok) {
+        setSubMsg((res && res.msg) || '获取投稿内容失败', 'err')
+        return
+      }
+      d = res.item || {}
+      subDetails.value = { ...subDetails.value, [row.id]: d }
+    }
+    // 详情接口的 payload 已解码为对象挂在 item 上
+    const raw = d.payload || {}
+    const p = raw && typeof raw === 'object' ? raw : {}
+    const q = { type: row.type }
+    if (row.type === 'artwork') {
+      q.title = p.title || ''
+      q.category = p.category || ''
+      q.description = p.description || ''
+      q.content = p.content || ''
+      q.tags = Array.isArray(p.tags) ? p.tags.join(',') : ''
+      q.image_urls = Array.isArray(p.image_urls) ? p.image_urls.join(',') : ''
+      q.file_url = p.file_url || ''
+    } else {
+      q.name = p.name || ''
+      q.url = p.url || ''
+      q.description = p.description || ''
+      q.icon = p.icon || ''
+    }
+    router.push({ path: '/upload', query: q })
+  } catch (e) {
+    setSubMsg('跳转编辑失败，请稍后重试', 'err')
+  }
+}
+
+/* 回收站 15 天截止提示 */
+function trashDeadline(trashedAt) {
+  const d = new Date(trashedAt)
+  if (Number.isNaN(d.getTime())) return ''
+  d.setDate(d.getDate() + 15)
+  return d.toLocaleDateString('zh-CN')
 }
 
 /* 展开详情取值 */
@@ -933,6 +1055,37 @@ watch(() => auth.isLoggedIn, (loggedIn) => {
 .head-handle {
   font-size: 0.85rem;
   color: var(--text-dim);
+}
+
+.head-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.head-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+
+.head-link:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.head-link-icon {
+  color: var(--accent);
 }
 
 /* 状态统计卡 */
@@ -1453,6 +1606,12 @@ watch(() => auth.isLoggedIn, (loggedIn) => {
   white-space: nowrap;
 }
 
+.sub-reason--trash {
+  color: #a16207;
+  white-space: normal;
+  line-height: 1.5;
+}
+
 /* 状态 chip */
 .status-chip {
   font-size: 0.72rem;
@@ -1481,6 +1640,15 @@ watch(() => auth.isLoggedIn, (loggedIn) => {
 .status-pending {
   background: var(--surface-hover);
   color: var(--text-dim);
+}
+
+.status-draft {
+  background: rgba(196, 142, 48, 0.14);
+  color: #8a611a;
+}
+
+html[data-theme='dark'] .status-draft {
+  color: #e0b258;
 }
 
 html[data-theme='dark'] .status-approved {
@@ -1528,6 +1696,22 @@ html[data-theme='dark'] .status-manual {
   background: rgba(46, 158, 107, 0.12);
 }
 
+.restore-btn {
+  color: #2e9e6b;
+}
+
+.restore-btn:hover:not(:disabled) {
+  background: rgba(46, 158, 107, 0.12);
+}
+
+.edit-btn {
+  color: #2e6e9e;
+}
+
+.edit-btn:hover:not(:disabled) {
+  background: rgba(46, 110, 158, 0.12);
+}
+
 .danger-btn {
   color: #c0392b;
 }
@@ -1538,6 +1722,14 @@ html[data-theme='dark'] .status-manual {
 
 html[data-theme='dark'] .view-btn {
   color: #5ad69e;
+}
+
+html[data-theme='dark'] .restore-btn {
+  color: #5ad69e;
+}
+
+html[data-theme='dark'] .edit-btn {
+  color: #6cb2e8;
 }
 
 html[data-theme='dark'] .danger-btn {

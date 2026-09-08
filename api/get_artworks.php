@@ -17,7 +17,12 @@ if ($cached !== null) {
 $pdo = db();
 
 // 主查询（含作者：用户投稿并入画廊可标记来源；旧库降级分支在 catch 中）
-$colsWithAuthor = 'SELECT a.id, a.title, a.description, a.content, a.image_url, a.file_url, a.category, a.ai_style, a.ai_tags, a.tags, a.is_ai, a.status, a.sort_order, a.created_at, a.author_id, u.nickname AS author_name FROM artworks a LEFT JOIN users u ON u.id = a.author_id';
+$likesSub = "SELECT COUNT(*) FROM likes lk WHERE lk.target_type = 'artwork' AND lk.target_id = a.id";
+$favsSub = "SELECT COUNT(*) FROM favorites fv WHERE fv.target_type = 'artwork' AND fv.target_id = a.id";
+$colsWithAuthor = "SELECT a.id, a.title, a.description, a.content, a.image_url, a.file_url, a.category, a.ai_style, a.ai_tags, a.tags, a.is_ai, a.status, a.sort_order, a.created_at, a.author_id, u.nickname AS author_name, u.username AS author_username, u.avatar AS author_avatar,
+    ($likesSub) AS like_count,
+    ($favsSub) AS favorite_count
+    FROM artworks a LEFT JOIN users u ON u.id = a.author_id";
 $colsFallback  = 'SELECT a.id, a.title, a.description, a.content, a.image_url, a.file_url, a.category, a.ai_style, a.ai_tags, a.is_ai, a.status, a.sort_order, a.created_at, a.author_id, u.nickname AS author_name FROM artworks a LEFT JOIN users u ON u.id = a.author_id';
 $sql = $colsWithAuthor;
 $conditions = [];

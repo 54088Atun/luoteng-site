@@ -30,9 +30,19 @@ export function useSubmissionsApi() {
     return get('/submissions.php?id=' + id)
   }
 
-  /** 删除未上架投稿 */
+  /** 删除未上架投稿（后端为软删 → 回收站草稿） */
   function remove(id) {
     return del('/submissions.php?id=' + id)
+  }
+
+  /** 回收站恢复（重新进入待审核） */
+  function restore(id) {
+    return post('/submissions.php?id=' + id, { action: 'restore' })
+  }
+
+  /** 彻底删除（立即清除文件与记录） */
+  function purge(id) {
+    return post('/submissions.php?id=' + id, { action: 'purge' })
   }
 
   /**
@@ -48,5 +58,5 @@ export function useSubmissionsApi() {
     return post('/submission_upload.php', formData)
   }
 
-  return { submit, myList, detail, remove, uploadImage }
+  return { submit, myList, detail, remove, restore, purge, uploadImage }
 }

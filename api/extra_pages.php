@@ -36,10 +36,12 @@ try {
     // 静默降级
 }
 
-$stmt = $db->query("SELECT `key`, name, icon, description, url, link_type, sort_order
-                     FROM extra_pages
-                     WHERE is_active = 1
-                     ORDER BY sort_order DESC, id ASC");
+$stmt = $db->query("SELECT e.`key`, e.name, e.icon, e.description, e.url, e.link_type, e.sort_order,
+                            e.author_id, u.nickname AS author_name, u.username AS author_username, u.avatar AS author_avatar
+                     FROM extra_pages e
+                     LEFT JOIN users u ON u.id = e.author_id
+                     WHERE e.is_active = 1
+                     ORDER BY e.sort_order DESC, e.id ASC");
 $items = $stmt->fetchAll();
 
 json_out(['ok' => true, 'items' => $items]);

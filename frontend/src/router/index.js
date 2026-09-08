@@ -16,6 +16,8 @@ import SecretView from '@/views/SecretView.vue'
 import UploadView from '@/views/UploadView.vue'
 import MessagesView from '@/views/MessagesView.vue'
 import ProfileView from '@/views/ProfileView.vue'
+import UserPublicView from '@/views/UserPublicView.vue'
+import MyCollectionsView from '@/views/MyCollectionsView.vue'
 import GameCenterView from '@/views/GameCenterView.vue'
 import GamePlayerView from '@/views/GamePlayerView.vue'
 import ChangelogView from '@/views/ChangelogView.vue'
@@ -136,6 +138,18 @@ const routes = [
     name: 'Profile',
     component: ProfileView,
     meta: { title: '个人中心 - 陆筒工作室', maintenanceKey: 'profile' }
+  },
+  {
+    path: '/profile/collections',
+    name: 'MyCollections',
+    component: MyCollectionsView,
+    meta: { title: '我的互动 - 陆筒工作室', maintenanceKey: 'profile', requiresAuth: true }
+  },
+  {
+    path: '/user/:id',
+    name: 'UserPublic',
+    component: UserPublicView,
+    meta: { title: '作者主页 - 陆筒工作室' }
   },
   {
     path: '/games',

@@ -38,6 +38,20 @@
     <div class="artwork-info">
       <span class="tag">{{ artwork.category }}</span>
       <h1>{{ artwork.title }}</h1>
+      <!-- 作者信息：用户投稿可点击进入作者主页 -->
+      <router-link
+        v-if="artwork.author_id"
+        :to="`/user/${artwork.author_id}`"
+        class="author-chip"
+      >
+        <span class="author-avatar">
+          <img v-if="authorAvatarSrc" :src="authorAvatarSrc" :alt="artwork.author_name" />
+          <span v-else>{{ authorInitial }}</span>
+        </span>
+        <span class="author-name">{{ artwork.author_name || '作者' }}</span>
+        <span v-if="artwork.author_username" class="author-username">@{{ artwork.author_username }}</span>
+        <span class="author-arrow">›</span>
+      </router-link>
       <p v-if="artwork.description" class="desc">{{ artwork.description }}</p>
       <div v-if="artwork.tags && artwork.tags.length" class="detail-tags">
         <span v-for="t in artwork.tags" :key="t" class="detail-tag">#{{ t }}</span>
@@ -45,6 +59,28 @@
       <!-- eslint-disable-next-line vue/no-v-html --><!-- 内容已在前端通过 escapeHtml 转义，仅保留换行格式 -->
       <div v-if="isLoggedIn && artwork.content" class="content" v-html="escapedContent"></div>
       <div class="artwork-actions">
+        <!-- 点赞 -->
+        <button
+          type="button"
+          class="act-btn"
+          :class="{ active: artwork.liked }"
+          :disabled="interacting"
+          @click="toggleLike"
+        >
+          <span class="act-icon" aria-hidden="true">{{ artwork.liked ? '❤' : '🤍' }}</span>
+          <span class="act-text">点赞 {{ artwork.like_count || 0 }}</span>
+        </button>
+        <!-- 收藏 -->
+        <button
+          type="button"
+          class="act-btn act-btn--fav"
+          :class="{ active: artwork.favorited }"
+          :disabled="interacting"
+          @click="toggleFavorite"
+        >
+          <span class="act-icon" aria-hidden="true">{{ artwork.favorited ? '⭐' : '☆' }}</span>
+          <span class="act-text">收藏 {{ artwork.favorite_count || 0 }}</span>
+        </button>
         <a v-if="isLoggedIn && artwork.file_url" :href="artwork.file_url" class="btn-download" download>
           下载文件
         </a>
@@ -106,6 +142,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
 import { useArtworkApi } from '@/api/artworks.js'
+import { useSocialApi } from '@/api/social.js'
 import { escapeHtml } from '@/utils/html.js'
 import CommentItem from '@/components/CommentItem.vue'
 
@@ -113,11 +150,13 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const { getArtwork, getComments, postComment, deleteComment: apiDeleteComment } = useArtworkApi()
+const socialApi = useSocialApi()
 
 const artwork = ref(null)
 const loading = ref(false)
 const images = ref([])
 const currentIndex = ref(0)
+const interacting = ref(false)
 let carouselTimer = null
 
 const comments = ref([])
@@ -127,6 +166,17 @@ const postingComment = ref(false)
 
 const currentUser = computed(() => auth.user)
 const isLoggedIn = computed(() => auth.isLoggedIn)
+
+const authorAvatarSrc = computed(() => {
+  const av = artwork.value?.author_avatar
+  if (!av) return ''
+  if (av.startsWith('/') || av.startsWith('http')) return av
+  return av.includes('/') ? '/' + av : '/uploads/avatars/' + av
+})
+const authorInitial = computed(() => {
+  const n = artwork.value?.author_name || '作者'
+  return String(n).trim().charAt(0).toUpperCase()
+})
 
 const escapedContent = computed(() => {
   return artwork.value?.content ? escapeHtml(artwork.value.content).replace(/\n/g, '<br>') : ''
@@ -249,6 +299,47 @@ async function deleteComment(commentId) {
     await loadComments()
   } else {
     alert(res.msg || '删除失败')
+  }
+}
+
+/* ===== 点赞 / 收藏 ===== */
+async function toggleLike() {
+  if (!isLoggedIn.value) {
+    openLogin()
+    return
+  }
+  interacting.value = true
+  try {
+    const action = artwork.value.liked ? 'unlike' : 'like'
+    const res = await socialApi.toggle(action, 'artwork', artwork.value.id)
+    if (res.ok) {
+      artwork.value.liked = !!res.liked
+      artwork.value.like_count = res.like_count ?? artwork.value.like_count
+    } else {
+      alert(res.msg || res.message || '操作失败')
+    }
+  } finally {
+    interacting.value = false
+  }
+}
+
+async function toggleFavorite() {
+  if (!isLoggedIn.value) {
+    openLogin()
+    return
+  }
+  interacting.value = true
+  try {
+    const action = artwork.value.favorited ? 'unfavorite' : 'favorite'
+    const res = await socialApi.toggle(action, 'artwork', artwork.value.id)
+    if (res.ok) {
+      artwork.value.favorited = !!res.favorited
+      artwork.value.favorite_count = res.favorite_count ?? artwork.value.favorite_count
+    } else {
+      alert(res.msg || res.message || '操作失败')
+    }
+  } finally {
+    interacting.value = false
   }
 }
 </script>
@@ -387,6 +478,115 @@ async function deleteComment(commentId) {
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 1rem;
+}
+
+/* 作者入口 */
+.author-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.9rem 0.4rem 0.45rem;
+  margin-bottom: 0.9rem;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  max-width: 100%;
+}
+
+.author-chip:hover {
+  border-color: var(--accent);
+  box-shadow: 0 4px 14px -6px var(--accent-glow);
+}
+
+.author-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: var(--accent-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.author-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.author-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.author-username {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.author-arrow {
+  color: var(--text-dim);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+/* 点赞/收藏/下载操作区 */
+.artwork-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.act-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s, color 0.2s, transform 0.15s;
+  font-family: inherit;
+}
+
+.act-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.act-btn.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.act-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.act-icon {
+  font-size: 1rem;
+  line-height: 1;
 }
 
 .detail-tag {

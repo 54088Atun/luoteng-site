@@ -267,7 +267,7 @@
 
           <!-- 底部操作区 -->
           <div v-if="!auth.isObserver" class="review-actions">
-            <div class="ra-reject">
+            <div v-if="cur.status !== 'approved'" class="ra-reject">
               <el-input
                 v-model="rejectReason"
                 type="textarea"
@@ -283,14 +283,27 @@
                 @click="doReject"
               >驳回</el-button>
             </div>
+            <div v-else class="ra-takedown-hint">
+              该投稿已上架。如需下线请使用「下架回收」，投稿人会收到站内消息，可在个人中心草稿箱修改后重新提交。
+            </div>
             <div class="ra-btns">
               <el-button
+                v-if="cur.status === 'approved'"
+                type="danger"
+                plain
+                :loading="acting === 'takedown'"
+                :disabled="acting !== '' && acting !== 'takedown'"
+                @click="doTakedown"
+              >下架回收</el-button>
+              <el-button
+                v-else
                 type="primary"
                 :loading="acting === 'approve'"
                 :disabled="acting !== '' && acting !== 'approve'"
                 @click="doApprove"
               >通过并上架</el-button>
               <el-button
+                v-if="cur.status !== 'approved'"
                 :loading="acting === 'manual'"
                 :disabled="acting !== '' && acting !== 'manual'"
                 @click="doManual"
@@ -302,7 +315,8 @@
                 @click="doRerunAi"
               >重跑 AI</el-button>
               <el-button
-                type="danger"
+                v-if="cur.status === 'approved'"
+                type="warning"
                 plain
                 :disabled="acting !== ''"
                 @click="confirmDeleteCur"
@@ -531,6 +545,33 @@ async function doReject() {
     }
   } catch (err) {
     ElMessage.error(err?.message || '驳回失败')
+  } finally {
+    acting.value = ''
+  }
+}
+
+/* 已上架内容 → 下架并回收（投稿人可改后重投） */
+async function doTakedown() {
+  try {
+    await ElMessageBox.confirm(
+      '将下架该投稿对应的线上作品/小页面并移入回收站草稿，投稿人可修改后重新提交。确认下架？',
+      '下架回收确认',
+      { confirmButtonText: '确认下架', cancelButtonText: '取消', type: 'warning' }
+    )
+  } catch {
+    return
+  }
+  acting.value = 'takedown'
+  try {
+    const res = await adminApi.reviewSubmission(curId.value, 'takedown', '')
+    if (res.ok) {
+      ElMessage.success(res.msg || '已下架并回收')
+      await refreshAfterAction()
+    } else {
+      ElMessage.error(res.msg || '操作失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '操作失败')
   } finally {
     acting.value = ''
   }
@@ -964,6 +1005,17 @@ onMounted(() => {
 
 .ra-reject .el-textarea {
   flex: 1;
+}
+
+.ra-takedown-hint {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #a16207;
+  background: rgba(196, 142, 48, 0.1);
+  border: 1px solid rgba(196, 142, 48, 0.3);
 }
 
 .ra-btns {

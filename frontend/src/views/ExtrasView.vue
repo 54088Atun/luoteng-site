@@ -32,6 +32,9 @@
           <div v-else class="page-icon">{{ pg.icon || '🔗' }}</div>
           <h3>{{ pg.name }}</h3>
           <p>{{ pg.description }}</p>
+          <span v-if="pg.author_id" class="mini-author-chip">
+            <span class="mini-author-dot">👤</span>@{{ pg.author_name || pg.author_username || '作者' }} 投稿
+          </span>
           <span class="ext-badge" aria-hidden="true">外部 ↗</span>
         </a>
         <router-link
@@ -46,6 +49,9 @@
           <div v-else class="page-icon">{{ pg.icon || '🔗' }}</div>
           <h3>{{ pg.name }}</h3>
           <p>{{ pg.description }}</p>
+          <span v-if="pg.author_id" class="mini-author-chip">
+            <span class="mini-author-dot">👤</span>@{{ pg.author_name || pg.author_username || '作者' }} 投稿
+          </span>
         </router-link>
       </template>
     </section>
@@ -205,6 +211,28 @@ useScrollRevealGroup(gridRef, { selector: '.page-card', once: false })
   border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
   background: color-mix(in srgb, var(--accent) 10%, transparent);
   opacity: 0.85;
+}
+
+/* 用户投稿作者标识 */
+.mini-author-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin-top: 0.55rem;
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border));
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-author-dot {
+  font-size: 0.7rem;
 }
 
 /* 骨架屏 */

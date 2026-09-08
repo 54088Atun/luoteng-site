@@ -105,7 +105,7 @@ if ($method === 'PATCH') {
     $id = (int)($data['id'] ?? 0);
     $verdict = $data['verdict'] ?? '';
     if ($id <= 0) json_out(['ok' => false, 'msg' => 'ID无效'], 400);
-    if (!in_array($verdict, ['approved', 'rejected', 'manual'], true)) {
+    if (!in_array($verdict, ['approved', 'rejected', 'manual', 'takedown'], true)) {
         json_out(['ok' => false, 'msg' => '判定结果无效'], 400);
     }
     $reason = mb_strimwidth(trim((string)($data['reason'] ?? '')), 0, 300, '', 'UTF-8');
@@ -121,6 +121,14 @@ if ($method === 'PATCH') {
         if (!$res['ok']) json_out(['ok' => false, 'msg' => $res['msg']], 500);
         // 通过通知（moderation_approve 内已按落库结果补发带链接消息）
         admin_log('approve_submission', json_encode(['id' => $id, 'reviewer' => $reviewer]));
+        json_out(['ok' => true, 'msg' => $res['msg']]);
+    }
+
+    // 驳回「已上架」投稿 = 下架 + 回收站（作者可改后重投）
+    if ($verdict === 'takedown') {
+        $res = moderation_trash($pdo, $id);
+        if (!$res['ok']) json_out(['ok' => false, 'msg' => $res['msg']], 404);
+        admin_log('takedown_submission', json_encode(['id' => $id, 'reviewer' => $reviewer]));
         json_out(['ok' => true, 'msg' => $res['msg']]);
     }
 
@@ -146,7 +154,7 @@ if ($method === 'PATCH') {
 if ($method === 'DELETE') {
     $id = (int)($_GET['id'] ?? 0);
     if ($id <= 0) json_out(['ok' => false, 'msg' => 'ID无效'], 400);
-    $res = moderation_remove($pdo, $id);
+    $res = moderation_trash($pdo, $id);
     if (!$res['ok']) json_out($res, 404);
     admin_log('delete_submission', json_encode(['id' => $id]));
     json_out($res);

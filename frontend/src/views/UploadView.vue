@@ -359,7 +359,8 @@ const artForm = ref({ title: '', category: '', description: '', content: '', tag
 const miniForm = ref({ name: '', url: '', description: '', icon: '' })
 
 const pending = ref([]) // { uid, name, file, preview, state: 'wait'|'uploading'|'done'|'fail' }
-const images = ref([]) // 已上传成功的图片 URL
+const images = ref([]) // 新上传成功的图片 URL
+const reusedUrlSet = ref(new Set()) // 编辑重投沿用的已发布原图 URL
 let uidSeq = 0
 
 const uploading = ref(false)
@@ -375,6 +376,46 @@ const zipTip = ref('')
 const artZip = ref({ name: '', url: '' }) // 已上传附件
 
 const submitting = ref(false)
+
+/* 从「编辑重投」入口带入的原内容（profile → /upload?type=&title=...） */
+function applyPrefill() {
+  const q = route.query
+  if (q.type === 'mini') {
+    miniForm.value = {
+      name: String(q.name || ''),
+      url: String(q.url || ''),
+      description: String(q.description || ''),
+      icon: String(q.icon || '🔗')
+    }
+  } else if (q.type === 'artwork') {
+    artForm.value = {
+      title: String(q.title || ''),
+      category: String(q.category || ''),
+      description: String(q.description || ''),
+      content: String(q.content || ''),
+      tags: String(q.tags || '')
+    }
+    // 原内容带入（编辑重投）：已发布原图仅作参考展示，不入本次提交队列
+    const urls = String(q.image_urls || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    if (urls.length) {
+      pending.value = urls.map((u, i) => ({
+        uid: ++uidSeq,
+        name: '原图 ' + (i + 1) + '（发布中将沿用该图，可删除后重传替换）',
+        file: null,
+        preview: u,
+        url: u,
+        state: 'done',
+        reuse: true
+      }))
+      reusedUrlSet.value = new Set(urls)
+      imgTip.value = '已带入 ' + urls.length + ' 张已发布原图，编辑重投将直接沿用（也可删除后重新上传）'
+    }
+    if (q.file_url) artZip.value = { name: '已上传附件（沿用）', url: String(q.file_url) }
+  }
+}
 
 const canAddImages = computed(() => pending.value.length < MAX_IMAGES)
 const waitUploadCount = computed(() => pending.value.filter((p) => p.state === 'wait').length)
@@ -407,6 +448,7 @@ watch(
 )
 
 onMounted(() => {
+  applyPrefill()
   if (!auth.user) auth.checkSession()
 })
 
@@ -459,8 +501,14 @@ function removePending(uid) {
   if (idx === -1 || uploading.value) return
   const item = pending.value[idx]
   if (item.state === 'done' && item.url) {
-    const i = images.value.indexOf(item.url)
-    if (i !== -1) images.value.splice(i, 1)
+    if (item.reuse) {
+      const set = new Set(reusedUrlSet.value)
+      set.delete(item.url)
+      reusedUrlSet.value = set
+    } else {
+      const i = images.value.indexOf(item.url)
+      if (i !== -1) images.value.splice(i, 1)
+    }
   }
   pending.value.splice(idx, 1)
   if (item.preview) URL.revokeObjectURL(item.preview)
@@ -604,6 +652,7 @@ function resetArtForm() {
   })
   pending.value = []
   images.value = []
+  reusedUrlSet.value = new Set()
   artForm.value = { title: '', category: '', description: '', content: '', tags: '' }
   artZip.value = { name: '', url: '' }
   imgTip.value = ''
@@ -647,7 +696,8 @@ async function handleSubmit() {
       description: artForm.value.description.trim(),
       content: artForm.value.content.trim(),
       tags: parseTags(artForm.value.tags),
-      image_urls: images.value.slice()
+      image_urls: images.value.slice(),
+      reuse_urls: [...reusedUrlSet.value]
     }
   } else {
     const name = miniForm.value.name.trim()
