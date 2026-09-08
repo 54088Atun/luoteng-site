@@ -26,9 +26,26 @@ function ensure_moderation_schema(): void {
     static $checked = false;
     if ($checked) return;
     $checked = true;
-    try {
-        $pdo = db();
-        $pdo->exec("CREATE TABLE IF NOT EXISTS submissions (
+    $pdo = db();
+    // 每步独立执行：单步失败只记日志，不影响后续列补全（避免一处异常导致全表结构停滞）
+    $step = function (string $sql) use ($pdo): void {
+        try {
+            $pdo->exec($sql);
+        } catch (Throwable $e) {
+            error_log('[MODERATION_SCHEMA] ' . $e->getMessage() . ' | SQL: ' . substr($sql, 0, 120));
+        }
+    };
+    $hasCol = function (string $table, string $col) use ($pdo): bool {
+        try {
+            $stmt = $pdo->prepare('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?');
+            $stmt->execute([$table, $col]);
+            return (int)$stmt->fetchColumn() > 0;
+        } catch (Throwable $e) {
+            return true; // 查不了按已存在处理，避免误报
+        }
+    };
+
+    $step("CREATE TABLE IF NOT EXISTS submissions (
             id INT UNSIGNED NOT NULL AUTO_INCREMENT,
             user_id INT UNSIGNED NOT NULL COMMENT '投稿人',
             type ENUM('artwork','mini') NOT NULL,
@@ -47,7 +64,7 @@ function ensure_moderation_schema(): void {
             KEY idx_type (type, status)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户投稿审核'");
 
-        $pdo->exec("CREATE TABLE IF NOT EXISTS notifications (
+    $step("CREATE TABLE IF NOT EXISTS notifications (
             id INT UNSIGNED NOT NULL AUTO_INCREMENT,
             user_id INT UNSIGNED NOT NULL COMMENT '接收用户',
             kind ENUM('announcement','submission') NOT NULL DEFAULT 'announcement',
@@ -60,34 +77,33 @@ function ensure_moderation_schema(): void {
             KEY idx_user (user_id, is_read, id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='站内消息'");
 
-        $hasCol = function (string $table, string $col) use ($pdo): bool {
-            $stmt = $pdo->prepare('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?');
-            $stmt->execute([$table, $col]);
-            return (int)$stmt->fetchColumn() > 0;
-        };
-        if (!$hasCol('artworks', 'author_id')) {
-            $pdo->exec("ALTER TABLE artworks ADD COLUMN author_id INT UNSIGNED DEFAULT NULL COMMENT '投稿用户ID（管理员作品为NULL）' AFTER sort_order, ADD KEY idx_author_status (author_id, status)");
-        }
-        if (!$hasCol('extra_pages', 'author_id')) {
-            $pdo->exec("ALTER TABLE extra_pages ADD COLUMN author_id INT UNSIGNED DEFAULT NULL COMMENT '投稿用户ID（官方卡片为NULL）' AFTER sort_order");
-        }
+    if (!$hasCol('artworks', 'author_id')) {
+        $step("ALTER TABLE artworks ADD COLUMN author_id INT UNSIGNED DEFAULT NULL COMMENT '投稿用户ID（管理员作品为NULL）' AFTER sort_order, ADD KEY idx_author_status (author_id, status)");
+    }
+    if (!$hasCol('extra_pages', 'author_id')) {
+        $step("ALTER TABLE extra_pages ADD COLUMN author_id INT UNSIGNED DEFAULT NULL COMMENT '投稿用户ID（官方卡片为NULL）' AFTER sort_order");
+    }
 
-        // 兼容旧表：status 枚举缺 'draft' 时重建；缺 trashed_at 时补列
+    // 兼容旧表：status 枚举缺 'draft' 时重建；缺 trashed_at 时补列
+    try {
         $col = $pdo->prepare("SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'submissions' AND COLUMN_NAME = 'status'");
         $col->execute();
         $colType = (string)$col->fetchColumn();
         if ($colType !== '' && strpos($colType, 'draft') === false) {
-            $pdo->exec("ALTER TABLE submissions MODIFY COLUMN status ENUM('pending','approved','rejected','manual','draft') NOT NULL DEFAULT 'pending'");
+            $step("ALTER TABLE submissions MODIFY COLUMN status ENUM('pending','approved','rejected','manual','draft') NOT NULL DEFAULT 'pending'");
         }
-        if (!$hasCol('submissions', 'trashed_at')) {
-            $pdo->exec("ALTER TABLE submissions ADD COLUMN trashed_at DATETIME DEFAULT NULL COMMENT '回收站时间（作者删除后保留期起点）' AFTER reviewed_at");
-        }
-        if (!$hasCol('users', 'bio')) {
-            $pdo->exec("ALTER TABLE users ADD COLUMN bio VARCHAR(200) NOT NULL DEFAULT '' COMMENT '个人简介' AFTER avatar");
-        }
+    } catch (Throwable $e) {
+        error_log('[MODERATION_SCHEMA] status: ' . $e->getMessage());
+    }
+    if (!$hasCol('submissions', 'trashed_at')) {
+        $step("ALTER TABLE submissions ADD COLUMN trashed_at DATETIME DEFAULT NULL COMMENT '回收站时间（作者删除后保留期起点）' AFTER reviewed_at");
+    }
+    if (!$hasCol('users', 'bio')) {
+        $step("ALTER TABLE users ADD COLUMN bio VARCHAR(200) NOT NULL DEFAULT '' COMMENT '个人简介' AFTER avatar");
+    }
 
-        // 社区互动：favorites 表 + likes.target_type 扩 artwork/mini（兼容旧库）
-        $pdo->exec("CREATE TABLE IF NOT EXISTS favorites (
+    // 社区互动：favorites 表 + likes.target_type 扩 artwork/mini（兼容旧库）
+    $step("CREATE TABLE IF NOT EXISTS favorites (
             id INT UNSIGNED NOT NULL AUTO_INCREMENT,
             target_type ENUM('artwork','mini') NOT NULL COMMENT '收藏目标类型',
             target_id VARCHAR(40) NOT NULL COMMENT 'artwork.id / extra_pages.key',
@@ -97,19 +113,24 @@ function ensure_moderation_schema(): void {
             UNIQUE KEY uq_fav (target_type, target_id, user_id),
             KEY idx_user (user_id, created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户收藏'");
+    try {
         $likeCol = $pdo->prepare("SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'likes' AND COLUMN_NAME = 'target_type'");
         $likeCol->execute();
         $likeType = (string)$likeCol->fetchColumn();
         if ($likeType !== '' && (strpos($likeType, 'artwork') === false || strpos($likeType, 'mini') === false)) {
-            $pdo->exec("ALTER TABLE likes MODIFY COLUMN target_type ENUM('confession','mood','artwork','mini') NOT NULL");
+            $step("ALTER TABLE likes MODIFY COLUMN target_type ENUM('confession','mood','artwork','mini') NOT NULL");
         }
+    } catch (Throwable $e) {
+        error_log('[MODERATION_SCHEMA] likes type: ' . $e->getMessage());
+    }
+    try {
         $likeIdCol = $pdo->prepare("SELECT DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'likes' AND COLUMN_NAME = 'target_id'");
         $likeIdCol->execute();
         if ((string)$likeIdCol->fetchColumn() !== 'varchar') {
-            $pdo->exec("ALTER TABLE likes MODIFY COLUMN target_id VARCHAR(40) NOT NULL");
+            $step("ALTER TABLE likes MODIFY COLUMN target_id VARCHAR(40) NOT NULL");
         }
     } catch (Throwable $e) {
-        error_log('[MODERATION_SCHEMA] ' . $e->getMessage());
+        error_log('[MODERATION_SCHEMA] likes id: ' . $e->getMessage());
     }
 }
 ensure_moderation_schema();

@@ -24,6 +24,17 @@ $pdo = db();
 $uid = (int)$_SESSION['user_id'];
 $method = $_SERVER['REQUEST_METHOD'];
 
+// 全文件统一：探测 submissions.trashed_at 列（旧库可能缺失，避免 SELECT/UPDATE 500）
+$hasTrash = (function () use ($pdo): bool {
+    try {
+        $stmt = $pdo->prepare("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'submissions' AND COLUMN_NAME = 'trashed_at'");
+        $stmt->execute();
+        return (int)$stmt->fetchColumn() > 0;
+    } catch (Throwable $e) {
+        return true; // 查询不了按已存在处理
+    }
+})();
+
 /**
  * 汇总并校验投稿字段（作品 / 小页面）
  * 校验失败直接 json_out 退出。
@@ -139,14 +150,29 @@ function submission_collect_fields(PDO $pdo, int $uid, string $type, array $data
 
 /* ================= GET 我的投稿 ================= */
 if ($method === 'GET') {
+    $trashSel = $hasTrash ? ', trashed_at' : '';
+
     $id = (int)($_GET['id'] ?? 0);
     if ($id > 0) {
-        $stmt = $pdo->prepare('SELECT id, type, title, payload, status, ai_result, review_reason, created_at, reviewed_at, trashed_at FROM submissions WHERE id = ? AND user_id = ?');
-        $stmt->execute([$id, $uid]);
-        $row = $stmt->fetch();
+        try {
+            $stmt = $pdo->prepare("SELECT id, type, title, payload, status, ai_result, review_reason, created_at, reviewed_at{$trashSel} FROM submissions WHERE id = ? AND user_id = ?");
+            $stmt->execute([$id, $uid]);
+            $row = $stmt->fetch();
+        } catch (Throwable $e) {
+            // 旧库降级：不含 ai_result / trashed_at 再试一次
+            error_log('[SUB_GET_DETAIL] ' . $e->getMessage());
+            $stmt = $pdo->prepare('SELECT id, type, title, payload, status, review_reason, created_at, reviewed_at FROM submissions WHERE id = ? AND user_id = ?');
+            $stmt->execute([$id, $uid]);
+            $row = $stmt->fetch();
+            if ($row) {
+                $row['ai_result'] = null;
+                $row['trashed_at'] = null;
+            }
+        }
         if (!$row) json_out(['ok' => false, 'msg' => '投稿不存在'], 404);
+        if (!isset($row['trashed_at'])) $row['trashed_at'] = null;
         $row['payload'] = json_decode((string)$row['payload'], true);
-        $row['ai_result'] = $row['ai_result'] ? json_decode($row['ai_result'], true) : null;
+        $row['ai_result'] = !empty($row['ai_result']) ? json_decode($row['ai_result'], true) : null;
         json_out(['ok' => true, 'item' => $row]);
     }
 
@@ -160,7 +186,7 @@ if ($method === 'GET') {
     if (in_array($type, ['artwork', 'mini'], true)) { $conds[] = 'type = ?'; $params[] = $type; }
     if (in_array($status, ['pending', 'approved', 'rejected', 'manual', 'draft'], true)) { $conds[] = 'status = ?'; $params[] = $status; }
 
-    $base = 'SELECT id, type, title, payload, status, review_reason, trashed_at, created_at, reviewed_at FROM submissions WHERE ' . implode(' AND ', $conds);
+    $base = 'SELECT id, type, title, payload, status, review_reason' . $trashSel . ', created_at, reviewed_at FROM submissions WHERE ' . implode(' AND ', $conds);
     $totalStmt = $pdo->prepare('SELECT COUNT(*) FROM submissions WHERE ' . implode(' AND ', $conds));
     $totalStmt->execute($params);
     $total = (int)$totalStmt->fetchColumn();
@@ -168,6 +194,11 @@ if ($method === 'GET') {
     $stmt = $pdo->prepare($base . ' ORDER BY id DESC LIMIT ' . (int)(($page - 1) * $per) . ', ' . $per);
     $stmt->execute($params);
     $items = $stmt->fetchAll();
+    if (!$hasTrash) {
+        // 旧库无 trashed_at：列表行统一补默认值（回收站提示信息不展示即可）
+        foreach ($items as &$rr) $rr['trashed_at'] = null;
+        unset($rr);
+    }
 
     // 计算每条展示状态（approved 稿件还要区分 上架中/已下架）
     $artIds = [];
@@ -294,7 +325,11 @@ if ($method === 'DELETE' || ($method === 'POST' && ((int)($_GET['id'] ?? 0) > 0 
         }
         $payloadJson = json_encode($built['payload'], JSON_UNESCAPED_UNICODE);
         if ($payloadJson === false) json_out(['ok' => false, 'msg' => '投稿内容格式错误'], 400);
-        $pdo->prepare("UPDATE submissions SET title=?, payload=?, status='pending', review_reason='', ai_result=NULL, reviewed_at=NULL, trashed_at=NULL WHERE id=? AND user_id=?")
+        // trashed_at 列存在时顺带清除回收站标记（列缺失的旧库不影响本次更新）
+        $resetCols = $hasTrash
+            ? "title=?, payload=?, status='pending', review_reason='', ai_result=NULL, reviewed_at=NULL, trashed_at=NULL"
+            : "title=?, payload=?, status='pending', review_reason='', ai_result=NULL, reviewed_at=NULL";
+        $pdo->prepare("UPDATE submissions SET {$resetCols} WHERE id=? AND user_id=?")
             ->execute([$built['title'], $payloadJson, $id, $uid]);
 
         $result = moderation_auto_review($pdo, $id);
