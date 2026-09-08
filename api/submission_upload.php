@@ -34,8 +34,8 @@ try {
     $extMap = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
     $ext = $extMap[$info['mime']];
 
-    // 与正式图同存 uploads/images/（服务器既有可写目录），文件名 sub_ 前缀标识待审
-    $dir = __DIR__ . '/../../uploads/images/';
+    // 与正式图同存 uploads/images/（本文件在 api/ 根，uploads 为上一级），文件名 sub_ 前缀标识待审
+    $dir = __DIR__ . '/../uploads/images/';
     if (!is_dir($dir) || !is_writable($dir)) {
         error_log('[SUB_UPLOAD] images dir unavailable: ' . $dir);
         json_out(['ok' => false, 'msg' => '图片服务暂不可用，请联系管理员'], 500);

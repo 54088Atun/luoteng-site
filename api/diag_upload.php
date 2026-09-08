@@ -17,7 +17,7 @@ if ($who !== 'super_admin') {
     json_out(['ok' => false, 'msg' => '仅超管'], 403);
 }
 
-$base = __DIR__ . '/../../uploads';
+$base = __DIR__ . '/../uploads';
 $dirs = ['images', ''];
 $out = [
     'process_user' => function_exists('posix_geteuid') ? posix_geteuid() . ':' . (function_exists('posix_getpwuid') ? (posix_getpwuid(posix_geteuid())['name'] ?? '?') : '?') : 'n/a',

@@ -11,10 +11,10 @@
 require_once __DIR__ . '/config.php';
 
 /* ---------- 配置 ---------- */
-// 投稿待审图与正式作品图同存 uploads/images/（服务器既有可写目录，规避 uploads 根无新建子目录权限）。
-// 待审文件以 sub_ 前缀命名，天然隔离；审核通过无需移动文件，仅作状态登记；驳回/删除时清理物理文件。
-define('SUB_UPLOAD_DIR', __DIR__ . '/../../uploads/images/');
-define('SUB_IMG_DIR', __DIR__ . '/../../uploads/images/');
+// 投稿待审图与正式作品图同存 uploads/images/（本文件位于 api/ 根，uploads 在上一级 ../uploads）。
+// 待审文件以 sub_ 前缀命名，天然隔离；审核通过无需移动文件，仅去前缀上架；驳回/删除时清理物理文件。
+define('SUB_UPLOAD_DIR', __DIR__ . '/../uploads/images/');
+define('SUB_IMG_DIR', __DIR__ . '/../uploads/images/');
 define('SUB_UPLOAD_URL', '/uploads/images/');
 define('SUB_IMG_URL', '/uploads/images/');
 define('SUB_PREFIX', 'sub_'); // 待审文件命名前缀
