@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/moderation_lib.php'; // 幂等补齐 author_id / 审核相关表（点赞收藏查询可安全降级）
 
 $search   = $_GET['search'] ?? '';
 $status   = $_GET['status'] ?? '';

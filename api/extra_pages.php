@@ -3,6 +3,7 @@
  * api/extra_pages.php - 前台小页面卡片列表（公开）
  */
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/moderation_lib.php'; // 幂等补齐 extra_pages.author_id 等列
 
 $db = db();
 

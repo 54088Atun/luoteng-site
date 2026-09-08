@@ -13,36 +13,9 @@
  * 返回：{ ok, liked/favorited: bool, like_count/favorite_count: int }
  */
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/moderation_lib.php'; // 幂等建 favorites 表 / likes 扩列（见 moderation_lib）
 
 $pdo = db();
-
-// ---- 幂等结构升级 ----
-try {
-    $pdo->exec("CREATE TABLE IF NOT EXISTS favorites (
-        id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-        target_type ENUM('artwork','mini') NOT NULL COMMENT '收藏目标类型',
-        target_id VARCHAR(40) NOT NULL COMMENT 'artwork.id / extra_pages.key',
-        user_id INT UNSIGNED NOT NULL,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY (id),
-        UNIQUE KEY uq_fav (target_type, target_id, user_id),
-        KEY idx_user (user_id, created_at)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户收藏'");
-    // likes.target_type 扩 mini；target_id 兼容字符串 key
-    $stmt = $pdo->query("SELECT COLUMN_TYPE FROM information_schema.COLUMNS
-                          WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME='likes' AND COLUMN_NAME='target_type'");
-    $colType = (string)$stmt->fetchColumn();
-    if ($colType !== '' && strpos($colType, 'mini') === false) {
-        $pdo->exec("ALTER TABLE likes MODIFY COLUMN target_type ENUM('confession','mood','artwork','mini') NOT NULL");
-    }
-    $stmt = $pdo->query("SELECT DATA_TYPE FROM information_schema.COLUMNS
-                          WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME='likes' AND COLUMN_NAME='target_id'");
-    if ((string)$stmt->fetchColumn() !== 'varchar') {
-        $pdo->exec("ALTER TABLE likes MODIFY COLUMN target_id VARCHAR(40) NOT NULL");
-    }
-} catch (Throwable $e) {
-    error_log('[INTERACTION_SCHEMA] ' . $e->getMessage());
-}
 
 $method = $_SERVER['REQUEST_METHOD'];
 

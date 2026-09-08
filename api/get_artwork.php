@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/moderation_lib.php'; // 幂等补齐 author_id / 点赞收藏相关表
 
 $pdo = db();
 $id  = (int)($_GET['id'] ?? 0);

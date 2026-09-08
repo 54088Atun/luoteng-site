@@ -82,6 +82,29 @@ function ensure_moderation_schema(): void {
         if (!$hasCol('submissions', 'trashed_at')) {
             $pdo->exec("ALTER TABLE submissions ADD COLUMN trashed_at DATETIME DEFAULT NULL COMMENT '回收站时间（作者删除后保留期起点）' AFTER reviewed_at");
         }
+
+        // 社区互动：favorites 表 + likes.target_type 扩 artwork/mini（兼容旧库）
+        $pdo->exec("CREATE TABLE IF NOT EXISTS favorites (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            target_type ENUM('artwork','mini') NOT NULL COMMENT '收藏目标类型',
+            target_id VARCHAR(40) NOT NULL COMMENT 'artwork.id / extra_pages.key',
+            user_id INT UNSIGNED NOT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (id),
+            UNIQUE KEY uq_fav (target_type, target_id, user_id),
+            KEY idx_user (user_id, created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户收藏'");
+        $likeCol = $pdo->prepare("SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'likes' AND COLUMN_NAME = 'target_type'");
+        $likeCol->execute();
+        $likeType = (string)$likeCol->fetchColumn();
+        if ($likeType !== '' && (strpos($likeType, 'artwork') === false || strpos($likeType, 'mini') === false)) {
+            $pdo->exec("ALTER TABLE likes MODIFY COLUMN target_type ENUM('confession','mood','artwork','mini') NOT NULL");
+        }
+        $likeIdCol = $pdo->prepare("SELECT DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'likes' AND COLUMN_NAME = 'target_id'");
+        $likeIdCol->execute();
+        if ((string)$likeIdCol->fetchColumn() !== 'varchar') {
+            $pdo->exec("ALTER TABLE likes MODIFY COLUMN target_id VARCHAR(40) NOT NULL");
+        }
     } catch (Throwable $e) {
         error_log('[MODERATION_SCHEMA] ' . $e->getMessage());
     }
