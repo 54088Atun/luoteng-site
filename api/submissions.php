@@ -321,7 +321,12 @@ if ($method === 'DELETE' || ($method === 'POST' && ((int)($_GET['id'] ?? 0) > 0 
         $data = $body; // 复用本次请求已解析的 JSON body
         $type = $data['type'] ?? $row['type'];
         if ($type !== $row['type']) json_out(['ok' => false, 'msg' => '投稿类型不可变更'], 400);
-        $built = submission_collect_fields($pdo, $uid, $type, $data);
+        try {
+            $built = submission_collect_fields($pdo, $uid, $type, $data);
+        } catch (Throwable $e) {
+            error_log('[SUB_RESUBMIT] collect: ' . $e->getMessage());
+            json_out(['ok' => false, 'msg' => '投稿内容处理失败：' . $e->getMessage()], 400);
+        }
         // 保留原有关联的上架结果（若作品行还在，审核通过后将原地 UPDATE）
         if (!empty($pl['result_id']) && !empty($pl['result_ref'])) {
             $built['payload']['result_id'] = $pl['result_id'];
@@ -333,10 +338,23 @@ if ($method === 'DELETE' || ($method === 'POST' && ((int)($_GET['id'] ?? 0) > 0 
         $resetCols = $hasTrash
             ? "title=?, payload=?, status='pending', review_reason='', ai_result=NULL, reviewed_at=NULL, trashed_at=NULL"
             : "title=?, payload=?, status='pending', review_reason='', ai_result=NULL, reviewed_at=NULL";
-        $pdo->prepare("UPDATE submissions SET {$resetCols} WHERE id=? AND user_id=?")
-            ->execute([$built['title'], $payloadJson, $id, $uid]);
+        try {
+            $pdo->prepare("UPDATE submissions SET {$resetCols} WHERE id=? AND user_id=?")
+                ->execute([$built['title'], $payloadJson, $id, $uid]);
+        } catch (Throwable $e) {
+            error_log('[SUB_RESUBMIT] update: ' . $e->getMessage());
+            json_out(['ok' => false, 'msg' => '保存投稿失败：' . $e->getMessage()], 500);
+        }
 
-        $result = moderation_auto_review($pdo, $id);
+        try {
+            $result = moderation_auto_review($pdo, $id);
+        } catch (Throwable $e) {
+            error_log('[SUB_RESUBMIT] ai: ' . $e->getMessage());
+            // AI 异常不阻断：落成人工审核，用户仍可继续
+            $pdo->prepare("UPDATE submissions SET status='manual', review_reason=? WHERE id=?")
+                ->execute(['自动审核暂不可用，等待人工审核', $id]);
+            $result = ['status' => 'manual', 'reason' => '自动审核暂不可用，等待人工审核'];
+        }
         if ($result['status'] === 'approved') {
             $ap = moderation_approve($pdo, $id, $uid);
             if (!$ap['ok']) {
