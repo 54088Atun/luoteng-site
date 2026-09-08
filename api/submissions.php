@@ -159,14 +159,18 @@ if ($method === 'GET') {
             $stmt->execute([$id, $uid]);
             $row = $stmt->fetch();
         } catch (Throwable $e) {
-            // 旧库降级：不含 ai_result / trashed_at 再试一次
+            // 记录真实异常并返回给前端，便于定位（而不是裸 500）
             error_log('[SUB_GET_DETAIL] ' . $e->getMessage());
-            $stmt = $pdo->prepare('SELECT id, type, title, payload, status, review_reason, created_at, reviewed_at FROM submissions WHERE id = ? AND user_id = ?');
-            $stmt->execute([$id, $uid]);
-            $row = $stmt->fetch();
-            if ($row) {
-                $row['ai_result'] = null;
-                $row['trashed_at'] = null;
+            try {
+                $stmt = $pdo->prepare('SELECT id, type, title, payload, status, review_reason, created_at, reviewed_at FROM submissions WHERE id = ? AND user_id = ?');
+                $stmt->execute([$id, $uid]);
+                $row = $stmt->fetch();
+                if ($row) {
+                    $row['ai_result'] = null;
+                    $row['trashed_at'] = null;
+                }
+            } catch (Throwable $e2) {
+                json_out(['ok' => false, 'msg' => '查询投稿失败：' . $e2->getMessage()], 500);
             }
         }
         if (!$row) json_out(['ok' => false, 'msg' => '投稿不存在'], 404);

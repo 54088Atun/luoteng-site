@@ -32,6 +32,34 @@ try {
     echo '!! SQL 失败: ', $e->getMessage(), "\n";
 }
 
+echo "=== 逐条模拟 GET 详情（与 /api/submissions.php?id=N 完全一致） ===\n";
+try {
+    $ids = $pdo->query('SELECT id FROM submissions ORDER BY id DESC LIMIT 30')->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($ids as $sid) {
+        try {
+            $stmt = $pdo->prepare('SELECT id, type, title, payload, status, ai_result, review_reason, created_at, reviewed_at, trashed_at FROM submissions WHERE id = ?');
+            $stmt->execute([$sid]);
+            $r = $stmt->fetch();
+            $pl = $r ? json_decode((string)$r['payload'], true) : [];
+            $extra = $r ? ('result_id=' . ($pl['result_id'] ?? '?') . ' ref=' . ($pl['result_ref'] ?? '?')) : 'NONE';
+            echo "#{$sid} OK ({$extra})\n";
+        } catch (Throwable $e) {
+            echo "#{$sid} !! {$e->getMessage()}\n";
+        }
+    }
+} catch (Throwable $e) {
+    echo '!! 无法枚举投稿: ', $e->getMessage(), "\n";
+}
+
+echo "\n=== 模拟重投 UPDATE（含 trashed_at=NULL，与 resubmit 分支一致） ===\n";
+try {
+    $stmt = $pdo->prepare("UPDATE submissions SET title='__diag__', payload=payload, status='pending', review_reason='', ai_result=NULL, reviewed_at=NULL, trashed_at=NULL WHERE id = ?");
+    $stmt->execute([0]);
+    echo "UPDATE SQL OK (0 行受影响属正常)\n";
+} catch (Throwable $e) {
+    echo "!! 重投 UPDATE 失败: {$e->getMessage()}\n";
+}
+
 echo "\n=== 最近投稿记录 ===\n";
 try {
     $rows = $pdo->query('SELECT id,user_id,type,title,status,trashed_at FROM submissions ORDER BY id DESC LIMIT 10')->fetchAll(PDO::FETCH_ASSOC);
