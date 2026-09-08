@@ -65,6 +65,8 @@ useSiteMeta()
 const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']
 let konamiIdx = 0
 function onKeydown(e) {
+  // 兼容非标准/合成事件：e.key 可能缺失（如某些浏览器扩展注入），直接忽略
+  if (!e || typeof e.key !== 'string' || e.key === '') return
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
   if (k === KONAMI[konamiIdx]) {
     konamiIdx++

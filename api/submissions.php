@@ -126,7 +126,7 @@ if ($method === 'POST') {
             json_out(['ok' => false, 'msg' => '图标内容过长'], 400);
         }
         // 图标若是上传图，仅允许待审目录；否则视为 emoji/文字
-        if (!preg_match('#^/uploads/submissions/[A-Za-z0-9_]+\.(jpg|jpeg|png|gif|webp)$#i', $icon) && !preg_match('/^https?:\/\//i', $icon)) {
+        if (!preg_match('#^/uploads/images/submissions/[A-Za-z0-9_]+\.(jpg|jpeg|png|gif|webp)$#i', $icon) && !preg_match('/^https?:\/\//i', $icon)) {
             $icon = mb_substr($icon, 0, 8, 'UTF-8'); // 纯文字/emoji 限制长度
         } elseif (preg_match('#^https?://#i', $icon)) {
             json_out(['ok' => false, 'msg' => '图标请使用上传或 emoji 形式'], 400);
