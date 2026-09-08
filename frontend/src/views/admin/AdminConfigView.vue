@@ -321,4 +321,36 @@ onMounted(load)
   gap: 12px;
   margin-top: 8px;
 }
+
+/* ===== 移动端：卡片与按钮整体收窄 ===== */
+@media (max-width: 768px) {
+  .page-title {
+    margin-bottom: 14px;
+  }
+
+  .admin-card {
+    margin-bottom: 12px;
+    border-radius: 12px;
+  }
+
+  .admin-card :deep(.el-card__body) {
+    padding: 14px 12px;
+  }
+
+  .config-form :deep(.el-form-item) {
+    margin-bottom: 14px;
+  }
+
+  /* 保存 / 重置：整行等分大触控 */
+  .form-actions {
+    gap: 10px;
+    margin-top: 4px;
+  }
+
+  .form-actions .el-button {
+    flex: 1 1 0;
+    height: 44px;
+    margin-left: 0 !important;
+  }
+}
 </style>

@@ -59,7 +59,12 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         output: {
           manualChunks: {
-            'vendor': ['vue', 'vue-router', 'pinia']
+            // 基础框架：几乎全站页面共用
+            'vendor': ['vue', 'vue-router', 'pinia'],
+            // 图表仅后台数据概览使用：独立成块，随该路由按需加载
+            'charts': ['echarts', 'vue-echarts'],
+            // 前台图标库（经 AppIcon 分发）：独立缓存
+            'icons': ['lucide-vue-next']
           }
         }
       }

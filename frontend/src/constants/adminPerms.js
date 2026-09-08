@@ -14,5 +14,7 @@ export const ADMIN_MODULES = {
   backup: '数据备份',
   media: '媒体库',
   banners: '轮播管理',
-  ai: 'AI 文案助手'
+  ai: 'AI 文案助手',
+  extras: '小页面管理',
+  review: '投稿审核'
 }

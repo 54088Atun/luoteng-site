@@ -1,0 +1,533 @@
+/* === 管理后台移动端优化（全局，窄屏 ≤768px 生效） ===
+ * 覆盖 Element Plus 弹层/表单/分页的移动端表现 + 移动卡片列表公共样式。
+ * 规则：
+ *  - el-dialog / el-drawer 由 fixed 宽改为全屏底部抽屉（bottom sheet）
+ *  - 弹窗内表单 label 置顶（更省横向空间、触控更顺）
+ *  - el-card 内边距收窄、分页紧凑换行
+ *  - 样板列表页通过 .mob-cards 在移动端渲染卡片，桌面端默认隐藏
+ */
+
+/* ---- 桌面：移动卡片列表默认隐藏 ---- */
+.mob-cards {
+  display: none;
+}
+
+/* ================= 窄屏（手机） ================= */
+@media (max-width: 768px) {
+  /* ---------- 页面基础结构 ---------- */
+  .admin-layout .admin-main .page-title {
+    font-size: 1.25rem;
+    line-height: 1.4;
+  }
+
+  .admin-layout .el-card {
+    border-radius: 12px;
+  }
+
+  .admin-layout .el-card__body {
+    padding: 12px;
+  }
+
+  /* 弹窗内卡片/间隔压缩 */
+  .admin-layout .el-dialog .el-card__body {
+    padding: 0;
+  }
+
+  /* ---------- 对话框：全屏底部抽屉 ---------- */
+  .el-overlay-dialog {
+    display: flex;
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .el-dialog {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 0 0 !important;
+    max-height: 92dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 18px 18px 0 0;
+  }
+
+  .el-dialog .el-dialog__header {
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid var(--border);
+    flex: none;
+  }
+
+  .el-dialog .el-dialog__body {
+    padding: 14px 16px 6px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    flex: 1 1 auto;
+  }
+
+  .el-dialog .el-dialog__footer {
+    padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--border);
+    flex: none;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  .el-dialog .el-dialog__footer .el-button {
+    flex: 1 1 0;
+    margin-left: 0 !important;
+    height: 44px;
+  }
+
+  /* 弹窗表单：label 置顶 */
+  .el-dialog .el-form-item {
+    display: block;
+    margin-bottom: 16px;
+  }
+
+  .el-dialog .el-form-item__label {
+    display: block;
+    width: auto !important;
+    justify-content: flex-start;
+    text-align: left;
+    float: none;
+    line-height: 1.5;
+    padding: 0 0 6px;
+    font-weight: 500;
+  }
+
+  .el-dialog .el-form-item__content {
+    margin-left: 0 !important;
+    line-height: 1.5;
+  }
+
+  /* 弹窗里 el-row / el-col 直接叠层 */
+  .el-dialog .el-row {
+    display: block;
+  }
+
+  .el-dialog .el-col {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-bottom: 12px;
+  }
+
+  /* 弹窗里 输入 / 选择 / 数字 / 开关 / 文本域 全宽 */
+  .el-dialog .el-input,
+  .el-dialog .el-select,
+  .el-dialog .el-input-number,
+  .el-dialog .el-textarea,
+  .el-dialog .el-cascader,
+  .el-dialog .el-color-picker {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .el-dialog .el-input-group__append,
+  .el-dialog .el-input-group__prepend {
+    padding: 0 10px;
+  }
+
+  /* 封面上传等小按钮组换行 */
+  .el-dialog .el-upload--picture-card {
+    width: 88px;
+    height: 88px;
+    line-height: 88px;
+  }
+
+  .el-dialog .el-image {
+    max-width: 100%;
+  }
+
+  /* 多标签/checkbox 网格自适应 */
+  .el-dialog .perm-grid,
+  .el-dialog .tag-grid,
+  .el-dialog .category-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  /* ---------- 消息确认框：中小宽度、圆角适配 ---------- */
+  .el-message-box {
+    width: min(92vw, 360px) !important;
+    max-width: 92vw;
+    border-radius: 14px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .el-message-box__btns {
+    display: flex;
+    gap: 8px;
+  }
+
+  .el-message-box__btns .el-button {
+    flex: 1 1 0;
+    margin-left: 0 !important;
+  }
+
+  /* ---------- Drawer：默认全宽 ---------- */
+  .el-drawer {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* ---------- 分页：紧凑居中可换行 ---------- */
+  .admin-layout .el-pagination {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 6px;
+  }
+
+  .admin-layout .el-pagination__jumper {
+    display: none;
+  }
+
+  .admin-layout .el-pagination.is-background .el-pager li {
+    min-width: 30px;
+    height: 30px;
+    line-height: 30px;
+  }
+
+  .admin-layout .el-pagination.is-background .btn-prev,
+  .admin-layout .el-pagination.is-background .btn-next {
+    min-width: 30px;
+    height: 30px;
+  }
+
+  /* ---------- 表格操作/工具条基础压缩 ---------- */
+  .admin-layout .page-title-row {
+    margin-bottom: 12px;
+  }
+
+  .admin-layout .page-title-row .el-button {
+    height: 40px;
+    padding: 0 18px;
+  }
+
+  /* ---------- 样板页：移动卡片列表（桌面表格切换显示） ---------- */
+  .mob-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* 加载中（桌面表格的 v-loading 在窄屏被隐藏，遮罩由卡片容器补位） */
+  .mob-cards.is-loading {
+    min-height: 200px;
+    justify-content: center;
+  }
+
+  /* 空数据提示 */
+  .mob-empty {
+    padding: 26px 12px;
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 13px;
+  }
+
+  .desk-table {
+    display: none !important;
+  }
+
+  .mob-card {
+    background: var(--card, var(--surface));
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+  }
+
+  .mob-card + .mob-card {
+    margin-top: 0;
+  }
+
+  /* 头部：缩略图/头像 + 主信息 */
+  .mob-head {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+
+  .mob-cover {
+    position: relative;
+    flex: none;
+    width: 64px;
+    height: 48px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--bg, #f3efe8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mob-cover img,
+  .mob-cover .el-image,
+  .mob-cover .el-image__inner {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .mob-cover-fb {
+    font-size: 20px;
+    line-height: 1;
+  }
+
+  .mob-avatar {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--bg, #f3efe8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    color: var(--accent, #8cb4c5);
+    overflow: hidden;
+  }
+
+  .mob-main {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .mob-name {
+    margin: 0 0 6px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.45;
+    color: var(--text);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: break-word;
+  }
+
+  .mob-name--single {
+    -webkit-line-clamp: 1;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .mob-sub {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mob-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin-top: 6px;
+  }
+
+  .mob-tag {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    color: var(--text-dim);
+    background: var(--bg, #f3efe8);
+    border: 1px solid var(--border);
+  }
+
+  /* 勾选框行（评论批量） */
+  .mob-select-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    flex: none;
+  }
+
+  .mob-select-row .el-checkbox {
+    height: auto;
+    margin-right: 0;
+  }
+
+  .mob-select-row .el-checkbox__inner {
+    width: 20px;
+    height: 20px;
+  }
+
+  .mob-select-row .el-checkbox__inner::after {
+    left: 6px;
+    top: 2px;
+    width: 5px;
+    height: 10px;
+  }
+
+  /* 字段行：label: value */
+  .mob-fields {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .mob-field {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .mob-field label {
+    flex: none;
+    width: 62px;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .mob-field span,
+  .mob-field .el-text {
+    flex: 1;
+    min-width: 0;
+    font-size: 12.5px;
+    color: var(--text);
+    word-break: break-all;
+  }
+
+  .mob-content {
+    margin: 8px 0 0;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: break-word;
+  }
+
+  .mob-link {
+    font-size: 12px;
+  }
+
+  /* 操作区：大触控目标 */
+  .mob-actions {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .mob-actions--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mob-actions--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .mob-action {
+    min-height: 40px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg, #fff);
+    color: var(--text);
+    font-size: 12.5px;
+    font-family: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 0 4px;
+    white-space: nowrap;
+    transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+  }
+
+  .mob-action:active {
+    transform: scale(0.97);
+  }
+
+  .mob-action--primary {
+    background: var(--accent, #8cb4c5);
+    border-color: var(--accent, #8cb4c5);
+    color: var(--accent-ink, #101418);
+    font-weight: 600;
+  }
+
+  .mob-action--danger {
+    color: #c0392b;
+    border-color: rgba(192, 57, 43, 0.35);
+  }
+
+  .mob-action--warn {
+    color: #b8860b;
+    border-color: rgba(184, 134, 11, 0.35);
+  }
+
+  /* 卡片内行内小选择器（评论状态切换） */
+  .mob-inline-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+
+  .mob-inline-status .el-select {
+    flex: 1;
+    width: auto !important;
+  }
+
+  .mob-inline-status .mob-action {
+    flex: none;
+    min-width: 72px;
+  }
+
+  .mob-readonly {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  /* 状态小标签与 tag 视觉统一 */
+  .mob-card .el-tag {
+    transform: none;
+  }
+
+  /* 卡片相关 Element 组件明暗自适应 */
+  .mob-action--primary,
+  .mob-action--primary:hover {
+    color: var(--accent-ink, #101418);
+  }
+}
+
+/* ===== 深色主题下的卡片配色 ===== */
+[data-theme='dark'] .mob-card {
+  background: #151b23;
+  border-color: #21262d;
+}
+
+[data-theme='dark'] .mob-card .mob-action {
+  background: transparent;
+  border-color: #2d3540;
+  color: #e8f1f5;
+}
+
+[data-theme='dark'] .mob-card .mob-cover,
+[data-theme='dark'] .mob-card .mob-avatar,
+[data-theme='dark'] .mob-card .mob-tag {
+  background: #0d1117;
+}
+
+[data-theme='dark'] .mob-card .mob-field label {
+  color: #8a9ba8;
+}

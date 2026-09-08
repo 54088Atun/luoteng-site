@@ -165,7 +165,6 @@ const pageGroups = [
       { key: 'moodboard', name: '心情板', path: '/extras/moodboard' },
       { key: 'clock', name: '摸牌倒计时', path: '/extras/countdown' },
       { key: 'rain', name: '听雨', path: '/extras/rain' },
-      { key: 'wuweiqiyue', name: '无畏契约准星生成器', path: '/extras/crosshair' },
       { key: 'secret', name: '悄悄话', path: '/extras/secret' }
     ]
   },
@@ -420,5 +419,74 @@ onMounted(load)
 
 .page-group + .page-group {
   margin-top: -10px;
+}
+
+/* ===== 移动端：开关行整行排布 + 紧凑层级 ===== */
+@media (max-width: 768px) {
+  .page-title {
+    margin-bottom: 14px;
+  }
+
+  .admin-card {
+    margin-bottom: 12px;
+    border-radius: 12px;
+  }
+
+  .admin-card :deep(.el-card__body) {
+    padding: 6px 12px;
+  }
+
+  .admin-card :deep(.el-card__header) {
+    padding: 12px 12px 8px;
+  }
+
+  /* 开关行：描述区占满剩余宽度可折行，开关贴右 */
+  .toggle-row {
+    gap: 12px;
+    padding: 11px 0;
+    align-items: center;
+  }
+
+  .toggle-row > div:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .toggle-name {
+    font-size: 0.95rem;
+  }
+
+  .toggle-desc {
+    font-size: 0.72rem;
+    line-height: 1.5;
+    word-break: break-all;
+  }
+
+  /* 开关紧凑（隐藏开关旁长文案，颜色本身表状态） */
+  .toggle-row :deep(.el-switch) {
+    flex: none;
+    transform: scale(1.12);
+    transform-origin: right center;
+  }
+
+  .toggle-row :deep(.el-switch__label) {
+    display: none;
+  }
+
+  .group-banner {
+    font-size: 0.75rem;
+    padding: 8px 0 2px;
+  }
+
+  .group-header {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .site-detail {
+    font-size: 0.78rem;
+    padding: 8px 10px;
+    margin-top: 2px;
+  }
 }
 </style>

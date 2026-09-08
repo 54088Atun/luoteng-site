@@ -8,7 +8,7 @@
     <el-card class="admin-card" shadow="never">
       <template #header><span>前台顶部导航</span></template>
 
-      <el-table :data="items" stripe style="width: 100%">
+      <el-table :data="items" stripe style="width: 100%" class="desk-table">
         <el-table-column label="排序" width="150">
           <template #default="{ row }">
             <div class="order-btns">
@@ -56,6 +56,46 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <!-- 移动端卡片列表（窄屏替换表格） -->
+      <div v-if="items.length" class="mob-cards">
+        <article v-for="(row, idx) in items" :key="row.id" class="mob-card">
+          <div class="mob-head">
+            <div class="mob-badge" :class="{ disabled: !row.enabled }">
+              {{ (row.label || '').trim().charAt(0) || (row.type === 'external' ? '🔗' : '🧭') }}
+            </div>
+            <div class="mob-main">
+              <p class="mob-name mob-name--single" :class="{ disabled: !row.enabled }">{{ row.label }}</p>
+              <p class="mob-sub">{{ row.type === 'external' ? row.url : row.path }}</p>
+              <div class="mob-tags">
+                <el-tag size="small" effect="plain" :type="row.type === 'external' ? 'warning' : ''">
+                  {{ row.type === 'external' ? '外链' : '站内' }}
+                </el-tag>
+                <span class="mob-tag" :class="{ 'mob-tag--off': !row.enabled }">
+                  {{ row.enabled ? '已启用' : '已停用' }}
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="mob-fields">
+            <div class="mob-field"><label>位置</label><span>{{ idx + 1 }} / {{ items.length }}</span></div>
+            <div class="mob-field"><label>高亮方式</label><span>{{ row.match === 'exact' ? '精确' : '前缀' }}</span></div>
+          </div>
+          <div v-if="!auth.isObserver" class="mob-actions">
+            <button type="button" class="mob-action" :disabled="isFirst(row)" @click="move(row, 'up')">↑ 上移</button>
+            <button type="button" class="mob-action" :disabled="isLast(row)" @click="move(row, 'down')">↓ 下移</button>
+            <button type="button" class="mob-action mob-action--primary" @click="openEdit(row)">编辑</button>
+            <button
+              type="button"
+              class="mob-action"
+              :class="row.enabled ? 'mob-action--warn' : ''"
+              @click="toggle(row)"
+            >{{ row.enabled ? '隐藏' : '显示' }}</button>
+            <button type="button" class="mob-action mob-action--danger" @click="confirmDelete(row)">删除</button>
+          </div>
+          <p v-else class="mob-readonly">仅查看</p>
+        </article>
+      </div>
     </el-card>
 
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑菜单' : '新增菜单'" width="480px">
@@ -296,4 +336,51 @@ onMounted(load)
 
 .text-gray-400 { color: var(--text-dim); }
 .text-xs { font-size: 0.75rem; }
+
+/* ===== 移动端：导航卡片化（表格隐藏后由 .mob-cards 呈现） ===== */
+@media (max-width: 768px) {
+  .admin-nav {
+    padding: 0;
+  }
+
+  .admin-card {
+    background: transparent;
+    border: none;
+  }
+
+  .admin-card :deep(.el-card__header) {
+    padding: 14px 0 10px;
+    border-bottom: none;
+    font-size: 0.95rem;
+  }
+
+  .admin-card :deep(.el-card__body) {
+    padding: 0;
+  }
+
+  /* 40px 圆角方块徽标：取导航 label 首字符，无内容时按类型回退 emoji */
+  .mob-badge {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: var(--bg, #f3efe8);
+    border: 1px solid var(--border);
+    color: var(--accent, #8cb4c5);
+    font-size: 17px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mob-tag--off {
+    opacity: 0.55;
+  }
+
+  .mob-action:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
 </style>

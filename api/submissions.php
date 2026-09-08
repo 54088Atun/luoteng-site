@@ -1,0 +1,206 @@
+<?php
+/**
+ * api/submissions.php - 用户投稿（作品 / 外链小页面）
+ *
+ * POST   提交投稿 → 敏感词预检 + AI 自动审核（黄赌毒）→ 立即返回结果
+ * GET    我的投稿列表 / 单条详情
+ * DELETE 删除未上架投稿（pending / manual / rejected，本人）
+ *
+ * 审核落库（approved → artworks / extra_pages）在 api/admin/submissions.php
+ * 由后台或自动审核触发，公共逻辑见 moderation_lib.php。
+ */
+require_once __DIR__ . '/moderation_lib.php';
+
+if (empty($_SESSION['user_id'])) {
+    json_out(['ok' => false, 'msg' => '请先登录'], 401);
+}
+
+$pdo = db();
+$uid = (int)$_SESSION['user_id'];
+$method = $_SERVER['REQUEST_METHOD'];
+
+/* ================= GET 我的投稿 ================= */
+if ($method === 'GET') {
+    $id = (int)($_GET['id'] ?? 0);
+    if ($id > 0) {
+        $stmt = $pdo->prepare('SELECT id, type, title, payload, status, ai_result, review_reason, created_at, reviewed_at FROM submissions WHERE id = ? AND user_id = ?');
+        $stmt->execute([$id, $uid]);
+        $row = $stmt->fetch();
+        if (!$row) json_out(['ok' => false, 'msg' => '投稿不存在'], 404);
+        $row['payload'] = json_decode((string)$row['payload'], true);
+        $row['ai_result'] = $row['ai_result'] ? json_decode($row['ai_result'], true) : null;
+        json_out(['ok' => true, 'item' => $row]);
+    }
+
+    $type = $_GET['type'] ?? '';
+    $status = $_GET['status'] ?? '';
+    $page = max(1, (int)($_GET['page'] ?? 1));
+    $per = min(20, max(1, (int)($_GET['per_page'] ?? 10)));
+
+    $conds = ['user_id = ?'];
+    $params = [$uid];
+    if (in_array($type, ['artwork', 'mini'], true)) { $conds[] = 'type = ?'; $params[] = $type; }
+    if (in_array($status, ['pending', 'approved', 'rejected', 'manual'], true)) { $conds[] = 'status = ?'; $params[] = $status; }
+
+    $base = 'SELECT id, type, title, payload, status, review_reason, created_at, reviewed_at FROM submissions WHERE ' . implode(' AND ', $conds);
+    $totalStmt = $pdo->prepare('SELECT COUNT(*) FROM submissions WHERE ' . implode(' AND ', $conds));
+    $totalStmt->execute($params);
+    $total = (int)$totalStmt->fetchColumn();
+
+    $stmt = $pdo->prepare($base . ' ORDER BY id DESC LIMIT ' . (int)(($page - 1) * $per) . ', ' . $per);
+    $stmt->execute($params);
+    $items = $stmt->fetchAll();
+    foreach ($items as &$r) {
+        $pl = json_decode((string)$r['payload'], true) ?: [];
+        $r['cover'] = $pl['image_urls'][0] ?? ($pl['icon'] ?? '');
+        unset($r['payload']);
+    }
+    unset($r);
+
+    // 状态统计（个人中心徽标）
+    $counts = ['all' => 0, 'approved' => 0, 'reviewing' => 0, 'rejected' => 0];
+    $cs = $pdo->prepare('SELECT status, COUNT(*) c FROM submissions WHERE user_id = ? GROUP BY status');
+    $cs->execute([$uid]);
+    foreach ($cs as $c) {
+        $key = $c['status'] === 'rejected' ? 'rejected' : (in_array($c['status'], ['approved'], true) ? 'approved' : 'reviewing');
+        $counts[$key] = (int)$c['c'];
+        $counts['all'] += (int)$c['c'];
+    }
+
+    json_out(['ok' => true, 'items' => $items, 'counts' => $counts, 'total' => $total, 'page' => $page]);
+}
+
+/* ================= POST 提交投稿 ================= */
+if ($method === 'POST') {
+    verify_csrf();
+    ratelimit('user_submit', 8, 3600); // 每 IP 每小时 8 次，防刷
+    $data = get_post();
+    $type = $data['type'] ?? '';
+    if (!in_array($type, ['artwork', 'mini'], true)) {
+        json_out(['ok' => false, 'msg' => '投稿类型无效'], 400);
+    }
+
+    $payload = [];
+    $title = '';
+    if ($type === 'artwork') {
+        $title = mb_strimwidth(trim((string)($data['title'] ?? '')), 0, 100, '', 'UTF-8');
+        if ($title === '') json_out(['ok' => false, 'msg' => '作品标题不能为空'], 400);
+
+        $payload['title'] = $title;
+        $payload['description'] = mb_strimwidth(trim((string)($data['description'] ?? '')), 0, 2000, '', 'UTF-8');
+        $payload['content'] = mb_strimwidth(trim((string)($data['content'] ?? '')), 0, 20000, '', 'UTF-8');
+        $payload['category'] = mb_strimwidth(trim((string)($data['category'] ?? '插画')), 0, 30, '', 'UTF-8');
+        if ($payload['category'] === '') $payload['category'] = '插画';
+
+        $tags = [];
+        foreach ((array)($data['tags'] ?? []) as $t) {
+            $t = trim((string)$t);
+            if ($t !== '' && mb_strlen($t) <= 20 && !in_array($t, $tags, true)) {
+                $tags[] = $t;
+            }
+        }
+        $payload['tags'] = array_slice($tags, 0, 20);
+
+        // 图片仅接受本站待审目录 URL（防外链注入），最多 6 张
+        $imgs = [];
+        foreach ((array)($data['image_urls'] ?? []) as $u) {
+            $u = trim((string)$u);
+            if (preg_match('#^/uploads/images/sub_[A-Za-z0-9_]+\.(jpg|jpeg|png|gif|webp)$#i', $u) && count($imgs) < 6) {
+                $imgs[] = $u;
+            }
+        }
+        if ($imgs === []) {
+            json_out(['ok' => false, 'msg' => '请至少上传一张作品图片'], 400);
+        }
+        $payload['image_urls'] = $imgs;
+
+        // 附件 zip（可选）：仅接受本站待审 zip（subz_ 前缀）
+        $fileUrl = trim((string)($data['file_url'] ?? ''));
+        if ($fileUrl !== '') {
+            if (!preg_match('#^/uploads/files/subz_[A-Za-z0-9_]+\.zip$#', $fileUrl)) {
+                json_out(['ok' => false, 'msg' => '附件仅支持本站上传的 zip 压缩包'], 400);
+            }
+            $payload['file_url'] = $fileUrl;
+        }
+    } else {
+        $name = mb_strimwidth(trim((string)($data['name'] ?? '')), 0, 50, '', 'UTF-8');
+        if ($name === '') json_out(['ok' => false, 'msg' => '小页面名称不能为空'], 400);
+        $url = trim((string)($data['url'] ?? ''));
+        if (!preg_match('#^https?://#i', $url) || mb_strlen($url) > 500) {
+            json_out(['ok' => false, 'msg' => '请填写有效的 http(s) 外链地址'], 400);
+        }
+        $icon = trim((string)($data['icon'] ?? ''));
+        if ($icon === '') $icon = '🔗';
+        if (mb_strlen($icon) > 500) {
+            json_out(['ok' => false, 'msg' => '图标内容过长'], 400);
+        }
+        // 图标若是投稿上传图（sub_ 前缀），允许；否则视为 emoji/文字并限长
+        if (!preg_match('#^/uploads/images/sub_[A-Za-z0-9_]+\.(jpg|jpeg|png|gif|webp)$#i', $icon) && !preg_match('/^https?:\/\//i', $icon)) {
+            $icon = mb_substr($icon, 0, 8, 'UTF-8'); // 纯文字/emoji 限制长度
+        } elseif (preg_match('#^https?://#i', $icon)) {
+            json_out(['ok' => false, 'msg' => '图标请使用上传或 emoji 形式'], 400);
+        }
+
+        $title = $name;
+        $payload = [
+            'name' => $name,
+            'description' => mb_strimwidth(trim((string)($data['description'] ?? '')), 0, 120, '', 'UTF-8'),
+            'url' => $url,
+            'icon' => $icon,
+        ];
+    }
+
+    $payloadJson = json_encode($payload, JSON_UNESCAPED_UNICODE);
+    if ($payloadJson === false) {
+        json_out(['ok' => false, 'msg' => '投稿内容格式错误'], 400);
+    }
+
+    $pdo->prepare('INSERT INTO submissions (user_id, type, title, payload, status) VALUES (?, ?, ?, ?, ?)')
+        ->execute([$uid, $type, $title, $payloadJson, 'pending']);
+    $subId = (int)$pdo->lastInsertId();
+
+    // 自动审核（敏感词 → AI）并回写
+    $result = moderation_auto_review($pdo, $subId);
+
+    // 自动判定通过（仅纯文本可走到）→ 立即落库上架（artwork 含图必转 manual，不会走到）
+    if ($result['status'] === 'approved') {
+        $ap = moderation_approve($pdo, $subId, (int)$_SESSION['user_id']);
+        if (!$ap['ok']) {
+            $result['status'] = 'manual';
+            $result['reason'] = '自动通过但上架失败，已转人工处理';
+            $pdo->prepare('UPDATE submissions SET status=?, review_reason=? WHERE id=?')
+                ->execute(['manual', $result['reason'], $subId]);
+        }
+    }
+
+    json_out([
+        'ok'     => true,
+        'id'     => $subId,
+        'status' => $result['status'],
+        'reason' => $result['reason'],
+        'msg'    => match ($result['status']) {
+            'approved' => '审核通过，内容已发布',
+            'rejected' => '未通过审核：' . $result['reason'],
+            default    => '已提交，等待审核',
+        },
+    ]);
+}
+
+/* ================= DELETE 删除本人未上架投稿 ================= */
+if ($method === 'DELETE') {
+    verify_csrf();
+    $id = (int)($_GET['id'] ?? 0);
+    if ($id <= 0) json_out(['ok' => false, 'msg' => 'ID无效'], 400);
+
+    $stmt = $pdo->prepare('SELECT status FROM submissions WHERE id = ? AND user_id = ?');
+    $stmt->execute([$id, $uid]);
+    $row = $stmt->fetch();
+    if (!$row) json_out(['ok' => false, 'msg' => '投稿不存在'], 404);
+    if ($row['status'] === 'approved') {
+        json_out(['ok' => false, 'msg' => '已通过的内容无法删除，如需下架请联系管理员'], 400);
+    }
+    $res = moderation_remove($pdo, $id);
+    json_out($res);
+}
+
+json_out(['ok' => false, 'msg' => '不支持的请求方法'], 405);

@@ -32,7 +32,6 @@ const PAGE_NAMES = {
   'spicy-meter': '牌运测试',
   confession: '告白墙',
   rain: '听雨',
-  wuweiqiyue: '无畏契约准星生成器',
   secret: '悄悄话',
   games: '游戏中心',
   mahjong: '一键麻将',
@@ -65,7 +64,6 @@ const PAGE_FILE_KEYS = {
   'spicy-meter.html': 'spicy-meter',
   'confession.html': 'confession',
   'rain.html': 'rain',
-  'wuweiqiyue.html': 'wuweiqiyue',
   'secret.html': 'secret'
 }
 
@@ -80,7 +78,6 @@ const HREF_KEYS = [
   ['/extras/countdown', 'clock'],
   ['/extras/rain', 'rain'],
   ['/extras/secret', 'secret'],
-  ['/extras/crosshair', 'wuweiqiyue'],
   ['/extras', 'extras'],
   ['/changelog', 'changelog'],
   ['/games/mahjong', 'mahjong'],

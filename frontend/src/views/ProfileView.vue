@@ -3,110 +3,313 @@
     <h1 class="section-title">个人中心</h1>
 
     <div class="profile-container">
+      <!-- 登录门禁 -->
       <div v-if="!auth.isLoggedIn" class="profile-card login-hint">
         <p>请先登录后查看个人中心</p>
         <button class="btn-primary" @click="openLogin">去登录</button>
       </div>
 
+      <!-- 初次加载 -->
       <div v-else-if="loading" class="profile-loading">
         加载中...
       </div>
 
       <template v-else>
-        <div class="profile-card">
-          <div class="profile-avatar" title="点击更换头像" @click="selectAvatar">
-            <img v-if="avatarSrc" :src="avatarSrc" alt="头像" />
-            <span v-else class="avatar-initial">{{ initial }}</span>
-            <div class="avatar-overlay">更换头像</div>
-          </div>
-          <input
-            ref="avatarInput"
-            type="file"
-            accept="image/jpeg,image/png,image/gif,image/webp"
-            style="display: none"
-            @change="uploadAvatar"
-          />
+        <!-- ============ 头部身份区 ============ -->
+        <section class="profile-card head-card">
+          <div class="head-wrap">
+            <div class="head-identity">
+              <div class="profile-avatar" title="点击更换头像" @click="selectAvatar">
+                <img v-if="avatarSrc" :src="avatarSrc" alt="头像" />
+                <span v-else class="avatar-initial">{{ initial }}</span>
+                <div class="avatar-overlay">更换头像</div>
+              </div>
+              <input
+                ref="avatarInput"
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                style="display: none"
+                @change="uploadAvatar"
+              />
 
-          <div class="profile-info">
-            <div class="profile-row">
-              <span class="profile-label">用户名</span>
-              <span class="profile-value readonly">{{ profile.username }}</span>
+              <div class="head-meta">
+                <div class="head-name-row">
+                  <span class="head-name">{{ displayName }}</span>
+                  <span v-if="roleText" class="role-tag">{{ roleText }}</span>
+                </div>
+                <div class="head-handle" v-if="profile.username">@{{ profile.username }}</div>
+              </div>
             </div>
-            <div class="profile-row">
-              <span class="profile-label">邮箱</span>
-              <span class="profile-value">
-                <input v-model="form.email" type="email" maxlength="50" placeholder="设置邮箱" />
+
+            <div class="stat-grid" aria-label="我的投稿状态统计">
+              <button
+                v-for="s in statCards"
+                :key="s.key"
+                type="button"
+                class="stat-card"
+                @click="goStat(s.key)"
+              >
+                <span class="stat-num">{{ subCounts[s.key] }}</span>
+                <span class="stat-label">{{ s.label }}</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ Tab 条 ============ -->
+        <nav class="profile-tabs" role="tablist">
+          <button
+            v-for="t in tabs"
+            :key="t.key"
+            type="button"
+            role="tab"
+            class="profile-tab"
+            :aria-selected="activeTab === t.key ? 'true' : 'false'"
+            :class="{ active: activeTab === t.key }"
+            @click="activeTab = t.key"
+          >
+            {{ t.label }}
+          </button>
+        </nav>
+
+        <!-- ============ Tab：基本资料 ============ -->
+        <section v-show="activeTab === 'profile'" class="tab-panel">
+          <div class="profile-card">
+            <h2 class="card-heading">基本资料</h2>
+            <div class="profile-info">
+              <div class="profile-row">
+                <span class="profile-label">用户名</span>
+                <span class="profile-value readonly">{{ profile.username }}</span>
+              </div>
+              <div class="profile-row">
+                <span class="profile-label">邮箱</span>
+                <span class="profile-value">
+                  <input v-model="form.email" type="email" maxlength="50" placeholder="设置邮箱" />
+                </span>
+              </div>
+              <div class="profile-row">
+                <span class="profile-label">昵称</span>
+                <span class="profile-value">
+                  <input v-model="form.nickname" type="text" maxlength="30" placeholder="设置昵称" />
+                </span>
+              </div>
+              <div class="profile-row">
+                <span class="profile-label">手机号</span>
+                <span class="profile-value">
+                  <input v-model="form.phone" type="tel" maxlength="11" placeholder="设置手机号" />
+                </span>
+              </div>
+            </div>
+
+            <div class="profile-actions">
+              <button class="btn-save" type="button" :disabled="saving" @click="saveProfile">
+                {{ saving ? '保存中...' : '保存修改' }}
+              </button>
+            </div>
+            <p v-if="profileMsg" class="profile-msg" :class="profileMsgType">{{ profileMsg }}</p>
+          </div>
+
+          <div class="profile-card password-card">
+            <h2>修改密码</h2>
+            <div class="password-row">
+              <span class="password-label">原密码</span>
+              <span class="password-value">
+                <input v-model="pwd.old" type="password" autocomplete="current-password" maxlength="20" placeholder="请输入原密码" />
               </span>
             </div>
-            <div class="profile-row">
-              <span class="profile-label">昵称</span>
-              <span class="profile-value">
-                <input v-model="form.nickname" type="text" maxlength="30" placeholder="设置昵称" />
+            <div class="password-row">
+              <span class="password-label">新密码</span>
+              <span class="password-value">
+                <input v-model="pwd.new" type="password" autocomplete="new-password" maxlength="20" placeholder="8-20 位，数字/字母/字符" />
               </span>
             </div>
-            <div class="profile-row">
-              <span class="profile-label">手机号</span>
-              <span class="profile-value">
-                <input v-model="form.phone" type="tel" maxlength="11" placeholder="设置手机号" />
+            <div class="password-row">
+              <span class="password-label">确认新密码</span>
+              <span class="password-value">
+                <input v-model="pwd.confirm" type="password" autocomplete="new-password" maxlength="20" placeholder="再次输入新密码" />
               </span>
             </div>
-          </div>
-
-          <div class="profile-actions">
-            <button class="btn-save" :disabled="saving" @click="saveProfile">
-              {{ saving ? '保存中...' : '保存修改' }}
-            </button>
-          </div>
-          <p v-if="profileMsg" class="profile-msg" :class="profileMsgType">{{ profileMsg }}</p>
-        </div>
-
-        <div class="profile-card password-card">
-          <h2>修改密码</h2>
-          <div class="password-row">
-            <span class="password-label">原密码</span>
-            <span class="password-value">
-              <input v-model="pwd.old" type="password" autocomplete="current-password" maxlength="20" placeholder="请输入原密码" />
-            </span>
-          </div>
-          <div class="password-row">
-            <span class="password-label">新密码</span>
-            <span class="password-value">
-              <input v-model="pwd.new" type="password" autocomplete="new-password" maxlength="20" placeholder="8-20 位，数字/字母/字符" />
-            </span>
-          </div>
-          <div class="password-row">
-            <span class="password-label">确认新密码</span>
-            <span class="password-value">
-              <input v-model="pwd.confirm" type="password" autocomplete="new-password" maxlength="20" placeholder="再次输入新密码" />
-            </span>
-          </div>
-          <p class="password-hint">新密码需为 8-20 位，可使用数字、字母和特殊字符</p>
-          <div class="password-actions">
-            <button class="btn-save" :disabled="changingPwd" @click="changePassword">
-              {{ changingPwd ? '修改中...' : '修改密码' }}
-            </button>
-          </div>
-          <p v-if="pwdMsg" class="password-msg" :class="pwdMsgType">{{ pwdMsg }}</p>
-        </div>
-
-        <div class="history-section">
-          <div class="history-title-row">
-            <h2>浏览记录</h2>
-            <span class="history-count">共 {{ history.length }} 条</span>
-          </div>
-          <div class="history-list">
-            <div v-if="history.length === 0" class="history-empty">
-              还没有浏览记录，去逛逛吧~
+            <p class="password-hint">新密码需为 8-20 位，可使用数字、字母和特殊字符</p>
+            <div class="password-actions">
+              <button class="btn-save" type="button" :disabled="changingPwd" @click="changePassword">
+                {{ changingPwd ? '修改中...' : '修改密码' }}
+              </button>
             </div>
-            <div v-for="(h, i) in history" :key="i" class="history-item">
-              <router-link v-if="historyLink(h.page_url)" :to="historyLink(h.page_url)">
-                {{ h.page_name }}
-              </router-link>
-              <span v-else>{{ h.page_name }}</span>
-              <span class="time">{{ formatTime(h.visited_at) }}</span>
+            <p v-if="pwdMsg" class="password-msg" :class="pwdMsgType">{{ pwdMsg }}</p>
+          </div>
+        </section>
+
+        <!-- ============ Tab：我的投稿 ============ -->
+        <section v-show="activeTab === 'submissions'" class="tab-panel">
+          <div class="submissions-panel">
+            <!-- 顶部筛选行 -->
+            <div class="sub-toolbar">
+              <div class="sub-filters" role="group" aria-label="按审核状态筛选投稿">
+                <button
+                  v-for="f in FILTERS"
+                  :key="f.key"
+                  type="button"
+                  class="filter-btn"
+                  :class="{ active: subFilter === f.key }"
+                  @click="selectStatus(f.key)"
+                >
+                  {{ f.label }}
+                  <span class="filter-badge">{{ subCounts[f.countKey] }}</span>
+                </button>
+              </div>
+            </div>
+
+            <p v-if="subMsg" class="sub-msg" :class="subMsgType">{{ subMsg }}</p>
+
+            <!-- 首屏加载 -->
+            <div v-if="subLoading && subItems.length === 0" class="profile-loading sub-loading">
+              加载投稿中...
+            </div>
+
+            <!-- 空态 -->
+            <div v-else-if="subItems.length === 0" class="sub-empty">
+              <span class="sub-empty-icon">🗂️</span>
+              <p class="sub-empty-text">{{ subEmptyText }}</p>
+              <router-link class="btn-primary sub-empty-btn" to="/upload">去投稿</router-link>
+            </div>
+
+            <!-- 列表 -->
+            <div v-else class="sub-list">
+              <div
+                v-for="row in subItems"
+                :key="row.id"
+                class="sub-row"
+                :class="{ expanded: expandedId === row.id }"
+              >
+                <!-- 行主体：点击展开 -->
+                <div
+                  class="sub-row-main"
+                  role="button"
+                  tabindex="0"
+                  :aria-expanded="expandedId === row.id ? 'true' : 'false'"
+                  @click="toggleExpand(row)"
+                  @keydown.enter.prevent="toggleExpand(row)"
+                  @keydown.space.prevent="toggleExpand(row)"
+                >
+                  <div class="sub-cover">
+                    <img v-if="isImg(row.cover)" :src="row.cover" :alt="row.title" loading="lazy" />
+                    <span v-else-if="row.cover" class="cover-emoji">{{ row.cover }}</span>
+                    <span v-else class="cover-emoji">🎨</span>
+                  </div>
+
+                  <div class="sub-info">
+                    <div class="sub-title-line">
+                      <span class="sub-title">{{ row.title }}</span>
+                      <span class="type-tag">{{ row.type === 'artwork' ? '作品' : '外链' }}</span>
+                    </div>
+                    <div class="sub-status-line">
+                      <span class="status-chip" :class="'status-' + row.status">{{ statusText(row.status) }}</span>
+                      <span class="sub-time">{{ formatTime(row.created_at) }}</span>
+                    </div>
+                    <p v-if="row.review_reason && (row.status === 'rejected' || row.status === 'manual' || row.status === 'pending')" class="sub-reason">
+                      {{ row.review_reason }}
+                    </p>
+                  </div>
+
+                  <div class="sub-actions" @click.stop>
+                    <template v-if="row.status === 'approved'">
+                      <button
+                        type="button"
+                        class="link-btn view-btn"
+                        :disabled="viewBusyId === row.id"
+                        @click="viewPublished(row)"
+                      >
+                        {{ viewBusyId === row.id ? '跳转中...' : '查看' }}
+                      </button>
+                    </template>
+                    <template v-else>
+                      <button
+                        type="button"
+                        class="link-btn danger-btn"
+                        :disabled="removingId === row.id"
+                        @click="confirmRemove(row)"
+                      >
+                        {{ removingId === row.id ? '删除中...' : '删除' }}
+                      </button>
+                    </template>
+                  </div>
+
+                  <span class="chevron" :class="{ open: expandedId === row.id }" aria-hidden="true">▾</span>
+                </div>
+
+                <!-- 展开详情 -->
+                <div v-if="expandedId === row.id" class="sub-detail">
+                  <p v-if="detailLoadingId === row.id" class="detail-loading">详情加载中...</p>
+                  <template v-else>
+                    <template v-if="subDetails[row.id]">
+                      <div class="detail-main">
+                        <div class="detail-title-row">
+                          <strong class="detail-title">{{ detailTitle(row) }}</strong>
+                          <span class="type-tag">{{ row.type === 'artwork' ? '作品' : '外链' }}</span>
+                        </div>
+                        <p class="detail-desc">{{ detailDesc(row) || '（暂无简介）' }}</p>
+
+                        <template v-if="row.type === 'mini' && detailUrl(row)">
+                          <p class="detail-url">
+                            外链：
+                            <a :href="detailUrl(row)" target="_blank" rel="noopener noreferrer">{{ detailUrl(row) }}</a>
+                          </p>
+                        </template>
+
+                        <div v-if="detailTags(row).length" class="detail-tags">
+                          <span v-for="(t, i) in detailTags(row)" :key="i" class="tag-chip">#{{ t }}</span>
+                        </div>
+                      </div>
+
+                      <p class="detail-reason" :class="'reason-' + (STATUS_TEXT[subDetails[row.id].status || row.status] ? (subDetails[row.id].status || row.status) : 'pending')">
+                        {{ fullReason(row) }}
+                      </p>
+                    </template>
+                    <p v-else class="detail-loading">暂无详情</p>
+                  </template>
+                </div>
+              </div>
+            </div>
+
+            <!-- 分页：加载更多 / 到底提示 -->
+            <div v-if="subItems.length > 0" class="sub-pager">
+              <template v-if="hasMore">
+                <button
+                  type="button"
+                  class="load-more-btn"
+                  :disabled="subLoadingMore"
+                  @click="loadMore"
+                >
+                  {{ subLoadingMore ? '加载中...' : '加载更多' }}
+                </button>
+                <span class="sub-pager-info">已显示 {{ subItems.length }} / {{ subTotal }} 条</span>
+              </template>
+              <span v-else-if="subTotal > PAGE_SIZE" class="sub-pager-end">已加载全部 {{ subTotal }} 条</span>
             </div>
           </div>
-        </div>
+        </section>
+
+        <!-- ============ Tab：浏览记录 ============ -->
+        <section v-show="activeTab === 'history'" class="tab-panel">
+          <div class="history-section">
+            <div class="history-title-row">
+              <h2>浏览记录</h2>
+              <span class="history-count">共 {{ history.length }} 条</span>
+            </div>
+            <div class="history-list">
+              <div v-if="history.length === 0" class="history-empty">
+                还没有浏览记录，去逛逛吧~
+              </div>
+              <div v-for="(h, i) in history" :key="i" class="history-item">
+                <router-link v-if="historyLink(h.page_url)" :to="historyLink(h.page_url)">
+                  {{ h.page_name }}
+                </router-link>
+                <span v-else>{{ h.page_name }}</span>
+                <span class="time">{{ formatTime(h.visited_at) }}</span>
+              </div>
+            </div>
+          </div>
+        </section>
       </template>
     </div>
   </div>
@@ -117,11 +320,13 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
 import { useProfileApi } from '@/api/profile.js'
+import { useSubmissionsApi } from '@/api/submissions.js'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const { fetchProfile, fetchHistory, updateProfile, changePassword: apiChangePassword, uploadAvatar: apiUploadAvatar } = useProfileApi()
+const submissionsApi = useSubmissionsApi()
 
 const profile = ref({})
 const form = ref({ nickname: '', phone: '', email: '' })
@@ -138,6 +343,31 @@ const pwdMsgType = ref('')
 
 const pwd = ref({ old: '', new: '', confirm: '' })
 
+/* ===== 页面重组：Tab 状态 ===== */
+const activeTab = ref('profile')
+const tabs = [
+  { key: 'profile', label: '基本资料' },
+  { key: 'submissions', label: '我的投稿' },
+  { key: 'history', label: '浏览记录' }
+]
+
+/* ===== 头部身份区 ===== */
+const roleLabels = {
+  super_admin: '超级管理员',
+  admin: '管理员',
+  backend: '运营',
+  observer: '观察员',
+  member: '成员',
+  user: '成员'
+}
+
+const displayName = computed(() => profile.value.nickname || profile.value.username || '陆筒用户')
+
+const roleText = computed(() => {
+  const r = profile.value.role || auth.user?.role || ''
+  return roleLabels[r] || (r ? String(r) : '')
+})
+
 const initial = computed(() => {
   const name = profile.value.nickname || profile.value.username || ''
   return name.charAt(0).toUpperCase()
@@ -151,6 +381,254 @@ const avatarSrc = computed(() => {
   return '/uploads/avatars/' + avatar
 })
 
+/* ===== 我的投稿：状态 ===== */
+const PAGE_SIZE = 8
+const subItems = ref([])
+const subTotal = ref(0)
+const subPage = ref(1)
+const subFilter = ref('all')
+const subLoading = ref(false)
+const subLoadingMore = ref(false)
+const subCounts = ref({ all: 0, approved: 0, reviewing: 0, rejected: 0 })
+const expandedId = ref(null)
+const subDetails = ref({})
+const detailLoadingId = ref(null)
+const removingId = ref(null)
+const viewBusyId = ref(null)
+const subMsg = ref('')
+const subMsgType = ref('')
+
+const FILTERS = [
+  { key: 'all', label: '全部', countKey: 'all' },
+  { key: 'reviewing', label: '审核中', countKey: 'reviewing' },
+  { key: 'approved', label: '已通过', countKey: 'approved' },
+  { key: 'rejected', label: '被驳回', countKey: 'rejected' }
+]
+
+const statCards = [
+  { key: 'all', label: '我的投稿' },
+  { key: 'reviewing', label: '审核中' },
+  { key: 'approved', label: '已通过' },
+  { key: 'rejected', label: '被驳回' }
+]
+
+const STATUS_TEXT = { approved: '已通过', rejected: '已驳回', manual: '待人工', pending: '审核中' }
+
+const hasMore = computed(() => subItems.value.length < subTotal.value)
+
+const subEmptyText = computed(() => {
+  const map = {
+    all: '还没有任何投稿，去创作页投稿吧~',
+    reviewing: '暂无审核中的投稿',
+    approved: '暂无已通过的投稿',
+    rejected: '暂无被驳回的投稿'
+  }
+  return map[subFilter.value] || map.all
+})
+
+function setSubMsg(text, type) {
+  subMsg.value = text
+  subMsgType.value = type
+}
+
+function isImg(v) {
+  return typeof v === 'string' && (v.startsWith('/uploads/') || v.startsWith('http'))
+}
+
+function statusText(s) {
+  return STATUS_TEXT[s] || s || '未知'
+}
+
+/* 单页请求（reviewing = pending + manual 双查合并，对齐后端 counts 口径） */
+async function requestSubPage(page) {
+  if (subFilter.value === 'reviewing') {
+    const [p, m] = await Promise.all([
+      submissionsApi.myList({ status: 'pending', page, per_page: PAGE_SIZE }),
+      submissionsApi.myList({ status: 'manual', page, per_page: PAGE_SIZE })
+    ])
+    const counts = (p && p.counts) || (m && m.counts) || subCounts.value
+    if (counts) subCounts.value = counts
+    const map = new Map()
+    ;(p && p.items || []).forEach((i) => map.set(i.id, i))
+    ;(m && m.items || []).forEach((i) => map.set(i.id, i))
+    return {
+      items: [...map.values()].sort((a, b) => b.id - a.id),
+      total: (p && p.total || 0) + (m && m.total || 0)
+    }
+  }
+
+  const params = { page, per_page: PAGE_SIZE }
+  if (subFilter.value === 'approved') params.status = 'approved'
+  if (subFilter.value === 'rejected') params.status = 'rejected'
+  const res = await submissionsApi.myList(params)
+  if (res && res.counts) subCounts.value = res.counts
+  return { items: (res && res.items) || [], total: (res && res.total) || 0 }
+}
+
+async function loadSubmissions(reset = true) {
+  if (!auth.isLoggedIn) return
+  if (reset) {
+    subPage.value = 1
+    subItems.value = []
+    subTotal.value = 0
+    expandedId.value = null
+    subLoading.value = true
+  } else {
+    subLoadingMore.value = true
+  }
+  try {
+    const { items, total } = await requestSubPage(subPage.value)
+    if (reset) {
+      subItems.value = items
+    } else {
+      const map = new Map()
+      subItems.value.forEach((i) => map.set(i.id, i))
+      items.forEach((i) => map.set(i.id, i))
+      subItems.value = [...map.values()].sort((a, b) => b.id - a.id)
+    }
+    subTotal.value = total
+  } catch (e) {
+    setSubMsg('投稿加载失败，请稍后重试', 'err')
+  } finally {
+    subLoading.value = false
+    subLoadingMore.value = false
+  }
+}
+
+function selectStatus(key) {
+  if (subFilter.value === key) return
+  subFilter.value = key
+  loadSubmissions(true)
+}
+
+function goStat(key) {
+  activeTab.value = 'submissions'
+  if (subFilter.value !== key) {
+    subFilter.value = key
+    loadSubmissions(true)
+  }
+}
+
+async function loadMore() {
+  if (subLoading.value || subLoadingMore.value || !hasMore.value) return
+  subPage.value += 1
+  await loadSubmissions(false)
+}
+
+/* 展开 / 收起详情 */
+function toggleExpand(row) {
+  if (expandedId.value === row.id) {
+    expandedId.value = null
+    return
+  }
+  expandedId.value = row.id
+  if (!subDetails.value[row.id] && detailLoadingId.value !== row.id) {
+    expandDetail(row)
+  }
+}
+
+async function expandDetail(row) {
+  detailLoadingId.value = row.id
+  try {
+    const res = await submissionsApi.detail(row.id)
+    if (res && res.ok) {
+      subDetails.value = { ...subDetails.value, [row.id]: res.item || {} }
+    } else {
+      subDetails.value = { ...subDetails.value, [row.id]: null }
+      setSubMsg((res && res.msg) || '详情加载失败', 'err')
+    }
+  } catch (e) {
+    subDetails.value = { ...subDetails.value, [row.id]: null }
+    setSubMsg('详情加载失败', 'err')
+  } finally {
+    detailLoadingId.value = null
+  }
+}
+
+/* 已通过 → 跳转已发布内容 */
+async function viewPublished(row) {
+  viewBusyId.value = row.id
+  try {
+    let d = subDetails.value[row.id]
+    if (!d) {
+      const res = await submissionsApi.detail(row.id)
+      if (!res || !res.ok) {
+        setSubMsg((res && res.msg) || '获取发布信息失败', 'err')
+        return
+      }
+      d = res.item || {}
+      subDetails.value = { ...subDetails.value, [row.id]: d }
+    }
+    const payload = d.payload || {}
+    const ref = d.result_ref || payload.result_ref || ''
+    const rid = d.result_id || payload.result_id
+    if (ref === 'artwork' && rid) {
+      router.push('/artwork/' + rid)
+    } else {
+      router.push('/extras')
+    }
+  } finally {
+    viewBusyId.value = null
+  }
+}
+
+/* 删除未上架投稿 */
+async function confirmRemove(row) {
+  const sure = window.confirm('确认删除投稿「' + row.title + '」？删除后不可恢复。')
+  if (!sure) return
+  removingId.value = row.id
+  try {
+    const res = await submissionsApi.remove(row.id)
+    if (res && res.ok) {
+      setSubMsg('投稿已删除', 'ok')
+      if (expandedId.value === row.id) expandedId.value = null
+      await loadSubmissions(true)
+    } else {
+      setSubMsg((res && res.msg) || '删除失败', 'err')
+    }
+  } catch (e) {
+    setSubMsg('删除失败，请稍后重试', 'err')
+  } finally {
+    removingId.value = null
+  }
+}
+
+/* 展开详情取值 */
+function detailTitle(row) {
+  const d = subDetails.value[row.id]
+  const p = d && d.payload ? d.payload : {}
+  return p.title || p.name || row.title
+}
+
+function detailDesc(row) {
+  const d = subDetails.value[row.id]
+  const p = d && d.payload ? d.payload : {}
+  return p.description || p.content || ''
+}
+
+function detailUrl(row) {
+  const d = subDetails.value[row.id]
+  const p = d && d.payload ? d.payload : {}
+  return p.url || ''
+}
+
+function detailTags(row) {
+  const d = subDetails.value[row.id]
+  const p = d && d.payload ? d.payload : {}
+  return Array.isArray(p.tags) ? p.tags : []
+}
+
+function fullReason(row) {
+  const d = subDetails.value[row.id]
+  const status = (d && d.status) || row.status
+  const r = (d && (d.review_reason || (d.ai_result && d.ai_result.reason))) || row.review_reason || ''
+  if (status === 'approved') return r || '该投稿已通过审核并发布'
+  if (status === 'manual') return r || '内容等待人工审核，请耐心等待'
+  if (status === 'rejected') return r || '未通过审核，可删除后重新投稿'
+  return r || '内容审核中，请稍后刷新查看结果'
+}
+
+/* ===== 原个人中心：资料 / 密码 / 浏览记录 ===== */
 function openLogin() {
   router.push({ query: { ...route.query, action: 'login' } })
 }
@@ -296,15 +774,21 @@ function historyLink(url) {
   return pageUrlMap[url] || null
 }
 
-onMounted(loadProfile)
+function initCenter() {
+  if (!auth.isLoggedIn) return
+  loadProfile()
+  loadSubmissions(true)
+}
+
+onMounted(initCenter)
 watch(() => auth.isLoggedIn, (loggedIn) => {
-  if (loggedIn) loadProfile()
+  if (loggedIn) initCenter()
 })
 </script>
 
 <style scoped>
 .profile-container {
-  max-width: 600px;
+  max-width: 880px;
   margin: 0 auto;
 }
 
@@ -314,12 +798,24 @@ watch(() => auth.isLoggedIn, (loggedIn) => {
   padding: 2rem;
 }
 
+/* 玻璃感卡片基底 */
 .profile-card {
   background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(10px) saturate(1.15);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 2rem;
-  margin-bottom: 2rem;
+  margin-bottom: 1.5rem;
+  box-shadow: var(--shadow);
+}
+
+.card-heading {
+  font-size: 1rem;
+  font-weight: 700;
+  margin: 0 0 0.5rem;
+  color: var(--text);
 }
 
 .login-hint {
@@ -331,18 +827,38 @@ watch(() => auth.isLoggedIn, (loggedIn) => {
   margin-bottom: 1rem;
 }
 
+/* ===== 头部身份区 ===== */
+.head-card {
+  padding: 1.75rem;
+}
+
+.head-wrap {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  flex-wrap: wrap;
+}
+
+.head-identity {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex: 1 1 300px;
+  min-width: 260px;
+}
+
 .profile-avatar {
-  width: 80px;
-  height: 80px;
+  width: 84px;
+  height: 84px;
   border-radius: 50%;
   background: var(--accent);
   color: var(--accent-ink);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 2rem;
+  font-size: 2.1rem;
   font-weight: 900;
-  margin: 0 auto 1.5rem;
+  flex-shrink: 0;
   position: relative;
   cursor: pointer;
   overflow: hidden;
@@ -370,7 +886,7 @@ watch(() => auth.isLoggedIn, (loggedIn) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 600;
   opacity: 0;
   transition: opacity 0.3s ease;
@@ -381,10 +897,129 @@ watch(() => auth.isLoggedIn, (loggedIn) => {
 }
 
 .avatar-initial {
-  font-size: 2rem;
+  font-size: 2.1rem;
   font-weight: 900;
 }
 
+.head-meta {
+  min-width: 0;
+}
+
+.head-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.2rem;
+}
+
+.head-name {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.3;
+}
+
+.role-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.14rem 0.65rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  white-space: nowrap;
+}
+
+.head-handle {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+/* 状态统计卡 */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(72px, 1fr));
+  gap: 0.65rem;
+  flex: 1 1 400px;
+}
+
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.8rem 0.4rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  font-family: inherit;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: 0 6px 14px rgba(74, 69, 64, 0.12);
+}
+
+.stat-num {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.stat-label {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+/* ===== Tab 条 ===== */
+.profile-tabs {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 1.5rem;
+  padding: 0.4rem;
+  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.profile-tab {
+  flex: 1;
+  padding: 0.75rem 1rem;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  font-family: inherit;
+}
+
+.profile-tab:hover {
+  color: var(--text);
+}
+
+.profile-tab.active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 2px 10px var(--accent-glow);
+}
+
+.tab-panel {
+  padding-bottom: 1rem;
+}
+
+/* ===== 基本资料 / 修改密码（原样式保留） ===== */
 .profile-info {
   margin-bottom: 1.5rem;
 }
@@ -449,7 +1084,8 @@ watch(() => auth.isLoggedIn, (loggedIn) => {
   font-weight: 700;
   cursor: pointer;
   font-size: 0.95rem;
-  transition: transform 0.2s, box-shadow 0.2s, background-color 0.2s;
+  transition: transform 0.2s, box-shadow 0.2s, filter 0.2s;
+  font-family: inherit;
 }
 
 .btn-save:hover:not(:disabled) {
@@ -533,8 +1169,9 @@ watch(() => auth.isLoggedIn, (loggedIn) => {
   margin-top: 0.5rem;
 }
 
+/* ===== 浏览记录（原样式保留） ===== */
 .history-section {
-  margin-bottom: 2rem;
+  margin-bottom: 1rem;
 }
 
 .history-title-row {
@@ -556,9 +1193,13 @@ watch(() => auth.isLoggedIn, (loggedIn) => {
 
 .history-list {
   background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 1.25rem;
+  box-shadow: var(--shadow);
 }
 
 .history-item {
@@ -594,6 +1235,480 @@ watch(() => auth.isLoggedIn, (loggedIn) => {
   padding: 1.5rem;
 }
 
+/* ===== 我的投稿 ===== */
+.submissions-panel {
+  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  backdrop-filter: blur(10px) saturate(1.15);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  box-shadow: var(--shadow);
+}
+
+.sub-toolbar {
+  margin-bottom: 1rem;
+}
+
+.sub-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-family: inherit;
+}
+
+.filter-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.filter-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.filter-badge {
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.3rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--text-dim);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.filter-btn.active .filter-badge {
+  background: rgba(0, 0, 0, 0.16);
+  color: inherit;
+}
+
+.sub-msg {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.sub-msg.ok {
+  color: #2e9e6b;
+}
+
+.sub-msg.err {
+  color: #c0392b;
+}
+
+.sub-loading {
+  padding: 2.5rem 0;
+}
+
+.sub-empty {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  color: var(--text-dim);
+}
+
+.sub-empty-icon {
+  display: block;
+  font-size: 2.2rem;
+  margin-bottom: 0.5rem;
+}
+
+.sub-empty-text {
+  margin-bottom: 1rem;
+}
+
+.sub-empty-btn {
+  display: inline-block;
+  text-decoration: none;
+}
+
+.sub-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.sub-row {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sub-row:hover {
+  border-color: var(--accent);
+}
+
+.sub-row.expanded {
+  border-color: var(--accent);
+  box-shadow: 0 4px 16px var(--accent-glow);
+}
+
+.sub-row-main {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.9rem 1rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.sub-cover {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.sub-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cover-emoji {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.sub-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.sub-title-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.2rem;
+}
+
+.sub-title {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.type-tag {
+  flex-shrink: 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.08rem 0.5rem;
+  border-radius: 6px;
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+}
+
+.sub-status-line {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.sub-time {
+  font-size: 0.76rem;
+  color: var(--text-dim);
+}
+
+.sub-reason {
+  font-size: 0.76rem;
+  color: var(--text-dim);
+  margin-top: 0.25rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 状态 chip */
+.status-chip {
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0.28rem 0.6rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.status-approved {
+  background: rgba(46, 158, 107, 0.16);
+  color: #2e9e6b;
+}
+
+.status-rejected {
+  background: rgba(192, 57, 43, 0.14);
+  color: #c0392b;
+}
+
+.status-manual {
+  background: rgba(196, 142, 48, 0.18);
+  color: #a16207;
+}
+
+.status-pending {
+  background: var(--surface-hover);
+  color: var(--text-dim);
+}
+
+html[data-theme='dark'] .status-approved {
+  color: #5ad69e;
+}
+
+html[data-theme='dark'] .status-rejected {
+  color: #ff8a80;
+}
+
+html[data-theme='dark'] .status-manual {
+  color: #e0b258;
+}
+
+/* 行内操作 */
+.sub-actions {
+  flex-shrink: 0;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.link-btn {
+  border: none;
+  background: transparent;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0.35rem 0.6rem;
+  border-radius: 8px;
+  transition: background-color 0.2s ease, opacity 0.2s ease;
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.link-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.view-btn {
+  color: #2e9e6b;
+}
+
+.view-btn:hover:not(:disabled) {
+  background: rgba(46, 158, 107, 0.12);
+}
+
+.danger-btn {
+  color: #c0392b;
+}
+
+.danger-btn:hover:not(:disabled) {
+  background: rgba(192, 57, 43, 0.12);
+}
+
+html[data-theme='dark'] .view-btn {
+  color: #5ad69e;
+}
+
+html[data-theme='dark'] .danger-btn {
+  color: #ff8a80;
+}
+
+.chevron {
+  flex-shrink: 0;
+  color: var(--text-dim);
+  font-size: 0.9rem;
+  transition: transform 0.25s ease;
+}
+
+.chevron.open {
+  transform: rotate(180deg);
+}
+
+/* 展开详情 */
+.sub-detail {
+  border-top: 1px dashed var(--border);
+  background: var(--surface-hover);
+  padding: 1rem 1.1rem;
+  animation: detail-in 0.22s ease-out;
+}
+
+@keyframes detail-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.detail-loading {
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+
+.detail-main {
+  margin-bottom: 0.8rem;
+}
+
+.detail-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.detail-title {
+  font-size: 0.95rem;
+  color: var(--text);
+}
+
+.detail-desc {
+  font-size: 0.85rem;
+  color: var(--text);
+  line-height: 1.7;
+  margin-bottom: 0.4rem;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.detail-url {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  margin-bottom: 0.5rem;
+  word-break: break-all;
+}
+
+.detail-url a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.tag-chip {
+  font-size: 0.75rem;
+  color: var(--accent2);
+  background: var(--accent-glow);
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+}
+
+.detail-reason {
+  font-size: 0.82rem;
+  line-height: 1.6;
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  word-break: break-word;
+}
+
+.reason-approved {
+  color: #2e9e6b;
+}
+
+.reason-rejected {
+  color: #c0392b;
+}
+
+.reason-manual {
+  color: #a16207;
+}
+
+.reason-pending {
+  color: var(--text-dim);
+}
+
+html[data-theme='dark'] .reason-approved {
+  color: #5ad69e;
+}
+
+html[data-theme='dark'] .reason-rejected {
+  color: #ff8a80;
+}
+
+html[data-theme='dark'] .reason-manual {
+  color: #e0b258;
+}
+
+/* 分页 */
+.sub-pager {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.1rem;
+}
+
+.load-more-btn {
+  padding: 0.6rem 2rem;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-family: inherit;
+}
+
+.load-more-btn:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.load-more-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.sub-pager-info,
+.sub-pager-end {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+
+/* ===== 通用按钮 ===== */
 .btn-primary {
   padding: 0.6rem 1.25rem;
   border-radius: 8px;
@@ -602,5 +1717,117 @@ watch(() => auth.isLoggedIn, (loggedIn) => {
   border: none;
   font-weight: 600;
   cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+  font-family: inherit;
+}
+
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px var(--accent-glow);
+}
+
+/* ===== 移动端适配 ===== */
+@media (max-width: 768px) {
+  .profile-container {
+    max-width: 100%;
+  }
+
+  .profile-card {
+    padding: 1.25rem;
+  }
+
+  .head-card {
+    padding: 1.25rem;
+  }
+
+  .head-wrap {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1.25rem;
+  }
+
+  .head-identity {
+    justify-content: center;
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .head-name-row {
+    justify-content: center;
+  }
+
+  .stat-grid {
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+
+  .stat-card {
+    padding: 0.7rem 0.2rem;
+  }
+
+  .stat-num {
+    font-size: 1.15rem;
+  }
+
+  .stat-label {
+    font-size: 0.66rem;
+  }
+
+  .profile-tabs {
+    gap: 0.25rem;
+  }
+
+  .profile-tab {
+    padding: 0.65rem 0.3rem;
+    font-size: 0.88rem;
+  }
+
+  /* 投稿列表卡片贴边 */
+  .submissions-panel {
+    padding: 0.85rem;
+    margin: 0 -4px;
+  }
+
+  .sub-row-main {
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    padding: 0.8rem;
+  }
+
+  .sub-cover {
+    width: 48px;
+    height: 48px;
+  }
+
+  .sub-info {
+    flex: 1 1 200px;
+  }
+
+  .sub-title {
+    white-space: normal;
+  }
+
+  .sub-reason {
+    white-space: normal;
+  }
+
+  .sub-actions {
+    margin-left: auto;
+  }
+
+  .filter-btn {
+    padding: 0.35rem 0.65rem;
+    font-size: 0.8rem;
+  }
+
+  .profile-label,
+  .password-label {
+    width: 72px;
+  }
+
+  .history-list {
+    padding: 1rem;
+  }
 }
 </style>

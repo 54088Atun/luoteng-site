@@ -1,13 +1,12 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import ElementPlus from 'element-plus'
-import 'element-plus/dist/index.css'
-import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
 import router from './router'
 import App from './App.vue'
 import './styles/main.css'
 import './styles/admin-dark.css'
+import './styles/admin-mobile.css'
 import magnet from './directives/magnet.js'
+import { bindElementPlusApp } from './plugins/elementPlus.js'
 import { initErrorMonitor } from '@/utils/errorMonitor.js'
 import { useThemeStore } from '@/stores/theme.js'
 
@@ -21,10 +20,14 @@ theme.init()
 
 app.use(magnet)
 app.use(router)
-app.use(ElementPlus, { locale: zhCn, zIndex: 3000 })
+
+// Element Plus 不在此注册：前台页面不使用 EP，
+// 首次进入后台时由路由守卫动态加载（见 plugins/elementPlus.js）
+bindElementPlusApp(app)
 
 initErrorMonitor(app, {
-  endpoint: import.meta.env.VITE_ERROR_LOG_ENDPOINT || '/api/log_error',
+  // 注意：必须带 .php 后缀 —— 生产 Nginx 对 /api/ 无后缀 POST 返回 405
+  endpoint: import.meta.env.VITE_ERROR_LOG_ENDPOINT || '/api/log_error.php',
   sampleRate: 1.0,
   enableConsoleError: true
 })

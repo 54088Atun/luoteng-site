@@ -2,70 +2,95 @@
   <div class="extras-view">
     <section class="hero">
       <h1>小小众小页面</h1>
-      <p>更多有趣小页面正在迁移中，敬请期待</p>
+      <p>更多有趣小页面正在加入中，敬请期待</p>
       <router-link to="/" class="btn-home">返回首页</router-link>
     </section>
 
-    <section ref="gridRef" class="pages-grid">
-      <router-link data-mnt-key="fortune" to="/extras/fortune" class="page-card fx-card card-hover-lift" data-reveal>
-        <div class="page-icon">🀄</div>
-        <h3>每日一筒</h3>
-        <p>抽一张今日麻将签，AI 帮你解今日签文</p>
-      </router-link>
-      <router-link data-mnt-key="clock" to="/extras/countdown" class="page-card fx-card card-hover-lift" data-reveal>
-        <div class="page-icon">⏰</div>
-        <h3>摸牌倒计时</h3>
-        <p>距离牌局开始还有...</p>
-      </router-link>
-      <router-link data-mnt-key="moodboard" to="/extras/moodboard" class="page-card fx-card card-hover-lift" data-reveal>
-        <div class="page-icon">📌</div>
-        <h3>心情板</h3>
-        <p>随便贴点什么</p>
-      </router-link>
-      <router-link data-mnt-key="spicy-meter" to="/extras/luck-meter" class="page-card fx-card card-hover-lift" data-reveal>
-        <div class="page-icon">🌶️</div>
-        <h3>牌运测试</h3>
-        <p>测测今日牌运，AI 运势点评</p>
-      </router-link>
-      <router-link data-mnt-key="confession" to="/extras/confession" class="page-card fx-card card-hover-lift" data-reveal>
-        <div class="page-icon">💌</div>
-        <h3>告白墙</h3>
-        <p>匿名说点什么</p>
-      </router-link>
-      <router-link data-mnt-key="rain" to="/extras/rain" class="page-card fx-card card-hover-lift" data-reveal>
-        <div class="page-icon">🌧️</div>
-        <h3>听雨</h3>
-        <p>白噪音放松，AI 陪你安静片刻</p>
-      </router-link>
-      <router-link data-mnt-key="wuweiqiyue" to="/extras/crosshair" class="page-card fx-card card-hover-lift" data-reveal>
-        <div class="page-icon">🎯</div>
-        <h3>无畏契约准星生成器</h3>
-        <p>DPI / 反应 / 瞄准测试，智能生成准星</p>
-      </router-link>
-      <router-link data-mnt-key="games" to="/games" class="page-card fx-card card-hover-lift" data-reveal>
-        <div class="page-icon">🎮</div>
-        <h3>小游戏合集</h3>
-        <p>精选 H5 小游戏随心玩</p>
-      </router-link>
-      <router-link data-mnt-key="mahjong" to="/games/mahjong" class="page-card fx-card card-hover-lift" data-reveal>
-        <div class="page-icon">🀄</div>
-        <h3>麻将游戏</h3>
-        <p>贵阳捉鸡·重庆·成都·广东·北方</p>
-      </router-link>
+    <!-- 加载骨架 -->
+    <section v-if="!loaded" class="pages-grid" aria-label="加载中">
+      <div v-for="i in 6" :key="i" class="page-card page-card--skeleton">
+        <div class="sk-icon"></div>
+        <div class="sk-line sk-line--name"></div>
+        <div class="sk-line"></div>
+      </div>
+    </section>
+
+    <!-- 内容网格（动态来自后台「小页面管理」） -->
+    <section v-else-if="pages.length" ref="gridRef" class="pages-grid">
+      <template v-for="pg in pages" :key="pg.key">
+        <a
+          v-if="pg.link_type === 'external'"
+          :href="pg.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="page-card fx-card card-hover-lift"
+          data-reveal
+        >
+          <template v-if="isImageIcon(pg.icon)">
+            <img :src="pg.icon" :alt="pg.name" class="page-icon-img" loading="lazy" />
+          </template>
+          <div v-else class="page-icon">{{ pg.icon || '🔗' }}</div>
+          <h3>{{ pg.name }}</h3>
+          <p>{{ pg.description }}</p>
+          <span class="ext-badge" aria-hidden="true">外部 ↗</span>
+        </a>
+        <router-link
+          v-else
+          :to="pg.url"
+          class="page-card fx-card card-hover-lift"
+          data-reveal
+        >
+          <template v-if="isImageIcon(pg.icon)">
+            <img :src="pg.icon" :alt="pg.name" class="page-icon-img" loading="lazy" />
+          </template>
+          <div v-else class="page-icon">{{ pg.icon || '🔗' }}</div>
+          <h3>{{ pg.name }}</h3>
+          <p>{{ pg.description }}</p>
+        </router-link>
+      </template>
+    </section>
+
+    <!-- 空态 / 加载失败 -->
+    <section v-else class="pages-empty">
+      <p class="empty-icon">🧩</p>
+      <p class="empty-text">{{ loadError ? '小页面加载失败，请稍后重试' : '暂时没有小页面，敬请期待' }}</p>
+      <router-link to="/" class="btn-home">返回首页</router-link>
     </section>
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { useMaintenance } from '@/composables/useMaintenance.js'
+import { ref, onMounted } from 'vue'
+import { useSiteApi } from '@/api/site.js'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal.js'
 
-const mnt = useMaintenance()
-mnt.load()
-
 const gridRef = ref(null)
-// 双向滚动显现：卡片进视口渐入、出视口渐出
+const pages = ref([])
+const loaded = ref(false)
+const loadError = ref(false)
+
+// 图标是否为图片 URL（本站 /uploads 或 http(s) 外链）
+function isImageIcon(v) {
+  if (!v || typeof v !== 'string') return false
+  return /^https?:\/\//i.test(v) || v.startsWith('/uploads/')
+}
+
+onMounted(async () => {
+  try {
+    const res = await useSiteApi().getExtraPages()
+    if (res.ok) {
+      pages.value = res.items || []
+    } else {
+      loadError.value = true
+    }
+  } catch (err) {
+    loadError.value = true
+  } finally {
+    loaded.value = true
+  }
+})
+
+// 双向滚动显现：卡片进视口渐入、出视口渐出（动态子元素由内部 MutationObserver 接管）
 useScrollRevealGroup(gridRef, { selector: '.page-card', once: false })
 </script>
 
@@ -113,6 +138,7 @@ useScrollRevealGroup(gridRef, { selector: '.page-card', once: false })
 }
 
 .page-card {
+  position: relative;
   background: color-mix(in srgb, var(--surface) 58%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--border));
   border-radius: var(--radius);
@@ -138,8 +164,20 @@ useScrollRevealGroup(gridRef, { selector: '.page-card', once: false })
   transition: transform var(--dur-slow) var(--ease-spring);
 }
 
+/* 图片型图标（自定义上传） */
+.page-icon-img {
+  display: block;
+  width: 2.4rem;
+  height: 2.4rem;
+  margin: 0 auto 0.6rem;
+  object-fit: cover;
+  border-radius: 10px;
+  transition: transform var(--dur-slow) var(--ease-spring);
+}
+
 @media (hover: hover) {
-  .page-card:hover .page-icon {
+  .page-card:hover .page-icon,
+  .page-card:hover .page-icon-img {
     transform: translateY(-3px) scale(1.08);
   }
 }
@@ -154,14 +192,153 @@ useScrollRevealGroup(gridRef, { selector: '.page-card', once: false })
   color: var(--text-dim);
 }
 
+/* 外链角标 */
+.ext-badge {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  font-size: 0.62rem;
+  line-height: 1;
+  padding: 0.28rem 0.42rem;
+  border-radius: 999px;
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  opacity: 0.85;
+}
+
+/* 骨架屏 */
+.page-card--skeleton {
+  pointer-events: none;
+}
+
+.sk-icon,
+.sk-line {
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--surface) 50%, transparent) 30%,
+    color-mix(in srgb, var(--surface-hover) 55%, transparent) 50%,
+    color-mix(in srgb, var(--surface) 50%, transparent) 70%
+  );
+  background-size: 200% 100%;
+  animation: sk-shimmer 1.4s infinite;
+  border-radius: 8px;
+}
+
+.sk-icon {
+  width: 34px;
+  height: 34px;
+  margin: 0 auto 0.85rem;
+}
+
+.sk-line {
+  height: 12px;
+  margin: 0 auto;
+}
+
+.sk-line--name {
+  width: 56%;
+  margin-bottom: 0.5rem;
+  height: 14px;
+}
+
+.sk-line + .sk-line {
+  width: 82%;
+}
+
+@keyframes sk-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+.pages-empty {
+  text-align: center;
+  padding: 3rem 1rem 5rem;
+  color: var(--text-dim);
+}
+
+.empty-icon {
+  font-size: 2.6rem;
+  margin: 0 0 0.75rem;
+}
+
+.empty-text {
+  font-size: 1rem;
+  margin-bottom: 1.6rem;
+}
+
 @media (max-width: 768px) {
   .hero {
-    padding-top: 2rem;
+    padding-top: 1.5rem;
+    padding-bottom: 1rem;
   }
 
   .hero h1 {
-    font-size: 2rem;
+    font-size: 1.6rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .hero p {
+    font-size: 0.85rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .btn-home {
+    padding: 0.6rem 1.25rem;
+    font-size: 0.9rem;
+  }
+
+  /* 与桌面同列数：3 列高密度小卡 */
+  .pages-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 0 0.5rem 3rem;
+  }
+
+  .page-card {
+    padding: 0.7rem 0.25rem 0.6rem;
+    border-radius: 10px;
+  }
+
+  .page-icon {
+    font-size: 1.7rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .page-icon-img {
+    width: 1.9rem;
+    height: 1.9rem;
+    margin-bottom: 0.35rem;
+    border-radius: 7px;
+  }
+
+  .page-card h3 {
+    font-size: 0.7rem;
+    line-height: 1.35;
+    margin-bottom: 0.2rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .page-card p {
+    font-size: 0.58rem;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ext-badge {
+    top: 0.35rem;
+    right: 0.35rem;
+    font-size: 0.5rem;
+    padding: 0.2rem 0.3rem;
+  }
+
+  .sk-icon {
+    width: 26px;
+    height: 26px;
   }
 }
 </style>
-

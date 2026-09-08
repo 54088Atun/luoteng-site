@@ -21,7 +21,7 @@
         </div>
       </template>
 
-      <el-table :data="items" stripe style="width: 100%" empty-text="暂无轮播，点右上角新增">
+      <el-table :data="items" stripe class="desk-table" style="width: 100%" empty-text="暂无轮播，点右上角新增">
         <el-table-column label="排序" width="150">
           <template #default="{ row }">
             <el-button size="small" text :disabled="isFirst(row)" @click="move(row, 'up')">↑</el-button>
@@ -62,6 +62,58 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <!-- 移动端卡片列表（窄屏替换表格） -->
+      <div v-if="items.length" class="mob-cards">
+        <article v-for="row in items" :key="row.id" class="mob-card">
+          <div class="mob-head">
+            <div class="mob-banner-thumb">
+              <el-image :src="row.image" fit="cover" :preview-src-list="[row.image]" />
+            </div>
+            <div class="mob-main">
+              <p class="mob-name mob-name--single">{{ row.title || '（无标题）' }}</p>
+              <p v-if="row.subtitle" class="mob-sub">{{ row.subtitle }}</p>
+              <div class="mob-tags">
+                <el-tag size="small" :type="row.enabled ? 'success' : 'info'">
+                  {{ row.enabled ? '启用' : '停用' }}
+                </el-tag>
+              </div>
+            </div>
+            <div v-if="!auth.isObserver" class="mob-arrows">
+              <button type="button" class="mob-action" :disabled="isFirst(row)" @click="move(row, 'up')">↑</button>
+              <button type="button" class="mob-action" :disabled="isLast(row)" @click="move(row, 'down')">↓</button>
+            </div>
+          </div>
+
+          <div class="mob-fields">
+            <div class="mob-field">
+              <label>跳转</label>
+              <span>
+                <el-tag size="small" effect="plain" :type="row.type === 'external' ? 'warning' : ''">
+                  {{ row.type === 'external' ? '外链' : '站内' }}
+                </el-tag>
+                <span class="mob-link-text">{{ row.type === 'external' ? row.url : (row.path || '无') }}</span>
+              </span>
+            </div>
+            <div class="mob-field">
+              <label>显示</label>
+              <span :class="row.enabled ? 'mob-state-on' : 'mob-state-off'">{{ row.enabled ? '启用中' : '已停用' }}</span>
+            </div>
+          </div>
+
+          <p v-if="auth.isObserver" class="mob-readonly">仅查看</p>
+          <div v-else class="mob-actions mob-actions--3">
+            <button type="button" class="mob-action mob-action--primary" @click="openEdit(row)">编辑</button>
+            <button
+              type="button"
+              class="mob-action"
+              :class="row.enabled ? 'mob-action--warn' : ''"
+              @click="toggle(row)"
+            >{{ row.enabled ? '停用' : '启用' }}</button>
+            <button type="button" class="mob-action mob-action--danger" @click="confirmDelete(row)">删除</button>
+          </div>
+        </article>
+      </div>
     </el-card>
 
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑 Banner' : '新增 Banner'" width="520px">
@@ -314,4 +366,99 @@ onMounted(load)
 :deep(.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell) { background: var(--bg); }
 .text-gray-400 { color: var(--text-dim); }
 .text-xs { font-size: 0.75rem; }
+
+/* ===== 移动端：轮播 Banner 卡片化（表格由 .desk-table 隐去后 .mob-cards 呈现） ===== */
+@media (max-width: 768px) {
+  .admin-banners {
+    padding: 0;
+  }
+
+  .admin-banners .page-title-row {
+    margin-bottom: 12px;
+  }
+
+  /* 首用提示条收窄 */
+  .admin-banners .el-alert {
+    padding: 9px 10px;
+    margin-bottom: 12px !important;
+  }
+
+  /* 外层卡片透明去边框，卡片视觉交给 .mob-card */
+  .admin-card {
+    background: transparent;
+    border: none;
+  }
+
+  .admin-card :deep(.el-card__header) {
+    padding: 14px 0 10px;
+    border-bottom: none;
+    font-size: 0.95rem;
+  }
+
+  .admin-card :deep(.el-card__body) {
+    padding: 0;
+  }
+
+  /* 头部左侧宽幅预览区 84x44 */
+  .mob-banner-thumb {
+    flex: none;
+    width: 84px;
+    height: 44px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--bg, #f3efe8);
+  }
+
+  .mob-banner-thumb :deep(.el-image) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .mob-banner-thumb :deep(.el-image__inner) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* 头部右上角：排序 上移/下移 小圆钮（touch 高 ≥36px） */
+  .mob-arrows {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .mob-arrows .mob-action {
+    width: 44px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    border-radius: 18px;
+    font-size: 16px;
+    line-height: 1;
+  }
+
+  .mob-arrows .mob-action:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* 跳转字段：地址文本 */
+  .mob-link-text {
+    margin-left: 6px;
+    font-size: 12px;
+    color: var(--text-dim);
+    word-break: break-all;
+  }
+
+  .mob-state-on {
+    color: var(--el-color-success, #67c23a);
+    font-weight: 600;
+  }
+
+  .mob-state-off {
+    color: var(--text-dim);
+  }
+}
 </style>

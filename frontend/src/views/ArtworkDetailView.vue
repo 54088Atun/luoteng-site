@@ -84,11 +84,21 @@
         </div>
       </template>
       <div v-else class="login-gate">
-        <p>登录后查看评论</p>
-        <button class="btn-login-gate" @click="openLogin">登录</button>
+          <p>登录后查看评论</p>
+          <button class="btn-login-gate" @click="openLogin">登录</button>
+        </div>
       </div>
+
+      <!-- 悬浮投稿入口：右下角 + 一键投稿作品 -->
+      <router-link
+        :to="{ path: '/upload', query: { type: 'artwork' } }"
+        class="fab-upload"
+        :aria-label="isLoggedIn ? '上传我的作品' : '登录后上传作品'"
+      >
+        <span class="fab-plus">+</span>
+        <span class="fab-label">投稿</span>
+      </router-link>
     </div>
-  </div>
 </template>
 
 <script setup>
@@ -472,6 +482,67 @@ async function deleteComment(commentId) {
 @media (max-width: 768px) {
   .carousel {
     aspect-ratio: 4 / 3;
+  }
+}
+
+/* 悬浮投稿入口（左侧，避免与 AI 助手右下悬浮重叠） */
+.fab-upload {
+  position: fixed;
+  left: 22px;
+  bottom: 22px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  text-decoration: none;
+  color: var(--accent-ink, #fff);
+  opacity: 0;
+  transform: translateY(8px);
+  animation: fabIn 0.5s var(--ease-soft, ease-out) 0.25s forwards;
+}
+
+.fab-plus {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  line-height: 1;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  box-shadow: 0 10px 24px -8px var(--accent-glow, rgba(0, 0, 0, 0.35));
+  transition: transform var(--dur-slow, 0.3s) var(--ease-spring, ease);
+}
+
+.fab-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-shadow: 0 0 6px var(--bg, #fff);
+}
+
+@media (hover: hover) {
+  .fab-upload:hover .fab-plus {
+    transform: scale(1.08) rotate(90deg);
+  }
+}
+
+@keyframes fabIn {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 768px) {
+  .fab-upload {
+    left: 14px;
+    bottom: 14px;
+  }
+
+  .fab-plus {
+    width: 48px;
+    height: 48px;
+    font-size: 1.7rem;
   }
 }
 </style>

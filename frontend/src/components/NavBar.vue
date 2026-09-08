@@ -1,62 +1,114 @@
 <template>
   <nav class="navbar">
+    <div v-if="menuOpen" class="nav-backdrop" @click="closeMenu"></div>
+
     <router-link to="/" class="nav-logo">
       <img :src="logoSrc" :alt="siteName" width="32" height="32" />
       <span>{{ siteName }}</span>
       <small>{{ subTitle }}</small>
     </router-link>
 
-    <button
-      class="nav-menu-toggle"
-      aria-label="切换导航菜单"
-      aria-expanded="menuOpen"
-      @click="toggleMenu"
-    >
-      <span :class="{ open: menuOpen }"></span>
-      <span :class="{ open: menuOpen }"></span>
-      <span :class="{ open: menuOpen }"></span>
-    </button>
+    <div class="nav-right">
+      <!-- 消息铃铛（移动端顶栏，登录可见） -->
+      <MessageBell v-if="auth.isLoggedIn" class="m-bell" />
+      <!-- 已登录：顶栏常驻头像入口（手机优先看到登录态） -->
+      <router-link
+        v-if="auth.isLoggedIn"
+        to="/profile"
+        class="m-user-badge"
+        aria-label="个人中心"
+        @click="closeMenu"
+      >
+        <img v-if="avatarSrc" class="m-avatar" :src="avatarSrc" alt="" @error="onAvatarError" />
+        <span v-else class="m-avatar-fallback">{{ displayName.charAt(0).toUpperCase() }}</span>
+      </router-link>
 
-    <div class="nav-links" :class="{ open: menuOpen }">
-      <template v-for="nav in navItems" :key="nav.id">
-        <router-link
-          v-if="nav.type !== 'external'"
-          :to="nav.path"
-          :exact-active-class="nav.match === 'exact' ? 'active' : ''"
-          :active-class="nav.match === 'prefix' ? 'active' : ''"
-          @click="closeMenu"
-        >{{ nav.label }}<i>{{ enHint(nav) }}</i></router-link>
-        <a v-else :href="nav.url" target="_blank" rel="noopener" @click="closeMenu">
-          {{ nav.label }}<i>{{ enHint(nav) }}</i>
-        </a>
-      </template>
-      <router-link v-if="auth.canAccessAdmin" to="/admin" active-class="active" @click="closeMenu">管理后台</router-link>
+      <button
+        class="nav-menu-toggle"
+        aria-label="切换导航菜单"
+        :aria-expanded="String(menuOpen)"
+        @click="toggleMenu"
+      >
+        <span :class="{ open: menuOpen }"></span>
+        <span :class="{ open: menuOpen }"></span>
+        <span :class="{ open: menuOpen }"></span>
+      </button>
     </div>
 
-    <div class="nav-user" :class="{ open: menuOpen }">
-      <QuickNavModal />
-      <AccentToggle />
-      <ThemeToggle />
-      <template v-if="auth.isLoggedIn">
-        <router-link to="/profile" class="user-greeting" @click="closeMenu">
-          <span class="nav-avatar-wrap">
-            <img v-if="avatarSrc" class="nav-avatar" :src="avatarSrc" alt="" @error="onAvatarError" />
-            <span class="nav-avatar-fallback">{{ displayName.charAt(0).toUpperCase() }}</span>
-          </span>
-          {{ displayName }}
-        </router-link>
-        <button class="btn btn-logout" @click="logoutAndClose">退出</button>
-      </template>
-      <template v-else>
-        <button class="btn btn-login" @click="openLogin">登录</button>
-        <button class="btn btn-register" @click="openRegister">注册</button>
-      </template>
+    <div class="nav-panel" :class="{ open: menuOpen }">
+      <div class="user-cluster">
+        <!-- 消息铃铛（桌面，登录可见） -->
+        <MessageBell v-if="auth.isLoggedIn" class="d-bell" />
+        <!-- 工具条：搜索 / 主题 / 强调色 -->
+        <div class="panel-tools">
+          <QuickNavModal />
+          <AccentToggle />
+          <ThemeToggle />
+        </div>
+
+        <!-- 账号区：登录状态一目了然 -->
+        <div class="panel-account">
+          <template v-if="auth.isLoggedIn">
+            <router-link to="/profile" class="pa-user" @click="closeMenu">
+              <span class="nav-avatar-wrap">
+                <img v-if="avatarSrc" class="nav-avatar" :src="avatarSrc" alt="" @error="onAvatarError" />
+                <span class="nav-avatar-fallback">{{ displayName.charAt(0).toUpperCase() }}</span>
+              </span>
+              <span class="pa-meta">
+                <strong>{{ displayName }}</strong>
+                <small>{{ roleText }}</small>
+              </span>
+            </router-link>
+            <div class="pa-actions">
+              <router-link v-if="auth.canAccessAdmin" to="/admin" class="btn" @click="closeMenu">管理后台</router-link>
+              <button class="btn btn-logout" @click="logoutAndClose">退出</button>
+            </div>
+          </template>
+          <template v-else>
+            <p class="pa-hint">登录后解锁评论、收藏与更多小页面</p>
+            <div class="pa-actions">
+              <button class="btn btn-login" @click="openLogin">登录</button>
+              <button class="btn btn-register" @click="openRegister">注册</button>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <div class="nav-links" :class="{ open: menuOpen }">
+        <template v-for="nav in navItems" :key="nav.id">
+          <router-link
+            v-if="nav.type !== 'external'"
+            :to="nav.path"
+            :exact-active-class="nav.match === 'exact' ? 'active' : ''"
+            :active-class="nav.match === 'prefix' ? 'active' : ''"
+            @click="closeMenu"
+          >{{ nav.label }}<i>{{ enHint(nav) }}</i></router-link>
+          <a v-else :href="nav.url" target="_blank" rel="noopener" @click="closeMenu">
+            {{ nav.label }}<i>{{ enHint(nav) }}</i>
+          </a>
+          <!-- 固定入口：投稿（紧随「小小众页面」之后） -->
+          <router-link
+            v-if="isExtrasItem(nav)"
+            to="/upload"
+            :exact-active-class="'active'"
+            class="nav-fixed-link"
+            @click="closeMenu"
+          >投稿<i>Submit</i></router-link>
+        </template>
+        <router-link
+          v-if="auth.isLoggedIn"
+          to="/profile"
+          active-class="active"
+          class="nav-fixed-link"
+          @click="closeMenu"
+        >个人中心<i>Me</i></router-link>
+      </div>
     </div>
   </nav>
 </template>
 
 <script setup>
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
 import { useSiteStatus } from '@/composables/useSiteStatus.js'
@@ -64,6 +116,7 @@ import { useSiteApi } from '@/api/site.js'
 import ThemeToggle from './ThemeToggle.vue'
 import AccentToggle from './AccentToggle.vue'
 import QuickNavModal from './QuickNavModal.vue'
+import MessageBell from './MessageBell.vue'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -84,6 +137,11 @@ const navItems = ref([
 const EN_HINTS = { 首页: 'Home', 作品集: 'Works', '小小众页面': 'Extras', 联系我们: 'Contact' }
 const enHint = (nav) => EN_HINTS[nav.label] || ''
 
+// 固定「投稿」入口紧随「小小众页面」之后（后台若改导航名，按路径 /extras 兜底识别）
+function isExtrasItem(nav) {
+  return nav.id === 'extras' || nav.path === '/extras'
+}
+
 async function loadNav() {
   try {
     const res = await getNav()
@@ -99,6 +157,18 @@ const logoSrc = computed(() => config.value?.logo_2d || '/images/logo2D.png')
 
 const displayName = computed(() => auth.user?.nickname || auth.user?.username || '用户')
 
+// 账号角色中文文案（用于菜单账号区副标题）
+const roleText = computed(() => {
+  const map = {
+    super_admin: '超级管理员',
+    admin: '管理员',
+    backend: '管理员',
+    observer: '观察者',
+    user: '普通用户'
+  }
+  return map[auth.user?.role] || ''
+})
+
 const avatarSrc = computed(() => {
   const avatar = auth.user?.avatar
   if (!avatar) return ''
@@ -107,10 +177,29 @@ const avatarSrc = computed(() => {
   return '/uploads/avatars/' + avatar
 })
 
-onMounted(loadNav)
+onMounted(() => {
+  loadNav()
+  // 打开菜单时同步一次服务端会话，避免登录/登出后菜单状态滞后
+  window.addEventListener('keydown', onMenuKeydown)
+})
 
-function toggleMenu() {
-  menuOpen.value = !menuOpen.value
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onMenuKeydown)
+})
+
+function onMenuKeydown(e) {
+  if (e.key === 'Escape' && menuOpen.value) {
+    menuOpen.value = false
+  }
+}
+
+async function toggleMenu() {
+  const next = !menuOpen.value
+  menuOpen.value = next
+  // 每次展开菜单都校准一次登录态，保证头像/昵称与最新会话一致
+  if (next) {
+    auth.checkSession()
+  }
 }
 
 function closeMenu() {
@@ -158,6 +247,7 @@ async function logoutAndClose() {
   text-decoration: none;
   font-weight: 700;
   font-size: 1.2rem;
+  flex: none;
 }
 
 .nav-logo img {
@@ -174,13 +264,32 @@ async function logoutAndClose() {
   margin-left: 0.25rem;
 }
 
-.nav-links {
+/* 桌面：面板作为导航区（链接区绝对居中 + 工具/账号靠右） */
+.nav-panel {
   display: flex;
-  gap: 1.5rem;
+  flex: 1;
   align-items: center;
+  min-width: 0;
+  justify-content: flex-end;
+}
+
+/* 链接组：相对导航条水平绝对居中（视觉中心 = 视口中心） */
+.nav-links {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  gap: 0.5rem 1.5rem;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  max-width: 62%;
+  pointer-events: none;
 }
 
 .nav-links a {
+  pointer-events: auto;
   color: var(--text);
   text-decoration: none;
   font-size: 0.95rem;
@@ -220,10 +329,80 @@ async function logoutAndClose() {
   width: 100%;
 }
 
-.nav-user {
+/* 工具 + 账号组合簇（桌面靠右，移动端回归文档流） */
+.user-cluster {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  flex: none;
+  order: 2;
+  margin-left: 0.75rem;
+}
+
+/* 消息铃铛：桌面实例（d-bell）在账号簇内，移动实例（m-bell）在顶栏 */
+.d-bell {
+  display: flex;
+  align-items: center;
+}
+
+.m-bell {
+  display: none;
+}
+
+.panel-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.panel-account {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-left: 0.75rem;
+  border-left: 1px solid var(--border);
+}
+
+.pa-user {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.85rem;
+}
+
+.pa-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.pa-meta strong {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text);
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pa-meta small {
+  font-size: 0.68rem;
+  color: var(--text-dim);
+}
+
+.pa-hint {
+  display: none;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+
+.pa-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .btn {
@@ -235,11 +414,29 @@ async function logoutAndClose() {
   cursor: pointer;
   font-size: 0.85rem;
   transition: all 0.3s;
+  font-family: inherit;
 }
 
 .btn:hover {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+.btn-register {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-color: transparent;
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.btn-register:hover {
+  color: var(--accent-ink);
+  opacity: 0.92;
+}
+
+.btn-logout:hover {
+  border-color: #c0392b;
+  color: #c0392b;
 }
 
 .admin-link {
@@ -248,23 +445,16 @@ async function logoutAndClose() {
   margin-right: 0.25rem;
 }
 
-.user-greeting {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.85rem;
-  color: var(--text);
-}
-
 .nav-avatar-wrap {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   background: var(--surface);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  flex: none;
 }
 
 .nav-avatar {
@@ -280,6 +470,15 @@ async function logoutAndClose() {
   color: var(--accent);
 }
 
+.nav-right {
+  display: none;
+}
+
+.nav-backdrop {
+  display: none;
+}
+
+/* 汉堡按钮（仅移动端显示） */
 .nav-menu-toggle {
   display: none;
   flex-direction: column;
@@ -317,48 +516,231 @@ async function logoutAndClose() {
 
 @media (max-width: 768px) {
   .navbar {
-    padding: 1rem;
+    padding: 0.7rem 1rem;
     flex-wrap: nowrap;
+  }
+
+  .nav-logo {
+    font-size: 1.05rem;
+  }
+
+  .nav-logo img {
+    width: 30px;
+    height: 30px;
   }
 
   .nav-logo small {
     display: none;
   }
 
-  .nav-menu-toggle {
+  .nav-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    flex: none;
+  }
+
+  .m-bell {
     display: flex;
   }
 
-  .nav-links {
-    position: fixed;
-    top: 64px;
-    left: 0;
-    right: 0;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
-    padding: 0.75rem 1rem 1rem;
-    background: var(--bg);
-    border-bottom: 1px solid var(--border);
-    box-shadow: var(--shadow);
-    transform: translateY(-120%);
-    opacity: 0;
-    pointer-events: none;
-    transition: transform 0.3s ease, opacity 0.3s ease;
-    z-index: 99;
+  .d-bell {
+    display: none;
   }
 
-  .nav-links.open {
+  .nav-menu-toggle {
+    display: flex;
+    margin-left: 0;
+  }
+
+  /* 顶栏常驻头像（登录态始终可见） */
+  .m-user-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+
+  .m-user-badge .m-avatar {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .m-user-badge .m-avatar-fallback {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--accent-ink);
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 遮罩 */
+  .nav-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 98;
+    background: rgba(10, 12, 16, 0.4);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    animation: navMaskIn 0.2s ease-out;
+  }
+
+  @keyframes navMaskIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  /* 单一抽屉面板：顶部下拉，账号区置顶 */
+  .nav-panel {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 99;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    max-height: 100%;
+    padding: 72px 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.18);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    transform: translateY(-110%);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease, visibility 0.25s;
+  }
+
+  .nav-panel.open {
     transform: translateY(0);
     opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .user-cluster {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.9rem;
+    padding-bottom: 0.9rem;
+    border-bottom: 1px solid var(--border);
+    order: -1;
+    margin-left: 0;
+  }
+
+  /* 账号区置顶展示登录态 */
+  .panel-account {
+    border-left: none;
+    padding-left: 0;
+    order: -1;
+    flex-wrap: wrap;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 0.8rem;
+    gap: 0.6rem;
+  }
+
+  .pa-user {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .nav-avatar-wrap {
+    width: 40px;
+    height: 40px;
+  }
+
+  .pa-meta strong {
+    font-size: 0.95rem;
+    max-width: 170px;
+  }
+
+  .pa-meta small {
+    font-size: 0.72rem;
+  }
+
+  .pa-actions {
+    width: 100%;
+  }
+
+  .pa-actions .btn {
+    flex: 1 1 0;
+    text-align: center;
+    justify-content: center;
+    padding: 0.5rem 0.5rem;
+  }
+
+  .pa-hint {
+    width: 100%;
+    display: block;
+    font-size: 0.72rem;
+  }
+
+  .panel-tools {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .panel-tools :deep(.quick-trigger),
+  .panel-tools :deep(.theme-toggle),
+  .panel-tools :deep(.accent-toggle) {
+    width: 100%;
+    justify-content: center;
+    padding: 0.55rem 0.25rem;
+    height: auto;
+    border-radius: 10px;
+  }
+
+  .panel-tools :deep(.quick-trigger-kbd) {
+    display: none;
+  }
+
+  .nav-links {
+    margin: 0;
+    flex: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding-top: 0.25rem;
+    /* 复位桌面的绝对居中定位，回归文档流列布局 */
+    position: static;
+    left: auto;
+    top: auto;
+    transform: none;
+    max-width: none;
     pointer-events: auto;
   }
 
   .nav-links a {
     width: 100%;
-    padding: 0.75rem 0;
+    padding: 0.8rem 0.4rem;
     border-bottom: 1px solid var(--border);
     font-size: 1rem;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  .nav-links a i {
+    display: block;
+    font-size: 0.68rem;
+    opacity: 0.5;
   }
 
   .nav-links a:last-child {
@@ -369,54 +751,8 @@ async function logoutAndClose() {
     display: none;
   }
 
-  .nav-user {
-    position: fixed;
-    top: auto;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.75rem;
-    padding: 1rem;
-    background: var(--bg);
-    border-top: 1px solid var(--border);
-    box-shadow: 0 -4px 24px rgba(74, 69, 64, 0.1);
-    transform: translateY(120%);
-    opacity: 0;
-    pointer-events: none;
-    transition: transform 0.3s ease, opacity 0.3s ease;
-    z-index: 99;
-  }
-
-  .nav-user.open {
-    transform: translateY(0);
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  .nav-user .btn {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .nav-user :deep(.quick-trigger) {
-    width: 100%;
-    justify-content: center;
-    padding: 0.65rem 1rem;
-    height: auto;
-  }
-
-  .nav-user :deep(.theme-toggle),
-  .nav-user :deep(.accent-toggle) {
-    width: 100%;
-    justify-content: center;
-    padding: 0.55rem 1rem;
-  }
-
-  .user-greeting {
-    justify-content: center;
-    padding: 0.5rem 0;
+  .nav-links a.active {
+    color: var(--accent);
   }
 }
 </style>

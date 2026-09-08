@@ -62,6 +62,7 @@
         v-loading="loading"
         :data="logs"
         stripe
+        class="desk-table"
         style="width: 100%"
         empty-text="暂无符合条件的日志"
       >
@@ -92,6 +93,30 @@
         </el-table-column>
         <el-table-column prop="created_at" label="时间" width="180" />
       </el-table>
+
+      <!-- 移动端卡片列表（窄屏替换表格） -->
+      <div v-loading="loading" class="mob-cards" :class="{ 'is-loading': loading }">
+        <template v-if="logs.length">
+        <article v-for="row in logs" :key="row.id" class="mob-card">
+          <div class="mob-head">
+            <div class="mob-avatar">{{ String(row.admin_name || row.admin_id || '?').charAt(0).toUpperCase() }}</div>
+            <div class="mob-main">
+              <p class="mob-name mob-name--single">{{ row.admin_name || row.admin_id }}</p>
+              <div class="mob-tags">
+                <span class="mob-tag" :title="row.action">{{ actionLabel(row.action) }}</span>
+              </div>
+            </div>
+          </div>
+          <p v-if="row.detail" class="mob-content">{{ row.detail }}</p>
+          <div class="mob-fields">
+            <div class="mob-field"><label>ID</label><span>{{ row.id }}</span></div>
+            <div class="mob-field"><label>时间</label><span>{{ row.created_at }}</span></div>
+            <div class="mob-field"><label>IP</label><span>{{ auth.isObserver ? '****' : (row.ip || '—') }}</span></div>
+          </div>
+        </article>
+        </template>
+        <div v-else class="mob-empty">暂无日志</div>
+      </div>
 
       <div class="pagination-bar">
         <el-button :disabled="page <= 1" @click="handlePrev">上一页</el-button>
@@ -433,12 +458,51 @@ onMounted(() => {
   color: var(--text);
 }
 
+/* ===== 移动端：表格隐去由卡片列表呈现，卡片容器透明化、搜索/筛选整行 ===== */
 @media (max-width: 768px) {
+  .admin-logs-page {
+    padding: 0;
+  }
+
+  .card {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+
+  .toolbar {
+    gap: 8px;
+    margin-bottom: 12px;
+    padding: 12px 0 0;
+  }
+
+  .toolbar :deep(.el-button) {
+    flex: 1 1 auto;
+    height: 40px;
+    margin-left: 0;
+  }
+
   .kw-input,
   .name-input,
   .action-select,
   .date-range {
     width: 100%;
+  }
+
+  .table-card {
+    padding: 0;
+  }
+
+  .table-head {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .pagination-bar {
+    justify-content: center;
+    gap: 12px;
+    margin-top: 14px;
   }
 }
 </style>

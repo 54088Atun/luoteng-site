@@ -1,8 +1,10 @@
 <template>
   <el-container class="admin-layout">
-    <el-aside width="220px" class="admin-sidebar">
+    <div v-if="sidebarOpen" class="sidebar-mask" @click="sidebarOpen = false"></div>
+    <el-aside width="220px" class="admin-sidebar" :class="{ open: sidebarOpen }">
       <div class="sidebar-brand">
         管理<span>后台</span>
+        <button type="button" class="sidebar-close" aria-label="关闭菜单" @click="sidebarOpen = false">✕</button>
       </div>
       <el-menu
         :default-active="activeMenu"
@@ -16,7 +18,7 @@
         </el-menu-item>
 
         <!-- 内容管理 -->
-        <el-sub-menu v-if="menuVisible(['artworks', 'categories', 'banners', 'media', 'comments', 'changelog'])" index="grp-content">
+        <el-sub-menu v-if="menuVisible(['artworks', 'categories', 'banners', 'media', 'comments', 'changelog', 'extras', 'review'])" index="grp-content">
           <template #title>
             <el-icon><Picture /></el-icon>
             <span>内容管理</span>
@@ -38,6 +40,12 @@
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('changelog')" index="/admin/changelog">
             <span>更新日志</span>
+          </el-menu-item>
+          <el-menu-item v-if="visibleMenu('extras')" index="/admin/extra-pages">
+            <span>小页面管理</span>
+          </el-menu-item>
+          <el-menu-item v-if="visibleMenu('review')" index="/admin/review">
+            <span>投稿审核</span>
           </el-menu-item>
         </el-sub-menu>
 
@@ -92,7 +100,10 @@
 
     <el-container>
       <el-header class="admin-header">
-        <div class="header-title">{{ pageTitle }}</div>
+        <div class="header-left">
+          <button type="button" class="header-burger" aria-label="打开菜单" @click="sidebarOpen = true">☰</button>
+          <div class="header-title">{{ pageTitle }}</div>
+        </div>
         <div class="header-actions">
           <ThemeToggle />
           <AccentToggle />
@@ -112,7 +123,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
 import ThemeToggle from '@/components/ThemeToggle.vue'
@@ -124,6 +135,15 @@ import {
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+
+// 移动端：侧栏抽屉开合（路由切换后自动收起）
+const sidebarOpen = ref(false)
+watch(
+  () => route.path,
+  () => {
+    sidebarOpen.value = false
+  }
+)
 
 // 后台子路由记录（/admin/* 的子记录），取匹配链末端的 default 组件
 const viewComponent = computed(() => {
@@ -265,9 +285,47 @@ async function logout() {
   color: var(--text);
 }
 
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
 .header-title {
   font-size: 1.1rem;
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.header-burger {
+  display: none;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  border-radius: 6px;
+  width: 34px;
+  height: 34px;
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sidebar-close {
+  display: none;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 1rem;
+  cursor: pointer;
+  margin-left: auto;
+  padding: 4px 6px;
+}
+
+.sidebar-mask {
+  display: none;
 }
 
 .header-actions {
@@ -282,12 +340,73 @@ async function logout() {
 }
 
 @media (max-width: 768px) {
+  /* 侧栏抽屉化：默认移出屏幕，顶栏汉堡打开 */
   .admin-sidebar {
-    width: 180px;
+    width: 248px !important;
+    transform: translateX(-105%);
+    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: 8px 0 28px rgba(0, 0, 0, 0.14);
+  }
+
+  .admin-sidebar.open {
+    transform: translateX(0);
+  }
+
+  .sidebar-brand {
+    display: flex;
+    align-items: center;
+    padding: 16px;
+  }
+
+  .sidebar-close {
+    display: block;
+  }
+
+  .sidebar-mask {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 99;
+    background: rgba(10, 12, 16, 0.45);
+    backdrop-filter: blur(2px);
+    animation: maskIn 0.2s ease-out;
+  }
+
+  @keyframes maskIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 
   .admin-layout > .el-container {
-    margin-left: 180px;
+    margin-left: 0;
+  }
+
+  .admin-header {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+    height: 52px !important;
+  }
+
+  .header-burger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .header-title {
+    font-size: 1rem;
+  }
+
+  .header-actions {
+    gap: 4px;
+  }
+
+  .header-actions .text-sm {
+    display: none;
+  }
+
+  .admin-main {
+    padding: 0.75rem !important;
   }
 }
 </style>

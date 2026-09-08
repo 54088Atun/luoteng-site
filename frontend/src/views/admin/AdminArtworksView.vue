@@ -23,7 +23,7 @@
     </div>
 
     <div class="card">
-      <el-table v-loading="loading" :data="items" stripe style="width: 100%">
+      <el-table v-loading="loading" :data="items" stripe style="width: 100%" class="desk-table">
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column label="封面" width="100">
           <template #default="{ row }">
@@ -64,6 +64,51 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <!-- 移动端卡片列表（窄屏替换表格） -->
+      <div v-loading="loading" class="mob-cards" :class="{ 'is-loading': loading }">
+        <template v-if="items.length">
+        <article v-for="row in items" :key="row.id" class="mob-card">
+          <div class="mob-head">
+            <div class="mob-cover">
+              <el-image
+                v-if="row.image_url"
+                :src="row.image_url"
+                fit="cover"
+                :preview-src-list="[row.image_url]"
+              />
+              <span v-else class="mob-cover-fb">🎨</span>
+            </div>
+            <div class="mob-main">
+              <p class="mob-name">{{ row.title }}</p>
+              <div class="mob-tags">
+                <span class="mob-tag">{{ row.category || '未分类' }}</span>
+                <el-tag :type="statusTagType(row.status)" size="small">{{ statusName(row.status) }}</el-tag>
+              </div>
+            </div>
+          </div>
+          <div class="mob-fields">
+            <div class="mob-field"><label>ID</label><span>{{ row.id }}</span></div>
+            <div class="mob-field"><label>排序</label><span>{{ row.sort_order }}</span></div>
+            <div class="mob-field"><label>创建时间</label><span>{{ row.created_at }}</span></div>
+          </div>
+          <div v-if="!auth.isObserver" class="mob-actions">
+            <button type="button" class="mob-action" @click="move(row, 'up')">↑ 上移</button>
+            <button type="button" class="mob-action" @click="move(row, 'down')">↓ 下移</button>
+            <button type="button" class="mob-action mob-action--primary" @click="openEdit(row)">编辑</button>
+            <button
+              type="button"
+              class="mob-action"
+              :class="row.status === 'published' ? 'mob-action--warn' : ''"
+              @click="toggleStatus(row)"
+            >{{ row.status === 'published' ? '下架' : '发布' }}</button>
+            <button type="button" class="mob-action mob-action--danger" @click="confirmDelete(row)">删除</button>
+          </div>
+          <p v-else class="mob-readonly">仅查看</p>
+        </article>
+        </template>
+        <div v-else class="mob-empty">暂无作品</div>
+      </div>
 
       <div class="pagination-row">
         <el-pagination
@@ -700,5 +745,42 @@ onMounted(() => {
   font-size: 0.78rem;
   color: var(--text-dim);
   line-height: 1.5;
+}
+
+/* ===== 移动端：表格隐去后让卡片列表自然呈现 ===== */
+@media (max-width: 768px) {
+  .admin-artworks {
+    padding: 0;
+  }
+
+  .card {
+    background: transparent;
+    border: none;
+    padding: 0;
+  }
+
+  .toolbar {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .search-input {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .status-select {
+    width: 0;
+    flex: 1 1 auto;
+  }
+
+  .pagination-row {
+    justify-content: center;
+    margin-top: 14px;
+  }
+
+  .page-info {
+    font-size: 12px;
+  }
 }
 </style>

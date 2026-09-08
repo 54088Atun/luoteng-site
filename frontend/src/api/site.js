@@ -22,5 +22,9 @@ export function useSiteApi() {
     return get('/banners.php')
   }
 
-  return { getConfig, getNav, getStatus, getBanners }
+  function getExtraPages() {
+    return get('/extra_pages.php')
+  }
+
+  return { getConfig, getNav, getStatus, getBanners, getExtraPages }
 }

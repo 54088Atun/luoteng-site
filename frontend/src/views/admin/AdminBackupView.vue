@@ -148,4 +148,64 @@ onMounted(() => {})
   display: flex;
   gap: 12px;
 }
+
+/* ===== 移动端：勾选网格收紧为 2 列，导出按钮整行等分 ===== */
+@media (max-width: 768px) {
+  .page-title {
+    margin-bottom: 14px;
+  }
+
+  .admin-backup .el-alert {
+    margin-bottom: 12px !important;
+  }
+
+  .admin-card {
+    margin-bottom: 12px;
+    border-radius: 12px;
+  }
+
+  .admin-card :deep(.el-card__body) {
+    padding: 14px 12px;
+  }
+
+  .admin-card :deep(.el-checkbox) {
+    display: flex;
+    align-items: center;
+    min-height: 30px;
+    margin-right: 0;
+  }
+
+  .admin-card :deep(.el-checkbox__label) {
+    font-size: 0.85rem;
+    padding-left: 8px;
+  }
+
+  .table-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 10px;
+  }
+
+  .select-all {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+
+  .desc-text {
+    font-size: 0.8rem;
+    margin-bottom: 10px;
+  }
+
+  .actions {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .actions .el-button {
+    width: 100%;
+    height: 44px;
+    margin-left: 0 !important;
+  }
+}
 </style>

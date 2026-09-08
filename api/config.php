@@ -18,6 +18,7 @@ const ADMIN_MODULES = [
     'media'         => '媒体库',
     'banners'       => '轮播管理',
     'ai'            => 'AI 文案助手',
+    'review'        => '投稿审核',
 ];
 
 /**
@@ -43,6 +44,7 @@ function current_admin_module(): ?string {
         'media.php'          => 'media',
         'banners.php'        => 'banners',
         'ai_writer.php'      => 'ai',
+        'extra_pages.php'    => 'extras',
     ];
     return $map[$script] ?? null;
 }

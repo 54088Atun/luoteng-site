@@ -285,6 +285,52 @@ export function useAdminApi() {
 
     moveBanner(id, direction) {
       return post('/admin/banners.php', { action: 'move', id, direction })
+    },
+
+    // 小页面卡片管理（extra_pages）
+    getExtraPages(params = {}) {
+      return get('/admin/extra_pages.php?' + qs(params))
+    },
+
+    getExtraPage(id) {
+      return get('/admin/extra_pages.php?id=' + id)
+    },
+
+    createExtraPage(data) {
+      return post('/admin/extra_pages.php', data)
+    },
+
+    updateExtraPage(data) {
+      return request('/admin/extra_pages.php', { method: 'PUT', body: data })
+    },
+
+    patchExtraPageStatus(id, is_active) {
+      return request('/admin/extra_pages.php', { method: 'PATCH', body: { id, is_active } })
+    },
+
+    deleteExtraPage(id) {
+      return request('/admin/extra_pages.php?id=' + id, { method: 'DELETE' })
+    },
+
+    // 投稿审核（submissions：作品 + 外链小页面）
+    getSubmissions(params = {}) {
+      return get('/admin/submissions.php?' + qs(params))
+    },
+
+    getSubmission(id) {
+      return get('/admin/submissions.php?id=' + id)
+    },
+
+    reviewSubmission(id, verdict, reason = '') {
+      return request('/admin/submissions.php', { method: 'PATCH', body: { id, verdict, reason } })
+    },
+
+    rerunAiSubmission(id) {
+      return post('/admin/submissions.php', { action: 're_ai', id })
+    },
+
+    deleteSubmission(id) {
+      return request('/admin/submissions.php?id=' + id, { method: 'DELETE' })
     }
   }
 }

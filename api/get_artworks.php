@@ -16,54 +16,69 @@ if ($cached !== null) {
 
 $pdo = db();
 
-$baseCols   = 'SELECT id, title, description, content, image_url, file_url, category, ai_style, ai_tags, is_ai, status, sort_order, created_at';
-$tagsSupported = true;
-$sql        = 'SELECT id, title, description, content, image_url, file_url, category, ai_style, ai_tags, tags, is_ai, status, sort_order, created_at FROM artworks';
+// 主查询（含作者：用户投稿并入画廊可标记来源；旧库降级分支在 catch 中）
+$colsWithAuthor = 'SELECT a.id, a.title, a.description, a.content, a.image_url, a.file_url, a.category, a.ai_style, a.ai_tags, a.tags, a.is_ai, a.status, a.sort_order, a.created_at, a.author_id, u.nickname AS author_name FROM artworks a LEFT JOIN users u ON u.id = a.author_id';
+$colsFallback  = 'SELECT a.id, a.title, a.description, a.content, a.image_url, a.file_url, a.category, a.ai_style, a.ai_tags, a.is_ai, a.status, a.sort_order, a.created_at, a.author_id, u.nickname AS author_name FROM artworks a LEFT JOIN users u ON u.id = a.author_id';
+$sql = $colsWithAuthor;
 $conditions = [];
 $params     = [];
 
 $conditions[] = match ($status) {
-    ''      => "status = 'published'",
-    default => 'status = ?',
+    ''      => "a.status = 'published'",
+    default => 'a.status = ?',
 };
 if ($status !== '') {
     $params[] = $status;
 }
 
 if ($search !== '') {
-    $conditions[] = '(title LIKE ? OR description LIKE ?)';
+    $conditions[] = '(a.title LIKE ? OR a.description LIKE ?)';
     array_push($params, "%$search%", "%$search%");
 }
 
 if ($category !== '') {
-    $conditions[] = 'category = ?';
+    $conditions[] = 'a.category = ?';
     $params[] = $category;
 }
 
 if ($conditions !== []) {
     $sql .= ' WHERE ' . implode(' AND ', $conditions);
 }
-$sql .= ' ORDER BY sort_order ASC, created_at DESC';
+$sql .= ' ORDER BY a.sort_order ASC, a.created_at DESC';
 
 try {
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     $works = $stmt->fetchAll();
 } catch (\Throwable $e) {
-    // 旧库无 tags 列：降级为不含 tags 的查询
-    $tagsSupported = false;
-    $sql = $baseCols . ' FROM artworks';
+    // 旧库无 tags 列：降级为不含 tags 的查询（author 字段保留于语句中，author_id 列缺失时再降级）
+    $sql = $colsFallback;
     if ($conditions !== []) {
         $sql .= ' WHERE ' . implode(' AND ', $conditions);
     }
-    $sql .= ' ORDER BY sort_order ASC, created_at DESC';
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute($params);
-    $works = $stmt->fetchAll();
-    foreach ($works as &$w) {
-        $w['tags'] = [];
+    $sql .= ' ORDER BY a.sort_order ASC, a.created_at DESC';
+    try {
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        $works = $stmt->fetchAll();
+    } catch (\Throwable $e2) {
+        // 投稿模块未初始化（无 author_id 列）：纯基础查询
+        $sql = 'SELECT a.id, a.title, a.description, a.content, a.image_url, a.file_url, a.category, a.ai_style, a.ai_tags, a.is_ai, a.status, a.sort_order, a.created_at FROM artworks a';
+        if ($conditions !== []) {
+            $sql .= ' WHERE ' . implode(' AND ', $conditions);
+        }
+        $sql .= ' ORDER BY a.sort_order ASC, a.created_at DESC';
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        $works = $stmt->fetchAll();
+        foreach ($works as &$w) {
+            $w['tags'] = [];
+            $w['author_id'] = null;
+            $w['author_name'] = null;
+        }
+        unset($w);
+        $tagsSupported = false;
     }
-    unset($w);
 }
 
 if ($works !== []) {
@@ -90,6 +105,7 @@ if ($works !== []) {
             }
         }
         $work['tags'] = $tagList;
+        $work['is_user'] = !empty($work['author_id']);
     }
     unset($work);
 }

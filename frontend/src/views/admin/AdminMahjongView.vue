@@ -44,7 +44,7 @@
             <el-button type="primary" @click="searchRooms">搜索</el-button>
           </div>
 
-          <el-table v-loading="loading" :data="rooms" stripe style="width: 100%">
+          <el-table v-loading="loading" :data="rooms" stripe style="width: 100%" class="desk-table">
             <el-table-column prop="id" label="ID" width="80" />
             <el-table-column prop="room_code" label="房间号" width="120" />
             <el-table-column prop="game_type" label="类型" width="120">
@@ -75,6 +75,39 @@
             </el-table-column>
           </el-table>
 
+          <!-- 移动端房间卡片（窄屏替换表格） -->
+          <div v-loading="loading" class="mob-cards" :class="{ 'is-loading': loading }">
+            <template v-if="rooms.length">
+            <article v-for="row in rooms" :key="row.id" class="mob-card">
+              <div class="mob-head">
+                <div class="mob-avatar mob-tile">🀄</div>
+                <div class="mob-main">
+                  <p class="mob-name mob-name--single">房间 {{ row.room_code || row.id }}</p>
+                  <div class="mob-tags">
+                    <el-tag size="small">{{ typeName(row.game_type) }}</el-tag>
+                    <el-tag size="small" :type="statusTagType(row.status)">{{ statusName(row.status) }}</el-tag>
+                  </div>
+                </div>
+              </div>
+              <div class="mob-fields">
+                <div class="mob-field"><label>ID</label><span>{{ row.id }}</span></div>
+                <div class="mob-field"><label>房主</label><span>{{ row.owner_name || '—' }}</span></div>
+                <div class="mob-field"><label>创建时间</label><span>{{ row.created_at }}</span></div>
+              </div>
+              <div class="mob-actions mob-actions--2">
+                <button type="button" class="mob-action mob-action--primary" @click="showPlayers(row)">玩家</button>
+                <button
+                  v-if="!auth.isObserver && row.status !== 'finished'"
+                  type="button"
+                  class="mob-action mob-action--danger"
+                  @click="confirmCloseRoom(row)"
+                >关闭</button>
+              </div>
+            </article>
+            </template>
+            <div v-else class="mob-empty">暂无房间</div>
+          </div>
+
           <div class="pagination-row">
             <el-pagination
               v-model:current-page="roomQuery.page"
@@ -90,13 +123,34 @@
         </el-tab-pane>
 
         <el-tab-pane label="对局记录" name="games">
-          <el-table v-loading="loading" :data="games" stripe style="width: 100%">
+          <el-table v-loading="loading" :data="games" stripe style="width: 100%" class="desk-table">
             <el-table-column prop="id" label="ID" width="80" />
             <el-table-column prop="room_id" label="房间ID" width="100" />
             <el-table-column prop="winner_uid" label="赢家UID" width="120" />
             <el-table-column prop="score_change" label="分数变化" width="120" />
             <el-table-column prop="created_at" label="创建时间" width="170" />
           </el-table>
+
+          <!-- 移动端对局卡片（窄屏替换表格） -->
+          <div v-loading="loading" class="mob-cards" :class="{ 'is-loading': loading }">
+            <template v-if="games.length">
+            <article v-for="row in games" :key="row.id" class="mob-card">
+              <div class="mob-head">
+                <div class="mob-avatar mob-tile">🎴</div>
+                <div class="mob-main">
+                  <p class="mob-name mob-name--single">对局 #{{ row.id }}</p>
+                  <p class="mob-sub">赢家 UID：{{ row.winner_uid || '—' }}</p>
+                </div>
+              </div>
+              <div class="mob-fields">
+                <div class="mob-field"><label>房间ID</label><span>{{ row.room_id }}</span></div>
+                <div class="mob-field"><label>分数变化</label><span>{{ row.score_change }}</span></div>
+                <div class="mob-field"><label>创建时间</label><span>{{ row.created_at }}</span></div>
+              </div>
+            </article>
+            </template>
+            <div v-else class="mob-empty">暂无对局</div>
+          </div>
 
           <div class="pagination-row">
             <el-pagination
@@ -113,7 +167,7 @@
         </el-tab-pane>
 
         <el-tab-pane label="玩家豆子" name="users">
-          <el-table v-loading="loading" :data="users" stripe style="width: 100%">
+          <el-table v-loading="loading" :data="users" stripe style="width: 100%" class="desk-table">
             <el-table-column prop="uid" label="UID" width="90" />
             <el-table-column prop="nickname" label="昵称" width="140" />
             <el-table-column prop="username" label="用户名" width="140" />
@@ -133,6 +187,30 @@
               </template>
             </el-table-column>
           </el-table>
+
+          <!-- 移动端玩家卡片（窄屏替换表格） -->
+          <div v-loading="loading" class="mob-cards" :class="{ 'is-loading': loading }">
+            <template v-if="users.length">
+            <article v-for="row in users" :key="row.uid" class="mob-card">
+              <div class="mob-head">
+                <div class="mob-avatar">{{ (row.nickname || row.username || '?').charAt(0).toUpperCase() }}</div>
+                <div class="mob-main">
+                  <p class="mob-name mob-name--single">{{ row.nickname || row.username || '未知玩家' }}</p>
+                  <p v-if="row.username && row.username !== row.nickname" class="mob-sub">@{{ row.username }}</p>
+                </div>
+              </div>
+              <div class="mob-fields">
+                <div class="mob-field"><label>UID</label><span>{{ row.uid }}</span></div>
+                <div class="mob-field"><label>豆子</label><span>{{ row.beans }}</span></div>
+                <div class="mob-field"><label>最后重置</label><span>{{ row.last_reset_time || '—' }}</span></div>
+              </div>
+              <div v-if="!auth.isObserver" class="mob-actions mob-actions--1">
+                <button type="button" class="mob-action mob-action--primary" @click="openResetBeans(row)">重置豆子</button>
+              </div>
+            </article>
+            </template>
+            <div v-else class="mob-empty">暂无玩家</div>
+          </div>
 
           <div class="pagination-row">
             <el-pagination
@@ -571,5 +649,85 @@ onMounted(() => {
   --el-button-text-color: var(--bg);
   --el-button-hover-bg-color: var(--accent2);
   --el-button-hover-border-color: var(--accent2);
+}
+
+/* ===== 移动端：概览紧凑三列，卡片容器透明，表格由 mob-cards 呈现 ===== */
+@media (max-width: 768px) {
+  .admin-mahjong {
+    padding: 0;
+  }
+
+  .page-title {
+    margin-bottom: 12px;
+  }
+
+  .overview-row {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .overview-card {
+    padding: 10px 6px;
+    border-radius: 10px;
+  }
+
+  .overview-num {
+    font-size: 1.15rem;
+  }
+
+  .overview-label {
+    font-size: 0.7rem;
+    margin-top: 2px;
+  }
+
+  .card {
+    background: transparent;
+    border: none;
+    padding: 0;
+  }
+
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .filter-select {
+    width: 100%;
+  }
+
+  .toolbar > .el-button {
+    width: 100%;
+    margin-left: 0;
+    height: 40px;
+  }
+
+  /* border-card：窄屏 content 去内边距、背景透明，让卡片列表直接铺在页面 */
+  :deep(.el-tabs--border-card > .el-tabs__content) {
+    padding: 0;
+    background: transparent;
+  }
+
+  /* 房间/对局方形麻将牌徽标（覆盖全局圆形头像），玩家卡仍保持圆形 */
+  .mob-tile {
+    border-radius: 8px;
+    font-size: 20px;
+  }
+
+  /* 单按钮操作行（全局仅定义 --2/--3） */
+  .mob-actions--1 {
+    grid-template-columns: 1fr;
+  }
+
+  .pagination-row {
+    justify-content: center;
+    margin-top: 14px;
+  }
+
+  .page-info {
+    font-size: 12px;
+  }
 }
 </style>
