@@ -303,7 +303,7 @@
                         type="button"
                         class="link-btn danger-btn"
                         :disabled="actingRow === row.id"
-                        @click="purgeRow(row)"
+                        @click="openPurgeConfirm(row)"
                       >
                         彻底删除
                       </button>
@@ -411,6 +411,60 @@
         </section>
       </template>
     </div>
+
+    <!-- 彻底删除强确认弹层 -->
+    <Teleport to="body">
+      <transition name="purge-fade">
+        <div v-if="purgeTarget" class="purge-mask" @click.self="closePurgeConfirm">
+          <div class="purge-modal" role="dialog" aria-modal="true" aria-label="彻底删除确认">
+            <div class="purge-head">
+              <span class="purge-warn-icon" aria-hidden="true">⚠️</span>
+              <h3 class="purge-title">真的要彻底删除吗？</h3>
+            </div>
+
+            <div class="purge-body">
+              <p class="purge-desc">
+                即将<span class="purge-strong">永久删除</span>投稿
+                <strong class="purge-name">「{{ purgeTarget.title }}」</strong>。
+              </p>
+              <ul class="purge-effects">
+                <li>投稿记录将从回收站中<strong>彻底移除</strong>，无法再恢复或重新编辑；</li>
+                <li>已上传的<strong>图片与附件文件</strong>会被物理删除；</li>
+                <li>关联的点赞 / 收藏 / 评论数据也会一并清除。</li>
+              </ul>
+              <p class="purge-tip">此操作<b>不可撤销</b>，请确认后继续。</p>
+
+              <label class="purge-input-row">
+                <span class="purge-input-label">请输入「彻底删除」以确认：</span>
+                <input
+                  v-model="purgeConfirmText"
+                  type="text"
+                  class="purge-input"
+                  placeholder="彻底删除"
+                  :disabled="purgeBusy"
+                  @keyup.enter="doPurge"
+                />
+              </label>
+            </div>
+
+            <div class="purge-foot">
+              <button type="button" class="purge-btn-cancel" :disabled="purgeBusy" @click="closePurgeConfirm">
+                取消
+              </button>
+              <button
+                type="button"
+                class="purge-btn-confirm"
+                :disabled="purgeConfirmText.trim() !== '彻底删除' || purgeBusy"
+                :class="{ active: purgeConfirmText.trim() === '彻底删除' }"
+                @click="doPurge"
+              >
+                {{ purgeBusy ? '删除中…' : '确认彻底删除' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </transition>
+    </Teleport>
   </div>
 </template>
 
@@ -748,16 +802,37 @@ async function republishRow(row) {
   }
 }
 
-/* 回收站草稿：彻底删除（立即清理，不可恢复） */
-async function purgeRow(row) {
-  const sure = window.confirm('彻底删除投稿「' + row.title + '」？删除后图片与附件将被清除，且不可恢复。')
-  if (!sure) return
-  actingRow.value = row.id
+/* ===== 回收站「彻底删除」强确认弹层 ===== */
+const purgeTarget = ref(null) // { id, title, type }
+const purgeConfirmText = ref('')
+const purgeBusy = ref(false)
+
+function openPurgeConfirm(row) {
+  purgeTarget.value = { id: row.id, title: row.title, type: row.type }
+  purgeConfirmText.value = ''
+  purgeBusy.value = false
+}
+
+function closePurgeConfirm() {
+  if (purgeBusy.value) return
+  purgeTarget.value = null
+  purgeConfirmText.value = ''
+}
+
+/* 必须输入「彻底删除」才能执行，避免误触 */
+async function doPurge() {
+  const target = purgeTarget.value
+  if (!target || purgeBusy.value) return
+  if (purgeConfirmText.value.trim() !== '彻底删除') return
+  purgeBusy.value = true
+  actingRow.value = target.id
   try {
-    const res = await submissionsApi.purge(row.id)
+    const res = await submissionsApi.purge(target.id)
     if (res && res.ok) {
       setSubMsg(res.msg || '已彻底删除', 'ok')
-      if (expandedId.value === row.id) expandedId.value = null
+      if (expandedId.value === target.id) expandedId.value = null
+      purgeTarget.value = null
+      purgeConfirmText.value = ''
       await loadSubmissions(true)
     } else {
       setSubMsg((res && res.msg) || '删除失败', 'err')
@@ -765,6 +840,7 @@ async function purgeRow(row) {
   } catch (e) {
     setSubMsg('删除失败，请稍后重试', 'err')
   } finally {
+    purgeBusy.value = false
     actingRow.value = null
   }
 }
@@ -2182,5 +2258,206 @@ html[data-theme='dark'] .reason-manual {
   .history-list {
     padding: 1rem;
   }
+}
+
+/* ===== 彻底删除强确认弹层（Teleport 到 body） ===== */
+.purge-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  background: rgba(10, 12, 16, 0.55);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.purge-modal {
+  width: min(440px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background: var(--surface, #fff);
+  color: var(--text, #1a1a1a);
+  border: 1px solid rgba(214, 69, 65, 0.4);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px -16px rgba(0, 0, 0, 0.4);
+  animation: purge-pop 0.22s ease-out;
+}
+
+@keyframes purge-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.purge-fade-enter-active,
+.purge-fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.purge-fade-enter-active .purge-modal,
+.purge-fade-leave-active .purge-modal {
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.purge-fade-enter-from,
+.purge-fade-leave-to {
+  opacity: 0;
+}
+
+.purge-fade-enter-from .purge-modal,
+.purge-fade-leave-to .purge-modal {
+  transform: translateY(10px) scale(0.97);
+}
+
+.purge-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1.1rem 1.25rem 0.9rem;
+  border-bottom: 1px solid var(--border, #eee);
+}
+
+.purge-warn-icon {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.purge-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--text, #1a1a1a);
+}
+
+.purge-body {
+  padding: 1rem 1.25rem;
+}
+
+.purge-desc {
+  margin: 0 0 0.7rem;
+  font-size: 0.92rem;
+  line-height: 1.7;
+  color: var(--text, #1a1a1a);
+}
+
+.purge-strong {
+  color: #d64541;
+  font-weight: 800;
+}
+
+.purge-name {
+  color: var(--text, #1a1a1a);
+  word-break: break-all;
+}
+
+.purge-effects {
+  margin: 0 0 0.7rem;
+  padding-left: 1.2rem;
+  font-size: 0.86rem;
+  line-height: 1.9;
+  color: var(--text-dim, #777);
+}
+
+.purge-effects strong {
+  color: var(--text, #1a1a1a);
+}
+
+.purge-tip {
+  margin: 0 0 0.8rem;
+  font-size: 0.86rem;
+  color: #d64541;
+}
+
+.purge-tip b {
+  font-weight: 800;
+}
+
+.purge-input-row {
+  display: block;
+}
+
+.purge-input-label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: 0.84rem;
+  color: var(--text-dim, #777);
+}
+
+.purge-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid var(--border, #ddd);
+  background: var(--bg, #fafafa);
+  color: var(--text, #1a1a1a);
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.purge-input:focus {
+  border-color: #d64541;
+  box-shadow: 0 0 0 3px rgba(214, 69, 65, 0.16);
+}
+
+.purge-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  padding: 0.9rem 1.25rem 1.15rem;
+}
+
+.purge-btn-cancel,
+.purge-btn-confirm {
+  padding: 0.55rem 1.15rem;
+  border-radius: 10px;
+  border: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: opacity 0.2s, background-color 0.2s, transform 0.1s;
+}
+
+.purge-btn-cancel {
+  background: var(--surface-hover, #eee);
+  color: var(--text-dim, #777);
+}
+
+.purge-btn-cancel:hover:not(:disabled) {
+  background: var(--border, #ddd);
+}
+
+.purge-btn-confirm {
+  background: #c8c8c8;
+  color: #fff;
+  cursor: not-allowed;
+}
+
+.purge-btn-confirm.active {
+  background: #d64541;
+  cursor: pointer;
+}
+
+.purge-btn-confirm.active:hover:not(:disabled) {
+  background: #b93632;
+}
+
+.purge-btn-confirm:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.purge-btn-cancel:disabled,
+.purge-btn-confirm:disabled {
+  opacity: 0.65;
 }
 </style>
