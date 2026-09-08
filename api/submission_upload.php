@@ -34,22 +34,14 @@ try {
     $extMap = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
     $ext = $extMap[$info['mime']];
 
-    // 暂存于 uploads/submissions/（审核通过后迁移到 images/；目录不存在时尝试创建，
-    // 失败将给出可操作的提示 —— 需服务器对 uploads/ 开放运行用户写权限）
-    $dir = __DIR__ . '/../../uploads/submissions/';
-    if (!is_dir($dir)) {
-        $ok = @mkdir($dir, 0755, true) || is_dir($dir);
-        if (!$ok) {
-            error_log('[SUB_UPLOAD] mkdir failed: ' . $dir);
-            json_out(['ok' => false, 'msg' => '图片服务暂不可用：上传目录不可写，请联系管理员开通 uploads 目录写权限'], 500);
-        }
-    }
-    if (!is_writable($dir)) {
-        error_log('[SUB_UPLOAD] dir not writable: ' . $dir);
-        json_out(['ok' => false, 'msg' => '图片服务暂不可用：上传目录不可写，请联系管理员开通 uploads 目录写权限'], 500);
+    // 与正式图同存 uploads/images/（服务器既有可写目录），文件名 sub_ 前缀标识待审
+    $dir = __DIR__ . '/../../uploads/images/';
+    if (!is_dir($dir) || !is_writable($dir)) {
+        error_log('[SUB_UPLOAD] images dir unavailable: ' . $dir);
+        json_out(['ok' => false, 'msg' => '图片服务暂不可用，请联系管理员'], 500);
     }
 
-    $name = 's' . $_SESSION['user_id'] . '_' . bin2hex(random_bytes(10)) . '.' . $ext;
+    $name = 'sub_' . $_SESSION['user_id'] . '_' . bin2hex(random_bytes(10)) . '.' . $ext;
     $dest = $dir . $name;
     if (!move_uploaded_file($file['tmp_name'], $dest)) {
         error_log('[SUB_UPLOAD] move_uploaded_file failed');
@@ -66,7 +58,7 @@ try {
         }
     }
 
-    json_out(['ok' => true, 'url' => '/uploads/images/submissions/' . $name, 'msg' => '上传成功']);
+    json_out(['ok' => true, 'url' => '/uploads/images/' . $name, 'msg' => '上传成功']);
 } catch (Throwable $e) {
     error_log('[SUB_UPLOAD] ' . $e->getMessage());
     json_out(['ok' => false, 'msg' => '图片服务异常，请稍后再试'], 500);

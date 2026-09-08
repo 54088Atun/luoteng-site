@@ -11,12 +11,13 @@
 require_once __DIR__ . '/config.php';
 
 /* ---------- 配置 ---------- */
-// 待审图统一存 uploads/submissions/（需服务器 uploads 目录对运行用户可写，见部署说明）；
-// 审核通过后由 promotion 迁移至 uploads/images/ 正式区
-define('SUB_UPLOAD_DIR', __DIR__ . '/../../uploads/submissions/');
-define('SUB_IMG_DIR', __DIR__ . '/../../uploads/images/');            // 通过后正式图片目录
-define('SUB_UPLOAD_URL', '/uploads/submissions/');
+// 投稿待审图与正式作品图同存 uploads/images/（服务器既有可写目录，规避 uploads 根无新建子目录权限）。
+// 待审文件以 sub_ 前缀命名，天然隔离；审核通过无需移动文件，仅作状态登记；驳回/删除时清理物理文件。
+define('SUB_UPLOAD_DIR', __DIR__ . '/../../uploads/images/');
+define('SUB_IMG_DIR', __DIR__ . '/../../uploads/images/');
+define('SUB_UPLOAD_URL', '/uploads/images/');
 define('SUB_IMG_URL', '/uploads/images/');
+define('SUB_PREFIX', 'sub_'); // 待审文件命名前缀
 
 /**
  * 幂等补齐投稿审核所需表结构（兼容已上线的旧库，每次请求自动检查一次）
@@ -235,30 +236,32 @@ function moderation_safe_fetch(string $url, bool $sslVerify = true): string {
 }
 
 /**
- * 待审图片 → 正式图片目录（同盘 rename，跨目录安全）
+ * 待审文件（sub_ 前缀）→ 正式文件：同目录去掉前缀即可完成“上架”；
+ * 非投稿文件（非 sub_ 前缀）原样返回，不动管理员图。
  */
 function moderation_promote_file(string $url): string {
-    if (!str_starts_with($url, SUB_UPLOAD_URL)) {
-        return $url; // 非待审目录（如用户直接填外链/emoji）不动
+    if (!is_string($url) || !str_starts_with($url, SUB_UPLOAD_URL)) {
+        return $url; // emoji/文字/外链等情况
     }
     $name = basename($url);
-    $src  = SUB_UPLOAD_DIR . $name;
-    $dst  = SUB_IMG_DIR . $name;
+    if (!str_starts_with($name, SUB_PREFIX)) {
+        return $url; // 非投稿待审文件（如直接复用管理员图）不动
+    }
+    $src = SUB_UPLOAD_DIR . $name;
     if (!is_file($src)) {
         return $url;
     }
-    if (!is_dir(SUB_IMG_DIR) && !@mkdir(SUB_IMG_DIR, 0755, true)) {
-        return $url;
+    $newName = 'u_' . substr($name, strlen(SUB_PREFIX)); // sub_xxx.png → u_xxx.png
+    $dst = SUB_IMG_DIR . $newName;
+    // 目标已存在则保持原名（极少碰撞，物理文件唯一由上传随机名保证）
+    if (!is_file($dst) && @rename($src, $dst)) {
+        return SUB_IMG_URL . $newName;
     }
-    if (@rename($src, $dst)) {
-        return SUB_IMG_URL . $name;
-    }
-    // rename 失败回退：仍保留原路径
-    return $url;
+    return $url; // rename 失败/冲突回退：URL 不变仍可访问
 }
 
 /**
- * 清理待审图片物理文件
+ * 清理投稿待审图片物理文件（仅 sub_ 前缀，避免误删正式图）
  */
 function moderation_cleanup_payload_images(array $payload): void {
     $candidates = [];
@@ -266,13 +269,16 @@ function moderation_cleanup_payload_images(array $payload): void {
         $candidates = array_merge($candidates, $payload['image_urls']);
     }
     foreach (['icon', 'image_url', 'cover'] as $k) {
-        if (!empty($payload[$k]) && is_string($payload[$k]) && str_starts_with($payload[$k], SUB_UPLOAD_URL)) {
+        if (!empty($payload[$k]) && is_string($payload[$k])) {
             $candidates[] = $payload[$k];
         }
     }
     foreach ($candidates as $u) {
         if (is_string($u) && str_starts_with($u, SUB_UPLOAD_URL)) {
-            @unlink(SUB_UPLOAD_DIR . basename($u));
+            $name = basename($u);
+            if (str_starts_with($name, SUB_PREFIX)) {
+                @unlink(SUB_UPLOAD_DIR . $name);
+            }
         }
     }
 }
