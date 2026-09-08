@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/moderation_lib.php'; // 复用幂等建表：确保 notifications 表就绪
 
 // 自动建表（新表含统计列；旧表由 ensureStatsColumns 惰性补齐）
 try {
@@ -36,6 +37,59 @@ function ensureStatsColumns(): void {
     }
 }
 
+// 消息推送版本字段（站内消息）：send_msg=公告是否推送到用户消息；msg_sent=已推送标记
+function ensureMsgColumns(): void {
+    static $checked = false;
+    if ($checked) return;
+    $checked = true;
+    try {
+        $pdo = db();
+        foreach (['send_msg TINYINT(1) NOT NULL DEFAULT 0', 'msg_sent TINYINT(1) NOT NULL DEFAULT 0'] as $colDef) {
+            $col = explode(' ', $colDef)[0];
+            $stmt = $pdo->query("SHOW COLUMNS FROM announcements LIKE '{$col}'");
+            if ($stmt->fetch() === false) {
+                $pdo->exec("ALTER TABLE announcements ADD COLUMN {$colDef}");
+            }
+        }
+    } catch (Exception $e) {
+        // 静默
+    }
+}
+
+/**
+ * 将公告广播为所有注册用户的站内消息（幂等：msg_sent 已置 1 则跳过）
+ */
+function announce_broadcast_msg(int $announceId): void {
+    try {
+        $pdo = db();
+        $stmt = $pdo->prepare('SELECT title, content, send_msg, msg_sent FROM announcements WHERE id = ?');
+        $stmt->execute([$announceId]);
+        $row = $stmt->fetch();
+        if (!$row || !(int)$row['send_msg'] || (int)$row['msg_sent']) return;
+        $title = trim((string)$row['title']);
+        $content = trim((string)$row['content']);
+
+        $users = $pdo->query('SELECT id FROM users')->fetchAll(PDO::FETCH_COLUMN);
+        if (!$users) return;
+
+        $pdo->beginTransaction();
+        // 多行批量插入（公告不拆行，标题即摘要）
+        $rows = [];
+        foreach ($users as $uid) {
+            $rows[] = '(' . (int)$uid . ', \'announcement\', ' . $pdo->quote(mb_strimwidth($title, 0, 100, '', 'UTF-8'))
+                . ', ' . $pdo->quote(mb_strimwidth($content, 0, 500, '', 'UTF-8')) . ', \'\', 0, NOW())';
+        }
+        if ($rows) {
+            $pdo->exec('INSERT INTO notifications (user_id, kind, title, content, link, is_read, created_at) VALUES ' . implode(',', $rows));
+        }
+        $pdo->prepare('UPDATE announcements SET msg_sent = 1 WHERE id = ?')->execute([$announceId]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        error_log('[ANNOUNCE_BROADCAST] ' . $e->getMessage());
+        try { $pdo->rollBack(); } catch (Throwable $e2) {}
+    }
+}
+
 $action = isset($_GET['action']) ? $_GET['action'] : '';
 
 // GET 无参数 — 公开，获取当前激活公告
@@ -65,6 +119,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'track') {
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'all') {
     require_backend();
     ensureStatsColumns();
+    ensureMsgColumns();
     $db = db();
     $stmt = $db->query("SELECT * FROM announcements ORDER BY created_at DESC");
     $data = $stmt->fetchAll();
@@ -81,11 +136,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($title) || empty($content)) {
         json_out(['success' => false, 'message' => '标题和内容不能为空'], 400);
     }
+    ensureMsgColumns();
+    // 发布位置：send_msg=1 表示同步推送到用户站内消息；is_active 仍由用户/开关控制弹窗
+    $sendMsg = !empty($input['send_msg']) ? 1 : 0;
 
     $db = db();
-    $stmt = $db->prepare("INSERT INTO announcements (title, content) VALUES (?, ?)");
-    $stmt->execute([$title, $content]);
-    json_out(['success' => true, 'message' => '公告已发布', 'id' => (int)$db->lastInsertId()]);
+    $stmt = $db->prepare("INSERT INTO announcements (title, content, send_msg, is_active) VALUES (?, ?, ?, ?)");
+    $stmt->execute([$title, $content, $sendMsg, isset($input['is_active']) ? (int)$input['is_active'] : 1]);
+    $announceId = (int)$db->lastInsertId();
+    if ($sendMsg) {
+        announce_broadcast_msg($announceId);
+    }
+    json_out(['success' => true, 'message' => '公告已发布', 'id' => $announceId]);
 }
 
 // PUT — 管理员，更新公告
@@ -112,6 +174,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'PUT') {
         $fields[] = "is_active = ?";
         $params[] = intval($input['is_active']);
     }
+    if (isset($input['send_msg'])) {
+        ensureMsgColumns();
+        $fields[] = "send_msg = ?";
+        $params[] = !empty($input['send_msg']) ? 1 : 0;
+    }
 
     if (empty($fields)) {
         json_out(['success' => false, 'message' => '没有需要更新的字段'], 400);
@@ -121,6 +188,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'PUT') {
     $db = db();
     $stmt = $db->prepare("UPDATE announcements SET " . implode(', ', $fields) . " WHERE id = ?");
     $stmt->execute($params);
+    // 若本次更新把公告开启为「同步站内消息」，首次推送（msg_sent 门控）
+    if (isset($input['send_msg']) && !empty($input['send_msg'])) {
+        announce_broadcast_msg($id);
+    }
     json_out(['success' => true, 'message' => '公告已更新']);
 }
 

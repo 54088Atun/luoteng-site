@@ -84,6 +84,16 @@ if ($method === 'POST') {
     if ($action === 're_ai') {
         if ($id <= 0) json_out(['ok' => false, 'msg' => 'ID无效'], 400);
         $res = moderation_auto_review($pdo, $id);
+        // AI 复核后判定通过 → 立即落库（与投稿时自动通过行为一致）
+        if ($res['status'] === 'approved') {
+            $ap = moderation_approve($pdo, $id, (int)$_SESSION['user_id']);
+            if (!$ap['ok']) {
+                $pdo->prepare('UPDATE submissions SET status=?, review_reason=? WHERE id=?')
+                    ->execute(['manual', '自动通过但上架失败，已转人工处理', $id]);
+                $res['status'] = 'manual';
+                $res['reason'] = '自动通过但上架失败，已转人工处理';
+            }
+        }
         json_out(['ok' => true, 'status' => $res['status'], 'reason' => $res['reason'], 'msg' => 'AI 复核完成']);
     }
     json_out(['ok' => false, 'msg' => '未知操作'], 400);
@@ -101,13 +111,15 @@ if ($method === 'PATCH') {
     $reason = mb_strimwidth(trim((string)($data['reason'] ?? '')), 0, 300, '', 'UTF-8');
     $reviewer = (int)$_SESSION['user_id'];
 
-    $stmt = $pdo->prepare('SELECT type, status FROM submissions WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT type, status, user_id, title FROM submissions WHERE id = ?');
     $stmt->execute([$id]);
-    if (!$stmt->fetch()) json_out(['ok' => false, 'msg' => '投稿不存在'], 404);
+    $sub = $stmt->fetch();
+    if (!$sub) json_out(['ok' => false, 'msg' => '投稿不存在'], 404);
 
     if ($verdict === 'approved') {
         $res = moderation_approve($pdo, $id, $reviewer);
         if (!$res['ok']) json_out(['ok' => false, 'msg' => $res['msg']], 500);
+        // 通过通知（moderation_approve 内已按落库结果补发带链接消息）
         admin_log('approve_submission', json_encode(['id' => $id, 'reviewer' => $reviewer]));
         json_out(['ok' => true, 'msg' => $res['msg']]);
     }
@@ -117,6 +129,15 @@ if ($method === 'PATCH') {
     }
     $pdo->prepare('UPDATE submissions SET status=?, review_reason=?, reviewer_id=?, reviewed_at=NOW() WHERE id=?')
         ->execute([$verdict, $reason, $reviewer, $id]);
+
+    // 人工处理结果通知投稿人
+    $titleMap = $sub['type'] === 'artwork' ? '作品投稿' : '小页面投稿';
+    if ($verdict === 'rejected') {
+        moderation_notify($pdo, (int)$sub['user_id'], $titleMap . '未通过', '很遗憾，你的投稿未通过审核：' . $reason, '/profile');
+    } elseif ($verdict === 'manual') {
+        moderation_notify($pdo, (int)$sub['user_id'], $titleMap . '审核中', '投稿已转人工复核，请耐心等待结果。', '/profile');
+    }
+
     admin_log('review_submission', json_encode(['id' => $id, 'verdict' => $verdict, 'reviewer' => $reviewer]));
     json_out(['ok' => true, 'msg' => $verdict === 'rejected' ? '已驳回' : '已转人工']);
 }

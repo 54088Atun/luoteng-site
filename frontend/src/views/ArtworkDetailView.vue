@@ -535,8 +535,8 @@ async function deleteComment(commentId) {
 
 @media (max-width: 768px) {
   .fab-upload {
-    right: 16px;
-    bottom: 16px;
+    left: 14px;
+    bottom: 14px;
   }
 
   .fab-plus {

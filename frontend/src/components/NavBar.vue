@@ -9,6 +9,8 @@
     </router-link>
 
     <div class="nav-right">
+      <!-- 消息铃铛（移动端顶栏，登录可见） -->
+      <MessageBell v-if="auth.isLoggedIn" class="m-bell" />
       <!-- 已登录：顶栏常驻头像入口（手机优先看到登录态） -->
       <router-link
         v-if="auth.isLoggedIn"
@@ -35,6 +37,8 @@
 
     <div class="nav-panel" :class="{ open: menuOpen }">
       <div class="user-cluster">
+        <!-- 消息铃铛（桌面，登录可见） -->
+        <MessageBell v-if="auth.isLoggedIn" class="d-bell" />
         <!-- 工具条：搜索 / 主题 / 强调色 -->
         <div class="panel-tools">
           <QuickNavModal />
@@ -98,14 +102,6 @@
           class="nav-fixed-link"
           @click="closeMenu"
         >个人中心<i>Me</i></router-link>
-        <router-link
-          v-if="auth.canAccessAdmin"
-          to="/admin"
-          active-class="active"
-          @mouseenter="prefetchAdmin"
-          @focus="prefetchAdmin"
-          @click="closeMenu"
-        >管理后台</router-link>
       </div>
     </div>
   </nav>
@@ -120,6 +116,7 @@ import { useSiteApi } from '@/api/site.js'
 import ThemeToggle from './ThemeToggle.vue'
 import AccentToggle from './AccentToggle.vue'
 import QuickNavModal from './QuickNavModal.vue'
+import MessageBell from './MessageBell.vue'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -267,25 +264,32 @@ async function logoutAndClose() {
   margin-left: 0.25rem;
 }
 
-/* 桌面：面板作为导航区（链接居中 + 工具/账号靠右） */
+/* 桌面：面板作为导航区（链接区绝对居中 + 工具/账号靠右） */
 .nav-panel {
   display: flex;
   flex: 1;
   align-items: center;
   min-width: 0;
+  justify-content: flex-end;
 }
 
+/* 链接组：相对导航条水平绝对居中（视觉中心 = 视口中心） */
 .nav-links {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   display: flex;
   gap: 0.5rem 1.5rem;
   align-items: center;
-  flex: 1;
-  flex-wrap: wrap;
   justify-content: center;
-  min-width: 0;
+  flex-wrap: wrap;
+  max-width: 62%;
+  pointer-events: none;
 }
 
 .nav-links a {
+  pointer-events: auto;
   color: var(--text);
   text-decoration: none;
   font-size: 0.95rem;
@@ -333,6 +337,16 @@ async function logoutAndClose() {
   flex: none;
   order: 2;
   margin-left: 0.75rem;
+}
+
+/* 消息铃铛：桌面实例（d-bell）在账号簇内，移动实例（m-bell）在顶栏 */
+.d-bell {
+  display: flex;
+  align-items: center;
+}
+
+.m-bell {
+  display: none;
 }
 
 .panel-tools {
@@ -527,6 +541,14 @@ async function logoutAndClose() {
     flex: none;
   }
 
+  .m-bell {
+    display: flex;
+  }
+
+  .d-bell {
+    display: none;
+  }
+
   .nav-menu-toggle {
     display: flex;
     margin-left: 0;
@@ -696,6 +718,13 @@ async function logoutAndClose() {
     align-items: stretch;
     gap: 0;
     padding-top: 0.25rem;
+    /* 复位桌面的绝对居中定位，回归文档流列布局 */
+    position: static;
+    left: auto;
+    top: auto;
+    transform: none;
+    max-width: none;
+    pointer-events: auto;
   }
 
   .nav-links a {

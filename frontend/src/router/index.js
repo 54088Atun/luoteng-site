@@ -83,6 +83,12 @@ const routes = [
     meta: { title: '投稿作品与小页面 - 陆筒工作室' }
   },
   {
+    path: '/messages',
+    name: 'Messages',
+    component: MessagesView,
+    meta: { title: '我的消息 - 陆筒工作室', requiresAuth: true }
+  },
+  {
     path: '/extras/confession',
     name: 'Confession',
     component: ConfessionView,

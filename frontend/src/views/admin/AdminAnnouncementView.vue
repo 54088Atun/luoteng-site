@@ -24,6 +24,13 @@
           </el-tag>
         </template>
       </el-table-column>
+      <el-table-column label="发布位置" width="120">
+        <template #default="{ row }">
+          <el-tag :type="publishOf(row) === 'popup' ? 'primary' : publishOf(row) === 'both' ? 'success' : 'warning'" size="small" effect="plain">
+            {{ publishLabel(publishOf(row)) }}
+          </el-tag>
+        </template>
+      </el-table-column>
       <el-table-column label="展示次数" width="90" align="center">
         <template #default="{ row }">
           {{ row.view_count || 0 }}
@@ -76,6 +83,10 @@
 
         <div class="mob-fields">
           <div class="mob-field">
+            <label>发布位置</label>
+            <span>{{ publishLabel(publishOf(row)) }}</span>
+          </div>
+          <div class="mob-field">
             <label>展示次数</label>
             <span>{{ row.view_count || 0 }}</span>
           </div>
@@ -118,6 +129,14 @@
           <el-input v-model="form.content" type="textarea" :rows="5" placeholder="请输入公告内容（支持换行）" />
           <ai-writer-bar v-model="form.content" context="网站公告内容，面向所有访客" perm="announcements" />
         </el-form-item>
+        <el-form-item label="发布位置">
+          <el-radio-group v-model="form.publish">
+            <el-radio value="popup">公告弹窗</el-radio>
+            <el-radio value="both">弹窗 + 站内消息</el-radio>
+            <el-radio value="message">仅站内消息</el-radio>
+          </el-radio-group>
+          <div class="publish-hint">站内消息将推送到全部注册用户的「消息」中心（带未读提醒）；已推送过的公告再次开启消息不重复推送。</div>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
@@ -146,12 +165,26 @@ const formRef = ref(null)
 const form = reactive({
   id: null,
   title: '',
-  content: ''
+  content: '',
+  publish: 'popup'
 })
 
 const rules = {
   title: [{ required: true, message: '请输入标题', trigger: 'blur' }],
   content: [{ required: true, message: '请输入内容', trigger: 'blur' }]
+}
+
+// 发布位置（is_active + send_msg 组合）
+function publishOf(row) {
+  const popup = String(row.is_active) === '1'
+  const msg = String(row.send_msg) === '1'
+  if (popup && msg) return 'both'
+  if (msg) return 'message'
+  return 'popup' // send_msg=0 且激活时是纯弹窗；双 0 的关闭稿按弹窗展示
+}
+
+function publishLabel(p) {
+  return { popup: '弹窗', both: '弹窗+消息', message: '仅消息' }[p] || p
 }
 
 function preview(content) {
@@ -179,6 +212,7 @@ function openCreate() {
   form.id = null
   form.title = ''
   form.content = ''
+  form.publish = 'popup'
   dialogVisible.value = true
 }
 
@@ -186,6 +220,7 @@ function openEdit(row) {
   form.id = row.id
   form.title = row.title
   form.content = row.content
+  form.publish = publishOf(row)
   dialogVisible.value = true
 }
 
@@ -194,9 +229,11 @@ async function submit() {
   if (!valid) return
 
   submitting.value = true
+  const isActive = form.publish === 'popup' || form.publish === 'both' ? 1 : 0
+  const sendMsg = form.publish === 'both' || form.publish === 'message' ? 1 : 0
   const res = form.id
-    ? await updateAnnouncement({ id: form.id, title: form.title, content: form.content })
-    : await createAnnouncement({ title: form.title, content: form.content })
+    ? await updateAnnouncement({ id: form.id, title: form.title, content: form.content, is_active: isActive, send_msg: sendMsg })
+    : await createAnnouncement({ title: form.title, content: form.content, is_active: isActive, send_msg: sendMsg })
   submitting.value = false
 
   if (res.success) {
@@ -266,6 +303,14 @@ onMounted(load)
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-dim);
+}
+
+.publish-hint {
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.5;
+  margin-top: 4px;
+  width: 100%;
 }
 
 .rate-text {

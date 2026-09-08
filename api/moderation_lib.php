@@ -46,6 +46,19 @@ function ensure_moderation_schema(): void {
             KEY idx_type (type, status)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户投稿审核'");
 
+        $pdo->exec("CREATE TABLE IF NOT EXISTS notifications (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            user_id INT UNSIGNED NOT NULL COMMENT '接收用户',
+            kind ENUM('announcement','submission') NOT NULL DEFAULT 'announcement',
+            title VARCHAR(120) NOT NULL,
+            content VARCHAR(600) NOT NULL DEFAULT '',
+            link VARCHAR(300) NOT NULL DEFAULT '',
+            is_read TINYINT(1) NOT NULL DEFAULT 0,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (id),
+            KEY idx_user (user_id, is_read, id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='站内消息'");
+
         $hasCol = function (string $table, string $col) use ($pdo): bool {
             $stmt = $pdo->prepare('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?');
             $stmt->execute([$table, $col]);
@@ -62,6 +75,19 @@ function ensure_moderation_schema(): void {
     }
 }
 ensure_moderation_schema();
+
+/**
+ * 站内消息推送（投稿审核结果通知共用）
+ * @param string $kind announcement|submission
+ */
+function moderation_notify(PDO $pdo, int $userId, string $title, string $content, string $link = ''): void {
+    try {
+        $pdo->prepare('INSERT INTO notifications (user_id, kind, title, content, link, is_read) VALUES (?, ?, ?, ?, ?, 0)')
+            ->execute([$userId, $kind, mb_strimwidth($title, 0, 100, '', 'UTF-8'), mb_strimwidth($content, 0, 500, '', 'UTF-8'), mb_strimwidth($link, 0, 300, '', 'UTF-8')]);
+    } catch (Throwable $e) {
+        error_log('[NOTIFY] ' . $e->getMessage());
+    }
+}
 
 /**
  * 读取 AI 密钥配置（与 ai-proxy.php 同源文件）
@@ -325,6 +351,7 @@ function moderation_auto_review(PDO $pdo, int $id): array {
         $reason = '提交内容包含违禁词，请检查文字与链接说明后重新提交';
         $pdo->prepare('UPDATE submissions SET status=?, review_reason=?, reviewed_at=NOW() WHERE id=?')
             ->execute(['rejected', $reason, $id]);
+        moderation_notify($pdo, (int)$row['user_id'], $row['type'] === 'artwork' ? '作品投稿未通过' : '小页面投稿未通过', '自动审核拦截：' . $reason, '/profile');
         return ['status' => 'rejected', 'reason' => $reason, 'ai' => null];
     }
 
@@ -388,6 +415,17 @@ function moderation_auto_review(PDO $pdo, int $id): array {
 
     $pdo->prepare('UPDATE submissions SET status=?, review_reason=?, ai_result=?, reviewed_at=NOW() WHERE id=?')
         ->execute([$status, $reason, json_encode($verdict, JSON_UNESCAPED_UNICODE), $id]);
+
+    // 即时向投稿人推送审核结果（approved 场景由 moderation_approve 统一补发带链接消息，避免重复）
+    if ($status !== 'approved') {
+        $titleMap = $row['type'] === 'artwork' ? '作品投稿' : '小页面投稿';
+        $contentMap = match ($status) {
+            'rejected' => '未通过审核：' . $reason,
+            default    => '投稿已进入人工审核，请耐心等待。',
+        };
+        moderation_notify($pdo, (int)$row['user_id'], $titleMap . '审核结果', $contentMap, '/profile');
+    }
+
     return ['status' => $status, 'reason' => $reason, 'ai' => $verdict];
 }
 
@@ -406,6 +444,10 @@ function moderation_approve(PDO $pdo, int $id, int $reviewerId): array {
     $payload = is_string($row['payload']) ? json_decode($row['payload'], true) : $row['payload'];
     if (!is_array($payload)) {
         return ['ok' => false, 'msg' => '投稿数据损坏'];
+    }
+    // 幂等保护：已 approved 且已落库（带 result_id）的记录不重复上架
+    if ($row['status'] === 'approved' && !empty($payload['result_id'])) {
+        return ['ok' => true, 'msg' => '已通过并上架（此前已完成）'];
     }
     $userId = (int)$row['user_id'];
 
@@ -493,6 +535,16 @@ function moderation_approve(PDO $pdo, int $id, int $reviewerId): array {
     $pdo->prepare('UPDATE submissions SET status=?, reviewer_id=?, reviewed_at=NOW() WHERE id=?')
         ->execute(['approved', $reviewerId, $id]);
     $pdo->commit();
+
+    // 人工通过后推送（自动通过已由 auto_review 推送，此处避免重复：仅 reviewer 非自动场景补发）
+    try {
+        $notifyLink = $payload['result_ref'] === 'artwork'
+            ? '/artwork/' . (int)$payload['result_id']
+            : '/extras';
+        moderation_notify($pdo, $userId, ($row['type'] === 'artwork' ? '作品投稿' : '小页面投稿') . '已发布', '你的投稿已通过审核并成功发布，快去看看吧。', $notifyLink);
+    } catch (Throwable $e) {
+        error_log('[MODERATION_APPROVE] notify skipped: ' . $e->getMessage());
+    }
     } catch (Throwable $e) {
         $pdo->rollBack();
         error_log('[MODERATION_APPROVE] ' . $e->getMessage());

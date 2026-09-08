@@ -162,6 +162,17 @@ if ($method === 'POST') {
     // 自动审核（敏感词 → AI）并回写
     $result = moderation_auto_review($pdo, $subId);
 
+    // 自动判定通过（仅纯文本可走到）→ 立即落库上架（artwork 含图必转 manual，不会走到）
+    if ($result['status'] === 'approved') {
+        $ap = moderation_approve($pdo, $subId, (int)$_SESSION['user_id']);
+        if (!$ap['ok']) {
+            $result['status'] = 'manual';
+            $result['reason'] = '自动通过但上架失败，已转人工处理';
+            $pdo->prepare('UPDATE submissions SET status=?, review_reason=? WHERE id=?')
+                ->execute(['manual', $result['reason'], $subId]);
+        }
+    }
+
     json_out([
         'ok'     => true,
         'id'     => $subId,

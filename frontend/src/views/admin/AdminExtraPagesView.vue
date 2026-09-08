@@ -32,9 +32,12 @@
         class="desk-table"
       >
         <el-table-column prop="id" label="ID" width="64" />
-        <el-table-column label="图标" width="70" align="center">
+        <el-table-column label="图标" width="76" align="center">
           <template #default="{ row }">
-            <span class="cell-icon">{{ row.icon || '🔗' }}</span>
+            <span class="cell-icon">
+              <img v-if="isImageIcon(row.icon)" :src="row.icon" :alt="row.name" loading="lazy" />
+              <template v-else>{{ row.icon || '🔗' }}</template>
+            </span>
           </template>
         </el-table-column>
         <el-table-column label="名称" min-width="170">
