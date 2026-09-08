@@ -1,0 +1,33 @@
+<?php
+/**
+ * api/extra_pages.php - 前台小页面卡片列表（公开）
+ */
+require_once __DIR__ . '/config.php';
+
+$db = db();
+
+// 幂等建表
+$db->exec("CREATE TABLE IF NOT EXISTS extra_pages (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `key` VARCHAR(32) NOT NULL,
+  name VARCHAR(50) NOT NULL,
+  icon VARCHAR(20) NOT NULL DEFAULT '🔗',
+  description VARCHAR(120) NOT NULL DEFAULT '',
+  url VARCHAR(500) NOT NULL,
+  link_type ENUM('internal','external') NOT NULL DEFAULT 'internal',
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_key (`key`),
+  KEY idx_active_sort (is_active, sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci");
+
+$stmt = $db->query("SELECT `key`, name, icon, description, url, link_type, sort_order
+                     FROM extra_pages
+                     WHERE is_active = 1
+                     ORDER BY sort_order DESC, id ASC");
+$items = $stmt->fetchAll();
+
+json_out(['ok' => true, 'items' => $items]);

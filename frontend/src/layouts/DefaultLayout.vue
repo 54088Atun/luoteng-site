@@ -35,7 +35,7 @@ const viewComponent = computed(() => {
 })
 
 // 背景烟花开关：需要专注/安静/游戏操作体验的页面关闭，其余氛围型页面开启
-const AMBIENT_EXCLUDE = ['/games', '/extras/rain', '/extras/crosshair', '/admin']
+const AMBIENT_EXCLUDE = ['/games', '/extras/rain', '/admin']
 const ambientFireworks = computed(() => {
   const p = route.path
   return !AMBIENT_EXCLUDE.some((prefix) => p.startsWith(prefix))

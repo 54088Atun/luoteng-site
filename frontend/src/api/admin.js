@@ -285,6 +285,31 @@ export function useAdminApi() {
 
     moveBanner(id, direction) {
       return post('/admin/banners.php', { action: 'move', id, direction })
+    },
+
+    // 小页面卡片管理（extra_pages）
+    getExtraPages(params = {}) {
+      return get('/admin/extra_pages.php?' + qs(params))
+    },
+
+    getExtraPage(id) {
+      return get('/admin/extra_pages.php?id=' + id)
+    },
+
+    createExtraPage(data) {
+      return post('/admin/extra_pages.php', data)
+    },
+
+    updateExtraPage(data) {
+      return request('/admin/extra_pages.php', { method: 'PUT', body: data })
+    },
+
+    patchExtraPageStatus(id, is_active) {
+      return request('/admin/extra_pages.php', { method: 'PATCH', body: { id, is_active } })
+    },
+
+    deleteExtraPage(id) {
+      return request('/admin/extra_pages.php?id=' + id, { method: 'DELETE' })
     }
   }
 }

@@ -13,7 +13,6 @@ import LuckMeterView from '@/views/LuckMeterView.vue'
 import MahjongCountdownView from '@/views/MahjongCountdownView.vue'
 import RainView from '@/views/RainView.vue'
 import SecretView from '@/views/SecretView.vue'
-import CrosshairGeneratorView from '@/views/CrosshairGeneratorView.vue'
 import ProfileView from '@/views/ProfileView.vue'
 import GameCenterView from '@/views/GameCenterView.vue'
 import GamePlayerView from '@/views/GamePlayerView.vue'
@@ -42,6 +41,7 @@ const AdminBackupView = () => import('@/views/admin/AdminBackupView.vue')
 const AdminNavView = () => import('@/views/admin/AdminNavView.vue')
 const AdminMediaView = () => import('@/views/admin/AdminMediaView.vue')
 const AdminBannersView = () => import('@/views/admin/AdminBannersView.vue')
+const AdminExtraPagesView = () => import('@/views/admin/AdminExtraPagesView.vue')
 
 const routes = [
   {
@@ -115,12 +115,6 @@ const routes = [
     name: 'Secret',
     component: SecretView,
     meta: { title: '你发现了秘密 - 陆筒工作室', maintenanceKey: 'secret', requiresAuth: true }
-  },
-  {
-    path: '/extras/crosshair',
-    name: 'CrosshairGenerator',
-    component: CrosshairGeneratorView,
-    meta: { title: '无畏契约准星生成器 - 陆筒工作室', layout: null, maintenanceKey: 'wuweiqiyue', requiresAuth: true }
   },
   {
     path: '/profile',
@@ -280,6 +274,12 @@ const routes = [
         name: 'AdminBanners',
         component: AdminBannersView,
         meta: { title: '轮播管理 - 管理后台' }
+      },
+      {
+        path: 'extra-pages',
+        name: 'AdminExtraPages',
+        component: AdminExtraPagesView,
+        meta: { title: '小页面管理 - 管理后台' }
       }
     ]
   },
@@ -374,7 +374,8 @@ function adminPathPerm(path) {
     ['/admin/nav', 'nav'],
     ['/admin/backup', 'backup'],
     ['/admin/media', 'media'],
-    ['/admin/banners', 'banners']
+    ['/admin/banners', 'banners'],
+    ['/admin/extra-pages', 'extras']
   ]
   const hit = map.find(([p]) => path.startsWith(p))
   return hit ? hit[1] : null

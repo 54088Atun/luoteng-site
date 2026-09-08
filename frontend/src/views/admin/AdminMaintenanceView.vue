@@ -165,7 +165,6 @@ const pageGroups = [
       { key: 'moodboard', name: '心情板', path: '/extras/moodboard' },
       { key: 'clock', name: '摸牌倒计时', path: '/extras/countdown' },
       { key: 'rain', name: '听雨', path: '/extras/rain' },
-      { key: 'wuweiqiyue', name: '无畏契约准星生成器', path: '/extras/crosshair' },
       { key: 'secret', name: '悄悄话', path: '/extras/secret' }
     ]
   },
