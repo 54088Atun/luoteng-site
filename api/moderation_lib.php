@@ -11,11 +11,11 @@
 require_once __DIR__ . '/config.php';
 
 /* ---------- 配置 ---------- */
-// 待审图暂存于 uploads/images/submissions/（挂在已知可写的 images 目录下，
-// 避免在 uploads 根新建目录时遇服务器目录权限问题）
-define('SUB_UPLOAD_DIR', __DIR__ . '/../../uploads/images/submissions/');
+// 待审图统一存 uploads/submissions/（需服务器 uploads 目录对运行用户可写，见部署说明）；
+// 审核通过后由 promotion 迁移至 uploads/images/ 正式区
+define('SUB_UPLOAD_DIR', __DIR__ . '/../../uploads/submissions/');
 define('SUB_IMG_DIR', __DIR__ . '/../../uploads/images/');            // 通过后正式图片目录
-define('SUB_UPLOAD_URL', '/uploads/images/submissions/');
+define('SUB_UPLOAD_URL', '/uploads/submissions/');
 define('SUB_IMG_URL', '/uploads/images/');
 
 /**

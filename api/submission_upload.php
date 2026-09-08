@@ -34,18 +34,19 @@ try {
     $extMap = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
     $ext = $extMap[$info['mime']];
 
-    // 暂存于 uploads/images/submissions/（images 目录为既有可写目录，规避 uploads 根目录新建失败）
-    $dir = __DIR__ . '/../../uploads/images/submissions/';
+    // 暂存于 uploads/submissions/（审核通过后迁移到 images/；目录不存在时尝试创建，
+    // 失败将给出可操作的提示 —— 需服务器对 uploads/ 开放运行用户写权限）
+    $dir = __DIR__ . '/../../uploads/submissions/';
     if (!is_dir($dir)) {
         $ok = @mkdir($dir, 0755, true) || is_dir($dir);
         if (!$ok) {
             error_log('[SUB_UPLOAD] mkdir failed: ' . $dir);
-            json_out(['ok' => false, 'msg' => '图片服务暂不可用，请稍后再试或联系管理员'], 500);
+            json_out(['ok' => false, 'msg' => '图片服务暂不可用：上传目录不可写，请联系管理员开通 uploads 目录写权限'], 500);
         }
     }
     if (!is_writable($dir)) {
         error_log('[SUB_UPLOAD] dir not writable: ' . $dir);
-        json_out(['ok' => false, 'msg' => '图片服务暂不可用，请稍后再试或联系管理员'], 500);
+        json_out(['ok' => false, 'msg' => '图片服务暂不可用：上传目录不可写，请联系管理员开通 uploads 目录写权限'], 500);
     }
 
     $name = 's' . $_SESSION['user_id'] . '_' . bin2hex(random_bytes(10)) . '.' . $ext;
