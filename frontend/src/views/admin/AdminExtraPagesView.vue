@@ -179,8 +179,8 @@
         </el-form-item>
         <el-form-item label="跳转类型" prop="link_type">
           <el-radio-group v-model="form.link_type" @change="onTypeChange">
-            <el-radio-button label="internal">站内页面</el-radio-button>
-            <el-radio-button label="external">外部链接</el-radio-button>
+            <el-radio-button value="internal">站内页面</el-radio-button>
+            <el-radio-button value="external">外部链接</el-radio-button>
           </el-radio-group>
           <div class="type-hint">
             {{ form.link_type === 'external'
