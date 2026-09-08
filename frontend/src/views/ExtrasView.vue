@@ -69,6 +69,12 @@ const pages = ref([])
 const loaded = ref(false)
 const loadError = ref(false)
 
+// 图标是否为图片 URL（本站 /uploads 或 http(s) 外链）
+function isImageIcon(v) {
+  if (!v || typeof v !== 'string') return false
+  return /^https?:\/\//i.test(v) || v.startsWith('/uploads/')
+}
+
 onMounted(async () => {
   try {
     const res = await useSiteApi().getExtraPages()

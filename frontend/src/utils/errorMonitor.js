@@ -88,6 +88,11 @@ function onUnhandledRejection(event) {
 }
 
 function onVueError(err, instance, info) {
+  // 渲染/组件错误始终在控制台可见（用 warn 避免被下方 console.error 兜底二次捕获），
+  // 防止组件静默失败导致页面空白却无任何线索
+  if (typeof console !== 'undefined' && console.warn) {
+    console.warn('[Vue error]', err, info || '')
+  }
   if (!initialized) return
   if (!shouldReport()) return
   reportCount++
