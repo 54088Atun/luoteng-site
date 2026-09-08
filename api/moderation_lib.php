@@ -711,14 +711,10 @@ function moderation_approve(PDO $pdo, int $id, int $reviewerId): array {
  * 驳回 / 删除投稿：进入回收站草稿，并推送站内消息
  *
  * 回收站语义（对齐产品规则）：
- *   - 投稿因审核驳回 / 人工删除 / 已上架后被下架 → 进入回收站
- *   - 作者可重新编辑并再次提交（提交后走新一轮审核）
- *   - 进入回收站默认 30 天后物理清理（可由定时任务调用 purge_expired 兜底）
- *   - 作者侧删除走 15 天保留期（P15D），到期未找回则彻底删除
- *
- * 若投稿此前已上架，会将其从 artworks / extra_pages 中移除
- * （作品管理 / 画廊 / 小页面即刻消失，但物理文件保留，供作者重新编辑上架），
- * 对应通知会一并下发。
+ *   - 投稿因审核驳回 / 人工删除 / 作者下架 / 后台下架 → 进入回收站草稿
+ *   - 作者可「重新编辑 → 重新送审」，审核通过后**原地更新原作品并自动恢复上架**
+ *     （原作品行仅置为隐藏保留，ID/点赞/评论不变；只有「彻底删除」才物理清除）
+ *   - 作者侧删除保留 15 天（P15D），后台回收/驳回保留 30 天（P30D），到期未找回自动清理
  *
  * @param string $deleteAfter 'P30D'|'P15D' 清理周期
  * @param bool   $notify      是否向投稿人推送站内信（作者本人删除时传 false）
@@ -734,9 +730,10 @@ function moderation_trash(PDO $pdo, int $id, string $deleteAfter = 'P30D', strin
     if (!is_array($payload)) {
         $payload = [];
     }
-    // 此前已上架（result_id）：把内容从上架表中移除，物理文件保留以便后续重新上架
+    // 此前已上架（result_id）：仅隐藏上架内容、保留原行与文件 ——
+    // 这样「回收站 → 重新编辑 → 审核通过」可原地更新该作品并恢复上架（不产生第二个作品）
     if (($row['status'] === 'approved') && !empty($payload['result_id'])) {
-        moderation_unpublish_result($pdo, $row['type'], $payload['result_id'], 'remove');
+        moderation_unpublish_result($pdo, $row['type'], $payload['result_id'], 'hide');
     }
     // 记录回收到期时间：P15D（作者删除）或 P30D（后台回收/驳回），清理任务按此执行
     $purgeAt = date('Y-m-d H:i:s', strtotime($deleteAfter === 'P15D' ? '+15 days' : '+30 days'));
