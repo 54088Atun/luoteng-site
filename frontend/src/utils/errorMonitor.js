@@ -3,7 +3,8 @@
  * 收集 JS 运行时错误、未处理的 Promise 异常、Vue 渲染错误，并上报到 /api/log_error
  */
 
-const DEFAULT_ENDPOINT = '/api/log_error'
+// 注意：端点须带 .php 后缀（生产 Nginx 对 /api/ 无后缀 POST 返回 405）
+const DEFAULT_ENDPOINT = '/api/log_error.php'
 const DEFAULT_SAMPLE_RATE = 1.0
 const MAX_REPORTS_PER_SESSION = 50
 const DEBOUNCE_MS = 5000
