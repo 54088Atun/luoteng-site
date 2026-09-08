@@ -72,7 +72,7 @@ function submission_collect_fields(PDO $pdo, int $uid, string $type, array $data
         $reuseUrls = [];
         if ($imgs === []) {
             $owned = [];
-            $stmtA = $pdo->prepare("SELECT image_url FROM artwork_images ai JOIN artworks a ON a.id = ai.artwork_id
+            $stmtA = $pdo->prepare("SELECT ai.image_url FROM artwork_images ai JOIN artworks a ON a.id = ai.artwork_id
                                      WHERE a.author_id = ? AND a.status IN ('published','hidden')");
             $stmtA->execute([$uid]);
             foreach ($stmtA->fetchAll(PDO::FETCH_COLUMN) as $u) {
