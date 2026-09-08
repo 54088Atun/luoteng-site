@@ -898,13 +898,30 @@ function historyLink(url) {
 
 function initCenter() {
   if (!auth.isLoggedIn) return
+
+  // 站内消息跳转支持：/profile?tab=submissions&status=draft|approved|rejected|reviewing
+  const qTab = route.query.tab
+  if (qTab && tabs.some((t) => t.key === qTab)) activeTab.value = qTab
+  const qStatus = route.query.status
+  if (qTab === 'submissions') {
+    if (qStatus === 'draft') subFilter.value = 'draft'
+    else if (qStatus === 'approved') subFilter.value = 'approved'
+    else if (qStatus === 'rejected') subFilter.value = 'rejected'
+    else if (qStatus === 'reviewing') subFilter.value = 'reviewing'
+  }
+
   loadProfile()
-  loadSubmissions(true)
+  if (activeTab.value === 'submissions') loadSubmissions(true)
 }
 
 onMounted(initCenter)
 watch(() => auth.isLoggedIn, (loggedIn) => {
   if (loggedIn) initCenter()
+})
+watch(activeTab, (tab) => {
+  if (tab === 'submissions' && !subLoading.value && subItems.value.length === 0) {
+    loadSubmissions(true)
+  }
 })
 </script>
 
