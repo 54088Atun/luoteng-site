@@ -262,6 +262,10 @@ export function useAdminApi() {
       return request(`/admin/media.php?url=${encodeURIComponent(url)}`, { method: 'DELETE' })
     },
 
+    deleteMediaBatch(urls) {
+      return request(`/admin/media.php?urls=${encodeURIComponent(urls.join('|'))}`, { method: 'DELETE' })
+    },
+
     // 首页轮播管理（A-04）
     getBanners() {
       return get('/admin/banners.php')

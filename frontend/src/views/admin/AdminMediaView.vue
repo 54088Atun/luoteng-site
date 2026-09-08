@@ -28,6 +28,15 @@
         clearable
         class="search-input"
       />
+      <div v-if="!auth.isObserver" class="toolbar-actions">
+        <template v-if="selected.size">
+          <el-button size="small" @click="clearSelection">取消选择 ({{ selected.size }})</el-button>
+          <el-button size="small" @click="selectAllVisible">全选当前 {{ filteredFiles.length }} 项</el-button>
+          <el-button size="small" type="danger" :loading="deletingBatch" @click="confirmBatchDelete">
+            批量删除
+          </el-button>
+        </template>
+      </div>
     </div>
 
     <div v-loading="loading" class="media-grid-wrap card">
@@ -35,8 +44,17 @@
         {{ auth.isObserver ? `暂无${activeType === 'images' ? '图片' : '文件'}` : `暂无${activeType === 'images' ? '图片' : '文件'}，点右上角上传。` }}
       </div>
       <div v-else class="media-grid">
-        <div v-for="f in filteredFiles" :key="f.url" class="media-item">
-          <div class="media-thumb">
+        <div
+          v-for="f in filteredFiles"
+          :key="f.url"
+          class="media-item"
+          :class="{ 'is-selected': selected.has(f.url) }"
+          @click="toggleSelect(f)"
+        >
+          <span v-if="!auth.isObserver" class="media-check" :class="{ on: selected.has(f.url) }">
+            {{ selected.has(f.url) ? '✓' : '' }}
+          </span>
+          <div class="media-thumb" @click.stop>
             <el-image
               v-if="f.url.toLowerCase().match(/\.(jpg|jpeg|png|gif|webp)$/i)"
               :src="f.url"
@@ -60,7 +78,7 @@
                 class="copy-btn"
                 type="button"
                 title="复制图片地址"
-                @click="copyUrl(f.url)"
+                @click.stop="copyUrl(f.url)"
               >
                 📋
               </button>
@@ -73,7 +91,7 @@
             size="small"
             circle
             title="删除"
-            @click="confirmDelete(f)"
+            @click.stop="confirmDelete(f)"
           >×</el-button>
         </div>
       </div>
@@ -95,12 +113,62 @@ const files = ref([])
 const search = ref('')
 const loading = ref(false)
 const uploading = ref(false)
+const deletingBatch = ref(false)
+const selected = ref(new Set())
 
 const filteredFiles = computed(() => {
   const kw = search.value.trim().toLowerCase()
   if (!kw) return files.value
   return files.value.filter(f => f.name.toLowerCase().includes(kw))
 })
+
+/* ===== 多选 ===== */
+function toggleSelect(f) {
+  const s = new Set(selected.value)
+  if (s.has(f.url)) s.delete(f.url)
+  else s.add(f.url)
+  selected.value = s
+}
+
+function clearSelection() {
+  selected.value = new Set()
+}
+
+function selectAllVisible() {
+  const s = new Set(selected.value)
+  filteredFiles.value.forEach((f) => s.add(f.url))
+  selected.value = s
+}
+
+async function confirmBatchDelete() {
+  const urls = [...selected.value]
+  if (!urls.length) return
+  const names = urls.map((u) => u.split('/').pop()).join('、')
+  try {
+    await ElMessageBox.confirm(`确定批量删除选中的 ${urls.length} 个文件吗？\n${names}\n被内容引用的文件会自动跳过。此操作不可恢复。`, '批量删除确认', {
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+  } catch {
+    return
+  }
+  deletingBatch.value = true
+  try {
+    const res = await adminApi.deleteMediaBatch(urls)
+    if (res.success) {
+      ElMessage.success(res.message || '批量删除完成')
+    } else {
+      ElMessage.error(res.message || '批量删除失败')
+    }
+    selected.value = new Set()
+    load()
+  } catch (err) {
+    ElMessage.error(err?.message || '批量删除失败')
+  } finally {
+    deletingBatch.value = false
+  }
+}
 
 function formatSize(bytes) {
   if (bytes < 1024) return bytes + ' B'
@@ -159,6 +227,9 @@ async function confirmDelete(f) {
   }
   const res = await adminApi.deleteMedia(f.url)
   if (res.success) {
+    const s = new Set(selected.value)
+    s.delete(f.url)
+    selected.value = s
     ElMessage.success(res.message || '已删除')
     load()
   } else {
@@ -243,10 +314,54 @@ onMounted(load)
   overflow: hidden;
   background: var(--bg);
   transition: border-color 0.2s;
+  cursor: default;
 }
 
 .media-item:hover {
   border-color: var(--accent);
+}
+
+.media-item.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+
+.media-check {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 3;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  background: rgba(15, 18, 24, 0.45);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+}
+
+.media-item:hover .media-check {
+  transform: scale(1.08);
+}
+
+.media-check.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.toolbar-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .media-thumb {

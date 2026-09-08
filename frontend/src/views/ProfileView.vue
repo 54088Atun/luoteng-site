@@ -220,19 +220,23 @@
                       <span class="type-tag">{{ row.type === 'artwork' ? '作品' : '外链' }}</span>
                     </div>
                     <div class="sub-status-line">
-                      <span class="status-chip" :class="'status-' + row.status">{{ statusText(row.status) }}</span>
+                      <span class="status-chip" :class="statusChipClass(row)">{{ statusLabel(row) }}</span>
                       <span class="sub-time">{{ formatTime(row.created_at) }}</span>
                     </div>
                     <p v-if="row.review_reason && (row.status === 'rejected' || row.status === 'manual' || row.status === 'pending' || row.status === 'draft')" class="sub-reason">
                       {{ row.review_reason }}
                     </p>
+                    <p v-if="row.status === 'approved' && row.offline" class="sub-reason sub-reason--trash">
+                      已下架：可「重新上架」免审恢复，或「编辑」修改后再投审核，「删除」进入回收站草稿。
+                    </p>
                     <p v-if="row.status === 'draft' && row.trashed_at" class="sub-reason sub-reason--trash">
-                      回收站草稿：点击「重新编辑」可复用内容再次提交审核；或「彻底删除」立即清除。到期未处理将自动清理。
+                      回收站草稿：点击「重新编辑」复用内容再次提交审核，通过后同步更新作品；或「彻底删除」。超期自动清理。
                     </p>
                   </div>
 
                   <div class="sub-actions" @click.stop>
-                    <template v-if="row.status === 'approved'">
+                    <!-- 已上架（展示中）：查看 / 编辑(重审后原地更新) / 下架 -->
+                    <template v-if="row.status === 'approved' && !row.offline">
                       <button
                         type="button"
                         class="link-btn view-btn"
@@ -243,13 +247,49 @@
                       </button>
                       <button
                         type="button"
+                        class="link-btn edit-btn"
+                        @click="editDraft(row)"
+                      >
+                        编辑
+                      </button>
+                      <button
+                        type="button"
                         class="link-btn takedown-btn"
-                        :disabled="removingId === row.id"
+                        :disabled="actingRow === row.id"
                         @click="confirmTakeDown(row)"
                       >
-                        {{ removingId === row.id ? '处理中...' : '下架' }}
+                        {{ actingRow === row.id ? '处理中...' : '下架' }}
                       </button>
                     </template>
+
+                    <!-- 已下架：重新上架(免审) / 编辑 / 删除(进回收站) -->
+                    <template v-else-if="row.status === 'approved' && row.offline">
+                      <button
+                        type="button"
+                        class="link-btn restore-btn"
+                        :disabled="actingRow === row.id"
+                        @click="republishRow(row)"
+                      >
+                        {{ actingRow === row.id ? '处理中...' : '重新上架' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="link-btn edit-btn"
+                        @click="editDraft(row)"
+                      >
+                        编辑
+                      </button>
+                      <button
+                        type="button"
+                        class="link-btn danger-btn"
+                        :disabled="removingId === row.id"
+                        @click="confirmRemove(row)"
+                      >
+                        {{ removingId === row.id ? '处理中...' : '删除' }}
+                      </button>
+                    </template>
+
+                    <!-- 回收站草稿：重新编辑 / 彻底删除 -->
                     <template v-else-if="row.status === 'draft'">
                       <button
                         type="button"
@@ -268,10 +308,13 @@
                         彻底删除
                       </button>
                     </template>
-                    <template v-else>
+
+                    <!-- 被驳回：编辑重投 -->
+                    <template v-else-if="row.status === 'rejected'">
                       <button
                         type="button"
                         class="link-btn edit-btn"
+                        :disabled="editingBusyId === row.id"
                         @click="editDraft(row)"
                       >
                         编辑重投
@@ -282,9 +325,12 @@
                         :disabled="removingId === row.id"
                         @click="confirmRemove(row)"
                       >
-                        {{ removingId === row.id ? '删除中...' : '删除' }}
+                        {{ removingId === row.id ? '处理中...' : '删除' }}
                       </button>
                     </template>
+
+                    <!-- 审核中：无操作 -->
+                    <span v-else class="sub-inreview">审核中…</span>
                   </div>
 
                   <span class="chevron" :class="{ open: expandedId === row.id }" aria-hidden="true">▾</span>
@@ -496,6 +542,17 @@ function statusText(s) {
   return STATUS_TEXT[s] || s || '未知'
 }
 
+/* 状态展示（approved 区分 上架中 / 已下架） */
+function statusLabel(row) {
+  if (row.status === 'approved') return row.offline ? '已下架' : '已上架'
+  return STATUS_TEXT[row.status] || row.status || '未知'
+}
+
+function statusChipClass(row) {
+  if (row.status === 'approved') return row.offline ? 'status-off' : 'status-approved'
+  return 'status-' + row.status
+}
+
 /* 单页请求（reviewing = pending + manual 双查合并，对齐后端 counts 口径） */
 async function requestSubPage(page) {
   if (subFilter.value === 'reviewing') {
@@ -633,7 +690,7 @@ async function viewPublished(row) {
 
 /* 删除投稿 → 移入回收站草稿（15 天内可恢复，过期自动清除） */
 async function confirmRemove(row) {
-  const sure = window.confirm('确认删除投稿「' + row.title + '」？将移入回收站草稿，15 天内可在个人中心恢复，超期自动清除。')
+  const sure = window.confirm('确认删除投稿「' + row.title + '」？将移入回收站草稿；可在个人中心重新编辑再投审核，或彻底删除。')
   if (!sure) return
   removingId.value = row.id
   try {
@@ -652,15 +709,15 @@ async function confirmRemove(row) {
   }
 }
 
-/* 已上架投稿下架：作品从画廊/作品管理消失，进入个人回收站草稿（可重新编辑再上架） */
+/* 用户下架已上架作品：作品隐藏（可从作品集消失），记录仍为「已通过-已下架」状态 */
 async function confirmTakeDown(row) {
-  const sure = window.confirm('下架投稿「' + row.title + '」？作品将从画廊下架，移入回收站草稿；可随时重新编辑并再次提交审核。')
+  const sure = window.confirm('下架投稿「' + row.title + '」？作品将从画廊隐藏；可随时「重新上架」免审恢复，或「编辑」修改后再投审核。')
   if (!sure) return
-  removingId.value = row.id
+  actingRow.value = row.id
   try {
-    const res = await submissionsApi.remove(row.id)
+    const res = await submissionsApi.takedown(row.id)
     if (res && res.ok) {
-      setSubMsg(res.msg || '已下架并移入回收站草稿', 'ok')
+      setSubMsg(res.msg || '已下架', 'ok')
       if (expandedId.value === row.id) expandedId.value = null
       await loadSubmissions(true)
     } else {
@@ -669,7 +726,25 @@ async function confirmTakeDown(row) {
   } catch (e) {
     setSubMsg('下架失败，请稍后重试', 'err')
   } finally {
-    removingId.value = null
+    actingRow.value = null
+  }
+}
+
+/* 已下架内容免审重新上架 */
+async function republishRow(row) {
+  actingRow.value = row.id
+  try {
+    const res = await submissionsApi.republish(row.id)
+    if (res && res.ok) {
+      setSubMsg(res.msg || '已重新上架', 'ok')
+      await loadSubmissions(true)
+    } else {
+      setSubMsg((res && res.msg) || '重新上架失败', 'err')
+    }
+  } catch (e) {
+    setSubMsg('重新上架失败，请稍后重试', 'err')
+  } finally {
+    actingRow.value = null
   }
 }
 
@@ -726,6 +801,8 @@ async function editDraft(row) {
       q.description = p.description || ''
       q.icon = p.icon || ''
     }
+    // 复用原 submission 记录（编辑提交走 resubmit：审核通过后同步更新原作品）
+    q.edit = row.id
     router.push({ path: '/upload', query: q })
   } catch (e) {
     setSubMsg('跳转编辑失败，请稍后重试', 'err')
@@ -1672,6 +1749,12 @@ watch(activeTab, (tab) => {
   line-height: 1.5;
 }
 
+.sub-inreview {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
 /* 状态 chip */
 .status-chip {
   font-size: 0.72rem;
@@ -1705,6 +1788,12 @@ watch(activeTab, (tab) => {
 .status-draft {
   background: rgba(196, 142, 48, 0.14);
   color: #8a611a;
+}
+
+/* 已下架：琥珀色提示 */
+.status-off {
+  background: rgba(196, 142, 48, 0.16);
+  color: #a16207;
 }
 
 html[data-theme='dark'] .status-draft {

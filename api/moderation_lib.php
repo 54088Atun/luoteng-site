@@ -522,8 +522,12 @@ function moderation_auto_review(PDO $pdo, int $id): array {
 
 /**
  * 审核通过 → 落库
- * artwork：insert artworks（published + author_id）→ 图片迁移 → artwork_images
- * mini：insert extra_pages（external 卡片 + author_id），key 自动生成
+ *
+ * artwork：
+ *   - 新投稿 → INSERT artworks（published + author_id）→ 图片迁移 → artwork_images
+ *   - 编辑重投（payload.result_id 指向本人已存在作品）→ 同一条记录 UPDATE 覆盖
+ *     （保持作品 ID / 点赞 / 评论不变，避免产生第二个作品）
+ * mini：同上，已有 key 则 UPDATE，否则 INSERT extra_pages
  */
 function moderation_approve(PDO $pdo, int $id, int $reviewerId): array {
     $stmt = $pdo->prepare('SELECT id, user_id, type, title, payload, status FROM submissions WHERE id = ?');
@@ -536,7 +540,7 @@ function moderation_approve(PDO $pdo, int $id, int $reviewerId): array {
     if (!is_array($payload)) {
         return ['ok' => false, 'msg' => '投稿数据损坏'];
     }
-    // 幂等保护：已 approved 且已落库（带 result_id）的记录不重复上架
+    // 幂等保护：已是 approved 且已带落库结果时不重复处理（正常编辑会先回 pending）
     if ($row['status'] === 'approved' && !empty($payload['result_id'])) {
         return ['ok' => true, 'msg' => '已通过并上架（此前已完成）'];
     }
@@ -570,14 +574,28 @@ function moderation_approve(PDO $pdo, int $id, int $reviewerId): array {
                 $fileUrl = ''; // 非本站 zip 一律不信任
             }
 
-            $pdo->prepare('INSERT INTO artworks (title, description, content, image_url, file_url, category, tags, status, sort_order, author_id, created_at)
-                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())')
-                ->execute([$title, $desc, $content, '', $fileUrl, $category, $tagsJson, 'published', 0, $userId]);
-            $artworkId = (int)$pdo->lastInsertId();
+            // 判断是「编辑既有作品」还是「新作品」
+            $updateMode = false;
+            $artworkId = (int)($payload['result_id'] ?? 0);
+            if ($artworkId > 0) {
+                $chk = $pdo->prepare('SELECT id FROM artworks WHERE id = ? AND author_id = ?');
+                $chk->execute([$artworkId, $userId]);
+                $updateMode = (bool)$chk->fetch();
+            }
+
+            if ($updateMode) {
+                // 同一条作品记录原地更新：先清空旧图关联（正式文件保留复用），再重建
+                $pdo->prepare('DELETE FROM artwork_images WHERE artwork_id = ?')->execute([$artworkId]);
+            } else {
+                $pdo->prepare('INSERT INTO artworks (title, description, content, image_url, file_url, category, tags, status, sort_order, author_id, created_at)
+                               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())')
+                    ->execute([$title, $desc, $content, '', $fileUrl, $category, $tagsJson, 'published', 0, $userId]);
+                $artworkId = (int)$pdo->lastInsertId();
+            }
             $payload['result_id'] = $artworkId;
             $payload['result_ref'] = 'artwork';
 
-            // 主图：首张迁移后同时写入 image_url（画廊封面）与 artwork_images
+            // 主图：首张迁移后作为画廊封面，其余写入 artwork_images
             $order = 0;
             $promotedList = [];
             foreach ($imageUrls as $imgUrl) {
@@ -586,10 +604,14 @@ function moderation_approve(PDO $pdo, int $id, int $reviewerId): array {
                 $promotedList[] = $promoted;
                 $pdo->prepare('INSERT INTO artwork_images (artwork_id, image_url, sort_order) VALUES (?, ?, ?)')
                     ->execute([$artworkId, $promoted, $order]);
-                if ($order === 0) {
-                    $pdo->prepare('UPDATE artworks SET image_url = ? WHERE id = ?')->execute([$promoted, $artworkId]);
-                }
                 $order++;
+            }
+            $cover = $promotedList[0] ?? '';
+            if ($updateMode) {
+                $pdo->prepare("UPDATE artworks SET title=?, description=?, content=?, category=?, tags=?, file_url=?, image_url=?, status='published' WHERE id=?")
+                    ->execute([$title, $desc, $content, $category, $tagsJson, $fileUrl, $cover, $artworkId]);
+            } elseif ($cover !== '') {
+                $pdo->prepare('UPDATE artworks SET image_url = ? WHERE id = ?')->execute([$cover, $artworkId]);
             }
             // 回写真实文件路径（后续被回收/编辑/清除时能准确引用到物理文件）
             $payload['image_urls'] = $promotedList;
@@ -608,22 +630,36 @@ function moderation_approve(PDO $pdo, int $id, int $reviewerId): array {
             $icon = moderation_promote_file(mb_strimwidth($icon, 0, 500, '', 'UTF-8'));
             $payload['icon'] = $icon;
 
-            // key：u{uid}_{hex}，冲突则追加随机
-            for ($try = 0; $try < 5; $try++) {
-                $key = 'u' . $userId . '_' . substr(bin2hex(random_bytes(4)), 0, 7);
-                $exists = $pdo->prepare('SELECT COUNT(*) FROM extra_pages WHERE `key` = ?');
-                $exists->execute([$key]);
-                if ((int)$exists->fetchColumn() === 0) break;
+            // 判断是「编辑既有小页面」还是「新小页面」
+            $updateMode = false;
+            $existingKey = (string)($payload['result_id'] ?? '');
+            if ($existingKey !== '') {
+                $chk = $pdo->prepare('SELECT `key` FROM extra_pages WHERE `key` = ? AND author_id = ?');
+                $chk->execute([$existingKey, $userId]);
+                $updateMode = (bool)$chk->fetch();
             }
 
-            $pdo->prepare('INSERT INTO extra_pages (`key`, name, icon, description, url, link_type, is_active, sort_order, author_id)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-            ->execute([$key, $name, $icon, $desc, $url, 'external', 1, 0, $userId]);
-        $payload['result_id'] = $key;
-        $payload['result_ref'] = 'mini';
-    }
+            if ($updateMode) {
+                $pdo->prepare("UPDATE extra_pages SET name=?, icon=?, description=?, url=?, is_active=1 WHERE `key`=? AND author_id=?")
+                    ->execute([$name, $icon, $desc, $url, $existingKey, $userId]);
+                $key = $existingKey;
+            } else {
+                // key：u{uid}_{hex}，冲突则追加随机
+                for ($try = 0; $try < 5; $try++) {
+                    $key = 'u' . $userId . '_' . substr(bin2hex(random_bytes(4)), 0, 7);
+                    $exists = $pdo->prepare('SELECT COUNT(*) FROM extra_pages WHERE `key` = ?');
+                    $exists->execute([$key]);
+                    if ((int)$exists->fetchColumn() === 0) break;
+                }
+                $pdo->prepare('INSERT INTO extra_pages (`key`, name, icon, description, url, link_type, is_active, sort_order, author_id)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+                    ->execute([$key, $name, $icon, $desc, $url, 'external', 1, 0, $userId]);
+            }
+            $payload['result_id'] = $key;
+            $payload['result_ref'] = 'mini';
+        }
 
-    // 回写落库结果（个人中心可跳转到已发布内容）
+        // 回写落库结果（个人中心可跳转到已发布内容）
     if (isset($payload['result_id'])) {
         $pdo->prepare('UPDATE submissions SET payload = ? WHERE id = ?')
             ->execute([json_encode($payload, JSON_UNESCAPED_UNICODE), $id]);
@@ -664,8 +700,9 @@ function moderation_approve(PDO $pdo, int $id, int $reviewerId): array {
  * 对应通知会一并下发。
  *
  * @param string $deleteAfter 'P30D'|'P15D' 清理周期
+ * @param bool   $notify      是否向投稿人推送站内信（作者本人删除时传 false）
  */
-function moderation_trash(PDO $pdo, int $id, string $deleteAfter = 'P30D', string $reason = ''): array {
+function moderation_trash(PDO $pdo, int $id, string $deleteAfter = 'P30D', string $reason = '', bool $notify = true): array {
     $stmt = $pdo->prepare('SELECT id, user_id, type, title, payload, status, trashed_at FROM submissions WHERE id = ?');
     $stmt->execute([$id]);
     $row = $stmt->fetch();
@@ -687,7 +724,7 @@ function moderation_trash(PDO $pdo, int $id, string $deleteAfter = 'P30D', strin
         ->execute([json_encode($payload, JSON_UNESCAPED_UNICODE), 'draft', $reason !== '' ? $reason : ($row['status'] === 'approved' ? '内容已被下架，可在个人中心重新编辑后提交' : ''), $id]);
 
     // 已上架内容被下架时，向投稿人推送站内信（未上架投稿的驳回/删除通知由调用方按需推送）
-    if ($row['status'] === 'approved') {
+    if ($notify && $row['status'] === 'approved') {
         moderation_notify($pdo, (int)$row['user_id'], ($row['type'] === 'artwork' ? '作品' : '小页面') . '已被下架', '该内容因不符合社区规范已被下架，已保留在你的草稿中，可修改后重新提交。', '/profile?tab=submissions&status=draft');
     }
     return ['ok' => true, 'msg' => '已移入回收站草稿', 'trashed_at' => date('Y-m-d H:i:s')];

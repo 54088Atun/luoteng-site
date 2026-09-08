@@ -30,7 +30,7 @@ export function useSubmissionsApi() {
     return get('/submissions.php?id=' + id)
   }
 
-  /** 删除未上架投稿（后端为软删 → 回收站草稿） */
+  /** 删除投稿 → 回收站草稿（默认软删，15 天内可恢复） */
   function remove(id) {
     return del('/submissions.php?id=' + id)
   }
@@ -43,6 +43,24 @@ export function useSubmissionsApi() {
   /** 彻底删除（立即清除文件与记录） */
   function purge(id) {
     return post('/submissions.php?id=' + id, { action: 'purge' })
+  }
+
+  /** 下架已上架投稿（作品隐藏，可免审重新上架 / 编辑后重审） */
+  function takedown(id) {
+    return post('/submissions.php?id=' + id, { action: 'takedown' })
+  }
+
+  /** 已下架投稿免审重新上架 */
+  function republish(id) {
+    return post('/submissions.php?id=' + id, { action: 'republish' })
+  }
+
+  /**
+   * 编辑重投：复用原投稿记录更新内容并重新进入审核
+   * 审核通过后将 UPDATE 原作品，不会产生第二个投稿/作品。
+   */
+  function resubmit(id, type, data) {
+    return post('/submissions.php?id=' + id, { action: 'resubmit', type, ...data })
   }
 
   /**
@@ -58,5 +76,5 @@ export function useSubmissionsApi() {
     return post('/submission_upload.php', formData)
   }
 
-  return { submit, myList, detail, remove, restore, purge, uploadImage }
+  return { submit, myList, detail, remove, restore, purge, takedown, republish, resubmit, uploadImage }
 }

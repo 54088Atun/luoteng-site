@@ -2,7 +2,8 @@
 /**
  * 文件 / 媒体库（A-07）
  * GET    /api/admin/media.php?type=images|files   列出上传目录文件（含引用状态）
- * DELETE /api/admin/media.php?url=...             删除文件（被引用时拒绝）
+ * DELETE /api/admin/media.php?url=...             删除单个文件（被引用时拒绝）
+ * DELETE /api/admin/media.php?urls=a,b,c          批量删除（被引用项自动跳过并提示）
  * 说明：上传仍复用 /api/admin/upload.php；本模块负责浏览、检索与安全删除。
  */
 require __DIR__ . '/../config.php';
@@ -42,25 +43,57 @@ if ($method === 'GET') {
 if ($method === 'DELETE') {
     require_admin();
     verify_csrf();
-    $url = trim((string)($_GET['url'] ?? ''));
-    if ($url === '' || !preg_match('#^/uploads/(images|files)/[A-Za-z0-9._-]+$#', $url, $m)) {
+
+    // 兼容单个 url 与批量 urls（逗号/竖线分隔均可）
+    $raw = trim((string)($_GET['url'] ?? ''));
+    if ($raw === '') {
+        $raw = trim((string)($_GET['urls'] ?? ''));
+    }
+    $urls = preg_split('/[,|]/', $raw, -1, PREG_SPLIT_NO_EMPTY);
+    $urls = array_values(array_filter(array_map('trim', $urls)));
+    if ($urls === []) {
         json_error('无效的文件地址');
     }
+    $valid = function ($u) {
+        return (bool)preg_match('#^/uploads/(images|files)/[A-Za-z0-9._-]+$#', $u);
+    };
 
-    $refs = mediaRefs($url);
-    if ($refs > 0) {
-        json_error('该文件正被 ' . $refs . ' 处引用，请先在对应内容中移除引用后再删除');
+    // 单个删除：保持原有明确报错语义
+    if (count($urls) === 1) {
+        $url = $urls[0];
+        if (!$valid($url)) json_error('无效的文件地址');
+        if (mediaRefs($url) > 0) {
+            json_error('该文件正被引用，请先在对应内容中移除引用后再删除');
+        }
+        $phys = __DIR__ . '/../../' . ltrim($url, '/');
+        if (!file_exists($phys)) json_error('文件不存在');
+        if (!@unlink($phys)) json_error('删除失败，请检查文件权限');
+        admin_log('media_delete', '删除媒体文件：' . $url);
+        json_success(null, '文件已删除');
     }
 
-    $phys = __DIR__ . '/../../' . ltrim($url, '/');
-    if (!file_exists($phys)) {
-        json_error('文件不存在');
+    // 批量删除：逐项删除，被引用/不存在的跳过并汇总提示
+    $deleted = 0;
+    $skipped = [];
+    foreach ($urls as $url) {
+        if (!$valid($url)) { $skipped[] = basename($url) ?: $url; continue; }
+        if (mediaRefs($url) > 0) { $skipped[] = basename($url); continue; }
+        $phys = __DIR__ . '/../../' . ltrim($url, '/');
+        if (file_exists($phys) && @unlink($phys)) {
+            $deleted++;
+            admin_log('media_delete', '删除媒体文件：' . $url);
+        } else {
+            $skipped[] = basename($url);
+        }
     }
-    if (!unlink($phys)) {
-        json_error('删除失败，请检查文件权限');
+    if ($deleted === 0 && $skipped !== []) {
+        json_error('所选文件均无法删除（被引用或不存在）：' . implode('、', array_slice($skipped, 0, 5)));
     }
-    admin_log('media_delete', '删除媒体文件：' . $url);
-    json_success(null, '文件已删除');
+    $msg = "已删除 {$deleted} 个文件";
+    if ($skipped !== []) {
+        $msg .= '；跳过：' . implode('、', array_slice($skipped, 0, 5));
+    }
+    json_success(null, $msg);
 }
 
 json_error('请求方式不支持', null, 405);

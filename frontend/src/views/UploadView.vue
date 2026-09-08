@@ -29,6 +29,8 @@
         >{{ t.label }}</button>
       </div>
 
+      <p v-if="editingHint" class="edit-mode-hint">✏️ {{ editingHint }}</p>
+
       <!-- 审核结果横幅（常驻到下次编辑 / 切 Tab） -->
       <section
         v-if="submitResult"
@@ -216,7 +218,7 @@
           class="btn-primary btn-submit"
           :disabled="submitting || uploading"
           @click="handleSubmit"
-        >{{ submitting ? 'AI 安全审核中…约几秒' : '提交审核' }}</button>
+        >{{ submitting ? 'AI 安全审核中…约几秒' : (editingId ? '保存修改并提交审核' : '提交审核') }}</button>
       </section>
 
       <!-- 外链小页面表单 -->
@@ -309,7 +311,7 @@
           class="btn-primary btn-submit"
           :disabled="submitting || iconUploading"
           @click="handleSubmit"
-        >{{ submitting ? 'AI 安全审核中…约几秒' : '提交审核' }}</button>
+        >{{ submitting ? 'AI 安全审核中…约几秒' : (editingId ? '保存修改并提交审核' : '提交审核') }}</button>
       </section>
 
       <p class="legal-note">请勿提交色情、赌博、毒品及其他违法内容，违规投稿将被拒绝并记录；含图作品将由人工复核后决定是否上架。</p>
@@ -376,6 +378,10 @@ const zipTip = ref('')
 const artZip = ref({ name: '', url: '' }) // 已上传附件
 
 const submitting = ref(false)
+
+/* 编辑模式：query.edit 指向要更新重审的投稿记录 */
+const editingId = Number(route.query.edit) || 0
+const editingHint = editingId > 0 ? '正在编辑已有内容：提交后重新审核，通过后将同步更新原作品（不会产生重复内容）' : ''
 
 /* 从「编辑重投」入口带入的原内容（profile → /upload?type=&title=...） */
 function applyPrefill() {
@@ -725,7 +731,10 @@ async function handleSubmit() {
 
   submitting.value = true
   try {
-    const res = await api.submit(activeType.value, payload)
+    const isEdit = editingId > 0
+    const res = isEdit
+      ? await api.resubmit(editingId, activeType.value, payload)
+      : await api.submit(activeType.value, payload)
     if (!res.ok) {
       submitResult.value = { kind: 'error', msg: res.msg || res.message || '提交失败，请稍后重试' }
     } else {
@@ -739,9 +748,11 @@ async function handleSubmit() {
       } else {
         submitResult.value = { kind: 'error', msg: res.msg || res.message || '已受理，请稍后到个人中心查看审核状态' }
       }
-      // 成功提交后清空当前表单，可继续投递
-      if (isArtwork) resetArtForm()
-      else resetMiniForm()
+      // 新投稿提交成功后清空表单；编辑重投保留现场供查看结果
+      if (!isEdit) {
+        if (isArtwork) resetArtForm()
+        else resetMiniForm()
+      }
     }
   } catch (err) {
     submitResult.value = { kind: 'error', msg: '网络异常，请稍后重试' }
@@ -1269,6 +1280,21 @@ async function handleSubmit() {
 }
 
 /* === 底部说明 === */
+.edit-mode-hint {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  justify-content: center;
+  margin: 0 auto 1rem;
+  max-width: 640px;
+  padding: 0.55rem 1rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+}
+
 .legal-note {
   text-align: center;
   font-size: 0.78rem;
