@@ -32,6 +32,7 @@
         <el-option label="待处理" value="pending" />
         <el-option label="已通过" value="approved" />
         <el-option label="已驳回" value="rejected" />
+        <el-option label="回收站" value="draft" />
       </el-select>
       <el-input
         v-model="query.q"
@@ -168,7 +169,7 @@
               <el-tag :type="statusType(cur.status)" size="small">{{ statusLabel(cur.status) }}</el-tag>
             </div>
             <div class="d-meta">
-              <el-avatar :size="28" :src="cur.avatar" class="d-avatar">
+              <el-avatar :size="28" :src="curAvatarSrc" class="d-avatar">
                 {{ (cur.nickname || cur.username || '?').trim().charAt(0).toUpperCase() }}
               </el-avatar>
               <span class="d-user">{{ cur.nickname || cur.username || '未知用户' }}</span>
@@ -221,6 +222,15 @@
                 <p v-else class="d-empty">该投稿未附带图片</p>
               </div>
             </div>
+            <div v-if="payload.file_url" class="d-row">
+              <label class="d-label">附件</label>
+              <div class="d-value">
+                <a :href="payload.file_url" target="_blank" rel="noopener noreferrer" class="d-link">
+                  📦 {{ payload.file_url.split('/').pop() }}
+                </a>
+                <p class="d-empty">压缩包将通过审核后随作品提供下载</p>
+              </div>
+            </div>
           </template>
 
           <template v-else-if="cur.type === 'mini'">
@@ -265,9 +275,20 @@
             </template>
           </section>
 
-          <!-- 底部操作区 -->
+          <!-- 底部操作区：按状态细分 -->
           <div v-if="!auth.isObserver" class="review-actions">
-            <div v-if="cur.status !== 'approved'" class="ra-reject">
+            <!-- 回收站草稿（作者已删/被驳回回收）：仅提供彻底删除 -->
+            <div v-if="cur.status === 'draft'" class="ra-takedown-hint">
+              该投稿在回收站（可能由作者删除或后台驳回产生）。作者可在个人中心恢复并重新编辑提交；管理员可将此记录彻底删除（会通知作者，删除后不可恢复）。
+            </div>
+
+            <!-- 已上架：下架回收 -->
+            <div v-else-if="cur.status === 'approved'" class="ra-takedown-hint">
+              该投稿已上架。如需下线请使用「下架回收」，投稿人会收到站内消息，可在个人中心草稿箱修改后重新提交。
+            </div>
+
+            <!-- 待处理/被驳回/人工：填写驳回原因 -->
+            <div v-else class="ra-reject">
               <el-input
                 v-model="rejectReason"
                 type="textarea"
@@ -283,44 +304,45 @@
                 @click="doReject"
               >驳回</el-button>
             </div>
-            <div v-else class="ra-takedown-hint">
-              该投稿已上架。如需下线请使用「下架回收」，投稿人会收到站内消息，可在个人中心草稿箱修改后重新提交。
-            </div>
+
             <div class="ra-btns">
-              <el-button
-                v-if="cur.status === 'approved'"
-                type="danger"
-                plain
-                :loading="acting === 'takedown'"
-                :disabled="acting !== '' && acting !== 'takedown'"
-                @click="doTakedown"
-              >下架回收</el-button>
-              <el-button
-                v-else
-                type="primary"
-                :loading="acting === 'approve'"
-                :disabled="acting !== '' && acting !== 'approve'"
-                @click="doApprove"
-              >通过并上架</el-button>
-              <el-button
-                v-if="cur.status !== 'approved'"
-                :loading="acting === 'manual'"
-                :disabled="acting !== '' && acting !== 'manual'"
-                @click="doManual"
-              >转人工复核</el-button>
-              <el-button
-                plain
-                :loading="acting === 'reai'"
-                :disabled="acting !== '' && acting !== 'reai'"
-                @click="doRerunAi"
-              >重跑 AI</el-button>
-              <el-button
-                v-if="cur.status === 'approved'"
-                type="warning"
-                plain
-                :disabled="acting !== ''"
-                @click="confirmDeleteCur"
-              >删除投稿</el-button>
+              <template v-if="cur.status === 'draft'">
+                <el-button
+                  type="danger"
+                  :loading="acting === 'purge'"
+                  :disabled="acting !== ''"
+                  @click="confirmDeleteCur"
+                >彻底删除（通知作者）</el-button>
+              </template>
+              <template v-else>
+                <el-button
+                  v-if="cur.status === 'approved'"
+                  type="danger"
+                  plain
+                  :loading="acting === 'takedown'"
+                  :disabled="acting !== '' && acting !== 'takedown'"
+                  @click="doTakedown"
+                >下架回收</el-button>
+                <el-button
+                  v-else
+                  type="primary"
+                  :loading="acting === 'approve'"
+                  :disabled="acting !== '' && acting !== 'approve'"
+                  @click="doApprove"
+                >通过并上架</el-button>
+                <el-button
+                  v-if="cur.status !== 'approved'"
+                  :loading="acting === 'manual'"
+                  :disabled="acting !== '' && acting !== 'manual'"
+                  @click="doManual"
+                >转人工复核</el-button>
+                <el-button
+                  plain
+                  :loading="acting === 'reai'"
+                  :disabled="acting !== '' && acting !== 'reai'"
+                  @click="doRerunAi"
+                >重跑 AI</el-button>
+              </template>
             </div>
           </div>
         </template>
@@ -347,14 +369,16 @@ const STATUS_CARDS = [
   { status: 'manual', label: '待人工', countKey: 'manual' },
   { status: 'pending', label: '审核中', countKey: 'pending' },
   { status: 'approved', label: '已通过', countKey: 'approved' },
-  { status: 'rejected', label: '已驳回', countKey: 'rejected' }
+  { status: 'rejected', label: '已驳回', countKey: 'rejected' },
+  { status: 'draft', label: '回收站', countKey: 'draft' }
 ]
 
 const STATUS_META = {
   approved: { label: '已通过', type: 'success' },
   rejected: { label: '已驳回', type: 'danger' },
   manual: { label: '待人工', type: 'warning' },
-  pending: { label: '待处理', type: 'info' }
+  pending: { label: '待处理', type: 'info' },
+  draft: { label: '回收站/已删除', type: 'info' }
 }
 
 const AI_META = {
@@ -391,6 +415,14 @@ const aiResult = computed(() => {
 const payload = computed(() => {
   const p = cur.value?.payload
   return p && typeof p === 'object' ? p : {}
+})
+
+// 头像路径归一（兼容裸文件名 / uploads/avatars/... 相对路径三种存储）
+const curAvatarSrc = computed(() => {
+  const av = cur.value?.avatar
+  if (!av) return ''
+  if (av.startsWith('/') || av.startsWith('http')) return av
+  return av.includes('/') ? '/' + av : '/uploads/avatars/' + av
 })
 
 function summary(s) {
@@ -613,12 +645,22 @@ async function doRerunAi() {
 }
 
 /* ============ 删除 ============ */
+function deleteHint(status) {
+  if (status === 'approved') {
+    return '该投稿已上架。删除将下架线上作品/小页面并移入回收站草稿，作者会收到站内消息。'
+  }
+  if (status === 'draft') {
+    return '该记录位于回收站。彻底删除将清除投稿与图片/附件文件，并通知作者，操作不可恢复。'
+  }
+  return '删除将清理该投稿及其待审图片，并通知作者，操作不可恢复。'
+}
+
 function confirmDeleteRow(row) {
-  ElMessageBox.confirm(
-    `确定删除投稿「${row.title}」吗？删除后将清理已上传的待审图片，且不可恢复。`,
-    '删除确认',
-    { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' }
-  )
+  ElMessageBox.confirm(deleteHint(row.status), '删除确认', {
+    confirmButtonText: '确认删除',
+    cancelButtonText: '取消',
+    type: 'warning'
+  })
     .then(async () => {
       const res = await adminApi.deleteSubmission(row.id)
       if (res.ok) {
@@ -632,11 +674,15 @@ function confirmDeleteRow(row) {
 }
 
 function confirmDeleteCur() {
-  ElMessageBox.confirm(
-    `确定删除投稿「${cur.value?.title || ''}」吗？删除后将清理已上传的待审图片，且不可恢复。`,
-    '删除确认',
-    { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' }
-  )
+  const hint =
+    cur.value?.status === 'draft'
+      ? '彻底删除该回收站记录？图片与附件文件将被清除，作者会收到站内消息，且不可恢复。'
+      : '删除该投稿？作品将被下架回收或记录被清除，作者会收到站内消息。'
+  ElMessageBox.confirm(hint, '删除确认', {
+    confirmButtonText: '确认删除',
+    cancelButtonText: '取消',
+    type: 'warning'
+  })
     .then(async () => {
       const res = await adminApi.deleteSubmission(curId.value)
       if (res.ok) {

@@ -30,7 +30,7 @@ if ($isRead) {
 if ($isRead) {
     $id = (int)($_GET['id'] ?? 0);
     if ($id > 0) {
-        $stmt = $pdo->prepare('SELECT s.id, s.user_id, s.type, s.title, s.payload, s.status, s.ai_result, s.review_reason, s.reviewer_id, s.reviewed_at, s.created_at,
+        $stmt = $pdo->prepare('SELECT s.id, s.user_id, s.type, s.title, s.payload, s.status, s.ai_result, s.review_reason, s.reviewer_id, s.reviewed_at, s.trashed_at, s.created_at,
                                       u.username, u.nickname, u.avatar
                                FROM submissions s LEFT JOIN users u ON u.id = s.user_id WHERE s.id = ?');
         $stmt->execute([$id]);
@@ -50,7 +50,7 @@ if ($isRead) {
     $conds = [];
     $params = [];
     if (in_array($type, ['artwork', 'mini'], true)) { $conds[] = 's.type = ?'; $params[] = $type; }
-    if (in_array($status, ['pending', 'approved', 'rejected', 'manual'], true)) { $conds[] = 's.status = ?'; $params[] = $status; }
+    if (in_array($status, ['pending', 'approved', 'rejected', 'manual', 'draft'], true)) { $conds[] = 's.status = ?'; $params[] = $status; }
     if ($q !== '') { $conds[] = '(s.title LIKE ? OR u.username LIKE ? OR u.nickname LIKE ?)'; $kw = "%$q%"; $params[] = $kw; $params[] = $kw; $params[] = $kw; }
     $where = $conds === [] ? '' : ' WHERE ' . implode(' AND ', $conds);
 
@@ -58,15 +58,15 @@ if ($isRead) {
     $totalStmt->execute($params);
     $total = (int)$totalStmt->fetchColumn();
 
-    $stmt = $pdo->prepare('SELECT s.id, s.user_id, s.type, s.title, s.status, s.review_reason, s.reviewed_at, s.created_at,
+    $stmt = $pdo->prepare('SELECT s.id, s.user_id, s.type, s.title, s.status, s.review_reason, s.reviewed_at, s.trashed_at, s.created_at,
                                   u.username, u.nickname
                            FROM submissions s LEFT JOIN users u ON u.id = s.user_id' . $where . ' ORDER BY s.id DESC LIMIT ' . (int)(($page - 1) * $per) . ', ' . $per);
     $stmt->execute($params);
     $items = $stmt->fetchAll();
 
-    // 待处理数（后台徽标）：manual + pending
+    // 待处理数（后台徽标）：manual + pending；回收站单独计数
     $waiting = (int)$pdo->query("SELECT COUNT(*) FROM submissions WHERE status IN ('pending','manual')")->fetchColumn();
-    $counts = ['pending' => 0, 'manual' => 0, 'approved' => 0, 'rejected' => 0, 'waiting' => $waiting];
+    $counts = ['pending' => 0, 'manual' => 0, 'approved' => 0, 'rejected' => 0, 'draft' => 0, 'waiting' => $waiting];
     $cs = $pdo->query('SELECT status, COUNT(*) c FROM submissions GROUP BY status');
     foreach ($cs as $c) {
         if (isset($counts[$c['status']])) $counts[$c['status']] = (int)$c['c'];
@@ -150,13 +150,42 @@ if ($method === 'PATCH') {
     json_out(['ok' => true, 'msg' => $verdict === 'rejected' ? '已驳回' : '已转人工']);
 }
 
-/* ================= DELETE 删除投稿 ================= */
+/* ================= DELETE 删除投稿 =================
+ * 按当前状态区分语义：
+ *   - approved：下架回收（移入回收站并通知投稿人）
+ *   - draft：   彻底删除回收站记录（连同物理文件）并通知投稿人
+ *   - 其它：    直接删除投稿记录并通知投稿人
+ */
 if ($method === 'DELETE') {
     $id = (int)($_GET['id'] ?? 0);
     if ($id <= 0) json_out(['ok' => false, 'msg' => 'ID无效'], 400);
-    $res = moderation_trash($pdo, $id);
+
+    $stmt = $pdo->prepare('SELECT type, status, user_id, title FROM submissions WHERE id = ?');
+    $stmt->execute([$id]);
+    $sub = $stmt->fetch();
+    if (!$sub) json_out(['ok' => false, 'msg' => '投稿不存在'], 404);
+    $uid = (int)$sub['user_id'];
+    $titleMap = $sub['type'] === 'artwork' ? '作品' : '小页面';
+    $link = '/profile?tab=submissions&status=draft';
+
+    if ($sub['status'] === 'approved') {
+        // 已上架：回收（线上立即消失 + 作者收到下架通知）
+        $res = moderation_trash($pdo, $id, 'P30D', '已被管理员下架回收');
+    } elseif ($sub['status'] === 'draft') {
+        // 回收站记录：彻底删除并通知投稿人
+        $res = moderation_purge($pdo, $id);
+        if ($res['ok']) {
+            moderation_notify($pdo, $uid, '投稿已被管理员删除', '你被删除/驳回的' . $titleMap . '投稿「' . $sub['title'] . '」已被管理员彻底删除，无法再恢复。', '/profile');
+        }
+    } else {
+        // 未上架记录：删除 + 通知
+        $res = moderation_remove($pdo, $id);
+        if ($res['ok']) {
+            moderation_notify($pdo, $uid, $titleMap . '投稿已被删除', '你的投稿「' . $sub['title'] . '」已被管理员删除，如对结果有疑问可重新投稿或联系管理员。', '/profile');
+        }
+    }
     if (!$res['ok']) json_out($res, 404);
-    admin_log('delete_submission', json_encode(['id' => $id]));
+    admin_log('delete_submission', json_encode(['id' => $id, 'status' => $sub['status']]));
     json_out($res);
 }
 

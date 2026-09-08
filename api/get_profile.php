@@ -1,12 +1,13 @@
 <?php
-require __DIR__ . '/config.php';
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/moderation_lib.php'; // 幂等补齐 users.bio
 
 if (!isset($_SESSION['user_id'])) {
     json_out(['ok' => false, 'msg' => '未登录'], 401);
 }
 
 $pdo = db();
-$stmt = $pdo->prepare('SELECT id, username, nickname, phone, email, role, avatar FROM users WHERE id = ?');
+$stmt = $pdo->prepare('SELECT id, username, nickname, phone, email, role, avatar, bio FROM users WHERE id = ?');
 $stmt->execute([$_SESSION['user_id']]);
 $user = $stmt->fetch();
 

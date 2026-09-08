@@ -686,7 +686,7 @@ async function handleSubmit() {
       formError.value = '还有图片未上传，请先点击「开始上传」'
       return
     }
-    if (!images.value.length) {
+    if (!images.value.length && reusedUrlSet.value.size === 0) {
       formError.value = '请至少上传 1 张作品图片'
       return
     }
@@ -697,7 +697,8 @@ async function handleSubmit() {
       content: artForm.value.content.trim(),
       tags: parseTags(artForm.value.tags),
       image_urls: images.value.slice(),
-      reuse_urls: [...reusedUrlSet.value]
+      reuse_urls: [...reusedUrlSet.value],
+      file_url: artZip.value.url || ''
     }
   } else {
     const name = miniForm.value.name.trim()

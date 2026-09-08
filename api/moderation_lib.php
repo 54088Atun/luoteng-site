@@ -82,6 +82,9 @@ function ensure_moderation_schema(): void {
         if (!$hasCol('submissions', 'trashed_at')) {
             $pdo->exec("ALTER TABLE submissions ADD COLUMN trashed_at DATETIME DEFAULT NULL COMMENT '回收站时间（作者删除后保留期起点）' AFTER reviewed_at");
         }
+        if (!$hasCol('users', 'bio')) {
+            $pdo->exec("ALTER TABLE users ADD COLUMN bio VARCHAR(200) NOT NULL DEFAULT '' COMMENT '个人简介' AFTER avatar");
+        }
 
         // 社区互动：favorites 表 + likes.target_type 扩 artwork/mini（兼容旧库）
         $pdo->exec("CREATE TABLE IF NOT EXISTS favorites (
@@ -322,7 +325,10 @@ function moderation_promote_file(string $url): string {
 }
 
 /**
- * 清理投稿待审图片物理文件（仅 sub_ 前缀，避免误删正式图）
+ * 清理投稿「待审」物理文件（仅 sub_ / subz_ 前缀）。
+ *
+ * 已上架后回写 payload 的正式文件（u_ / ufile_）由 moderation_unpublish_result('purge')
+ * 在删除上架行时负责；此处刻意不删 u_/ufile_，避免误删被「编辑重投」复用的共享文件。
  */
 function moderation_cleanup_payload_images(array $payload): void {
     $candidates = [];
@@ -336,17 +342,67 @@ function moderation_cleanup_payload_images(array $payload): void {
     }
     foreach ($candidates as $u) {
         if (!is_string($u)) continue;
-        if (str_starts_with($u, '/uploads/images/')) {
-            $name = basename($u);
-            if (str_starts_with($name, SUB_PREFIX)) {
-                @unlink(SUB_UPLOAD_DIR . $name);
-            }
-        } elseif (str_starts_with($u, '/uploads/files/')) {
-            $name = basename($u);
-            if (str_starts_with($name, 'subz_')) {
-                @unlink(__DIR__ . '/../uploads/files/' . $name);
-            }
+        if (preg_match('#^/uploads/images/sub_[A-Za-z0-9_]+\.(jpg|jpeg|png|gif|webp)$#', $u)) {
+            @unlink(SUB_UPLOAD_DIR . basename($u));
+        } elseif (preg_match('#^/uploads/files/subz_[A-Za-z0-9_]+\.zip$#', $u)) {
+            @unlink(__DIR__ . '/../uploads/files/' . basename($u));
         }
+    }
+}
+
+/**
+ * 清理投稿中的「正式」孤儿文件（u_ / ufile_）。
+ * 仅当该投稿的 result_id 对应上架行已不存在（线上不再引用）时调用，
+ * 用于回收站超期清理时避免 u_ 文件残留。
+ * 删除前会做引用保护：若文件仍被其他已上架内容或历史稿件引用，则跳过。
+ */
+function moderation_cleanup_promoted_files(array $payload, int $excludeId = 0): void {
+    $candidates = [];
+    if (!empty($payload['image_urls']) && is_array($payload['image_urls'])) {
+        $candidates = array_merge($candidates, $payload['image_urls']);
+    }
+    foreach (['icon', 'image_url', 'cover', 'file_url'] as $k) {
+        if (!empty($payload[$k]) && is_string($payload[$k])) {
+            $candidates[] = $payload[$k];
+        }
+    }
+    $pdo = db();
+    foreach ($candidates as $u) {
+        if (!is_string($u)) continue;
+        if (preg_match('#^/uploads/images/u_[A-Za-z0-9_]+\.(jpg|jpeg|png|gif|webp)$#', $u)) {
+            if (moderation_file_referenced($pdo, basename($u), $excludeId)) continue;
+            @unlink(SUB_UPLOAD_DIR . basename($u));
+        } elseif (preg_match('#^/uploads/files/ufile_[A-Za-z0-9_]+\.zip$#', $u)) {
+            if (moderation_file_referenced($pdo, basename($u), $excludeId)) continue;
+            @unlink(__DIR__ . '/../uploads/files/' . basename($u));
+        }
+    }
+}
+
+/**
+ * 判断某个上传文件是否仍被其他记录引用（防共享文件误删）。
+ * 检查范围：artworks 正式图、extra_pages 图标、其余投稿 payload。
+ * @param int $excludeId 忽略的 submissions.id（正在删除的记录自身）
+ */
+function moderation_file_referenced(PDO $pdo, string $fileName, int $excludeId = 0): bool {
+    try {
+        $stmt = $pdo->prepare("SELECT COUNT(*) FROM artwork_images WHERE image_url LIKE ?");
+        $stmt->execute(['%' . $fileName . '%']);
+        if ((int)$stmt->fetchColumn() > 0) return true;
+        $stmt = $pdo->prepare("SELECT COUNT(*) FROM extra_pages WHERE icon LIKE ?");
+        $stmt->execute(['%' . $fileName . '%']);
+        if ((int)$stmt->fetchColumn() > 0) return true;
+        if ($excludeId > 0) {
+            $stmt = $pdo->prepare("SELECT COUNT(*) FROM submissions WHERE payload LIKE ? AND id <> ?");
+            $stmt->execute(['%' . $fileName . '%', $excludeId]);
+        } else {
+            $stmt = $pdo->prepare("SELECT COUNT(*) FROM submissions WHERE payload LIKE ?");
+            $stmt->execute(['%' . $fileName . '%']);
+        }
+        return (int)$stmt->fetchColumn() > 0;
+    } catch (Throwable $e) {
+        error_log('[MODERATION_REF] ' . $e->getMessage());
+        return true; // 查不了则保守不删
     }
 }
 
@@ -500,7 +556,7 @@ function moderation_approve(PDO $pdo, int $id, int $reviewerId): array {
             $tagsArr = array_filter(array_map('trim', (array)($payload['tags'] ?? [])));
             $tagsJson = json_encode(array_values(array_slice($tagsArr, 0, 20)), JSON_UNESCAPED_UNICODE);
             $imageUrls = array_values(array_filter(array_map('strval', (array)($payload['image_urls'] ?? []))));
-            // 附件 zip：subz_ 前缀 → 去前缀 ufile_ 上架
+            // 附件 zip：subz_ 待审 → 去前缀 ufile_ 上架；已是 ufile_（编辑重投复用旧附件）则保留
             $fileUrl = trim((string)($payload['file_url'] ?? ''));
             if ($fileUrl !== '' && preg_match('#^/uploads/files/subz_[A-Za-z0-9_]+\.zip$#', $fileUrl)) {
                 $srcZip = __DIR__ . '/../uploads/files/' . basename($fileUrl);
@@ -510,8 +566,8 @@ function moderation_approve(PDO $pdo, int $id, int $reviewerId): array {
                     $fileUrl = '/uploads/files/' . $zipNew;
                 }
                 // rename 失败：保留原路径仍可访问
-            } elseif ($fileUrl !== '') {
-                $fileUrl = ''; // 非本站待审 zip 一律不信任
+            } elseif ($fileUrl !== '' && !preg_match('#^/uploads/files/ufile_[A-Za-z0-9_]+\.zip$#', $fileUrl)) {
+                $fileUrl = ''; // 非本站 zip 一律不信任
             }
 
             $pdo->prepare('INSERT INTO artworks (title, description, content, image_url, file_url, category, tags, status, sort_order, author_id, created_at)
@@ -523,9 +579,11 @@ function moderation_approve(PDO $pdo, int $id, int $reviewerId): array {
 
             // 主图：首张迁移后同时写入 image_url（画廊封面）与 artwork_images
             $order = 0;
+            $promotedList = [];
             foreach ($imageUrls as $imgUrl) {
                 if ($imgUrl === '') continue;
                 $promoted = moderation_promote_file($imgUrl);
+                $promotedList[] = $promoted;
                 $pdo->prepare('INSERT INTO artwork_images (artwork_id, image_url, sort_order) VALUES (?, ?, ?)')
                     ->execute([$artworkId, $promoted, $order]);
                 if ($order === 0) {
@@ -533,6 +591,9 @@ function moderation_approve(PDO $pdo, int $id, int $reviewerId): array {
                 }
                 $order++;
             }
+            // 回写真实文件路径（后续被回收/编辑/清除时能准确引用到物理文件）
+            $payload['image_urls'] = $promotedList;
+            $payload['file_url'] = $fileUrl;
             cache_delete_prefix('artworks:');
         } else {
             // mini 外链卡片
@@ -545,6 +606,7 @@ function moderation_approve(PDO $pdo, int $id, int $reviewerId): array {
             $icon = trim((string)($payload['icon'] ?? '🔗'));
             if ($icon === '') $icon = '🔗';
             $icon = moderation_promote_file(mb_strimwidth($icon, 0, 500, '', 'UTF-8'));
+            $payload['icon'] = $icon;
 
             // key：u{uid}_{hex}，冲突则追加随机
             for ($try = 0; $try < 5; $try++) {
@@ -589,16 +651,21 @@ function moderation_approve(PDO $pdo, int $id, int $reviewerId): array {
 }
 
 /**
- * 驳回 / 删除投稿：进入回收站（软删），并推送站内消息
+ * 驳回 / 删除投稿：进入回收站草稿，并推送站内消息
  *
  * 回收站语义（对齐产品规则）：
  *   - 投稿因审核驳回 / 人工删除 / 已上架后被下架 → 进入回收站
- *   - 作者可重新编辑并再次提交（重新提交 = 新审核流）
- *   - 进入回收站 30 天后物理清理（图片/附件由定时任务调用 cleanup 兜底）
- *   - 作者在回收站主动删除 → 15 天后悔过期；到期未找回则彻底删除
- * @param string $deleteAfter 'P30D'|'P15D' 清理周期（默认 P30D）
+ *   - 作者可重新编辑并再次提交（提交后走新一轮审核）
+ *   - 进入回收站默认 30 天后物理清理（可由定时任务调用 purge_expired 兜底）
+ *   - 作者侧删除走 15 天保留期（P15D），到期未找回则彻底删除
+ *
+ * 若投稿此前已上架，会将其从 artworks / extra_pages 中移除
+ * （作品管理 / 画廊 / 小页面即刻消失，但物理文件保留，供作者重新编辑上架），
+ * 对应通知会一并下发。
+ *
+ * @param string $deleteAfter 'P30D'|'P15D' 清理周期
  */
-function moderation_trash(PDO $pdo, int $id, string $deleteAfter = 'P30D'): array {
+function moderation_trash(PDO $pdo, int $id, string $deleteAfter = 'P30D', string $reason = ''): array {
     $stmt = $pdo->prepare('SELECT id, user_id, type, title, payload, status, trashed_at FROM submissions WHERE id = ?');
     $stmt->execute([$id]);
     $row = $stmt->fetch();
@@ -606,53 +673,78 @@ function moderation_trash(PDO $pdo, int $id, string $deleteAfter = 'P30D'): arra
         return ['ok' => false, 'msg' => '投稿不存在'];
     }
     $payload = is_string($row['payload']) ? json_decode($row['payload'], true) : $row['payload'];
-    if (is_array($payload)) {
-        // 若该投稿此前已上架（result_id），下架其公开内容（文件保留，作者找回后可重新上架）
-        if (($row['status'] === 'approved') && !empty($payload['result_id'])) {
-            moderation_unpublish_result($pdo, $row['type'], $payload['result_id']);
-        }
+    if (!is_array($payload)) {
+        $payload = [];
     }
-    $pdo->prepare('UPDATE submissions SET status = ?, review_reason = ?, trashed_at = NOW(), reviewed_at = NULL WHERE id = ?')
-        ->execute(['draft', $row['status'] === 'approved' ? '已被管理员下架，可在草稿箱重新编辑后提交' : '', $id]);
+    // 此前已上架（result_id）：把内容从上架表中移除，物理文件保留以便后续重新上架
+    if (($row['status'] === 'approved') && !empty($payload['result_id'])) {
+        moderation_unpublish_result($pdo, $row['type'], $payload['result_id'], 'remove');
+    }
+    // 记录回收到期时间：P15D（作者删除）或 P30D（后台回收/驳回），清理任务按此执行
+    $purgeAt = date('Y-m-d H:i:s', strtotime($deleteAfter === 'P15D' ? '+15 days' : '+30 days'));
+    $payload['purge_at'] = $purgeAt;
+    $pdo->prepare('UPDATE submissions SET payload = ?, status = ?, review_reason = ?, trashed_at = NOW(), reviewed_at = NULL WHERE id = ?')
+        ->execute([json_encode($payload, JSON_UNESCAPED_UNICODE), 'draft', $reason !== '' ? $reason : ($row['status'] === 'approved' ? '内容已被下架，可在个人中心重新编辑后提交' : ''), $id]);
 
     // 已上架内容被下架时，向投稿人推送站内信（未上架投稿的驳回/删除通知由调用方按需推送）
     if ($row['status'] === 'approved') {
         moderation_notify($pdo, (int)$row['user_id'], ($row['type'] === 'artwork' ? '作品' : '小页面') . '已被下架', '该内容因不符合社区规范已被下架，已保留在你的草稿中，可修改后重新提交。', '/profile?tab=submissions&status=draft');
     }
-    return ['ok' => true, 'msg' => '已下架并移入回收站', 'trashed_at' => date('Y-m-d H:i:s')];
+    return ['ok' => true, 'msg' => '已移入回收站草稿', 'trashed_at' => date('Y-m-d H:i:s')];
 }
 
 /**
- * 已上架内容的物理/逻辑清理（作品/小页面）：
- *   artwork → artworks 隐藏 或 硬删（含 artwork_images 与物理文件）
- *   mini    → extra_pages is_active=0 或 硬删
- * @param bool $hard true=彻底删除行与物理文件（回收站超期/作者清除时），false=仅下架保留
+ * 移除/下架已上架内容（作品 / 小页面）。
+ *
+ * 三种模式：
+ *   - hide   ：保留上架行，仅置为不可见（历史兼容，不再推荐）
+ *   - remove ：彻底删除上架行（含 artwork_images / comments / 互动），但保留物理文件
+ *              ——「回收」语义：线上立即消失，文件留给作者重新编辑上架
+ *   - purge  ：同 remove，并额外删除物理文件 ——「彻底清除」语义
+ *
+ * @param string $mode hide|remove|purge
  */
-function moderation_unpublish_result(PDO $pdo, string $type, $resultId, bool $hard = false): void {
+function moderation_unpublish_result(PDO $pdo, string $type, $resultId, $mode = 'remove'): void {
+    // 兼容旧调用（true = 连文件一起清除）
+    if ($mode === true) $mode = 'purge';
+    if (!in_array($mode, ['hide', 'remove', 'purge'], true)) $mode = 'remove';
+
     if ($type === 'artwork' && (int)$resultId > 0) {
         try {
             $rid = (int)$resultId;
-            if ($hard) {
-                // 物理删除 artwork_images 文件与记录，再删 artworks 行
+            if ($mode === 'hide') {
+                $pdo->prepare("UPDATE artworks SET status='hidden' WHERE id=? AND author_id IS NOT NULL")->execute([$rid]);
+                cache_delete_prefix('artworks:');
+                return;
+            }
+            // remove / purge：删除行（含关联数据）
+            $imgUrls = [];
+            $fileUrl = '';
+            if ($mode === 'purge') {
                 $stmt2 = $pdo->prepare('SELECT image_url FROM artwork_images WHERE artwork_id = ?');
                 $stmt2->execute([$rid]);
                 $imgUrls = $stmt2->fetchAll(PDO::FETCH_COLUMN);
                 $stmt3 = $pdo->prepare('SELECT file_url FROM artworks WHERE id = ?');
                 $stmt3->execute([$rid]);
-                $fileRow = $stmt3->fetch();
-                $pdo->prepare('DELETE FROM artwork_images WHERE artwork_id = ?')->execute([$rid]);
-                $pdo->prepare('DELETE FROM comments WHERE artwork_id = ?')->execute([$rid]);
-                $pdo->prepare("DELETE FROM likes WHERE target_type='artwork' AND target_id = ?")->execute([(string)$rid]);
-                $pdo->prepare("DELETE FROM favorites WHERE target_type='artwork' AND target_id = ?")->execute([(string)$rid]);
-                $pdo->prepare('DELETE FROM artworks WHERE id = ?')->execute([$rid]);
+                $frow = $stmt3->fetch();
+                $fileUrl = $frow['file_url'] ?? '';
+            }
+            $pdo->prepare('DELETE FROM artwork_images WHERE artwork_id = ?')->execute([$rid]);
+            $pdo->prepare('DELETE FROM comments WHERE artwork_id = ?')->execute([$rid]);
+            $pdo->prepare("DELETE FROM likes WHERE target_type='artwork' AND target_id = ?")->execute([(string)$rid]);
+            $pdo->prepare("DELETE FROM favorites WHERE target_type='artwork' AND target_id = ?")->execute([(string)$rid]);
+            $pdo->prepare('DELETE FROM artworks WHERE id = ?')->execute([$rid]);
+            if ($mode === 'purge') {
+                // 删除物理文件（引用保护：仍被其他稿件引用则跳过）
                 foreach ($imgUrls as $u) {
-                    @unlink(__DIR__ . '/../' . ltrim((string)$u, '/'));
+                    $u = (string)$u;
+                    if ($u !== '' && !moderation_file_referenced($pdo, basename($u))) {
+                        @unlink(__DIR__ . '/../' . ltrim($u, '/'));
+                    }
                 }
-                if ($fileRow && !empty($fileRow['file_url'])) {
-                    @unlink(__DIR__ . '/../' . ltrim($fileRow['file_url'], '/'));
+                if ($fileUrl !== '' && !moderation_file_referenced($pdo, basename($fileUrl))) {
+                    @unlink(__DIR__ . '/../' . ltrim($fileUrl, '/'));
                 }
-            } else {
-                $pdo->prepare("UPDATE artworks SET status='hidden' WHERE id=? AND author_id IS NOT NULL")->execute([$rid]);
             }
             cache_delete_prefix('artworks:');
         } catch (Throwable $e) {
@@ -661,11 +753,12 @@ function moderation_unpublish_result(PDO $pdo, string $type, $resultId, bool $ha
     } elseif ($type === 'mini') {
         try {
             $key = (string)$resultId;
-            if ($hard) {
-                $pdo->prepare('DELETE FROM extra_pages WHERE `key` = ? AND author_id IS NOT NULL')->execute([$key]);
-            } else {
+            if ($mode === 'hide') {
                 $pdo->prepare('UPDATE extra_pages SET is_active = 0 WHERE `key` = ? AND author_id IS NOT NULL')->execute([$key]);
+                return;
             }
+            // remove / purge：直接删除行（小页面仅记录，物理文件由 payload 清理）
+            $pdo->prepare('DELETE FROM extra_pages WHERE `key` = ? AND author_id IS NOT NULL')->execute([$key]);
         } catch (Throwable $e) {
             error_log('[MODERATION_UNPUB] ' . $e->getMessage());
         }
@@ -686,12 +779,12 @@ function moderation_restore(PDO $pdo, int $id): array {
         return ['ok' => false, 'msg' => '当前状态无需恢复'];
     }
     $pdo->prepare("UPDATE submissions SET status='pending', trashed_at = NULL, review_reason = '' WHERE id = ?")->execute([$id]);
-    return ['ok' => true, 'msg' => '已恢复为待审核草稿'];
+    return ['ok' => true, 'msg' => '已恢复，等待重新审核'];
 }
 
 /**
  * 彻底删除投稿记录（物理清理图片与附件）——供回收站超期/作者确认删除后调用
- * 若投稿曾上架（result_id），同时移除已下架的 artworks/extra_pages 行与其物理文件。
+ * 若投稿曾上架（result_id），同时彻底移除其上架行与其物理文件。
  */
 function moderation_purge(PDO $pdo, int $id): array {
     $stmt = $pdo->prepare('SELECT payload, status, trashed_at FROM submissions WHERE id = ?');
@@ -701,31 +794,62 @@ function moderation_purge(PDO $pdo, int $id): array {
         return ['ok' => false, 'msg' => '投稿不存在'];
     }
     $payload = is_string($row['payload']) ? json_decode($row['payload'], true) : $row['payload'];
-    if (is_array($payload) && !empty($payload['result_id'])) {
-        moderation_unpublish_result($pdo, $row['type'] === 'artwork' ? 'artwork' : 'mini', $payload['result_id'], true);
+    if (!is_array($payload)) {
+        $payload = [];
     }
-    if (is_array($payload)) {
-        moderation_cleanup_payload_images($payload);
+
+    $resultRef = $payload['result_ref'] ?? null;
+    $resultId  = $payload['result_id'] ?? null;
+    $resultRowExists = false;
+    if ($resultRef && $resultId) {
+        if ($resultRef === 'artwork' && (int)$resultId > 0) {
+            $ck = $pdo->prepare('SELECT COUNT(*) FROM artworks WHERE id = ?');
+            $ck->execute([(int)$resultId]);
+            $resultRowExists = (int)$ck->fetchColumn() > 0;
+        } elseif ($resultRef === 'mini') {
+            $ck = $pdo->prepare('SELECT COUNT(*) FROM extra_pages WHERE `key` = ?');
+            $ck->execute([(string)$resultId]);
+            $resultRowExists = (int)$ck->fetchColumn() > 0;
+        }
     }
+
+    if ($resultRef && $resultId && $resultRowExists) {
+        // 上架行仍存在：交给 unpublish purge（行删除 + 该作品专属正式文件清理）
+        moderation_unpublish_result($pdo, $resultRef === 'artwork' ? 'artwork' : 'mini', $resultId, 'purge');
+    } elseif ($resultRef && $resultId) {
+        // 上架行已不存在（例如先被下架回收、作者再次编辑重投失败）：
+        // payload 中残留的 u_/ufile_ 正式文件已成孤儿，可安全清理（带引用保护）
+        moderation_cleanup_promoted_files($payload, $id);
+    }
+    moderation_cleanup_payload_images($payload);
     $pdo->prepare('DELETE FROM submissions WHERE id = ?')->execute([$id]);
     return ['ok' => true, 'msg' => '已彻底删除'];
 }
 
 /**
- * 回收站批量清理（定时任务 / 接口触发）：超过保留期的草稿彻底删除
- * @param string $olderThan 超过该时长的记录物理清除（默认 30 天）
+ * 回收站批量清理（定时任务 / 接口触发）：超过保留期的草稿彻底删除。
+ * 每稿的到期时间来自 payload.purge_at（作者删除=15天、后台回收/驳回=30天）；
+ * 无 purge_at 的历史记录按 30 天兜底。
  * @return int 清理条数
  */
 function moderation_purge_expired(string $olderThan = 'P30D'): int {
     $pdo = db();
-    $deadline = date('Y-m-d H:i:s', strtotime('-' . $olderThan));
-    $stmt = $pdo->prepare("SELECT id FROM submissions WHERE status='draft' AND trashed_at IS NOT NULL AND trashed_at < ?");
-    $stmt->execute([$deadline]);
-    $ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
-    foreach ($ids as $id) {
-        moderation_purge($pdo, (int)$id);
+    $now = time();
+    $fallbackDeadline = date('Y-m-d H:i:s', $now - 30 * 86400);
+    $stmt = $pdo->prepare("SELECT id, payload FROM submissions WHERE status='draft' AND trashed_at IS NOT NULL");
+    $stmt->execute();
+    $rows = $stmt->fetchAll();
+    $cleaned = 0;
+    foreach ($rows as $r) {
+        $pl = json_decode((string)($r['payload'] ?? '[]'), true);
+        $purgeAt = is_array($pl) && !empty($pl['purge_at']) ? (string)$pl['purge_at'] : $fallbackDeadline;
+        $ts = strtotime($purgeAt);
+        if ($ts !== false && $ts <= $now) {
+            $res = moderation_purge($pdo, (int)$r['id']);
+            if ($res['ok']) $cleaned++;
+        }
     }
-    return count($ids);
+    return $cleaned;
 }
 
 /**

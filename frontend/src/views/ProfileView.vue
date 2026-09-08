@@ -98,6 +98,18 @@
                   <input v-model="form.nickname" type="text" maxlength="30" placeholder="设置昵称" />
                 </span>
               </div>
+              <div class="profile-row profile-row--area">
+                <span class="profile-label">个人简介</span>
+                <span class="profile-value">
+                  <textarea
+                    v-model="form.bio"
+                    rows="2"
+                    maxlength="200"
+                    placeholder="一句话介绍自己（将在你的作者主页展示）"
+                  ></textarea>
+                  <span class="profile-count">{{ form.bio.length }}/200</span>
+                </span>
+              </div>
               <div class="profile-row">
                 <span class="profile-label">手机号</span>
                 <span class="profile-value">
@@ -215,7 +227,7 @@
                       {{ row.review_reason }}
                     </p>
                     <p v-if="row.status === 'draft' && row.trashed_at" class="sub-reason sub-reason--trash">
-                      回收站：{{ trashDeadline(row.trashed_at) }} 前可恢复，之后将自动清除
+                      回收站草稿：点击「重新编辑」可复用内容再次提交审核；或「彻底删除」立即清除。到期未处理将自动清理。
                     </p>
                   </div>
 
@@ -229,15 +241,23 @@
                       >
                         {{ viewBusyId === row.id ? '跳转中...' : '查看' }}
                       </button>
+                      <button
+                        type="button"
+                        class="link-btn takedown-btn"
+                        :disabled="removingId === row.id"
+                        @click="confirmTakeDown(row)"
+                      >
+                        {{ removingId === row.id ? '处理中...' : '下架' }}
+                      </button>
                     </template>
                     <template v-else-if="row.status === 'draft'">
                       <button
                         type="button"
-                        class="link-btn restore-btn"
-                        :disabled="actingRow === row.id"
-                        @click="restoreDraft(row)"
+                        class="link-btn edit-btn"
+                        :disabled="editingBusyId === row.id"
+                        @click="editDraft(row)"
                       >
-                        恢复
+                        重新编辑
                       </button>
                       <button
                         type="button"
@@ -362,7 +382,7 @@ const { fetchProfile, fetchHistory, updateProfile, changePassword: apiChangePass
 const submissionsApi = useSubmissionsApi()
 
 const profile = ref({})
-const form = ref({ nickname: '', phone: '', email: '' })
+const form = ref({ nickname: '', bio: '', phone: '', email: '' })
 const history = ref([])
 const loading = ref(false)
 const saving = ref(false)
@@ -428,6 +448,7 @@ const subDetails = ref({})
 const detailLoadingId = ref(null)
 const removingId = ref(null)
 const actingRow = ref(null)
+const editingBusyId = ref(null)
 const viewBusyId = ref(null)
 const subMsg = ref('')
 const subMsgType = ref('')
@@ -631,21 +652,24 @@ async function confirmRemove(row) {
   }
 }
 
-/* 回收站草稿：恢复 → 重新进入待审核 */
-async function restoreDraft(row) {
-  actingRow.value = row.id
+/* 已上架投稿下架：作品从画廊/作品管理消失，进入个人回收站草稿（可重新编辑再上架） */
+async function confirmTakeDown(row) {
+  const sure = window.confirm('下架投稿「' + row.title + '」？作品将从画廊下架，移入回收站草稿；可随时重新编辑并再次提交审核。')
+  if (!sure) return
+  removingId.value = row.id
   try {
-    const res = await submissionsApi.restore(row.id)
+    const res = await submissionsApi.remove(row.id)
     if (res && res.ok) {
-      setSubMsg(res.msg || '已恢复，投稿重新进入审核', 'ok')
+      setSubMsg(res.msg || '已下架并移入回收站草稿', 'ok')
+      if (expandedId.value === row.id) expandedId.value = null
       await loadSubmissions(true)
     } else {
-      setSubMsg((res && res.msg) || '恢复失败', 'err')
+      setSubMsg((res && res.msg) || '下架失败', 'err')
     }
   } catch (e) {
-    setSubMsg('恢复失败，请稍后重试', 'err')
+    setSubMsg('下架失败，请稍后重试', 'err')
   } finally {
-    actingRow.value = null
+    removingId.value = null
   }
 }
 
@@ -670,8 +694,9 @@ async function purgeRow(row) {
   }
 }
 
-/* 被驳回/草稿内容：跳转投稿页复用原始内容重新编辑提交 */
+/* 草稿/被驳回内容：跳转投稿页复用原始内容，重新编辑并提交审核 */
 async function editDraft(row) {
+  editingBusyId.value = row.id
   try {
     let d = subDetails.value[row.id]
     if (!d) {
@@ -704,15 +729,9 @@ async function editDraft(row) {
     router.push({ path: '/upload', query: q })
   } catch (e) {
     setSubMsg('跳转编辑失败，请稍后重试', 'err')
+  } finally {
+    editingBusyId.value = null
   }
-}
-
-/* 回收站 15 天截止提示 */
-function trashDeadline(trashedAt) {
-  const d = new Date(trashedAt)
-  if (Number.isNaN(d.getTime())) return ''
-  d.setDate(d.getDate() + 15)
-  return d.toLocaleDateString('zh-CN')
 }
 
 /* 展开详情取值 */
@@ -775,6 +794,7 @@ async function loadProfile() {
     profile.value = pr.user || {}
     form.value = {
       nickname: profile.value.nickname || '',
+      bio: profile.value.bio || '',
       phone: profile.value.phone || '',
       email: profile.value.email || ''
     }
@@ -794,6 +814,7 @@ async function saveProfile() {
   saving.value = true
   const res = await updateProfile({
     nickname: form.value.nickname.trim(),
+    bio: form.value.bio.trim(),
     phone: form.value.phone.trim(),
     email: form.value.email.trim()
   })
@@ -802,6 +823,7 @@ async function saveProfile() {
   if (res.ok) {
     setProfileMsg(res.message || '资料更新成功', 'ok')
     profile.value.nickname = form.value.nickname.trim() || profile.value.nickname
+    profile.value.bio = form.value.bio.trim()
     profile.value.phone = form.value.phone.trim() || profile.value.phone
     profile.value.email = form.value.email.trim() || profile.value.email
     auth.setUser({ ...auth.user, ...profile.value })
@@ -1218,7 +1240,8 @@ watch(activeTab, (tab) => {
   color: var(--text);
 }
 
-.profile-value input {
+.profile-value input,
+.profile-value textarea {
   width: 100%;
   padding: 0.5rem 0.7rem;
   border-radius: 6px;
@@ -1228,11 +1251,31 @@ watch(activeTab, (tab) => {
   font-size: 0.95rem;
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
+  font-family: inherit;
 }
 
-.profile-value input:focus {
+.profile-value textarea {
+  resize: vertical;
+  min-height: 54px;
+  line-height: 1.6;
+}
+
+.profile-value input:focus,
+.profile-value textarea:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-glow);
+}
+
+.profile-count {
+  display: block;
+  text-align: right;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  margin-top: 0.2rem;
+}
+
+.profile-row--area {
+  align-items: flex-start;
 }
 
 .profile-value.readonly {
@@ -1729,6 +1772,14 @@ html[data-theme='dark'] .status-manual {
   background: rgba(46, 110, 158, 0.12);
 }
 
+.takedown-btn {
+  color: #b45309;
+}
+
+.takedown-btn:hover:not(:disabled) {
+  background: rgba(180, 83, 9, 0.12);
+}
+
 .danger-btn {
   color: #c0392b;
 }
@@ -1747,6 +1798,10 @@ html[data-theme='dark'] .restore-btn {
 
 html[data-theme='dark'] .edit-btn {
   color: #6cb2e8;
+}
+
+html[data-theme='dark'] .takedown-btn {
+  color: #f0b35a;
 }
 
 html[data-theme='dark'] .danger-btn {

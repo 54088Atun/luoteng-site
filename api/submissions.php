@@ -70,10 +70,46 @@ if ($method === 'GET') {
     json_out(['ok' => true, 'items' => $items, 'counts' => $counts, 'total' => $total, 'page' => $page]);
 }
 
+/* ================= 动作请求（POST 携带 id/action 或 DELETE）= 删除 / 恢复 / 彻底清除 ================= */
+// 注意：必须在「POST 提交投稿」之前分流，否则 purge/restore 会被创建分支拦截（type 校验失败 400 且误耗限流 → 429）
+if ($method === 'DELETE' || ($method === 'POST' && ((int)($_GET['id'] ?? ($_POST['id'] ?? 0)) > 0 || !empty($_POST['action']) || !empty($_GET['action'])))) {
+    verify_csrf();
+    $id = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
+    $action = $_GET['action'] ?? ($_POST['action'] ?? 'delete');
+    if ($id <= 0) json_out(['ok' => false, 'msg' => 'ID无效'], 400);
+
+    $stmt = $pdo->prepare('SELECT status FROM submissions WHERE id = ? AND user_id = ?');
+    $stmt->execute([$id, $uid]);
+    $row = $stmt->fetch();
+    if (!$row) json_out(['ok' => false, 'msg' => '投稿不存在'], 404);
+
+    // 恢复草稿（回收站 → 待审核，随后进入编辑重投）
+    if ($action === 'restore') {
+        $res = moderation_restore($pdo, $id);
+        json_out($res);
+    }
+
+    // 彻底删除（草稿/回收站/被驳回，清理记录与物理文件）
+    if ($action === 'purge') {
+        if (!in_array($row['status'], ['draft', 'rejected'], true)) {
+            json_out(['ok' => false, 'msg' => '仅回收站草稿与被驳回的投稿可彻底删除'], 400);
+        }
+        $res = moderation_purge($pdo, $id);
+        json_out($res);
+    }
+
+    // 作者删除（默认路径）：已上架 → 下架并回收（作品从线上消失）；其余 → 回收站草稿
+    $res = moderation_trash($pdo, $id, 'P15D');
+    if ($res['ok']) {
+        $res['msg'] = '已移入回收站草稿，15 天内可恢复重新编辑；超期将自动清除';
+    }
+    json_out($res);
+}
+
 /* ================= POST 提交投稿 ================= */
 if ($method === 'POST') {
     verify_csrf();
-    ratelimit('user_submit', 8, 3600); // 每 IP 每小时 8 次，防刷
+    ratelimit('user_submit', 20, 3600); // 每 IP 每小时 20 次，防刷
     $data = get_post();
     $type = $data['type'] ?? '';
     if (!in_array($type, ['artwork', 'mini'], true)) {
@@ -111,11 +147,27 @@ if ($method === 'POST') {
         }
         $reuseUrls = [];
         if ($imgs === []) {
-            // 编辑重投场景：沿用本人此前已上架作品的原图
+            // 编辑重投场景：可沿用「本人已上架作品」或「本人历史稿件（含回收站草稿）」中曾使用的图片
+            $owned = [];
             $stmtA = $pdo->prepare("SELECT image_url FROM artwork_images ai JOIN artworks a ON a.id = ai.artwork_id
                                      WHERE a.author_id = ? AND a.status = 'published'");
             $stmtA->execute([$uid]);
-            $owned = array_fill_keys(array_map('strval', $stmtA->fetchAll(PDO::FETCH_COLUMN)), true);
+            foreach ($stmtA->fetchAll(PDO::FETCH_COLUMN) as $u) {
+                $owned[(string)$u] = true;
+            }
+            // 本人历史稿件中记录的图片（draft/rejected 等，含曾上架后回写的 u_ 路径）
+            $stmtB = $pdo->prepare("SELECT payload FROM submissions WHERE user_id = ? AND type = 'artwork' ORDER BY id DESC LIMIT 100");
+            $stmtB->execute([$uid]);
+            foreach ($stmtB->fetchAll(PDO::FETCH_COLUMN) as $raw) {
+                $pl = json_decode((string)$raw, true);
+                if (!is_array($pl)) continue;
+                foreach ((array)($pl['image_urls'] ?? []) as $u) {
+                    $u = trim((string)$u);
+                    if (preg_match('#^/uploads/images/(?:u_|sub_)[A-Za-z0-9_]+\.(jpg|jpeg|png|gif|webp)$#', $u)) {
+                        $owned[$u] = true;
+                    }
+                }
+            }
             foreach ((array)($data['reuse_urls'] ?? []) as $u) {
                 $u = trim((string)$u);
                 if (isset($owned[$u]) && count($reuseUrls) < 6) {
@@ -130,11 +182,15 @@ if ($method === 'POST') {
             $payload['image_urls'] = $imgs;
         }
 
-        // 附件 zip（可选）：仅接受本站待审 zip（subz_ 前缀）
+        // 附件 zip（可选）：本站待审 subz_ 或本人此前上架的 ufile_ 附件均可继续引用
         $fileUrl = trim((string)($data['file_url'] ?? ''));
         if ($fileUrl !== '') {
-            if (!preg_match('#^/uploads/files/subz_[A-Za-z0-9_]+\.zip$#', $fileUrl)) {
+            if (!preg_match('#^/uploads/files/(?:subz_|ufile_)[A-Za-z0-9_]+\.zip$#', $fileUrl)) {
                 json_out(['ok' => false, 'msg' => '附件仅支持本站上传的 zip 压缩包'], 400);
+            }
+            $physFile = __DIR__ . '/../uploads/files/' . basename($fileUrl);
+            if (!is_file($physFile)) {
+                json_out(['ok' => false, 'msg' => '附件文件不存在，请重新上传'], 400);
             }
             $payload['file_url'] = $fileUrl;
         }
@@ -150,10 +206,15 @@ if ($method === 'POST') {
         if (mb_strlen($icon) > 500) {
             json_out(['ok' => false, 'msg' => '图标内容过长'], 400);
         }
-        // 图标若是投稿上传图（sub_ 前缀），允许；否则视为 emoji/文字并限长
-        if (!preg_match('#^/uploads/images/sub_[A-Za-z0-9_]+\.(jpg|jpeg|png|gif|webp)$#i', $icon) && !preg_match('/^https?:\/\//i', $icon)) {
+        // 图标若是投稿/已上架上传图（sub_ 或 u_ 前缀且文件存在），允许；否则视为 emoji/文字并限长
+        if (preg_match('#^/uploads/images/(?:sub_|u_)[A-Za-z0-9_]+\.(jpg|jpeg|png|gif|webp)$#i', $icon)) {
+            $iconPath = __DIR__ . '/../uploads/images/' . basename($icon);
+            if (!is_file($iconPath)) {
+                json_out(['ok' => false, 'msg' => '图标文件不存在，请重新上传'], 400);
+            }
+        } elseif (!preg_match('/^https?:\/\//i', $icon)) {
             $icon = mb_substr($icon, 0, 8, 'UTF-8'); // 纯文字/emoji 限制长度
-        } elseif (preg_match('#^https?://#i', $icon)) {
+        } else {
             json_out(['ok' => false, 'msg' => '图标请使用上传或 emoji 形式'], 400);
         }
 
@@ -200,45 +261,6 @@ if ($method === 'POST') {
             default    => '已提交，等待审核',
         },
     ]);
-}
-
-/* ================= DELETE / POST 动作（删除、恢复草稿、彻底清除） ================= */
-if ($method === 'DELETE' || $method === 'POST') {
-    verify_csrf();
-    $id = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
-    $action = $_GET['action'] ?? ($_POST['action'] ?? 'delete');
-    if ($id <= 0) json_out(['ok' => false, 'msg' => 'ID无效'], 400);
-
-    $stmt = $pdo->prepare('SELECT status FROM submissions WHERE id = ? AND user_id = ?');
-    $stmt->execute([$id, $uid]);
-    $row = $stmt->fetch();
-    if (!$row) json_out(['ok' => false, 'msg' => '投稿不存在'], 404);
-
-    // 恢复草稿（驳回/回收站 → 重新进入待审）
-    if ($action === 'restore') {
-        if ($row['status'] === 'approved') {
-            json_out(['ok' => false, 'msg' => '已上架内容无需恢复，如需下架请联系管理员'], 400);
-        }
-        $res = moderation_restore($pdo, $id);
-        json_out($res);
-    }
-
-    // 彻底删除（草稿/回收站，15 天后过期由 moderation_purge_expired 兜底）
-    if ($action === 'purge') {
-        if (!in_array($row['status'], ['draft', 'rejected'], true)) {
-            json_out(['ok' => false, 'msg' => '仅草稿与被驳回的投稿可彻底删除'], 400);
-        }
-        $res = moderation_purge($pdo, $id);
-        json_out($res);
-    }
-
-    // 作者删除（默认路径）：已上架 → 拒绝（引导联系管理员）；其余 → 回收站草稿，15 天内可在个人中心找回
-    if ($row['status'] === 'approved') {
-        json_out(['ok' => false, 'msg' => '已通过的内容无法删除，如需下架请联系管理员'], 400);
-    }
-    $res = moderation_trash($pdo, $id, 'P15D');
-    $res['msg'] = $res['ok'] ? '已移入回收站草稿，15 天内可在个人中心恢复；过期将自动清除' : $res['msg'];
-    json_out($res);
 }
 
 json_out(['ok' => false, 'msg' => '不支持的请求方法'], 405);

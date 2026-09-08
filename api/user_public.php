@@ -7,6 +7,7 @@
  * 仅展示投稿人作者，管理员官方作品不产生作者页。
  */
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/moderation_lib.php'; // 幂等补齐 users.bio / author_id 等
 
 $id = (int)($_GET['id'] ?? 0);
 if ($id <= 0) {
@@ -15,7 +16,7 @@ if ($id <= 0) {
 
 $pdo = db();
 
-$stmt = $pdo->prepare("SELECT id, username, nickname, avatar, role, created_at,
+$stmt = $pdo->prepare("SELECT id, username, nickname, avatar, bio, role, created_at,
                               (SELECT COUNT(*) FROM artworks a WHERE a.author_id = u.id AND a.status='published') AS art_cnt,
                               (SELECT COUNT(*) FROM extra_pages e WHERE e.author_id = u.id AND e.is_active = 1) AS mini_cnt
                        FROM users u WHERE u.id = ?");
@@ -64,7 +65,7 @@ json_out([
         'nickname' => $user['nickname'],
         'avatar'   => $user['avatar'],
         'created_at' => $user['created_at'],
-        'bio'      => '',
+        'bio'      => (string)($user['bio'] ?? ''),
     ],
     'artwork_count' => (int)$user['art_cnt'],
     'mini_count'    => (int)$user['mini_cnt'],

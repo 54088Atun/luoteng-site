@@ -40,10 +40,18 @@
       </ul>
 
       <footer class="panel-foot">
-        <button type="button" class="panel-link" @click="goAll">查看全部消息 →</button>
-      </footer>
-    </div>
+      <button type="button" class="panel-link" @click="goAll">查看全部消息 →</button>
+    </footer>
   </div>
+
+  <!-- 新消息即时提示 -->
+  <transition name="toast">
+    <button v-if="toastVisible" type="button" class="bell-toast" @click="goAll">
+      <span class="toast-icon" aria-hidden="true">🔔</span>
+      <span class="toast-text">你有新的站内消息</span>
+    </button>
+  </transition>
+</div>
 </template>
 
 <script setup>
@@ -60,6 +68,9 @@ const open = ref(false)
 const items = ref([])
 const unread = ref(0)
 const loading = ref(false)
+const toastVisible = ref(false)
+let lastUnread = null // null = 首次加载不提示
+let toastTimer = null
 
 const unreadText = computed(() => (unread.value > 99 ? '99+' : String(unread.value)))
 
@@ -125,9 +136,31 @@ async function refreshUnread() {
   try {
     const res = await api.unreadCount()
     const c = Number(res?.count ?? res?.data?.count ?? res?.total ?? res?.unread ?? 0)
-    unread.value = Number.isFinite(c) && c > 0 ? Math.floor(c) : 0
+    const next = Number.isFinite(c) && c > 0 ? Math.floor(c) : 0
+    // 未读数相对上次上升（排除面板打开/主动操作场景）→ 弹出即时提示
+    if (lastUnread !== null && next > lastUnread && !open.value) {
+      showToast()
+    }
+    lastUnread = next
+    unread.value = next
   } catch (e) {
     /* 静默失败 */
+  }
+}
+
+function showToast() {
+  toastVisible.value = true
+  if (toastTimer) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => {
+    toastVisible.value = false
+  }, 4000)
+}
+
+function hideToast() {
+  toastVisible.value = false
+  if (toastTimer) {
+    clearTimeout(toastTimer)
+    toastTimer = null
   }
 }
 
@@ -176,6 +209,8 @@ async function markAllRead() {
     /* 静默失败 */
   }
   unread.value = 0
+  lastUnread = 0
+  hideToast()
   items.value.forEach((it) => {
     it.is_read = 1
   })
@@ -190,14 +225,18 @@ async function openItem(item) {
       /* 静默失败 */
     }
     item.is_read = 1
-    unread.value = Math.max(0, unread.value - 1)
+    const u = Math.max(0, (lastUnread ?? unread.value) - 1)
+    lastUnread = u
+    unread.value = u
   }
+  hideToast()
   closePanel()
   if (item.link) router.push(item.link)
   else router.push('/messages')
 }
 
 function goAll() {
+  hideToast()
   closePanel()
   router.push('/messages')
 }
@@ -205,32 +244,38 @@ function goAll() {
 // ==== 生命周期 ====
 // MessageBell 自身不做登录判断（父级 v-if 控制），但等 auth.user 出现后再拉取
 watch(
-  () => auth.isLoggedIn,
-  (logged) => {
-    if (logged) {
+    () => auth.isLoggedIn,
+    (logged) => {
+      if (logged) {
+        refreshAll()
+        startPoll()
+      } else {
+        stopPoll()
+        open.value = false
+        items.value = []
+        unread.value = 0
+        lastUnread = null
+        hideToast()
+      }
+    }
+  )
+
+  onMounted(() => {
+    document.addEventListener('click', onDocClick)
+    if (auth.isLoggedIn) {
       refreshAll()
       startPoll()
-    } else {
-      stopPoll()
-      open.value = false
-      items.value = []
-      unread.value = 0
     }
-  }
-)
+  })
 
-onMounted(() => {
-  document.addEventListener('click', onDocClick)
-  if (auth.isLoggedIn) {
-    refreshAll()
-    startPoll()
-  }
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('click', onDocClick)
-  stopPoll()
-})
+  onBeforeUnmount(() => {
+    document.removeEventListener('click', onDocClick)
+    stopPoll()
+    if (toastTimer) {
+      clearTimeout(toastTimer)
+      toastTimer = null
+    }
+  })
 </script>
 
 <style scoped>
@@ -505,6 +550,75 @@ html[data-theme='dark'] .chip--submission {
   padding: 0.5rem 0.9rem 0.6rem;
   text-align: center;
   border-top: 1px solid var(--border);
+}
+
+/* === 新消息即时提示 === */
+.bell-toast {
+  position: fixed;
+  top: 76px;
+  right: 20px;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem 1.1rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.3), var(--shadow);
+  animation: toast-in 0.28s ease-out;
+}
+
+.bell-toast:hover {
+  border-color: var(--accent);
+}
+
+.toast-icon {
+  color: var(--accent);
+}
+
+.toast-text {
+  white-space: nowrap;
+}
+
+.toast-enter-active,
+.toast-leave-active {
+  transition: opacity 0.24s ease, transform 0.24s ease;
+}
+
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 768px) {
+  .bell-toast {
+    top: auto;
+    bottom: 18px;
+    right: 16px;
+    left: 16px;
+    justify-content: center;
+    font-size: 0.85rem;
+  }
 }
 
 /* === 移动端：面板固定近顶部居中/右侧 === */

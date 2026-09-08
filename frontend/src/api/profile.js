@@ -12,8 +12,8 @@ export function useProfileApi() {
       return get('/get_history.php')
     },
 
-    updateProfile({ nickname, phone, email }) {
-      return post('/update_profile.php', { nickname, phone, email })
+    updateProfile({ nickname, bio, phone, email }) {
+      return post('/update_profile.php', { nickname, phone, email, bio })
     },
 
     changePassword({ oldPassword, newPassword, confirmPassword }) {

@@ -1,5 +1,6 @@
 <?php
-require __DIR__ . '/config.php';
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/moderation_lib.php'; // 幂等补齐 users.bio
 
 if (!isset($_SESSION['user_id'])) {
     json_out(['ok' => false, 'msg' => '未登录'], 401);
@@ -9,15 +10,18 @@ $data = get_post();
 $nickname = trim($data['nickname'] ?? '');
 $phone = trim($data['phone'] ?? '');
 $email = trim($data['email'] ?? '');
+// bio 单独处理：允许提交空值以清空简介
+$hasBio = array_key_exists('bio', $data);
+$bio = mb_strimwidth(trim((string)($data['bio'] ?? '')), 0, 200, '', 'UTF-8');
 
-if ($nickname === '' && $phone === '' && $email === '') {
+if ($nickname === '' && $phone === '' && $email === '' && !$hasBio) {
     json_out(['ok' => false, 'msg' => '没有需要更新的内容'], 400);
 }
 
 $pdo = db();
 
 // 获取当前用户信息
-$stmt = $pdo->prepare('SELECT id, nickname, phone, email FROM users WHERE id = ?');
+$stmt = $pdo->prepare('SELECT id, nickname, phone, email, bio FROM users WHERE id = ?');
 $stmt->execute([$_SESSION['user_id']]);
 $current = $stmt->fetch();
 if (!$current) {
@@ -42,6 +46,15 @@ if ($nickname !== '' && $nickname !== $current['nickname']) {
     }
     $updates[] = 'nickname = ?';
     $params[] = $nickname;
+}
+
+// 简介：字段存在即更新（允许清空），并进行敏感词校验
+if ($hasBio) {
+    if ($bio !== '' && function_exists('sensitive_words') && sensitive_words($bio)) {
+        json_out(['ok' => false, 'msg' => '简介包含不当词汇'], 400);
+    }
+    $updates[] = 'bio = ?';
+    $params[] = $bio;
 }
 
 // 手机号：如果变更，校验格式
