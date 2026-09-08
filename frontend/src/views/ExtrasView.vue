@@ -26,7 +26,10 @@
           class="page-card fx-card card-hover-lift"
           data-reveal
         >
-          <div class="page-icon">{{ pg.icon || '🔗' }}</div>
+          <template v-if="isImageIcon(pg.icon)">
+            <img :src="pg.icon" :alt="pg.name" class="page-icon-img" loading="lazy" />
+          </template>
+          <div v-else class="page-icon">{{ pg.icon || '🔗' }}</div>
           <h3>{{ pg.name }}</h3>
           <p>{{ pg.description }}</p>
           <span class="ext-badge" aria-hidden="true">外部 ↗</span>
@@ -37,7 +40,10 @@
           class="page-card fx-card card-hover-lift"
           data-reveal
         >
-          <div class="page-icon">{{ pg.icon || '🔗' }}</div>
+          <template v-if="isImageIcon(pg.icon)">
+            <img :src="pg.icon" :alt="pg.name" class="page-icon-img" loading="lazy" />
+          </template>
+          <div v-else class="page-icon">{{ pg.icon || '🔗' }}</div>
           <h3>{{ pg.name }}</h3>
           <p>{{ pg.description }}</p>
         </router-link>
@@ -152,8 +158,20 @@ useScrollRevealGroup(gridRef, { selector: '.page-card', once: false })
   transition: transform var(--dur-slow) var(--ease-spring);
 }
 
+/* 图片型图标（自定义上传） */
+.page-icon-img {
+  display: block;
+  width: 2.4rem;
+  height: 2.4rem;
+  margin: 0 auto 0.6rem;
+  object-fit: cover;
+  border-radius: 10px;
+  transition: transform var(--dur-slow) var(--ease-spring);
+}
+
 @media (hover: hover) {
-  .page-card:hover .page-icon {
+  .page-card:hover .page-icon,
+  .page-card:hover .page-icon-img {
     transform: translateY(-3px) scale(1.08);
   }
 }
@@ -279,6 +297,13 @@ useScrollRevealGroup(gridRef, { selector: '.page-card', once: false })
   .page-icon {
     font-size: 1.7rem;
     margin-bottom: 0.45rem;
+  }
+
+  .page-icon-img {
+    width: 1.9rem;
+    height: 1.9rem;
+    margin-bottom: 0.35rem;
+    border-radius: 7px;
   }
 
   .page-card h3 {

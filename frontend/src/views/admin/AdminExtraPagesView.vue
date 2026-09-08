@@ -94,7 +94,10 @@
         <template v-if="items.length">
           <article v-for="row in items" :key="row.id" class="mob-card">
             <div class="mob-head">
-              <div class="mob-avatar ep-avatar">{{ row.icon || '🔗' }}</div>
+              <div class="mob-avatar ep-avatar">
+                <img v-if="isImageIcon(row.icon)" :src="row.icon" :alt="row.name" loading="lazy" />
+                <span v-else>{{ row.icon || '🔗' }}</span>
+              </div>
               <div class="mob-main">
                 <p class="mob-name">{{ row.name }}</p>
                 <div class="mob-tags">
@@ -152,7 +155,28 @@
           <el-input v-model="form.key" placeholder="小写字母/数字/-/_，如 shuntou" :disabled="isEdit" />
         </el-form-item>
         <el-form-item label="图标" prop="icon">
-          <el-input v-model="form.icon" placeholder="输入 emoji 或字符" maxlength="8" class="icon-input" />
+          <div class="icon-edit">
+            <div class="icon-preview" :class="{ 'is-img': isImageIcon(form.icon) }">
+              <img v-if="isImageIcon(form.icon)" :src="form.icon" alt="图标预览" />
+              <span v-else>{{ form.icon || '🔗' }}</span>
+            </div>
+            <div class="icon-edit-main">
+              <div class="icon-edit-row">
+                <el-input v-model="form.icon" placeholder="输入 emoji / 字符 / 图片 URL" maxlength="200" clearable class="icon-input" />
+                <el-upload
+                  class="icon-upload"
+                  action="#"
+                  :http-request="uploadIcon"
+                  :show-file-list="false"
+                  accept="image/png,image/jpeg,image/gif,image/webp"
+                  :before-upload="beforeIconUpload"
+                >
+                  <el-button type="primary" plain size="small" :loading="uploading">上传图片</el-button>
+                </el-upload>
+              </div>
+              <div class="icon-edit-tip">支持 emoji / 文字，或上传图片（png/jpg/webp，建议 ≤1MB 方形图）</div>
+            </div>
+          </div>
           <div class="icon-picks">
             <button
               v-for="ic in PRESET_ICONS"
@@ -231,6 +255,7 @@ const PRESET_ICONS = ['🀄', '⏰', '📌', '🌶️', '💌', '🌧️', '🎯
 
 const loading = ref(false)
 const saving = ref(false)
+const uploading = ref(false)
 const items = ref([])
 const total = ref(0)
 const perPage = ref(15)
@@ -242,6 +267,46 @@ const dialogVisible = ref(false)
 const isEdit = ref(false)
 const dialogTitle = computed(() => (isEdit.value ? '编辑小页面' : '新增小页面'))
 const formRef = ref(null)
+
+// 图标是否为图片 URL（本站 /uploads 或 http(s) 外链）
+function isImageIcon(v) {
+  if (!v || typeof v !== 'string') return false
+  return /^https?:\/\//i.test(v) || v.startsWith('/uploads/')
+}
+
+// 图标上传前校验
+function beforeIconUpload(file) {
+  const okType = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(file.type)
+  if (!okType) {
+    ElMessage.error('仅支持 png/jpg/gif/webp 图片')
+    return false
+  }
+  if (file.size > 1024 * 1024) {
+    ElMessage.error('图标图片请控制在 1MB 以内')
+    return false
+  }
+  return true
+}
+
+// 图标上传（复用 admin/upload.php，写入 /uploads/images/）
+async function uploadIcon(options) {
+  uploading.value = true
+  try {
+    const formData = new FormData()
+    formData.append('file', options.file)
+    const res = await adminApi.uploadFile(formData)
+    if (res.ok && res.url) {
+      form.icon = res.url
+      ElMessage.success('图标上传成功')
+    } else {
+      ElMessage.error(res.msg || '上传失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '上传失败')
+  } finally {
+    uploading.value = false
+  }
+}
 
 const form = reactive({
   id: null,
@@ -484,6 +549,17 @@ onMounted(() => {
 
 .cell-icon {
   font-size: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cell-icon img {
+  width: 26px;
+  height: 26px;
+  object-fit: cover;
+  border-radius: 6px;
+  display: block;
 }
 
 .cell-name {
@@ -563,6 +639,13 @@ onMounted(() => {
 
 .mob-url {
   word-break: break-all;
+}
+
+:deep(.mob-avatar img) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
 }
 
 :deep(.el-table) {

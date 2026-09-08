@@ -19,7 +19,7 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS extra_pages (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `key` VARCHAR(32) NOT NULL,
   name VARCHAR(50) NOT NULL,
-  icon VARCHAR(20) NOT NULL DEFAULT '🔗',
+  icon VARCHAR(500) NOT NULL DEFAULT '🔗',
   description VARCHAR(120) NOT NULL DEFAULT '',
   url VARCHAR(500) NOT NULL,
   link_type ENUM('internal','external') NOT NULL DEFAULT 'internal',
@@ -31,6 +31,25 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS extra_pages (
   UNIQUE KEY uk_key (`key`),
   KEY idx_active_sort (is_active, sort_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci");
+
+// 幂等升级：icon 列加宽以容纳上传图片 URL（兼容已按旧版建表的库）
+function ensure_extra_pages_icon_width(): void {
+    static $checked = false;
+    if ($checked) return;
+    $checked = true;
+    try {
+        $pdo = db();
+        $stmt = $pdo->query("SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS
+                              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'extra_pages' AND COLUMN_NAME = 'icon'");
+        $len = $stmt ? (int)$stmt->fetchColumn() : 0;
+        if ($len > 0 && $len < 500) {
+            $pdo->exec("ALTER TABLE extra_pages MODIFY COLUMN `icon` VARCHAR(500) NOT NULL DEFAULT '🔗'");
+        }
+    } catch (Throwable $e) {
+        // 静默降级
+    }
+}
+ensure_extra_pages_icon_width();
 
 // 前台读取接口：/api/admin/extra_pages.php?action=list_public
 function list_public(PDO $pdo): void {
@@ -125,8 +144,8 @@ function validate_extra_page_input(array $data, ?int $excludeId, PDO $pdo): arra
     if (mb_strlen($name) > 50) {
         json_out(['ok' => false, 'msg' => '名称不能超过50个字符'], 400);
     }
-    if (mb_strlen($icon) > 20) {
-        json_out(['ok' => false, 'msg' => '图标不能超过20个字符'], 400);
+    if (mb_strlen($icon) > 500) {
+        json_out(['ok' => false, 'msg' => '图标内容不能超过500个字符'], 400);
     }
     if (mb_strlen($description) > 120) {
         json_out(['ok' => false, 'msg' => '简介不能超过120个字符'], 400);

@@ -11,7 +11,7 @@ $db->exec("CREATE TABLE IF NOT EXISTS extra_pages (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `key` VARCHAR(32) NOT NULL,
   name VARCHAR(50) NOT NULL,
-  icon VARCHAR(20) NOT NULL DEFAULT '🔗',
+  icon VARCHAR(500) NOT NULL DEFAULT '🔗',
   description VARCHAR(120) NOT NULL DEFAULT '',
   url VARCHAR(500) NOT NULL,
   link_type ENUM('internal','external') NOT NULL DEFAULT 'internal',
@@ -23,6 +23,18 @@ $db->exec("CREATE TABLE IF NOT EXISTS extra_pages (
   UNIQUE KEY uk_key (`key`),
   KEY idx_active_sort (is_active, sort_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci");
+
+// 幂等升级：icon 列加宽以容纳上传图片 URL（与后台接口保持一致）
+try {
+    $stmt = $db->query("SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS
+                         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'extra_pages' AND COLUMN_NAME = 'icon'");
+    $len = $stmt ? (int)$stmt->fetchColumn() : 0;
+    if ($len > 0 && $len < 500) {
+        $db->exec("ALTER TABLE extra_pages MODIFY COLUMN `icon` VARCHAR(500) NOT NULL DEFAULT '🔗'");
+    }
+} catch (Throwable $e) {
+    // 静默降级
+}
 
 $stmt = $db->query("SELECT `key`, name, icon, description, url, link_type, sort_order
                      FROM extra_pages

@@ -3,13 +3,14 @@
 -- 说明：将前台 /extras 及游戏入口等所有小页面卡片纳入后台管理，
 --       支持图标、名称、简介、跳转地址、显示隐藏、排序等设置。
 --       link_type 区分内部路由(internal)与外部链接(external)。
+--       icon 支持 emoji/字符，或上传图片后写入 /uploads/ 图片 URL。
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS `extra_pages` (
   `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `key`         VARCHAR(32)  NOT NULL COMMENT '唯一标识（如 fortune / shuntou）',
   `name`        VARCHAR(50)  NOT NULL COMMENT '展示名称',
-  `icon`        VARCHAR(20)  NOT NULL DEFAULT '🔗' COMMENT '页面图标（emoji 或字符）',
+  `icon`        VARCHAR(500) NOT NULL DEFAULT '🔗' COMMENT '页面图标：emoji/字符，或 /uploads 图片 URL',
   `description` VARCHAR(120) NOT NULL DEFAULT '' COMMENT '简介',
   `url`         VARCHAR(500) NOT NULL COMMENT '跳转地址：内部路由以 / 开头，外部链接以 http(s):// 开头',
   `link_type`   ENUM('internal','external') NOT NULL DEFAULT 'internal' COMMENT '链接类型',
@@ -21,6 +22,10 @@ CREATE TABLE IF NOT EXISTS `extra_pages` (
   UNIQUE KEY `uk_key` (`key`),
   KEY `idx_active_sort` (`is_active`, `sort_order`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='小小众小页面卡片';
+
+-- 已建表环境升级：icon 加长以容纳图片 URL（幂等，可重复执行）
+ALTER TABLE `extra_pages`
+  MODIFY COLUMN `icon` VARCHAR(500) NOT NULL DEFAULT '🔗' COMMENT '页面图标：emoji/字符，或 /uploads 图片 URL';
 
 -- 初始化全部现有小页面卡片
 INSERT INTO `extra_pages` (`key`, `name`, `icon`, `description`, `url`, `link_type`, `is_active`, `sort_order`) VALUES
