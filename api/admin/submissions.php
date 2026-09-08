@@ -132,6 +132,22 @@ if ($method === 'PATCH') {
         json_out(['ok' => true, 'msg' => $res['msg']]);
     }
 
+    // 关键守卫：投稿已上架（approved）时，任何「驳回/转人工」都必须先把作品下架并转入回收站草稿，
+    // 绝不能出现「作品还在线上、投稿却显示驳回」的矛盾状态。
+    // 作品行仅隐藏保留（moderation_trash → hide），作者「重新编辑 → 审核通过」后原地恢复上架。
+    if ($sub['status'] === 'approved') {
+        $trashReason = $verdict === 'rejected'
+            ? ($reason !== '' ? '审核驳回：' . $reason : '内容不符合规范，已被管理员下架')
+            : '内容需重新整理，已被管理员下架';
+        if ($verdict === 'rejected' && $reason === '') {
+            json_out(['ok' => false, 'msg' => '驳回时请填写原因（将展示给投稿人）'], 400);
+        }
+        $res = moderation_trash($pdo, $id, 'P30D', $trashReason);
+        if (!$res['ok']) json_out(['ok' => false, 'msg' => $res['msg']], 404);
+        admin_log('review_submission', json_encode(['id' => $id, 'verdict' => $verdict, 'reviewer' => $reviewer]));
+        json_out(['ok' => true, 'msg' => $verdict === 'rejected' ? '已驳回并下架进入回收站草稿' : '已下架并转入回收站草稿']);
+    }
+
     if ($verdict === 'rejected' && $reason === '') {
         json_out(['ok' => false, 'msg' => '驳回时请填写原因（将展示给投稿人）'], 400);
     }
