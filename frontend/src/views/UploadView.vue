@@ -117,6 +117,34 @@
 
         <div class="field">
           <div class="field-head">
+            <label class="field-label">作品附件（选填）</label>
+          </div>
+          <div class="drop-zone zip-zone">
+            <div class="drop-actions">
+              <template v-if="!artZip.url">
+                <label class="btn-ghost btn-file" :class="{ disabled: zipUploading }">
+                  选择 ZIP 文件
+                  <input
+                    class="file-hidden"
+                    type="file"
+                    accept=".zip,application/zip,application/x-zip-compressed"
+                    :disabled="zipUploading"
+                    @change="onPickZip"
+                  />
+                </label>
+                <span class="upload-hint">源文件 / 工程包等，≤ 50MB；需通过审核后可见</span>
+              </template>
+              <template v-else>
+                <span class="zip-name">📦 {{ artZip.name }}</span>
+                <button type="button" class="btn-ghost" :disabled="zipUploading" @click="removeZip">移除附件</button>
+              </template>
+              <span v-if="zipTip" class="zone-tip">{{ zipTip }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
             <label class="field-label req" for="art-title">标题</label>
             <span class="field-count">{{ artForm.title.length }}/100</span>
           </div>
@@ -341,6 +369,10 @@ const imgTip = ref('')
 const iconUploading = ref(false)
 const iconTip = ref('')
 
+const zipUploading = ref(false)
+const zipTip = ref('')
+const artZip = ref({ name: '', url: '' }) // 已上传附件
+
 const submitting = ref(false)
 
 const canAddImages = computed(() => pending.value.length < MAX_IMAGES)
@@ -362,6 +394,7 @@ function switchType(t) {
   markEdited()
   imgTip.value = ''
   iconTip.value = ''
+  zipTip.value = ''
 }
 
 // 路由 query.type 变化时跟随（如从导航携带 ?type=mini 进入 /upload）
@@ -508,6 +541,43 @@ async function onPickIcon(e) {
   }
 }
 
+/* ---------- 作品附件 ZIP ---------- */
+async function onPickZip(e) {
+  const file = e.target.files && e.target.files[0]
+  e.target.value = ''
+  markEdited()
+  if (!file) return
+  if (!/\.zip$/i.test(file.name)) {
+    zipTip.value = '附件仅支持 .zip 格式'
+    return
+  }
+  if (file.size > MAX_ZIP_SIZE) {
+    zipTip.value = '压缩包不能超过 50MB'
+    return
+  }
+  zipUploading.value = true
+  zipTip.value = ''
+  try {
+    const res = await api.uploadImage(file, 'zip')
+    if (res.ok && res.url) {
+      artZip.value = { name: file.name, url: res.url }
+      zipTip.value = '附件上传成功，提交后进入审核'
+    } else {
+      zipTip.value = res.msg || res.message || '附件上传失败，请重试'
+    }
+  } catch (err) {
+    zipTip.value = '附件上传失败（网络异常），请重试'
+  } finally {
+    zipUploading.value = false
+  }
+}
+
+function removeZip() {
+  artZip.value = { name: '', url: '' }
+  zipTip.value = ''
+  markEdited()
+}
+
 /* ---------- 提交 ---------- */
 function parseTags(raw) {
   return raw
@@ -534,7 +604,9 @@ function resetArtForm() {
   pending.value = []
   images.value = []
   artForm.value = { title: '', category: '', description: '', content: '', tags: '' }
+  artZip.value = { name: '', url: '' }
   imgTip.value = ''
+  zipTip.value = ''
 }
 
 function resetMiniForm() {
@@ -1130,6 +1202,18 @@ async function handleSubmit() {
 
 .zone-tip {
   margin-top: 0.5rem;
+}
+
+/* 附件 ZIP 区 */
+.zip-zone {
+  background: color-mix(in srgb, var(--bg) 44%, transparent);
+}
+
+.zip-name {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--text);
+  word-break: break-all;
 }
 
 /* === 底部说明 === */

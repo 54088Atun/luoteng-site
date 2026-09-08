@@ -36,12 +36,15 @@ export function useSubmissionsApi() {
   }
 
   /**
-   * 投稿图片 / 图标上传（自动进入待审目录）
+   * 投稿图片 / 图标 / 附件上传（自动进入待审目录）
+   * @param {File} file
+   * @param {'image'|'zip'} [kind]
    * @returns {Promise<{ok,url?}>}
    */
-  function uploadImage(file) {
+  function uploadImage(file, kind = 'image') {
     const formData = new FormData()
     formData.append('file', file)
+    formData.append('kind', kind)
     return post('/submission_upload.php', formData)
   }
 

@@ -268,16 +268,22 @@ function moderation_cleanup_payload_images(array $payload): void {
     if (!empty($payload['image_urls']) && is_array($payload['image_urls'])) {
         $candidates = array_merge($candidates, $payload['image_urls']);
     }
-    foreach (['icon', 'image_url', 'cover'] as $k) {
+    foreach (['icon', 'image_url', 'cover', 'file_url'] as $k) {
         if (!empty($payload[$k]) && is_string($payload[$k])) {
             $candidates[] = $payload[$k];
         }
     }
     foreach ($candidates as $u) {
-        if (is_string($u) && str_starts_with($u, SUB_UPLOAD_URL)) {
+        if (!is_string($u)) continue;
+        if (str_starts_with($u, '/uploads/images/')) {
             $name = basename($u);
             if (str_starts_with($name, SUB_PREFIX)) {
                 @unlink(SUB_UPLOAD_DIR . $name);
+            }
+        } elseif (str_starts_with($u, '/uploads/files/')) {
+            $name = basename($u);
+            if (str_starts_with($name, 'subz_')) {
+                @unlink(__DIR__ . '/../uploads/files/' . $name);
             }
         }
     }
@@ -369,10 +375,15 @@ function moderation_auto_review(PDO $pdo, int $id): array {
     };
     $reason = $verdict['reason'];
 
-    // 安全策略：文本放行但含上传图片的作品，图面内容 AI 无法核验 → 转人工复核
-    if ($status === 'approved' && $row['type'] === 'artwork' && !empty($payload['image_urls'])) {
-        $status = 'manual';
-        $reason = '文本已通过 AI 审核，图片内容待人工复核';
+    // 安全策略：文本放行但含上传图片/附件的作品，内容 AI 无法核验 → 转人工复核
+    if ($status === 'approved' && $row['type'] === 'artwork') {
+        $hasUnverifiable = !empty($payload['image_urls']) || !empty($payload['file_url']);
+        if ($hasUnverifiable) {
+            $status = 'manual';
+            $reason = !empty($payload['file_url'])
+                ? '文本已通过 AI 审核，压缩包内容待人工复核'
+                : '文本已通过 AI 审核，图片内容待人工复核';
+        }
     }
 
     $pdo->prepare('UPDATE submissions SET status=?, review_reason=?, ai_result=?, reviewed_at=NOW() WHERE id=?')
@@ -412,10 +423,23 @@ function moderation_approve(PDO $pdo, int $id, int $reviewerId): array {
             $tagsArr = array_filter(array_map('trim', (array)($payload['tags'] ?? [])));
             $tagsJson = json_encode(array_values(array_slice($tagsArr, 0, 20)), JSON_UNESCAPED_UNICODE);
             $imageUrls = array_values(array_filter(array_map('strval', (array)($payload['image_urls'] ?? []))));
+            // 附件 zip：subz_ 前缀 → 去前缀 ufile_ 上架
+            $fileUrl = trim((string)($payload['file_url'] ?? ''));
+            if ($fileUrl !== '' && preg_match('#^/uploads/files/subz_[A-Za-z0-9_]+\.zip$#', $fileUrl)) {
+                $srcZip = __DIR__ . '/../uploads/files/' . basename($fileUrl);
+                $zipNew = 'ufile_' . substr(basename($fileUrl), 5); // subz_ → ufile_
+                $dstZip = __DIR__ . '/../uploads/files/' . $zipNew;
+                if (is_file($srcZip) && !is_file($dstZip) && @rename($srcZip, $dstZip)) {
+                    $fileUrl = '/uploads/files/' . $zipNew;
+                }
+                // rename 失败：保留原路径仍可访问
+            } elseif ($fileUrl !== '') {
+                $fileUrl = ''; // 非本站待审 zip 一律不信任
+            }
 
             $pdo->prepare('INSERT INTO artworks (title, description, content, image_url, file_url, category, tags, status, sort_order, author_id, created_at)
                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())')
-                ->execute([$title, $desc, $content, '', '', $category, $tagsJson, 'published', 0, $userId]);
+                ->execute([$title, $desc, $content, '', $fileUrl, $category, $tagsJson, 'published', 0, $userId]);
             $artworkId = (int)$pdo->lastInsertId();
             $payload['result_id'] = $artworkId;
             $payload['result_ref'] = 'artwork';

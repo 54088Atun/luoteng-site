@@ -1,11 +1,13 @@
 <?php
 /**
- * api/submission_upload.php - 用户投稿图片上传（登录用户）
- * 用途：作品投稿图 / 小页面图标。图片暂存 uploads/images/submissions/ 待审，
- *       审核通过后由 moderation_lib 迁移至 uploads/images/ 正式区；驳回/删除时清理。
+ * api/submission_upload.php - 用户投稿文件上传（登录用户）
+ * 用途：作品投稿图 / 作品附件 zip / 小页面图标。
+ *       - 图片：存 uploads/images/，sub_ 前缀待审；通过后去前缀 u_ 上架
+ *       - zip： 存 uploads/files/， 前缀 subz_ 待审；通过后去前缀 ufile_ 上架
+ * 驳回/删除时由 moderation_lib 清理 sub_/subz_ 文件。
  *
- * 安全：登录 + CSRF + getimagesize MIME 白名单 + 大小限制 + 频率限制
- * POST multipart/form-data：file 字段
+ * 安全：登录 + CSRF + MIME/魔数白名单 + 大小限制 + 频率限制
+ * POST multipart/form-data：file 字段，kind=image|zip
  */
 require_once __DIR__ . '/config.php';
 
@@ -23,6 +25,42 @@ try {
     }
 
     $file = $_FILES['file'];
+    $kind = ($_POST['kind'] ?? 'image') === 'zip' ? 'zip' : 'image';
+    $body = get_post(); // 兼容 JSON 传 kind
+
+    if ($kind === 'zip') {
+        // 仅接受 .zip + ZIP 魔数
+        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+        if ($ext !== 'zip') {
+            json_out(['ok' => false, 'msg' => '附件仅支持 zip 格式'], 400);
+        }
+        $fh = @fopen($file['tmp_name'], 'rb');
+        $head = $fh ? fread($fh, 4) : '';
+        if ($fh) fclose($fh);
+        if ($head !== "PK\x03\x04" && $head !== "PK\x05\x06") {
+            json_out(['ok' => false, 'msg' => '文件内容不是有效 ZIP 压缩包'], 400);
+        }
+        if ($file['size'] > 50 * 1024 * 1024) {
+            json_out(['ok' => false, 'msg' => '压缩包不能超过 50MB'], 400);
+        }
+
+        // 存 uploads/files/（正规附件目录，需服务器已建且可写）
+        $dir = __DIR__ . '/../uploads/files/';
+        if (!is_dir($dir) || !is_writable($dir)) {
+            error_log('[SUB_UPLOAD] files dir unavailable: ' . $dir);
+            json_out(['ok' => false, 'msg' => '附件目录不可用，请联系管理员确认 uploads/files 存在且可写'], 500);
+        }
+        $name = 'subz_' . $_SESSION['user_id'] . '_' . bin2hex(random_bytes(10)) . '.zip';
+        $dest = $dir . $name;
+        if (!move_uploaded_file($file['tmp_name'], $dest)) {
+            error_log('[SUB_UPLOAD] move zip failed');
+            json_out(['ok' => false, 'msg' => '附件保存失败，请重试'], 500);
+        }
+        @chmod($dest, 0644);
+        json_out(['ok' => true, 'url' => '/uploads/files/' . $name, 'msg' => '上传成功']);
+    }
+
+    // ===== 图片分支（原逻辑） =====
     $allowed = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
     $info = @getimagesize($file['tmp_name']);
     if (!$info || !in_array($info['mime'], $allowed, true)) {
@@ -34,7 +72,6 @@ try {
     $extMap = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
     $ext = $extMap[$info['mime']];
 
-    // 与正式图同存 uploads/images/（本文件在 api/ 根，uploads 为上一级），文件名 sub_ 前缀标识待审
     $dir = __DIR__ . '/../uploads/images/';
     if (!is_dir($dir) || !is_writable($dir)) {
         error_log('[SUB_UPLOAD] images dir unavailable: ' . $dir);
@@ -61,5 +98,5 @@ try {
     json_out(['ok' => true, 'url' => '/uploads/images/' . $name, 'msg' => '上传成功']);
 } catch (Throwable $e) {
     error_log('[SUB_UPLOAD] ' . $e->getMessage());
-    json_out(['ok' => false, 'msg' => '图片服务异常，请稍后再试'], 500);
+    json_out(['ok' => false, 'msg' => '文件服务异常，请稍后再试'], 500);
 }

@@ -113,6 +113,15 @@ if ($method === 'POST') {
             json_out(['ok' => false, 'msg' => '请至少上传一张作品图片'], 400);
         }
         $payload['image_urls'] = $imgs;
+
+        // 附件 zip（可选）：仅接受本站待审 zip（subz_ 前缀）
+        $fileUrl = trim((string)($data['file_url'] ?? ''));
+        if ($fileUrl !== '') {
+            if (!preg_match('#^/uploads/files/subz_[A-Za-z0-9_]+\.zip$#', $fileUrl)) {
+                json_out(['ok' => false, 'msg' => '附件仅支持本站上传的 zip 压缩包'], 400);
+            }
+            $payload['file_url'] = $fileUrl;
+        }
     } else {
         $name = mb_strimwidth(trim((string)($data['name'] ?? '')), 0, 50, '', 'UTF-8');
         if ($name === '') json_out(['ok' => false, 'msg' => '小页面名称不能为空'], 400);
