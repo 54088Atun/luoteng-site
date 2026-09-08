@@ -347,6 +347,7 @@ const ICON_MIME = ['image/png', 'image/jpeg', 'image/webp']
 const MAX_IMAGES = 6
 const MAX_IMAGE_SIZE = 8 * 1024 * 1024
 const MAX_ICON_SIZE = 1 * 1024 * 1024
+const MAX_ZIP_SIZE = 50 * 1024 * 1024
 
 /* ---------- 基础状态 ---------- */
 const activeType = ref(route.query.type === 'mini' ? 'mini' : 'artwork')

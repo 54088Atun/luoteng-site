@@ -485,10 +485,10 @@ async function deleteComment(commentId) {
   }
 }
 
-/* 悬浮投稿入口 */
+/* 悬浮投稿入口（左侧，避免与 AI 助手右下悬浮重叠） */
 .fab-upload {
   position: fixed;
-  right: 22px;
+  left: 22px;
   bottom: 22px;
   z-index: 60;
   display: flex;
