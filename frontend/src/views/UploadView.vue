@@ -1,0 +1,1200 @@
+<template>
+  <div class="upload-view">
+    <section class="hero">
+      <h1>投稿中心</h1>
+      <p>作品经 AI+人工审核后上架画廊；小页面审核通过后出现在「小小众页面」</p>
+      <router-link to="/" class="btn-home">返回首页</router-link>
+    </section>
+
+    <!-- 未登录门禁 -->
+    <section v-if="!auth.isLoggedIn" class="gate-card fx-card">
+      <p class="gate-icon">🔐</p>
+      <h2>登录后即可投稿</h2>
+      <p class="gate-text">投稿前需要先登录陆筒工作室账号，投稿记录可在个人中心查看。</p>
+      <button type="button" class="btn-primary" @click="goLogin">去登录</button>
+    </section>
+
+    <template v-else>
+      <!-- Tab 切换 -->
+      <div class="tabs" role="tablist" aria-label="投稿类型">
+        <button
+          v-for="t in TYPE_TABS"
+          :key="t.value"
+          type="button"
+          role="tab"
+          class="tab"
+          :class="{ active: activeType === t.value }"
+          :aria-selected="String(activeType === t.value)"
+          @click="switchType(t.value)"
+        >{{ t.label }}</button>
+      </div>
+
+      <!-- 审核结果横幅（常驻到下次编辑 / 切 Tab） -->
+      <section
+        v-if="submitResult"
+        ref="submitResultEl"
+        class="result-banner"
+        :class="'result--' + submitResult.kind"
+        role="status"
+      >
+        <template v-if="submitResult.kind === 'approved'">
+          <p class="result-title">审核通过，内容已发布</p>
+          <router-link to="/profile" class="result-link">去个人中心查看 →</router-link>
+        </template>
+        <template v-else-if="submitResult.kind === 'rejected'">
+          <p class="result-title">未通过审核</p>
+          <p class="result-reason">{{ submitResult.reason || '内容不符合平台规范' }}</p>
+        </template>
+        <template v-else-if="submitResult.kind === 'manual'">
+          <p class="result-title">已进入人工审核</p>
+          <p class="result-reason">预计 24 小时内处理，请稍后在个人中心查看结果。</p>
+        </template>
+        <template v-else>
+          <p class="result-title">提交失败</p>
+          <p class="result-reason">{{ submitResult.msg || '请稍后重试' }}</p>
+        </template>
+      </section>
+
+      <p v-if="formError" class="form-error" role="alert">{{ formError }}</p>
+
+      <!-- 作品投稿表单 -->
+      <section v-show="activeType === 'artwork'" class="form-card fx-card">
+        <h2 class="card-title">作品投稿</h2>
+
+        <!-- 图片上传区 -->
+        <div class="field">
+          <div class="field-head">
+            <label class="field-label req">作品图片</label>
+            <span class="field-count">已上传 {{ images.length }}/6 张</span>
+          </div>
+          <div class="drop-zone">
+            <div class="drop-actions">
+              <label
+                class="btn-ghost btn-file"
+                :class="{ disabled: canAddImages === false }"
+              >
+                选择图片
+                <input
+                  class="file-hidden"
+                  type="file"
+                  accept="image/jpeg,image/png,image/gif,image/webp"
+                  multiple
+                  :disabled="canAddImages === false"
+                  @change="onPickArtImages"
+                />
+              </label>
+              <button
+                type="button"
+                class="btn-ghost"
+                :disabled="uploading || waitUploadCount === 0"
+                @click="startUpload"
+              >开始上传</button>
+              <span v-if="uploading" class="upload-progress">上传中 {{ uploadDoneCount }}/{{ uploadTotal }}</span>
+              <span v-else-if="waitUploadCount > 0" class="upload-hint">有 {{ waitUploadCount }} 张待上传</span>
+              <span v-else-if="imgTip" class="upload-hint">{{ imgTip }}</span>
+            </div>
+            <p class="drop-tip">支持 jpg / png / gif / webp，单张 ≤ 8MB，最多 6 张；提交前请先上传完毕</p>
+          </div>
+
+          <!-- 本地预览缩略图 -->
+          <div v-if="pending.length" class="thumb-grid">
+            <div v-for="it in pending" :key="it.uid" class="thumb" :class="{ 'is-fail': it.state === 'fail' }">
+              <img :src="it.preview" :alt="'待上传图片 ' + it.name" />
+              <span v-if="it.state === 'wait'" class="thumb-badge">待上传</span>
+              <span v-else-if="it.state === 'uploading'" class="thumb-badge is-up">上传中</span>
+              <span v-else-if="it.state === 'fail'" class="thumb-badge is-fail">失败</span>
+              <span v-else class="thumb-badge is-ok">已传</span>
+              <button
+                type="button"
+                class="thumb-del"
+                :disabled="uploading"
+                aria-label="移除该图片"
+                @click="removePending(it.uid)"
+              >×</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label class="field-label req" for="art-title">标题</label>
+            <span class="field-count">{{ artForm.title.length }}/100</span>
+          </div>
+          <input
+            id="art-title"
+            v-model="artForm.title"
+            type="text"
+            maxlength="100"
+            placeholder="给作品起个名字"
+            @input="markEdited"
+          />
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label class="field-label req" for="art-category">分类</label>
+          </div>
+          <select id="art-category" v-model="artForm.category" @change="markEdited">
+            <option value="" disabled>请选择分类</option>
+            <option v-for="c in CATEGORIES" :key="c" :value="c">{{ c }}</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label class="field-label" for="art-desc">简介</label>
+            <span class="field-count">{{ artForm.description.length }}/2000</span>
+          </div>
+          <textarea
+            id="art-desc"
+            v-model="artForm.description"
+            rows="3"
+            maxlength="2000"
+            placeholder="简单介绍一下这幅作品（创作思路、背景故事等）"
+            @input="markEdited"
+          ></textarea>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label class="field-label" for="art-content">内容</label>
+            <span class="field-count">可选 · {{ artForm.content.length }}/20000</span>
+          </div>
+          <textarea
+            id="art-content"
+            v-model="artForm.content"
+            rows="5"
+            maxlength="20000"
+            placeholder="支持多行图文描述，可进一步介绍作品细节"
+            @input="markEdited"
+          ></textarea>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label class="field-label" for="art-tags">标签</label>
+          </div>
+          <input
+            id="art-tags"
+            v-model="artForm.tags"
+            type="text"
+            placeholder="标签用逗号分隔，如 赛博,机甲"
+            @input="markEdited"
+          />
+        </div>
+
+        <button
+          type="button"
+          class="btn-primary btn-submit"
+          :disabled="submitting || uploading"
+          @click="handleSubmit"
+        >{{ submitting ? 'AI 安全审核中…约几秒' : '提交审核' }}</button>
+      </section>
+
+      <!-- 外链小页面表单 -->
+      <section v-show="activeType === 'mini'" class="form-card fx-card">
+        <h2 class="card-title">外链小页面</h2>
+
+        <!-- 当前图标预览 -->
+        <div class="field">
+          <div class="field-head">
+            <label class="field-label">当前图标</label>
+          </div>
+          <div class="icon-preview">
+            <img v-if="isImageIcon(miniForm.icon)" :src="miniForm.icon" alt="页面图标预览" />
+            <span v-else class="icon-preview-emoji">{{ miniForm.icon || '🔗' }}</span>
+          </div>
+
+          <div class="emoji-row" aria-label="选择 emoji 图标">
+            <button
+              v-for="e in EMOJI_ICONS"
+              :key="e"
+              type="button"
+              class="emoji-btn"
+              :class="{ active: miniForm.icon === e }"
+              @click="pickEmoji(e)"
+            >{{ e }}</button>
+          </div>
+
+          <div class="icon-upload-row">
+            <label class="btn-ghost btn-file">
+              <span v-if="iconUploading">上传中…</span>
+              <span v-else>上传图标图</span>
+              <input
+                class="file-hidden"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                :disabled="iconUploading"
+                @change="onPickIcon"
+              />
+            </label>
+            <span class="upload-hint">png / jpg / webp，单张 ≤ 1MB</span>
+          </div>
+          <p v-if="iconTip" class="zone-tip">{{ iconTip }}</p>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label class="field-label req" for="mini-name">名称</label>
+            <span class="field-count">{{ miniForm.name.length }}/50</span>
+          </div>
+          <input
+            id="mini-name"
+            v-model="miniForm.name"
+            type="text"
+            maxlength="50"
+            placeholder="小页面名称，如 每日一筒"
+            @input="markEdited"
+          />
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label class="field-label req" for="mini-url">网址</label>
+          </div>
+          <input
+            id="mini-url"
+            v-model="miniForm.url"
+            type="url"
+            placeholder="https://example.com/"
+            @input="markEdited"
+          />
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label class="field-label" for="mini-desc">简介</label>
+            <span class="field-count">{{ miniForm.description.length }}/120</span>
+          </div>
+          <textarea
+            id="mini-desc"
+            v-model="miniForm.description"
+            rows="3"
+            maxlength="120"
+            placeholder="一句话介绍这个小页面"
+            @input="markEdited"
+          ></textarea>
+        </div>
+
+        <button
+          type="button"
+          class="btn-primary btn-submit"
+          :disabled="submitting || iconUploading"
+          @click="handleSubmit"
+        >{{ submitting ? 'AI 安全审核中…约几秒' : '提交审核' }}</button>
+      </section>
+
+      <p class="legal-note">请勿提交色情、赌博、毒品及其他违法内容，违规投稿将被拒绝并记录；含图作品将由人工复核后决定是否上架。</p>
+    </template>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth.js'
+import { useSubmissionsApi } from '@/api/submissions.js'
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const api = useSubmissionsApi()
+
+// 打开登录弹窗（与 NavBar 同机制）
+function goLogin() {
+  router.push({ query: { ...route.query, action: 'login' } })
+}
+
+/* ---------- 类型 / 常量 ---------- */
+const TYPE_TABS = [
+  { value: 'artwork', label: '作品投稿' },
+  { value: 'mini', label: '外链小页面' }
+]
+
+const CATEGORIES = ['插画', 'CG 插画', '像素画', '摄影', '设计', 'AI 创作', '手绘', '其他']
+const EMOJI_ICONS = ['🎯', '🀄', '🎮', '🎨', '🌙', '🍀', '✨', '🔥', '📌', '💎']
+
+const IMAGE_MIME = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+const ICON_MIME = ['image/png', 'image/jpeg', 'image/webp']
+const MAX_IMAGES = 6
+const MAX_IMAGE_SIZE = 8 * 1024 * 1024
+const MAX_ICON_SIZE = 1 * 1024 * 1024
+
+/* ---------- 基础状态 ---------- */
+const activeType = ref(route.query.type === 'mini' ? 'mini' : 'artwork')
+const submitResult = ref(null)
+const submitResultEl = ref(null)
+const formError = ref('')
+
+const artForm = ref({ title: '', category: '', description: '', content: '', tags: '' })
+const miniForm = ref({ name: '', url: '', description: '', icon: '' })
+
+const pending = ref([]) // { uid, name, file, preview, state: 'wait'|'uploading'|'done'|'fail' }
+const images = ref([]) // 已上传成功的图片 URL
+let uidSeq = 0
+
+const uploading = ref(false)
+const uploadTotal = ref(0)
+const uploadDoneCount = ref(0)
+const imgTip = ref('')
+
+const iconUploading = ref(false)
+const iconTip = ref('')
+
+const submitting = ref(false)
+
+const canAddImages = computed(() => pending.value.length < MAX_IMAGES)
+const waitUploadCount = computed(() => pending.value.filter((p) => p.state === 'wait').length)
+
+function isImageIcon(v) {
+  if (!v || typeof v !== 'string') return false
+  return /^https?:\/\//i.test(v) || v.startsWith('/uploads/')
+}
+
+function markEdited() {
+  submitResult.value = null
+  formError.value = ''
+}
+
+function switchType(t) {
+  if (activeType.value === t) return
+  activeType.value = t
+  markEdited()
+  imgTip.value = ''
+  iconTip.value = ''
+}
+
+// 路由 query.type 变化时跟随（如从导航携带 ?type=mini 进入 /upload）
+watch(
+  () => route.query.type,
+  (v) => {
+    if (v === 'artwork' || v === 'mini') switchType(v)
+  }
+)
+
+onMounted(() => {
+  if (!auth.user) auth.checkSession()
+})
+
+onBeforeUnmount(() => {
+  pending.value.forEach((p) => {
+    if (p.preview) URL.revokeObjectURL(p.preview)
+  })
+})
+
+/* ---------- 作品图片上传 ---------- */
+function onPickArtImages(e) {
+  const files = Array.from(e.target.files || [])
+  e.target.value = '' // 允许重复选择同一文件
+  markEdited()
+  if (!files.length) return
+
+  const space = MAX_IMAGES - pending.value.length
+  if (space <= 0) {
+    imgTip.value = '最多上传 6 张，请先删除部分图片再选择'
+    return
+  }
+  const take = files.slice(0, space)
+  if (files.length > space) {
+    imgTip.value = `最多 6 张，已忽略 ${files.length - space} 个多余文件`
+  }
+
+  let skipped = 0
+  take.forEach((file) => {
+    if (!IMAGE_MIME.includes(file.type) || file.size > MAX_IMAGE_SIZE) {
+      skipped += 1
+      return
+    }
+    pending.value.push({
+      uid: ++uidSeq,
+      name: file.name,
+      file,
+      preview: URL.createObjectURL(file),
+      state: 'wait'
+    })
+  })
+  if (skipped > 0) {
+    const base = `已跳过 ${skipped} 个不符合要求的文件（支持 jpg/png/gif/webp，≤ 8MB）`
+    imgTip.value = imgTip.value ? `${imgTip.value}；${base}` : base
+  }
+  imgTip.value = imgTip.value || ''
+}
+
+function removePending(uid) {
+  const idx = pending.value.findIndex((p) => p.uid === uid)
+  if (idx === -1 || uploading.value) return
+  const item = pending.value[idx]
+  if (item.state === 'done' && item.url) {
+    const i = images.value.indexOf(item.url)
+    if (i !== -1) images.value.splice(i, 1)
+  }
+  pending.value.splice(idx, 1)
+  if (item.preview) URL.revokeObjectURL(item.preview)
+  markEdited()
+}
+
+async function startUpload() {
+  if (uploading.value) return
+  const todo = pending.value.filter((p) => p.state === 'wait')
+  if (!todo.length) return
+  markEdited()
+
+  uploading.value = true
+  uploadTotal.value = todo.length
+  uploadDoneCount.value = 0
+  imgTip.value = ''
+
+  let okCount = 0
+  let failCount = 0
+  for (let i = 0; i < todo.length; i++) {
+    const item = todo[i]
+    item.state = 'uploading'
+    try {
+      const res = await api.uploadImage(item.file)
+      if (res.ok && res.url) {
+        item.state = 'done'
+        item.url = res.url
+        images.value.push(res.url)
+        okCount += 1
+      } else {
+        item.state = 'fail'
+        failCount += 1
+        imgTip.value = res.msg || res.message || '上传失败，可重试或移除该图'
+      }
+    } catch (err) {
+      item.state = 'fail'
+      failCount += 1
+      imgTip.value = '上传失败（网络异常），可重试或移除该图'
+    }
+    uploadDoneCount.value = i + 1
+  }
+
+  uploading.value = false
+  uploadDoneCount.value = 0
+  if (okCount && !failCount) imgTip.value = `全部 ${okCount} 张上传完成`
+  else if (okCount && failCount) imgTip.value = `${okCount} 张成功，${failCount} 张失败，可重新点击开始上传重试失败项`
+}
+
+/* ---------- 小页面图标 ---------- */
+function pickEmoji(e) {
+  markEdited()
+  miniForm.value.icon = e
+  iconTip.value = ''
+}
+
+async function onPickIcon(e) {
+  const file = e.target.files && e.target.files[0]
+  e.target.value = ''
+  markEdited()
+  if (!file) return
+  if (!ICON_MIME.includes(file.type) || file.size > MAX_ICON_SIZE) {
+    iconTip.value = '图标需为 png / jpg / webp 且 ≤ 1MB'
+    return
+  }
+  iconUploading.value = true
+  iconTip.value = ''
+  try {
+    const res = await api.uploadImage(file)
+    if (res.ok && res.url) {
+      miniForm.value.icon = res.url
+      iconTip.value = '图标上传成功'
+    } else {
+      iconTip.value = res.msg || res.message || '图标上传失败，请重试'
+    }
+  } catch (err) {
+    iconTip.value = '图标上传失败（网络异常），请重试'
+  } finally {
+    iconUploading.value = false
+  }
+}
+
+/* ---------- 提交 ---------- */
+function parseTags(raw) {
+  return raw
+    .split(/[,，]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+}
+
+function scrollToSubmitResult() {
+  nextTick(() => {
+    const el = submitResultEl.value
+    if (el) {
+      requestAnimationFrame(() => {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      })
+    }
+  })
+}
+
+function resetArtForm() {
+  pending.value.forEach((p) => {
+    if (p.preview) URL.revokeObjectURL(p.preview)
+  })
+  pending.value = []
+  images.value = []
+  artForm.value = { title: '', category: '', description: '', content: '', tags: '' }
+  imgTip.value = ''
+}
+
+function resetMiniForm() {
+  miniForm.value = { name: '', url: '', description: '', icon: '' }
+  iconTip.value = ''
+}
+
+async function handleSubmit() {
+  if (submitting.value || uploading.value || iconUploading.value) return
+  formError.value = ''
+  submitResult.value = null
+
+  const isArtwork = activeType.value === 'artwork'
+  let payload = {}
+
+  if (isArtwork) {
+    const title = artForm.value.title.trim()
+    if (!title) {
+      formError.value = '请填写作品标题'
+      return
+    }
+    if (!artForm.value.category) {
+      formError.value = '请选择作品分类'
+      return
+    }
+    if (pending.value.some((p) => p.state === 'wait')) {
+      formError.value = '还有图片未上传，请先点击「开始上传」'
+      return
+    }
+    if (!images.value.length) {
+      formError.value = '请至少上传 1 张作品图片'
+      return
+    }
+    payload = {
+      title,
+      category: artForm.value.category,
+      description: artForm.value.description.trim(),
+      content: artForm.value.content.trim(),
+      tags: parseTags(artForm.value.tags),
+      image_urls: images.value.slice()
+    }
+  } else {
+    const name = miniForm.value.name.trim()
+    const url = miniForm.value.url.trim()
+    if (!name) {
+      formError.value = '请填写小页面名称'
+      return
+    }
+    if (!url) {
+      formError.value = '请填写小页面网址'
+      return
+    }
+    if (!/^https?:\/\//i.test(url)) {
+      formError.value = '网址需以 http(s):// 开头'
+      return
+    }
+    payload = {
+      name,
+      description: miniForm.value.description.trim(),
+      url,
+      icon: miniForm.value.icon
+    }
+  }
+
+  submitting.value = true
+  try {
+    const res = await api.submit(activeType.value, payload)
+    if (!res.ok) {
+      submitResult.value = { kind: 'error', msg: res.msg || res.message || '提交失败，请稍后重试' }
+    } else {
+      const status = res.status
+      if (status === 'approved') {
+        submitResult.value = { kind: 'approved' }
+      } else if (status === 'rejected') {
+        submitResult.value = { kind: 'rejected', reason: res.reason || res.msg || '' }
+      } else if (status === 'manual') {
+        submitResult.value = { kind: 'manual' }
+      } else {
+        submitResult.value = { kind: 'error', msg: res.msg || res.message || '已受理，请稍后到个人中心查看审核状态' }
+      }
+      // 成功提交后清空当前表单，可继续投递
+      if (isArtwork) resetArtForm()
+      else resetMiniForm()
+    }
+  } catch (err) {
+    submitResult.value = { kind: 'error', msg: '网络异常，请稍后重试' }
+  } finally {
+    submitting.value = false
+    scrollToSubmitResult()
+  }
+}
+</script>
+
+<style scoped>
+.upload-view {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+/* === Hero（对齐 ExtrasView） === */
+.hero {
+  text-align: center;
+  padding: 4rem 1rem 2rem;
+}
+
+.hero h1 {
+  font-size: 2.5rem;
+  margin-bottom: 1rem;
+}
+
+.hero p {
+  font-size: 1.05rem;
+  color: var(--text-dim);
+  max-width: 560px;
+  margin: 0 auto 2rem;
+}
+
+.btn-home {
+  display: inline-block;
+  padding: 0.75rem 1.5rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  text-decoration: none;
+  border-radius: var(--radius);
+  font-weight: 600;
+  transition: filter var(--dur-base) var(--ease-soft);
+}
+
+.btn-home:hover {
+  filter: brightness(1.1);
+}
+
+/* === 登录门禁 === */
+.gate-card {
+  max-width: 420px;
+  margin: 0 auto;
+  text-align: center;
+  padding: 2.5rem 2rem;
+  background: color-mix(in srgb, var(--surface) 58%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--border));
+  border-radius: var(--radius);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
+  margin-bottom: 4rem;
+}
+
+.gate-icon {
+  font-size: 2.4rem;
+  margin-bottom: 0.75rem;
+}
+
+.gate-card h2 {
+  font-size: 1.3rem;
+  margin-bottom: 0.5rem;
+}
+
+.gate-text {
+  font-size: 0.9rem;
+  color: var(--text-dim);
+  margin-bottom: 1.5rem;
+}
+
+/* === Tab === */
+.tabs {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: center;
+  margin-bottom: 1.5rem;
+  padding: 0.3rem;
+  width: fit-content;
+  margin-left: auto;
+  margin-right: auto;
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.tab {
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.95rem;
+  font-weight: 500;
+  padding: 0.5rem 1.4rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background var(--dur-base) var(--ease-soft),
+    color var(--dur-base) var(--ease-soft);
+  font-family: inherit;
+}
+
+.tab.active {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.tab:hover:not(.active) {
+  color: var(--accent);
+}
+
+/* === 结果横幅 === */
+.result-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 0.9rem 1.2rem;
+  border-radius: var(--radius);
+  margin-bottom: 1rem;
+  border: 1px solid;
+}
+
+.result-title {
+  font-weight: 600;
+}
+
+.result-reason {
+  flex-basis: 100%;
+  font-size: 0.9rem;
+  color: var(--text-dim);
+}
+
+.result-link {
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.result--ok {
+  background: color-mix(in srgb, #2f9e63 14%, transparent);
+  border-color: color-mix(in srgb, #2f9e63 45%, var(--border));
+  color: #1f6e44;
+}
+
+.result--rejected {
+  background: color-mix(in srgb, #d64541 12%, transparent);
+  border-color: color-mix(in srgb, #d64541 45%, var(--border));
+  color: #a03430;
+}
+
+.result--manual {
+  background: color-mix(in srgb, #d99a2b 15%, transparent);
+  border-color: color-mix(in srgb, #d99a2b 45%, var(--border));
+  color: #8a611a;
+}
+
+.result--error {
+  background: color-mix(in srgb, var(--accent2) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent2) 40%, var(--border));
+  color: var(--text);
+}
+
+.form-error {
+  background: color-mix(in srgb, #d64541 10%, transparent);
+  border: 1px solid color-mix(in srgb, #d64541 40%, var(--border));
+  color: #a03430;
+  padding: 0.7rem 1rem;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  margin-bottom: 1rem;
+}
+
+/* === 表单卡（glass，对齐 ExtrasView 卡片语言） === */
+.form-card {
+  background: color-mix(in srgb, var(--surface) 58%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--border));
+  border-radius: var(--radius);
+  padding: 1.8rem;
+  margin-bottom: 1.2rem;
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
+  position: relative;
+}
+
+.card-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin-bottom: 1.5rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.field {
+  margin-bottom: 1.35rem;
+}
+
+.field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.45rem;
+}
+
+.field-label {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.field-label.req::after {
+  content: ' *';
+  color: #d64541;
+}
+
+.field-count {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.form-card input[type='text'],
+.form-card input[type='url'],
+.form-card select,
+.form-card textarea {
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  background: color-mix(in srgb, var(--bg) 62%, var(--surface));
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 0.95rem;
+  font-family: inherit;
+  transition:
+    border-color var(--dur-base) var(--ease-soft),
+    box-shadow var(--dur-base) var(--ease-soft);
+}
+
+.form-card textarea {
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.form-card input:focus,
+.form-card select:focus,
+.form-card textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+.form-card input::placeholder,
+.form-card textarea::placeholder {
+  color: var(--text-dim);
+  opacity: 0.75;
+}
+
+/* === 通用按钮 === */
+.btn-ghost,
+.btn-primary {
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  border-radius: 10px;
+  transition:
+    filter var(--dur-base) var(--ease-soft),
+    background var(--dur-base) var(--ease-soft),
+    opacity var(--dur-base) var(--ease-soft),
+    transform var(--dur-fast) var(--ease-soft);
+}
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1.1rem;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+  color: var(--text);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: var(--accent-ink);
+  padding: 0.7rem 1.6rem;
+}
+
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-ghost:disabled,
+.btn-primary:disabled,
+.btn-file.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-file {
+  position: relative;
+  overflow: hidden;
+}
+
+.file-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.btn-submit {
+  width: 100%;
+  margin-top: 0.4rem;
+}
+
+/* === 图片上传区 === */
+.drop-zone {
+  border: 1px dashed color-mix(in srgb, var(--accent) 40%, var(--border));
+  border-radius: 10px;
+  padding: 1rem;
+  background: color-mix(in srgb, var(--bg) 50%, transparent);
+}
+
+.drop-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.upload-progress,
+.upload-hint,
+.zone-tip {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.upload-progress {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.drop-tip {
+  margin-top: 0.6rem;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+
+.thumb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  gap: 0.7rem;
+  margin-top: 0.9rem;
+}
+
+.thumb {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 60%, var(--surface));
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.thumb-del {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  line-height: 1;
+  border-radius: 50%;
+  border: none;
+  background: rgba(15, 18, 24, 0.65);
+  color: #fff;
+  font-size: 1rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.thumb-del:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.thumb-badge {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  font-size: 0.62rem;
+  line-height: 1;
+  padding: 0.22rem 0.4rem;
+  border-radius: 999px;
+  background: rgba(15, 18, 24, 0.6);
+  color: #fff;
+}
+
+.thumb-badge.is-ok {
+  background: rgba(47, 158, 99, 0.85);
+}
+
+.thumb-badge.is-fail {
+  background: rgba(214, 69, 65, 0.9);
+}
+
+.thumb-badge.is-up {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.thumb.is-fail {
+  border-color: rgba(214, 69, 65, 0.6);
+}
+
+/* === 小页面图标 === */
+.icon-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--bg) 55%, var(--surface));
+  border: 1px solid var(--border);
+  overflow: hidden;
+  margin-bottom: 0.9rem;
+}
+
+.icon-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.icon-preview-emoji {
+  font-size: 2.4rem;
+  line-height: 1;
+}
+
+.emoji-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.9rem;
+}
+
+.emoji-btn {
+  width: 40px;
+  height: 40px;
+  font-size: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 55%, var(--surface));
+  cursor: pointer;
+  transition:
+    transform var(--dur-fast) var(--ease-spring),
+    border-color var(--dur-base) var(--ease-soft),
+    background var(--dur-base) var(--ease-soft);
+}
+
+.emoji-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+.emoji-btn.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+.icon-upload-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.zone-tip {
+  margin-top: 0.5rem;
+}
+
+/* === 底部说明 === */
+.legal-note {
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  max-width: 560px;
+  margin: 1.5rem auto 4rem;
+  line-height: 1.7;
+}
+
+/* === 移动端 === */
+@media (max-width: 768px) {
+  .hero {
+    padding: 1.5rem 1rem 1.2rem;
+  }
+
+  .hero h1 {
+    font-size: 1.6rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .hero p {
+    font-size: 0.85rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .btn-home {
+    padding: 0.6rem 1.25rem;
+    font-size: 0.9rem;
+  }
+
+  .gate-card {
+    padding: 2rem 1.2rem;
+  }
+
+  .tabs {
+    width: 100%;
+    border-radius: 12px;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 0.55rem 0.5rem;
+    font-size: 0.9rem;
+  }
+
+  .form-card {
+    padding: 1.2rem;
+  }
+
+  .drop-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .drop-actions .btn-file,
+  .drop-actions .btn-ghost {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .result-banner {
+    padding: 0.8rem 1rem;
+  }
+}
+</style>

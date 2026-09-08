@@ -15,5 +15,6 @@ export const ADMIN_MODULES = {
   media: '媒体库',
   banners: '轮播管理',
   ai: 'AI 文案助手',
-  extras: '小页面管理'
+  extras: '小页面管理',
+  review: '投稿审核'
 }

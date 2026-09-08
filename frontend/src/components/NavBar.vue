@@ -82,7 +82,22 @@
           <a v-else :href="nav.url" target="_blank" rel="noopener" @click="closeMenu">
             {{ nav.label }}<i>{{ enHint(nav) }}</i>
           </a>
+          <!-- 固定入口：投稿（紧随「小小众页面」之后） -->
+          <router-link
+            v-if="isExtrasItem(nav)"
+            to="/upload"
+            :exact-active-class="'active'"
+            class="nav-fixed-link"
+            @click="closeMenu"
+          >投稿<i>Submit</i></router-link>
         </template>
+        <router-link
+          v-if="auth.isLoggedIn"
+          to="/profile"
+          active-class="active"
+          class="nav-fixed-link"
+          @click="closeMenu"
+        >个人中心<i>Me</i></router-link>
         <router-link
           v-if="auth.canAccessAdmin"
           to="/admin"
@@ -124,6 +139,11 @@ const navItems = ref([
 // 默认菜单的英文小字提示；后台自定义菜单无对应翻译时留空
 const EN_HINTS = { 首页: 'Home', 作品集: 'Works', '小小众页面': 'Extras', 联系我们: 'Contact' }
 const enHint = (nav) => EN_HINTS[nav.label] || ''
+
+// 固定「投稿」入口紧随「小小众页面」之后（后台若改导航名，按路径 /extras 兜底识别）
+function isExtrasItem(nav) {
+  return nav.id === 'extras' || nav.path === '/extras'
+}
 
 async function loadNav() {
   try {

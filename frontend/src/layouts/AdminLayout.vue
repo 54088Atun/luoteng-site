@@ -18,7 +18,7 @@
         </el-menu-item>
 
         <!-- 内容管理 -->
-        <el-sub-menu v-if="menuVisible(['artworks', 'categories', 'banners', 'media', 'comments', 'changelog', 'extras'])" index="grp-content">
+        <el-sub-menu v-if="menuVisible(['artworks', 'categories', 'banners', 'media', 'comments', 'changelog', 'extras', 'review'])" index="grp-content">
           <template #title>
             <el-icon><Picture /></el-icon>
             <span>内容管理</span>
@@ -43,6 +43,9 @@
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('extras')" index="/admin/extra-pages">
             <span>小页面管理</span>
+          </el-menu-item>
+          <el-menu-item v-if="visibleMenu('review')" index="/admin/review">
+            <span>投稿审核</span>
           </el-menu-item>
         </el-sub-menu>
 

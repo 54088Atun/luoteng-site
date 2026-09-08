@@ -1,0 +1,488 @@
+<?php
+/**
+ * api/moderation_lib.php - 用户投稿内容安全审核公共库
+ *
+ * 职责（无鉴权逻辑，供前台投稿与后台审核接口共用）：
+ *   1. moderation_auto_review()：敏感词预检 → AI 审核（黄赌毒等）→ 写回状态
+ *   2. moderation_approve()：审核通过后落库（作品 → artworks、卡片 → extra_pages）
+ *   3. moderation_remove()：删除投稿记录并清理已上传的待审图片
+ *   4. 配套：AI 调用、JSON 判定解析、外链安全抓取、图片迁移工具
+ */
+require_once __DIR__ . '/config.php';
+
+/* ---------- 配置 ---------- */
+define('SUB_UPLOAD_DIR', __DIR__ . '/../../uploads/submissions/');   // 待审图暂存目录
+define('SUB_IMG_DIR', __DIR__ . '/../../uploads/images/');            // 通过后正式图片目录
+define('SUB_UPLOAD_URL', '/uploads/submissions/');
+define('SUB_IMG_URL', '/uploads/images/');
+
+/**
+ * 幂等补齐投稿审核所需表结构（兼容已上线的旧库，每次请求自动检查一次）
+ */
+function ensure_moderation_schema(): void {
+    static $checked = false;
+    if ($checked) return;
+    $checked = true;
+    try {
+        $pdo = db();
+        $pdo->exec("CREATE TABLE IF NOT EXISTS submissions (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            user_id INT UNSIGNED NOT NULL COMMENT '投稿人',
+            type ENUM('artwork','mini') NOT NULL,
+            title VARCHAR(100) NOT NULL,
+            payload JSON NOT NULL,
+            status ENUM('pending','approved','rejected','manual') NOT NULL DEFAULT 'pending',
+            ai_result TEXT NULL,
+            review_reason VARCHAR(300) NOT NULL DEFAULT '',
+            reviewer_id INT UNSIGNED DEFAULT NULL,
+            reviewed_at DATETIME DEFAULT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (id),
+            KEY idx_user (user_id, created_at),
+            KEY idx_status (status, created_at),
+            KEY idx_type (type, status)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户投稿审核'");
+
+        $hasCol = function (string $table, string $col) use ($pdo): bool {
+            $stmt = $pdo->prepare('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?');
+            $stmt->execute([$table, $col]);
+            return (int)$stmt->fetchColumn() > 0;
+        };
+        if (!$hasCol('artworks', 'author_id')) {
+            $pdo->exec("ALTER TABLE artworks ADD COLUMN author_id INT UNSIGNED DEFAULT NULL COMMENT '投稿用户ID（管理员作品为NULL）' AFTER sort_order, ADD KEY idx_author_status (author_id, status)");
+        }
+        if (!$hasCol('extra_pages', 'author_id')) {
+            $pdo->exec("ALTER TABLE extra_pages ADD COLUMN author_id INT UNSIGNED DEFAULT NULL COMMENT '投稿用户ID（官方卡片为NULL）' AFTER sort_order");
+        }
+    } catch (Throwable $e) {
+        error_log('[MODERATION_SCHEMA] ' . $e->getMessage());
+    }
+}
+ensure_moderation_schema();
+
+/**
+ * 读取 AI 密钥配置（与 ai-proxy.php 同源文件）
+ */
+function moderation_load_keys(): ?array {
+    $keysFile = __DIR__ . '/ai-keys.local.php';
+    if (!is_file($keysFile)) {
+        return null;
+    }
+    $keys = require $keysFile;
+    return is_array($keys) ? $keys : null;
+}
+
+/**
+ * 调用 DeepSeek（低温度、限长，适合结构化判定）
+ * @throws Exception
+ */
+function moderation_deepseek(array $keys, string $system, string $user): string {
+    if (empty($keys['deepseek']['apiKey'])) {
+        throw new Exception('DeepSeek 密钥未配置');
+    }
+    $cfg = $keys['deepseek'];
+    $timeout = (int)($keys['timeout'] ?? 10);
+    // 生产默认严格校验证书；仅本地联调（如公司代理自签）通过密钥配置 sslVerify=false
+    $sslVerify = !isset($cfg['sslVerify']) || !empty($cfg['sslVerify']);
+    $payload = json_encode([
+        'model'       => $cfg['model'] ?? 'deepseek-chat',
+        'messages'    => [
+            ['role' => 'system', 'content' => $system],
+            ['role' => 'user', 'content' => $user],
+        ],
+        'temperature' => 0.1,
+        'max_tokens'  => 300,
+    ], JSON_UNESCAPED_UNICODE);
+
+    $ch = curl_init($cfg['endpoint'] ?? 'https://api.deepseek.com/chat/completions');
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => $payload,
+        CURLOPT_HTTPHEADER     => [
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . $cfg['apiKey'],
+        ],
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => $timeout,
+        CURLOPT_SSL_VERIFYPEER => $sslVerify,
+        CURLOPT_SSL_VERIFYHOST => $sslVerify ? 2 : 0,
+    ]);
+    $response = curl_exec($ch);
+    $err = curl_error($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($err) {
+        throw new Exception('AI 请求失败: ' . $err);
+    }
+    if ($httpCode !== 200) {
+        throw new Exception('AI HTTP ' . $httpCode . ': ' . mb_strimwidth((string)$response, 0, 200));
+    }
+    $data = json_decode((string)$response, true);
+    $content = $data['choices'][0]['message']['content'] ?? '';
+    if (!is_string($content) || trim($content) === '') {
+        throw new Exception('AI 返回异常');
+    }
+    return trim($content);
+}
+
+/**
+ * 解析 AI 判定的 JSON（容错：剥离代码围栏、只取首个 {...}）
+ * @return array{verdict:string,reason:string,tags:array}
+ */
+function moderation_parse_verdict(string $raw): array {
+    $raw = trim($raw);
+    // 去掉 ```json ... ``` 包裹
+    if (preg_match('/\{[\s\S]*\}/u', $raw, $m)) {
+        $candidate = $m[0];
+    } else {
+        $candidate = $raw;
+    }
+    $decoded = json_decode($candidate, true);
+    if (!is_array($decoded)) {
+        return ['verdict' => 'manual', 'reason' => 'AI 判定格式异常，转人工', 'tags' => []];
+    }
+    $verdict = strtolower((string)($decoded['verdict'] ?? ''));
+    if (!in_array($verdict, ['approve', 'reject', 'manual'], true)) {
+        $verdict = 'manual';
+    }
+    $tags = $decoded['tags'] ?? [];
+    if (!is_array($tags)) {
+        $tags = [];
+    }
+    $reason = trim((string)($decoded['reason'] ?? ''));
+    if ($reason === '') {
+        $reason = match ($verdict) {
+            'approve' => 'AI 审核通过',
+            'reject'  => '内容涉嫌违规',
+            default   => '内容需人工复核',
+        };
+    }
+    return [
+        'verdict' => $verdict,
+        'reason'  => mb_strimwidth($reason, 0, 120),
+        'tags'    => array_values(array_filter(array_map('strval', array_slice($tags, 0, 5)))),
+    ];
+}
+
+/**
+ * 外链安全抓取：仅 http/https，防 SSRF（禁私网/保留地址），限长限时，抽取<title>/<meta description>/正文文本
+ * @param bool $sslVerify 默认严格校验证书；本地调试代理自签场景可传 false
+ */
+function moderation_safe_fetch(string $url, bool $sslVerify = true): string {
+    if (!preg_match('#^https?://#i', trim($url))) {
+        return '';
+    }
+    $maxBytes = 80000;
+    $body = '';
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_MAXREDIRS      => 2,
+        CURLOPT_CONNECTTIMEOUT => 3,
+        CURLOPT_TIMEOUT        => 4,
+        CURLOPT_SSL_VERIFYPEER => $sslVerify,
+        CURLOPT_SSL_VERIFYHOST => $sslVerify ? 2 : 0,
+        CURLOPT_USERAGENT      => 'Mozilla/5.0 (compatible; LuotengBot/1.0; +https://luoteng.top)',
+        CURLOPT_HTTPHEADER     => ['Accept-Language: zh-CN,zh;q=0.9'],
+        CURLOPT_WRITEFUNCTION  => function ($ch, $chunk) use (&$body, $maxBytes) {
+            $len = strlen($body) + strlen($chunk);
+            if ($len > $maxBytes) {
+                $body .= substr($chunk, 0, $maxBytes - strlen($body));
+                return strlen($chunk); // 丢弃超出部分，避免中断传输报错
+            }
+            $body .= $chunk;
+            return strlen($chunk);
+        },
+    ]);
+    curl_exec($ch);
+    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $finalIp  = (string)curl_getinfo($ch, CURLINFO_PRIMARY_IP);
+    $contentType = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+    curl_close($ch);
+
+    if ($httpCode < 200 || $httpCode >= 300 || $body === '') {
+        return '';
+    }
+    // 防 SSRF：最终响应来自内网/保留地址 → 不采信
+    if ($finalIp !== '' && !filter_var($finalIp, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+        return '';
+    }
+    // 仅解析 html
+    if (stripos($contentType, 'html') === false && !preg_match('/<html[\s>]/i', $body)) {
+        return '';
+    }
+
+    $html = @mb_convert_encoding($body, 'UTF-8', ['UTF-8', 'GB18030', 'BIG-5', 'GBK']);
+    $out = [];
+    if (preg_match('/<title[^>]*>([\s\S]*?)<\/title>/i', $html, $m)) {
+        $out[] = trim(strip_tags($m[1]));
+    }
+    if (preg_match('/<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']*)["\']/i', $html, $m)
+        || preg_match('/<meta[^>]+content=["\']([^"\']*)["\'][^>]+name=["\']description["\']/i', $html, $m)) {
+        $out[] = trim($m[1]);
+    }
+    // 正文取样：去掉脚本/样式后取文本前 1200 字
+    $clean = preg_replace('/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/i', ' ', $html);
+    $text = trim(preg_replace('/\s+/u', ' ', strip_tags($clean)));
+    if ($text !== '') {
+        $out[] = mb_strimwidth($text, 0, 1200, '…');
+    }
+    $joined = trim(implode("\n", array_filter($out)));
+    return mb_strimwidth($joined, 0, 3000, '…');
+}
+
+/**
+ * 待审图片 → 正式图片目录（同盘 rename，跨目录安全）
+ */
+function moderation_promote_file(string $url): string {
+    if (!str_starts_with($url, SUB_UPLOAD_URL)) {
+        return $url; // 非待审目录（如用户直接填外链/emoji）不动
+    }
+    $name = basename($url);
+    $src  = SUB_UPLOAD_DIR . $name;
+    $dst  = SUB_IMG_DIR . $name;
+    if (!is_file($src)) {
+        return $url;
+    }
+    if (!is_dir(SUB_IMG_DIR) && !@mkdir(SUB_IMG_DIR, 0755, true)) {
+        return $url;
+    }
+    if (@rename($src, $dst)) {
+        return SUB_IMG_URL . $name;
+    }
+    // rename 失败回退：仍保留原路径
+    return $url;
+}
+
+/**
+ * 清理待审图片物理文件
+ */
+function moderation_cleanup_payload_images(array $payload): void {
+    $candidates = [];
+    if (!empty($payload['image_urls']) && is_array($payload['image_urls'])) {
+        $candidates = array_merge($candidates, $payload['image_urls']);
+    }
+    foreach (['icon', 'image_url', 'cover'] as $k) {
+        if (!empty($payload[$k]) && is_string($payload[$k]) && str_starts_with($payload[$k], SUB_UPLOAD_URL)) {
+            $candidates[] = $payload[$k];
+        }
+    }
+    foreach ($candidates as $u) {
+        if (is_string($u) && str_starts_with($u, SUB_UPLOAD_URL)) {
+            @unlink(SUB_UPLOAD_DIR . basename($u));
+        }
+    }
+}
+
+/**
+ * 自动审核（敏感词 → AI → 回写 submissions）
+ * @return array{status:string, reason:string, ai:?array}
+ */
+function moderation_auto_review(PDO $pdo, int $id): array {
+    $stmt = $pdo->prepare('SELECT id, user_id, type, title, payload, status FROM submissions WHERE id = ?');
+    $stmt->execute([$id]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        return ['status' => 'rejected', 'reason' => '投稿不存在', 'ai' => null];
+    }
+    $payload = is_string($row['payload']) ? json_decode($row['payload'], true) : $row['payload'];
+    if (!is_array($payload)) {
+        $payload = [];
+    }
+
+    // ---- 汇总待审文本 ----
+    $textParts = [$row['title']];
+    foreach (['description', 'content', 'name', 'category'] as $k) {
+        if (!empty($payload[$k])) {
+            $textParts[] = (string)$payload[$k];
+        }
+    }
+    if (!empty($payload['tags'])) {
+        $textParts[] = implode(' ', (array)$payload['tags']);
+    }
+    if (!empty($payload['url'])) {
+        $textParts[] = '外链：' . $payload['url'];
+    }
+    $combined = trim(implode("\n", array_filter($textParts)));
+
+    // ---- 1) 敏感词预检（拒绝并即时返回，不消耗 AI） ----
+    if (function_exists('sensitive_words') && $combined !== '' && sensitive_words($combined)) {
+        $reason = '提交内容包含违禁词，请检查文字与链接说明后重新提交';
+        $pdo->prepare('UPDATE submissions SET status=?, review_reason=?, reviewed_at=NOW() WHERE id=?')
+            ->execute(['rejected', $reason, $id]);
+        return ['status' => 'rejected', 'reason' => $reason, 'ai' => null];
+    }
+
+    // ---- 2) AI 审核 ----
+    $keys = moderation_load_keys();
+    if ($keys === null) {
+        $reason = '自动审核服务暂不可用，等待人工审核';
+        $pdo->prepare('UPDATE submissions SET status=?, review_reason=?, ai_result=? WHERE id=?')
+            ->execute(['manual', $reason, json_encode(['error' => 'keys_missing'], JSON_UNESCAPED_UNICODE), $id]);
+        return ['status' => 'manual', 'reason' => $reason, 'ai' => null];
+    }
+
+    $system = '你是网站内容安全审核员，仅识别违法违规内容（黄赌毒与明显违法犯罪）。
+规则：
+- 露骨色情、成人/约炮/裸聊/性交易等 → verdict=reject，tags 含"色情"
+- 赌博、彩票投注、赌场、外挂下注、博彩导流 → verdict=reject，tags 含"赌博"
+- 毒品、违禁药物、迷药、制作购买渠道 → verdict=reject，tags 含"毒品"
+- 诈骗、盗号、破解、反动、其他明显违法导流 → verdict=reject，tags 含"违法违规"
+- 正常创作/娱乐/工具内容 → verdict=approve
+- 无法判断、疑似擦边、外链无法确认、语气模棱两可 → verdict=manual
+只输出 JSON：{"verdict":"approve|reject|manual","reason":"20字内原因","tags":["类别"]}';
+
+    $userPrompt = "投稿类型：" . ($row['type'] === 'artwork' ? '作品' : '外部小页面') . "\n内容：\n" . $combined;
+    // 外链小页面：尝试抓取目标页，辅助判定
+    if ($row['type'] === 'mini' && !empty($payload['url']) && is_string($payload['url'])) {
+        $sslOk = !isset($keys['sslVerify']) || !empty($keys['sslVerify']);
+        $siteText = moderation_safe_fetch($payload['url'], $sslOk);
+        if ($siteText !== '') {
+            $userPrompt .= "\n\n目标网站页面内容（供参考）：\n" . $siteText;
+        }
+    }
+
+    try {
+        $raw = moderation_deepseek($keys, $system, $userPrompt);
+        $verdict = moderation_parse_verdict($raw);
+    } catch (Throwable $e) {
+        error_log('[MODERATION_AI] ' . $e->getMessage());
+        $reason = '自动审核暂不可用，等待人工审核';
+        $pdo->prepare('UPDATE submissions SET status=?, review_reason=?, ai_result=? WHERE id=?')
+            ->execute(['manual', $reason, json_encode(['error' => $e->getMessage()], JSON_UNESCAPED_UNICODE), $id]);
+        return ['status' => 'manual', 'reason' => $reason, 'ai' => null];
+    }
+
+    $status = match ($verdict['verdict']) {
+        'approve' => 'approved',
+        'reject'  => 'rejected',
+        default   => 'manual',
+    };
+    $reason = $verdict['reason'];
+
+    // 安全策略：文本放行但含上传图片的作品，图面内容 AI 无法核验 → 转人工复核
+    if ($status === 'approved' && $row['type'] === 'artwork' && !empty($payload['image_urls'])) {
+        $status = 'manual';
+        $reason = '文本已通过 AI 审核，图片内容待人工复核';
+    }
+
+    $pdo->prepare('UPDATE submissions SET status=?, review_reason=?, ai_result=?, reviewed_at=NOW() WHERE id=?')
+        ->execute([$status, $reason, json_encode($verdict, JSON_UNESCAPED_UNICODE), $id]);
+    return ['status' => $status, 'reason' => $reason, 'ai' => $verdict];
+}
+
+/**
+ * 审核通过 → 落库
+ * artwork：insert artworks（published + author_id）→ 图片迁移 → artwork_images
+ * mini：insert extra_pages（external 卡片 + author_id），key 自动生成
+ */
+function moderation_approve(PDO $pdo, int $id, int $reviewerId): array {
+    $stmt = $pdo->prepare('SELECT id, user_id, type, title, payload, status FROM submissions WHERE id = ?');
+    $stmt->execute([$id]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        return ['ok' => false, 'msg' => '投稿不存在'];
+    }
+    $payload = is_string($row['payload']) ? json_decode($row['payload'], true) : $row['payload'];
+    if (!is_array($payload)) {
+        return ['ok' => false, 'msg' => '投稿数据损坏'];
+    }
+    $userId = (int)$row['user_id'];
+
+    try {
+        $pdo->beginTransaction();
+
+        if ($row['type'] === 'artwork') {
+            $title = mb_strimwidth(trim((string)($payload['title'] ?? $row['title'])), 0, 100, '', 'UTF-8');
+            $desc  = trim((string)($payload['description'] ?? ''));
+            $content = trim((string)($payload['content'] ?? ''));
+            $category = trim((string)($payload['category'] ?? '插画'));
+            if ($category === '' || mb_strlen($category) > 30) {
+                $category = '插画';
+            }
+            $tagsArr = array_filter(array_map('trim', (array)($payload['tags'] ?? [])));
+            $tagsJson = json_encode(array_values(array_slice($tagsArr, 0, 20)), JSON_UNESCAPED_UNICODE);
+            $imageUrls = array_values(array_filter(array_map('strval', (array)($payload['image_urls'] ?? []))));
+
+            $pdo->prepare('INSERT INTO artworks (title, description, content, image_url, file_url, category, tags, status, sort_order, author_id, created_at)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())')
+                ->execute([$title, $desc, $content, '', '', $category, $tagsJson, 'published', 0, $userId]);
+            $artworkId = (int)$pdo->lastInsertId();
+            $payload['result_id'] = $artworkId;
+            $payload['result_ref'] = 'artwork';
+
+            // 主图：首张迁移后同时写入 image_url（画廊封面）与 artwork_images
+            $order = 0;
+            foreach ($imageUrls as $imgUrl) {
+                if ($imgUrl === '') continue;
+                $promoted = moderation_promote_file($imgUrl);
+                $pdo->prepare('INSERT INTO artwork_images (artwork_id, image_url, sort_order) VALUES (?, ?, ?)')
+                    ->execute([$artworkId, $promoted, $order]);
+                if ($order === 0) {
+                    $pdo->prepare('UPDATE artworks SET image_url = ? WHERE id = ?')->execute([$promoted, $artworkId]);
+                }
+                $order++;
+            }
+            cache_delete_prefix('artworks:');
+        } else {
+            // mini 外链卡片
+            $name = mb_strimwidth(trim((string)($payload['name'] ?? $row['title'])), 0, 50, '', 'UTF-8');
+            $desc = mb_strimwidth(trim((string)($payload['description'] ?? '')), 0, 120, '', 'UTF-8');
+            $url  = trim((string)($payload['url'] ?? ''));
+            if (!preg_match('#^https?://#i', $url)) {
+                throw new RuntimeException('外链地址格式无效');
+            }
+            $icon = trim((string)($payload['icon'] ?? '🔗'));
+            if ($icon === '') $icon = '🔗';
+            $icon = moderation_promote_file(mb_strimwidth($icon, 0, 500, '', 'UTF-8'));
+
+            // key：u{uid}_{hex}，冲突则追加随机
+            for ($try = 0; $try < 5; $try++) {
+                $key = 'u' . $userId . '_' . substr(bin2hex(random_bytes(4)), 0, 7);
+                $exists = $pdo->prepare('SELECT COUNT(*) FROM extra_pages WHERE `key` = ?');
+                $exists->execute([$key]);
+                if ((int)$exists->fetchColumn() === 0) break;
+            }
+
+            $pdo->prepare('INSERT INTO extra_pages (`key`, name, icon, description, url, link_type, is_active, sort_order, author_id)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$key, $name, $icon, $desc, $url, 'external', 1, 0, $userId]);
+        $payload['result_id'] = $key;
+        $payload['result_ref'] = 'mini';
+    }
+
+    // 回写落库结果（个人中心可跳转到已发布内容）
+    if (isset($payload['result_id'])) {
+        $pdo->prepare('UPDATE submissions SET payload = ? WHERE id = ?')
+            ->execute([json_encode($payload, JSON_UNESCAPED_UNICODE), $id]);
+    }
+
+    $pdo->prepare('UPDATE submissions SET status=?, reviewer_id=?, reviewed_at=NOW() WHERE id=?')
+        ->execute(['approved', $reviewerId, $id]);
+    $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        error_log('[MODERATION_APPROVE] ' . $e->getMessage());
+        return ['ok' => false, 'msg' => '上架失败：' . $e->getMessage()];
+    }
+    return ['ok' => true, 'msg' => '已通过并上架'];
+}
+
+/**
+ * 驳回 / 删除投稿：清理记录与待审图片
+ */
+function moderation_remove(PDO $pdo, int $id): array {
+    $stmt = $pdo->prepare('SELECT payload, status FROM submissions WHERE id = ?');
+    $stmt->execute([$id]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        return ['ok' => false, 'msg' => '投稿不存在'];
+    }
+    $payload = is_string($row['payload']) ? json_decode($row['payload'], true) : $row['payload'];
+    if (is_array($payload)) {
+        moderation_cleanup_payload_images($payload);
+    }
+    $pdo->prepare('DELETE FROM submissions WHERE id = ?')->execute([$id]);
+    return ['ok' => true, 'msg' => '已删除'];
+}

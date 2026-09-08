@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 // HttpOnly：防止 JS 读取 PHPSESSID，缓解 XSS 窃取会话
 // Secure：按实际传输协议自适应 —— HTTPS 连接标 Secure 仅走加密通道；
 // HTTP 明文访问时降级为非 Secure，否则浏览器不会回传 Cookie，
-// 会出现「登录成功但页面仍显示未登录」（http://luoteng.top 未强制跳 https 时必现）。
+// 会出现「登录成功但页面仍显示未登录」（http 未强制跳 https 时必现）。
 $is_https = (
     (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
     || (($_SERVER['REQUEST_SCHEME'] ?? '') === 'https')
@@ -397,6 +397,10 @@ function sensitive_words(string $text): bool {
             '操你妈', '去你妈的', 'cnm', '草泥马', '傻逼', '傻叉', '脑残',
             '婊子', '贱人', '畜生', '人渣', '狗日的', '王八蛋',
             '龟孙子', '娘炮', '妈的', '他妈的',
+            // ========== 赌博/毒品补充（投稿与内容安全审核共用） ==========
+            '百家乐', '赌球', '网赌', '下注平台', '博彩app', '真人娱乐场', '拉人下注',
+            '冰毒', '海洛因', '摇头丸', '可卡因', '大麻', '罂粟', '鸦片', '吗啡',
+            '迷药', '催情水', '听话水', '神仙水', '迷奸水',
         ];
         // 构建正则：每个词用 /词/i 匹配
         $escaped = array_map(function ($w) {

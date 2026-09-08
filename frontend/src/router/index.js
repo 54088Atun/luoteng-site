@@ -13,6 +13,7 @@ import LuckMeterView from '@/views/LuckMeterView.vue'
 import MahjongCountdownView from '@/views/MahjongCountdownView.vue'
 import RainView from '@/views/RainView.vue'
 import SecretView from '@/views/SecretView.vue'
+import UploadView from '@/views/UploadView.vue'
 import ProfileView from '@/views/ProfileView.vue'
 import GameCenterView from '@/views/GameCenterView.vue'
 import GamePlayerView from '@/views/GamePlayerView.vue'
@@ -42,6 +43,7 @@ const AdminNavView = () => import('@/views/admin/AdminNavView.vue')
 const AdminMediaView = () => import('@/views/admin/AdminMediaView.vue')
 const AdminBannersView = () => import('@/views/admin/AdminBannersView.vue')
 const AdminExtraPagesView = () => import('@/views/admin/AdminExtraPagesView.vue')
+const AdminReviewView = () => import('@/views/admin/AdminReviewView.vue')
 
 const routes = [
   {
@@ -73,6 +75,12 @@ const routes = [
     name: 'Extras',
     component: ExtrasView,
     meta: { title: '小小众小页面 - 陆筒工作室', maintenanceKey: 'extras' }
+  },
+  {
+    path: '/upload',
+    name: 'Upload',
+    component: UploadView,
+    meta: { title: '投稿作品与小页面 - 陆筒工作室' }
   },
   {
     path: '/extras/confession',
@@ -280,6 +288,12 @@ const routes = [
         name: 'AdminExtraPages',
         component: AdminExtraPagesView,
         meta: { title: '小页面管理 - 管理后台' }
+      },
+      {
+        path: 'review',
+        name: 'AdminReview',
+        component: AdminReviewView,
+        meta: { title: '投稿审核 - 管理后台' }
       }
     ]
   },
@@ -375,7 +389,8 @@ function adminPathPerm(path) {
     ['/admin/backup', 'backup'],
     ['/admin/media', 'media'],
     ['/admin/banners', 'banners'],
-    ['/admin/extra-pages', 'extras']
+    ['/admin/extra-pages', 'extras'],
+    ['/admin/review', 'review']
   ]
   const hit = map.find(([p]) => path.startsWith(p))
   return hit ? hit[1] : null

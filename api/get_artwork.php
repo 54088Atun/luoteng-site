@@ -19,24 +19,43 @@ $isAdmin = match (true) {
     })(),
 };
 
-// A-03：优先读取 tags 列；旧库无此列时降级为不含 tags 的查询
-$sql = 'SELECT id, title, description, content, image_url, file_url, category, ai_style, ai_tags, tags, is_ai, status, sort_order, created_at FROM artworks WHERE id = ?';
+// A-03：优先读取 tags 列；旧库无此列时降级为不含 tags 的查询。
+// 附带作者信息（用户投稿标记）：author_id 列缺失（投稿模块未启用/旧库）时自动降级。
+$baseCols = 'SELECT a.id, a.title, a.description, a.content, a.image_url, a.file_url, a.category, a.ai_style, a.ai_tags, a.tags, a.is_ai, a.status, a.sort_order, a.created_at, a.author_id, u.nickname AS author_name FROM artworks a LEFT JOIN users u ON u.id = a.author_id';
+$baseColsNoTags = 'SELECT a.id, a.title, a.description, a.content, a.image_url, a.file_url, a.category, a.ai_style, a.ai_tags, a.is_ai, a.status, a.sort_order, a.created_at, a.author_id, u.nickname AS author_name FROM artworks a LEFT JOIN users u ON u.id = a.author_id';
+$sql = $baseCols . ' WHERE a.id = ?';
 if (!$isAdmin) {
-    $sql .= " AND status = 'published'";
+    $sql .= " AND a.status = 'published'";
 }
 try {
     $stmt = $pdo->prepare($sql);
     $stmt->execute([$id]);
     $artwork = $stmt->fetch();
 } catch (\Throwable $e) {
-    $sql = 'SELECT id, title, description, content, image_url, file_url, category, ai_style, ai_tags, is_ai, status, sort_order, created_at FROM artworks WHERE id = ?';
+    // 场景1：旧库无 tags 列
+    $sql = $baseColsNoTags . ' WHERE a.id = ?';
     if (!$isAdmin) {
-        $sql .= " AND status = 'published'";
+        $sql .= " AND a.status = 'published'";
     }
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute([$id]);
-    $artwork = $stmt->fetch();
-    if ($artwork) {
+    try {
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([$id]);
+        $artwork = $stmt->fetch();
+    } catch (\Throwable $e2) {
+        // 场景2：投稿模块未初始化（无 author_id 列）→ 纯基础查询
+        $sql = 'SELECT a.id, a.title, a.description, a.content, a.image_url, a.file_url, a.category, a.ai_style, a.ai_tags, a.is_ai, a.status, a.sort_order, a.created_at FROM artworks a WHERE a.id = ?';
+        if (!$isAdmin) {
+            $sql .= " AND a.status = 'published'";
+        }
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([$id]);
+        $artwork = $stmt->fetch();
+        if ($artwork) {
+            $artwork['author_id'] = null;
+            $artwork['author_name'] = null;
+        }
+    }
+    if ($artwork && !isset($artwork['tags'])) {
         $artwork['tags'] = null;
     }
 }
@@ -54,6 +73,7 @@ if (!empty($artwork['tags'])) {
     }
 }
 $artwork['tags'] = $tagList;
+$artwork['is_user'] = !empty($artwork['author_id']);
 
 $stmt = $pdo->prepare('SELECT id, image_url, sort_order FROM artwork_images WHERE artwork_id = ? ORDER BY sort_order ASC');
 $stmt->execute([$id]);
