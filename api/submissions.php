@@ -105,7 +105,7 @@ if ($method === 'POST') {
         $imgs = [];
         foreach ((array)($data['image_urls'] ?? []) as $u) {
             $u = trim((string)$u);
-            if (preg_match('#^/uploads/submissions/[A-Za-z0-9_]+\.(jpg|jpeg|png|gif|webp)$#i', $u) && count($imgs) < 6) {
+            if (preg_match('#^/uploads/images/sub_[A-Za-z0-9_]+\.(jpg|jpeg|png|gif|webp)$#i', $u) && count($imgs) < 6) {
                 $imgs[] = $u;
             }
         }
