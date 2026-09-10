@@ -2,12 +2,13 @@
 -- M2 · 邮箱验证体系数据库迁移
 -- 目标：users 增加验证状态字段 + 新建 email_tokens 令牌表
 --
--- ⚠️ 执行前必须先选中站点数据库！
---    未选库直接执行会报：#1109 Unknown table 'USERS' in information_schema
---    正确做法：phpMyAdmin 左侧栏点击站点库（如 luoteng_test）→ 库内「SQL」标签 → 粘贴执行
+-- ⚠️ 若报 #1109 Unknown table 'USERS' in information_schema
+--    说明 phpMyAdmin 的当前库不是业务库（可能停留在 information_schema）。
+--    解决：取消下面这行的注释并改成实际库名后整体执行
+--  USE luoteng_test;
 --
 -- 执行前提：
---   1. 已先执行 sql/m2_precheck.sql 并确认「重复邮箱」结果为空
+--   1. 已先执行 sql/m2_precheck.sql（或 php scripts/m2_precheck.php）并确认「重复邮箱」为空
 --   2. 已备份数据库（宝塔 → 数据库 → 备份）
 --   3. 执行完成务必查看第 8 步核验输出
 --

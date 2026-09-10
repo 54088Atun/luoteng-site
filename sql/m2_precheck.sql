@@ -2,10 +2,16 @@
 -- M2 前置核验（只读，不做任何修改）
 -- 目的：确认 users 表现状，决定迁移脚本能否安全执行
 --
--- ⚠️ 执行前必须先选中站点数据库！
---    未选库直接执行会报：#1109 Unknown table 'USERS' in information_schema
---    正确做法：phpMyAdmin 左侧栏点击站点库（如 luoteng_test）→ 库内「SQL」标签 → 粘贴执行
---    若确实要在库外执行，请先加一行：USE 你的库名;
+-- ⚠️ 若报 #1109 Unknown table 'USERS' in information_schema
+--    说明 phpMyAdmin 的当前库不是业务库（可能停留在 information_schema）。
+--    两种解决办法（推荐第一种）：
+--
+--    ① 改用 PHP 脚本直连业务库（无选库歧义，推荐）：
+--         cd /www/wwwroot/luoteng.top.test
+--         php scripts/m2_precheck.php
+--
+--    ② 继续用 phpMyAdmin：取消下面这行的注释并改成实际库名后整体执行
+--  USE luoteng_test;
 -- ============================================================
 
 -- ---------- 0. 执行环境自检（务必先看这一行结果） ----------
