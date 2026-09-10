@@ -1,9 +1,25 @@
 -- ============================================================
 -- M2 前置核验（只读，不做任何修改）
 -- 目的：确认 users 表现状，决定迁移脚本能否安全执行
--- 执行：宝塔 → 数据库 → phpMyAdmin → 选中站点库 → SQL 标签 → 粘贴执行
--- 或命令行：mysql -u<用户> -p <库名> < sql/m2_precheck.sql
+--
+-- ⚠️ 执行前必须先选中站点数据库！
+--    未选库直接执行会报：#1109 Unknown table 'USERS' in information_schema
+--    正确做法：phpMyAdmin 左侧栏点击站点库（如 luoteng_test）→ 库内「SQL」标签 → 粘贴执行
+--    若确实要在库外执行，请先加一行：USE 你的库名;
 -- ============================================================
+
+-- ---------- 0. 执行环境自检（务必先看这一行结果） ----------
+SELECT
+    DATABASE() AS 当前数据库,
+    CASE
+        WHEN DATABASE() IS NULL
+            THEN '❌ 未选择数据库：请在左侧栏点击站点库后重新执行'
+        WHEN DATABASE() = 'information_schema'
+            THEN '❌ 当前连的是 information_schema：请切换到站点库后重新执行'
+        WHEN DATABASE() IN ('mysql', 'performance_schema', 'sys')
+            THEN CONCAT('❌ 当前连的是系统库 ', DATABASE(), '：请切换到站点库')
+        ELSE CONCAT('✅ 环境正确：', DATABASE())
+    END AS 环境自检;
 
 -- ---------- 1. 邮箱数据分布 ----------
 SELECT '=== 1. 邮箱数据分布 ===' AS section;

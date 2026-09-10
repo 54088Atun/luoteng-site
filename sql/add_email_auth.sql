@@ -2,26 +2,37 @@
 -- M2 · 邮箱验证体系数据库迁移
 -- 目标：users 增加验证状态字段 + 新建 email_tokens 令牌表
 --
+-- ⚠️ 执行前必须先选中站点数据库！
+--    未选库直接执行会报：#1109 Unknown table 'USERS' in information_schema
+--    正确做法：phpMyAdmin 左侧栏点击站点库（如 luoteng_test）→ 库内「SQL」标签 → 粘贴执行
+--
 -- 执行前提：
 --   1. 已先执行 sql/m2_precheck.sql 并确认「重复邮箱」结果为空
 --   2. 已备份数据库（宝塔 → 数据库 → 备份）
+--   3. 执行完成务必查看第 8 步核验输出
 --
--- 执行方式：
---   宝塔 → 数据库 → phpMyAdmin → 选中站点库 → SQL 标签 → 粘贴执行
---
--- 安全性：
---   全部语句幂等，可重复执行不会报错；已存在的列/索引/表会跳过。
+-- 安全性：全部语句幂等，可重复执行不会报错；已存在的列/索引/表会跳过。
 -- ============================================================
 
 -- ============================================================
--- 第 0 步：确认当前库
+-- 第 0 步：执行环境自检（务必先确认这一行输出）
 -- ============================================================
-SELECT DATABASE() AS 当前数据库, NOW() AS 执行时间;
+SELECT
+    DATABASE() AS 当前数据库,
+    CASE
+        WHEN DATABASE() IS NULL
+            THEN '❌ 未选择数据库：请在左侧栏点击站点库后重新执行'
+        WHEN DATABASE() = 'information_schema'
+            THEN '❌ 当前连的是 information_schema：请切换到站点库后重新执行'
+        WHEN DATABASE() IN ('mysql', 'performance_schema', 'sys')
+            THEN CONCAT('❌ 当前连的是系统库 ', DATABASE(), '：请切换到站点库')
+        ELSE CONCAT('✅ 环境正确：', DATABASE(), '，可继续执行后续步骤')
+    END AS 环境自检;
 
 
 -- ============================================================
 -- 第 1 步：users 增加 email_verified 字段
---   1 = 已验证 / 0 = 未验证；管理员后续单独置 1
+--   1 = 已验证 / 0 = 未验证；管理员在第 6 步单独置 1
 -- ============================================================
 SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS
            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'
@@ -45,7 +56,27 @@ PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 
 
 -- ============================================================
--- 第 3 步：空字符串邮箱转 NULL（必须在加唯一索引之前！）
+-- 第 3 步：确保 email 列可空（若是 NOT NULL 则先放开）
+--   原因：第 4 步要把空邮箱写成 NULL；若列是 NOT NULL 会直接失败。
+--   本步自动读取原列类型，只改「可空性」，不会改变字段长度。
+-- ============================================================
+SET @ctype := (SELECT COLUMN_TYPE FROM information_schema.COLUMNS
+               WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'
+                 AND COLUMN_NAME = 'email');
+SET @isnull := (SELECT IS_NULLABLE FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'
+                  AND COLUMN_NAME = 'email');
+SET @s := IF(@ctype IS NULL,
+    'SELECT ''⚠️ email 列不存在，请确认库是否选对'' AS warning',
+    IF(@isnull = 'YES',
+        'SELECT ''email 列已可空，跳过'' AS info',
+        CONCAT('ALTER TABLE users MODIFY COLUMN email ', @ctype,
+               ' NULL DEFAULT NULL COMMENT ''邮箱（未绑定时为 NULL）''')));
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+
+
+-- ============================================================
+-- 第 4 步：空字符串邮箱转 NULL（必须在加唯一索引之前！）
 --   原因：MySQL 唯一索引下 '' 只能存在一行，多个手机注册用户的
 --         空邮箱会互相冲突，导致注册写入失败。
 -- ============================================================
@@ -54,8 +85,8 @@ SELECT ROW_COUNT() AS 已转为NULL的行数;
 
 
 -- ============================================================
--- 第 4 步：补 uk_email 唯一索引（带重复数据防护）
---   仅当：索引不存在 且 无重复邮箱 时才执行
+-- 第 5 步：补 uk_email 唯一索引（三重防护）
+--   仅当：索引不存在 且 无重复邮箱 且 空字符串已转 NULL 时才执行
 -- ============================================================
 SET @idx := (SELECT COUNT(*) FROM information_schema.STATISTICS
              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'
@@ -65,16 +96,16 @@ SET @dup := (SELECT COUNT(*) FROM (
                 WHERE email IS NOT NULL AND email <> ''
                 GROUP BY email HAVING COUNT(*) > 1
              ) AS d);
-SET @s := IF(@idx = 0 AND @dup = 0,
-    'ALTER TABLE users ADD UNIQUE INDEX uk_email (email)',
-    IF(@idx > 0,
-       'SELECT ''uk_email 已存在，跳过'' AS info',
-       'SELECT ''存在重复邮箱，已跳过加索引！请先清理重复数据'' AS warning'));
+SET @s := IF(@idx > 0,
+    'SELECT ''uk_email 已存在，跳过'' AS info',
+    IF(@dup > 0,
+        'SELECT ''⚠️ 存在重复邮箱，已跳过加索引！请先清理重复数据后重跑本脚本'' AS warning',
+        'ALTER TABLE users ADD UNIQUE INDEX uk_email (email)'));
 PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 
 
 -- ============================================================
--- 第 5 步：管理员豁免验证（D1：仅 super_admin / admin 豁免）
+-- 第 6 步：管理员豁免验证（D1：仅 super_admin / admin 豁免）
 --   注意：observer 不在豁免列表，必须验证（D2）
 -- ============================================================
 UPDATE users
@@ -85,7 +116,7 @@ SELECT ROW_COUNT() AS 已豁免的管理员数;
 
 
 -- ============================================================
--- 第 6 步：新建 email_tokens 令牌表
+-- 第 7 步：新建 email_tokens 令牌表
 --   安全设计：selector 明文索引用于查找，token_hash 存 SHA-256，
 --             明文 token 只存在于邮件链接中，库泄露也无法直接利用
 -- ============================================================
@@ -108,7 +139,7 @@ CREATE TABLE IF NOT EXISTS email_tokens (
 
 
 -- ============================================================
--- 第 7 步：迁移结果核验
+-- 第 8 步：迁移结果核验
 -- ============================================================
 SELECT '=== 迁移后核验 ===' AS section;
 
@@ -136,8 +167,10 @@ FROM information_schema.TABLES
 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'email_tokens';
 
 -- ============================================================
--- 迁移完成。下一步：
---   1. 若「无邮箱」用户数 > 0，属预期（D3：登录后引导绑定）
---   2. 观察者（observer）应为「未验证」，登录时会被引导绑定邮箱
---   3. 继续 M3：编写 api/send_verify_email.php 与 api/verify_email.php
+-- 迁移完成。预期结果：
+--   1. 「无邮箱」用户数 > 0 属正常（D3：登录后引导绑定）
+--   2. observer 应为「未验证」，登录时被引导绑定邮箱
+--   3. email_tokens 表已创建 = 1
+--   4. uk_email 索引行有输出（若第 5 步因重复数据跳过，此处无该行）
+-- 下一步：M3 · 编写 api/send_verify_email.php 与 api/verify_email.php
 -- ============================================================
