@@ -680,8 +680,208 @@ async function toggleFavorite() {
 }
 
 @media (max-width: 768px) {
+  .artwork-nav {
+    font-size: 0.78rem;
+    margin-bottom: 1rem;
+  }
+
   .carousel {
     aspect-ratio: 4 / 3;
+    border-radius: 10px;
+    margin-bottom: 1rem;
+  }
+
+  .carousel-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 1rem;
+  }
+
+  .carousel-btn.prev {
+    left: 0.5rem;
+  }
+
+  .carousel-btn.next {
+    right: 0.5rem;
+  }
+
+  .carousel-dots {
+    bottom: 0.6rem;
+    gap: 0.35rem;
+  }
+
+  .carousel-dots button {
+    width: 8px;
+    height: 8px;
+  }
+
+  .artwork-info {
+    padding: 1rem;
+    border-radius: 10px;
+    margin-bottom: 1rem;
+  }
+
+  .artwork-info h1 {
+    font-size: 1.35rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .tag {
+    font-size: 0.7rem;
+    padding: 0.15rem 0.45rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .author-chip {
+    padding: 0.35rem 0.7rem 0.35rem 0.35rem;
+    margin-bottom: 0.7rem;
+    gap: 0.4rem;
+  }
+
+  .author-avatar {
+    width: 24px;
+    height: 24px;
+    font-size: 0.72rem;
+  }
+
+  .author-name {
+    font-size: 0.82rem;
+  }
+
+  .author-username {
+    font-size: 0.7rem;
+  }
+
+  .desc {
+    font-size: 0.88rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .content {
+    font-size: 0.88rem;
+    line-height: 1.7;
+  }
+
+  .detail-tags {
+    gap: 6px;
+    margin-bottom: 0.75rem;
+  }
+
+  .detail-tag {
+    font-size: 0.75rem;
+    padding: 2px 8px;
+  }
+
+  .artwork-actions {
+    gap: 0.5rem;
+  }
+
+  .act-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 0.5rem 0.8rem;
+    font-size: 0.85rem;
+  }
+
+  .btn-download {
+    flex: 1 1 100%;
+    text-align: center;
+    padding: 0.55rem 1rem;
+    font-size: 0.85rem;
+  }
+
+  .login-gate {
+    padding: 1.5rem 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .comments-section {
+    margin-top: 1.5rem;
+  }
+
+  .comments-section h2 {
+    font-size: 1.1rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .comment-form textarea {
+    padding: 0.6rem;
+    min-height: 72px;
+  }
+
+  .btn-submit {
+    width: 100%;
+    padding: 0.6rem 1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .artwork-nav {
+    font-size: 0.72rem;
+    flex-wrap: wrap;
+    row-gap: 0.15rem;
+    line-height: 1.5;
+  }
+
+  .artwork-nav > span:last-child {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .artwork-info {
+    padding: 0.85rem;
+  }
+
+  .artwork-info h1 {
+    font-size: 1.2rem;
+  }
+
+  .author-name,
+  .author-username {
+    max-width: 120px;
+  }
+
+  .desc {
+    font-size: 0.84rem;
+  }
+
+  .content {
+    font-size: 0.84rem;
+  }
+
+  .artwork-actions {
+    gap: 0.4rem;
+  }
+
+  .act-btn {
+    font-size: 0.8rem;
+    padding: 0.45rem 0.6rem;
+  }
+
+  .btn-download {
+    padding: 0.5rem 0.8rem;
+    font-size: 0.82rem;
+  }
+
+  .comments-section h2 {
+    font-size: 1rem;
+  }
+
+  .fab-upload {
+    left: 10px;
+    bottom: 16px;
+  }
+
+  .fab-plus {
+    width: 48px;
+    height: 48px;
+    font-size: 1.7rem;
+  }
+
+  .fab-label {
+    font-size: 0.64rem;
   }
 }
 

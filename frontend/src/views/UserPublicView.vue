@@ -384,9 +384,17 @@ onMounted(async () => {
 }
 
 @media (max-width: 640px) {
+  .author-view {
+    padding: 0 0.75rem 2rem;
+  }
+
   .author-card {
-    padding: 1.2rem;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 1.25rem;
     gap: 1rem;
+    margin: 1rem 0 1.5rem;
   }
 
   .author-avatar {
@@ -394,8 +402,25 @@ onMounted(async () => {
     height: 72px;
   }
 
+  .author-meta {
+    min-width: auto;
+  }
+
   .author-name {
     font-size: 1.3rem;
+  }
+
+  .author-bio {
+    font-size: 0.9rem;
+  }
+
+  .author-stats {
+    justify-content: center;
+  }
+
+  .av-heading {
+    font-size: 1rem;
+    margin-bottom: 0.85rem;
   }
 
   .av-grid {
@@ -405,6 +430,104 @@ onMounted(async () => {
 
   .av-grid--mini {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .av-card-body {
+    padding: 0.75rem 0.8rem 0.9rem;
+  }
+
+  .av-card-title {
+    font-size: 0.92rem;
+  }
+
+  .av-mini {
+    padding: 1.1rem 0.7rem;
+  }
+
+  .av-mini-name {
+    font-size: 0.85rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .author-view {
+    padding: 0 0.5rem 1.5rem;
+  }
+
+  .author-card {
+    padding: 1rem;
+    gap: 0.8rem;
+  }
+
+  .author-avatar {
+    width: 64px;
+    height: 64px;
+  }
+
+  .author-avatar-fallback {
+    font-size: 1.8rem;
+  }
+
+  .author-name {
+    font-size: 1.15rem;
+  }
+
+  .author-handle {
+    font-size: 0.82rem;
+  }
+
+  .author-bio {
+    font-size: 0.85rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .author-stats {
+    gap: 0.3rem 0.9rem;
+    font-size: 0.78rem;
+  }
+
+  .av-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .av-grid--mini {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .av-card-body {
+    padding: 0.65rem 0.7rem 0.75rem;
+  }
+
+  .av-card-title {
+    font-size: 0.85rem;
+  }
+
+  .av-card-desc {
+    font-size: 0.74rem;
+    -webkit-line-clamp: 2;
+  }
+
+  .av-mini {
+    padding: 1rem 0.6rem;
+  }
+
+  .av-mini-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .av-mini-icon--emoji {
+    font-size: 1.7rem;
+  }
+
+  .av-mini-name {
+    font-size: 0.82rem;
+  }
+
+  .av-mini-desc {
+    font-size: 0.72rem;
   }
 }
 </style>

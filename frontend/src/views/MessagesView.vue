@@ -596,4 +596,107 @@ html[data-theme='dark'] .chip--submission {
     font-size: 0.84rem;
   }
 }
+
+@media (max-width: 480px) {
+  .messages-view {
+    padding: 0 0.15rem 2rem;
+  }
+
+  .mv-head {
+    align-items: stretch;
+    padding-bottom: 0.85rem;
+    gap: 0.7rem;
+  }
+
+  .mv-title {
+    font-size: 1.35rem;
+  }
+
+  .mv-subtitle {
+    font-size: 0.78rem;
+    line-height: 1.5;
+  }
+
+  .mv-markall {
+    width: 100%;
+    text-align: center;
+    padding: 0.5rem 0.9rem;
+    font-size: 0.82rem;
+  }
+
+  .mv-tabs {
+    gap: 0;
+    margin-bottom: 0.9rem;
+  }
+
+  .mv-tab {
+    flex: 1;
+    text-align: center;
+    padding: 0.55rem 0.4rem;
+    font-size: 0.85rem;
+  }
+
+  .mv-state,
+  .mv-empty {
+    padding: 2.5rem 0.75rem;
+    font-size: 0.88rem;
+  }
+
+  .mv-item {
+    margin-bottom: 0.6rem;
+  }
+
+  .mv-item-main {
+    padding: 0.8rem 0.85rem;
+    border-radius: 12px;
+  }
+
+  .mv-item.is-unread .mv-item-main::before {
+    top: 11px;
+    bottom: 11px;
+  }
+
+  .mv-item-title {
+    font-size: 0.92rem;
+    margin-bottom: 0.3rem;
+  }
+
+  .mv-item-content {
+    font-size: 0.82rem;
+  }
+
+  .mv-chip {
+    font-size: 0.64rem;
+    padding: 1px 7px;
+  }
+
+  .mv-item-time {
+    font-size: 0.7rem;
+  }
+
+  .mv-pager {
+    gap: 0.6rem;
+    padding-top: 1.1rem;
+  }
+
+  .mv-loadmore {
+    width: 100%;
+    padding: 0.55rem 1rem;
+    font-size: 0.86rem;
+  }
+
+  .mv-gate {
+    padding: 2.5rem 1rem;
+  }
+
+  .mv-gate-text {
+    font-size: 0.92rem;
+  }
+
+  .mv-btn-primary {
+    width: 100%;
+    padding: 0.6rem 1.2rem;
+    font-size: 0.9rem;
+  }
+}
 </style>

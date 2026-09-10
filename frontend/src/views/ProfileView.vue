@@ -2260,6 +2260,188 @@ html[data-theme='dark'] .reason-manual {
   }
 }
 
+@media (max-width: 480px) {
+  .profile-card {
+    padding: 1rem;
+    margin-bottom: 1rem;
+    border-radius: 14px;
+  }
+
+  .head-card {
+    padding: 1rem;
+  }
+
+  .profile-avatar {
+    width: 68px;
+    height: 68px;
+  }
+
+  .avatar-initial {
+    font-size: 1.7rem;
+  }
+
+  .head-name {
+    font-size: 1.15rem;
+  }
+
+  .head-link {
+    width: 100%;
+    justify-content: center;
+    font-size: 0.82rem;
+    padding: 0.5rem 0.9rem;
+  }
+
+  /* 统计卡改为 2 列，避免数字拥挤 */
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .stat-card {
+    padding: 0.65rem 0.3rem;
+  }
+
+  .stat-num {
+    font-size: 1.05rem;
+  }
+
+  .profile-tabs {
+    flex-wrap: nowrap;
+    padding: 0.3rem;
+    margin-bottom: 1rem;
+  }
+
+  .profile-tab {
+    padding: 0.6rem 0.2rem;
+    font-size: 0.82rem;
+  }
+
+  .submissions-panel {
+    padding: 0.7rem;
+    margin: 0 -6px;
+    border-radius: 14px;
+  }
+
+  .sub-filters {
+    gap: 0.35rem;
+  }
+
+  .filter-btn {
+    padding: 0.3rem 0.55rem;
+    font-size: 0.76rem;
+  }
+
+  .filter-badge {
+    min-width: 1.1rem;
+    height: 1.1rem;
+    font-size: 0.66rem;
+  }
+
+  .sub-list {
+    gap: 0.6rem;
+  }
+
+  .sub-row-main {
+    padding: 0.7rem;
+    gap: 0.5rem;
+  }
+
+  .sub-cover {
+    width: 42px;
+    height: 42px;
+  }
+
+  .sub-info {
+    flex: 1 1 100%;
+    order: 2;
+  }
+
+  .sub-cover {
+    order: 1;
+  }
+
+  .chevron {
+    order: 1;
+    margin-left: auto;
+  }
+
+  .sub-actions {
+    order: 3;
+    flex: 1 1 100%;
+    margin-left: 0;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    border-top: 1px dashed var(--border);
+    padding-top: 0.5rem;
+  }
+
+  .link-btn {
+    flex: 1 1 auto;
+    text-align: center;
+    padding: 0.4rem 0.5rem;
+    font-size: 0.78rem;
+    border: 1px solid var(--border);
+  }
+
+  .sub-inreview {
+    flex: 1 1 100%;
+    text-align: center;
+    padding: 0.3rem 0;
+  }
+
+  .sub-title {
+    font-size: 0.92rem;
+  }
+
+  .sub-detail {
+    padding: 0.8rem 0.85rem;
+  }
+
+  .detail-desc,
+  .detail-url,
+  .detail-reason {
+    font-size: 0.82rem;
+  }
+
+  .load-more-btn {
+    width: 100%;
+    padding: 0.6rem 1rem;
+    font-size: 0.86rem;
+  }
+
+  .profile-row,
+  .password-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+  }
+
+  .profile-row--area {
+    align-items: stretch;
+  }
+
+  .profile-label,
+  .password-label {
+    width: auto;
+  }
+
+  .profile-value input,
+  .profile-value textarea,
+  .password-value input {
+    font-size: 0.9rem;
+  }
+
+  .btn-save {
+    width: 100%;
+    padding: 0.7rem 1rem;
+  }
+
+  .history-item {
+    font-size: 0.86rem;
+    gap: 0.5rem;
+  }
+}
+
 /* ===== 彻底删除强确认弹层（Teleport 到 body） ===== */
 .purge-mask {
   position: fixed;
@@ -2459,5 +2641,51 @@ html[data-theme='dark'] .reason-manual {
 .purge-btn-cancel:disabled,
 .purge-btn-confirm:disabled {
   opacity: 0.65;
+}
+
+/* ===== 彻底删除弹层：小屏适配（置于样式末尾以覆盖上方基础规则） ===== */
+@media (max-width: 480px) {
+  .purge-mask {
+    padding: 0.75rem;
+  }
+
+  .purge-modal {
+    width: 100%;
+    border-radius: 14px;
+  }
+
+  .purge-head {
+    padding: 0.9rem 1rem 0.75rem;
+  }
+
+  .purge-body {
+    padding: 0.85rem 1rem;
+  }
+
+  .purge-title {
+    font-size: 0.98rem;
+  }
+
+  .purge-desc,
+  .purge-effects,
+  .purge-tip {
+    font-size: 0.84rem;
+  }
+
+  .purge-input {
+    font-size: 0.9rem;
+  }
+
+  .purge-foot {
+    flex-direction: column-reverse;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem 1rem;
+  }
+
+  .purge-btn-cancel,
+  .purge-btn-confirm {
+    width: 100%;
+    padding: 0.6rem 1rem;
+  }
 }
 </style>

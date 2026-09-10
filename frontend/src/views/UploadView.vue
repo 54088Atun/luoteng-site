@@ -1359,4 +1359,184 @@ async function handleSubmit() {
     padding: 0.8rem 1rem;
   }
 }
+
+@media (max-width: 480px) {
+  .upload-view {
+    padding: 0 0.15rem;
+  }
+
+  .hero {
+    padding: 1.2rem 0.75rem 1rem;
+  }
+
+  .hero h1 {
+    font-size: 1.4rem;
+  }
+
+  .hero p {
+    font-size: 0.82rem;
+    line-height: 1.6;
+  }
+
+  .btn-home {
+    padding: 0.55rem 1.1rem;
+    font-size: 0.86rem;
+  }
+
+  .gate-card {
+    padding: 1.6rem 1rem;
+    margin-bottom: 2.5rem;
+  }
+
+  .gate-card h2 {
+    font-size: 1.15rem;
+  }
+
+  .tabs {
+    padding: 0.25rem;
+    border-radius: 10px;
+    margin-bottom: 1.2rem;
+  }
+
+  .tab {
+    padding: 0.5rem 0.35rem;
+    font-size: 0.84rem;
+  }
+
+  .edit-mode-hint {
+    font-size: 0.78rem;
+    padding: 0.5rem 0.8rem;
+    border-radius: 12px;
+    line-height: 1.5;
+  }
+
+  .form-card {
+    padding: 1rem;
+    border-radius: 14px;
+    margin-bottom: 1rem;
+  }
+
+  .card-title {
+    font-size: 1.1rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .field {
+    margin-bottom: 1.15rem;
+  }
+
+  .field-label {
+    font-size: 0.9rem;
+  }
+
+  .form-card input[type='text'],
+  .form-card input[type='url'],
+  .form-card select,
+  .form-card textarea {
+    padding: 0.6rem 0.7rem;
+    font-size: 0.9rem;
+  }
+
+  .drop-zone {
+    padding: 0.8rem;
+  }
+
+  .btn-ghost,
+  .btn-primary {
+    font-size: 0.9rem;
+  }
+
+  .btn-ghost {
+    padding: 0.5rem 0.9rem;
+  }
+
+  .drop-actions .btn-file,
+  .drop-actions .btn-ghost {
+    padding: 0.55rem 0.9rem;
+  }
+
+  .upload-progress,
+  .upload-hint,
+  .zone-tip {
+    font-size: 0.8rem;
+  }
+
+  .drop-tip {
+    font-size: 0.74rem;
+    line-height: 1.5;
+  }
+
+  .thumb-grid {
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 0.5rem;
+  }
+
+  .thumb-del {
+    width: 20px;
+    height: 20px;
+    font-size: 0.9rem;
+  }
+
+  .thumb-badge {
+    font-size: 0.56rem;
+    padding: 0.18rem 0.32rem;
+  }
+
+  .icon-preview {
+    width: 64px;
+    height: 64px;
+    border-radius: 15px;
+  }
+
+  .icon-preview-emoji {
+    font-size: 2rem;
+  }
+
+  .emoji-row {
+    gap: 0.3rem;
+  }
+
+  .emoji-btn {
+    width: 36px;
+    height: 36px;
+    font-size: 1.1rem;
+  }
+
+  .icon-upload-row {
+    gap: 0.5rem;
+  }
+
+  .icon-upload-row .btn-file {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .zip-name {
+    font-size: 0.84rem;
+  }
+
+  .result-banner {
+    padding: 0.75rem 0.85rem;
+    border-radius: 12px;
+  }
+
+  .result-title {
+    font-size: 0.92rem;
+  }
+
+  .result-reason {
+    font-size: 0.84rem;
+  }
+
+  .form-error {
+    font-size: 0.84rem;
+    padding: 0.6rem 0.8rem;
+  }
+
+  .legal-note {
+    font-size: 0.72rem;
+    padding: 0 0.5rem;
+    margin: 1.2rem auto 3rem;
+  }
+}
 </style>

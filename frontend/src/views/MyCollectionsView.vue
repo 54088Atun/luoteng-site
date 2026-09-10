@@ -339,10 +339,142 @@ onMounted(async () => {
   border: 1px solid var(--accent-glow);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
+  .collections-view {
+    padding: 0 0.75rem 2rem;
+  }
+
+  .section-title {
+    font-size: 1.5rem;
+    margin: 1rem 0 0.25rem;
+  }
+
+  .col-sub {
+    font-size: 0.85rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .col-heading {
+    font-size: 1rem;
+    margin-bottom: 0.85rem;
+  }
+
   .col-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.6rem;
+  }
+
+  .wc-body {
+    padding: 0.7rem 0.8rem 0.8rem;
+  }
+
+  .wc-title {
+    font-size: 0.9rem;
+  }
+
+  .wc-desc {
+    font-size: 0.75rem;
+    -webkit-line-clamp: 2;
+  }
+
+  .wc-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+  }
+
+  .wc-time {
+    font-size: 0.72rem;
+  }
+
+  .col-grid--mini {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .mini-card {
+    padding: 1rem 0.6rem;
+  }
+
+  .mini-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .mini-icon--emoji {
+    font-size: 1.7rem;
+  }
+
+  .mini-name {
+    font-size: 0.85rem;
+  }
+
+  .mini-desc {
+    font-size: 0.72rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .collections-view {
+    padding: 0 0.5rem 1.5rem;
+  }
+
+  .section-title {
+    font-size: 1.3rem;
+  }
+
+  .col-sub {
+    font-size: 0.82rem;
+  }
+
+  .col-grid {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+
+  .col-grid--mini {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .wc-body {
+    padding: 0.65rem 0.75rem 0.75rem;
+  }
+
+  .wc-title {
+    font-size: 0.92rem;
+  }
+
+  .wc-desc {
+    font-size: 0.78rem;
+  }
+
+  .mini-card {
+    padding: 0.9rem 0.5rem;
+  }
+
+  .mini-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+  }
+
+  .mini-icon--emoji {
+    font-size: 1.5rem;
+  }
+
+  .mini-name {
+    font-size: 0.82rem;
+  }
+
+  .mini-desc {
+    font-size: 0.7rem;
+  }
+
+  .mini-badge {
+    top: 0.35rem;
+    right: 0.35rem;
+    font-size: 0.55rem;
   }
 }
 </style>
