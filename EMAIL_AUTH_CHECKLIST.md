@@ -63,7 +63,13 @@
   - 用法：`php scripts/test_mail.php <收件邮箱>`
   - 输出配置检查 + 链接预览 + SMTP 调试日志 + 失败原因排查清单
   - 仅 CLI 可执行，避免被 Web 直接访问
-- [ ] 1.7 宝塔放行**出站** 465 端口 ⚠️ **需在服务器执行**
+- [x] 1.7 出站 465 端口 —— **已验证通过**
+  - 服务器 ufw 默认策略为 `allow (outgoing)`，实测 TCP 连通 `smtpdm.aliyun.com:465` OK
+  - 无需额外防火墙规则
+- [x] 1.9 服务器端配置部署与验证 —— **已完成**
+  - `/www/wwwroot/luoteng.top.test/api/mail_config.local.php`，属主 `www:www 644`
+  - SHA256 与来源一致，`php -l` 通过
+  - 应用层加载：`mail_is_configured()` → YES，`mail_site_url()` → `https://test.luoteng.top`
 - [x] 1.8 阿里云 DirectMail 控制台配置（已完成）
   - [x] 1.8.1 新建发信域名 `mail.luoteng.top`
   - [x] 1.8.2 添加 DNS 记录并验证
