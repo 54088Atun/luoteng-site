@@ -31,6 +31,33 @@ require_once __DIR__ . '/../config.php';
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
 
+/**
+ * UTF-8 安全截断（不依赖 mbstring 扩展）
+ *
+ * 背景：部分服务器 CLI 版 PHP 未启用 mbstring，直接调用 mb_substr 会
+ * 抛 "Call to undefined function mb_substr()" 致命错误。
+ * 此处优先用 mb_substr，缺失则回退到 PCRE（PHP 默认编译带 UTF-8 支持）。
+ */
+function u_cut(string $s, int $len): string {
+    if (function_exists('mb_substr')) {
+        return mb_substr($s, 0, $len);
+    }
+    if (preg_match('/^.{0,' . $len . '}/us', $s, $m)) {
+        return $m[0];
+    }
+    return substr($s, 0, $len * 3); // 极端回退：按字节粗切，仅用于终端展示
+}
+
+/** 按显示宽度补空格（中文算 2 列），保证终端表格对齐 */
+function u_pad(string $s, int $cols): string {
+    $width = 0;
+    $chars = preg_split('//u', $s, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    foreach ($chars as $ch) {
+        $width += (strlen($ch) > 1) ? 2 : 1;
+    }
+    return $s . str_repeat(' ', max(0, $cols - $width));
+}
+
 // ---------- 解析参数 ----------
 $keepId = 0;
 $confirmed = false;
@@ -55,23 +82,22 @@ echo "M2 · 重复邮箱排查\n";
 echo str_repeat('=', 72), "\n\n";
 
 // ---------- 1. 全部账号一览（便于挑选保留哪个） ----------
-echo str_repeat('-', 72), "\n";
+echo str_repeat('-', 76), "\n";
 echo "[1] 全部账号一览\n";
-echo str_repeat('-', 72), "\n";
-printf("  %-5s %-16s %-18s %-12s %-20s %-20s\n",
-    'ID', '用户名', '昵称', '角色', '注册时间', '最后登录');
+echo str_repeat('-', 76), "\n";
+echo u_pad('ID', 6), u_pad('用户名', 18), u_pad('昵称', 18),
+     u_pad('角色', 14), u_pad('注册时间', 21), "最后登录\n";
 $users = $pdo->query(
     "SELECT id, username, nickname, role, email, created_at, last_login
      FROM users ORDER BY id"
 )->fetchAll(PDO::FETCH_ASSOC);
 foreach ($users as $u) {
-    printf("  %-5s %-16s %-18s %-12s %-20s %-20s\n",
-        $u['id'],
-        mb_substr((string)$u['username'], 0, 15),
-        mb_substr((string)$u['nickname'], 0, 17),
-        $u['role'] ?? '-',
-        substr((string)$u['created_at'], 0, 19),
-        substr((string)$u['last_login'] ?? '-', 0, 19));
+    echo u_pad((string)$u['id'], 6),
+         u_pad(u_cut((string)$u['username'], 16), 18),
+         u_pad(u_cut((string)$u['nickname'], 16), 18),
+         u_pad((string)($u['role'] ?? '-'), 14),
+         u_pad(substr((string)$u['created_at'], 0, 19), 21),
+         substr((string)($u['last_login'] ?? '-'), 0, 19), "\n";
 }
 
 // ---------- 2. 邮箱归属一览 ----------
@@ -111,13 +137,12 @@ foreach ($dups as $d) {
     );
     $stmt->execute([$d['email']]);
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
-        printf("       ID %-4s @%-16s %-16s role=%-11s 注册=%s 末次登录=%s\n",
-            $r['id'],
-            mb_substr((string)$r['username'], 0, 15),
-            mb_substr((string)$r['nickname'], 0, 15),
-            $r['role'] ?? '-',
-            substr((string)$r['created_at'], 0, 10),
-            substr((string)($r['last_login'] ?? '从未'), 0, 19));
+        echo '       ID ', u_pad((string)$r['id'], 6),
+             '@', u_pad(u_cut((string)$r['username'], 16), 18),
+             u_pad(u_cut((string)$r['nickname'], 16), 18),
+             'role=', u_pad((string)($r['role'] ?? '-'), 12),
+             '注册=', u_pad(substr((string)$r['created_at'], 0, 10), 13),
+             '末次登录=', substr((string)($r['last_login'] ?? '从未'), 0, 19), "\n";
     }
 }
 

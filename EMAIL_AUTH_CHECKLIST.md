@@ -153,6 +153,14 @@ php scripts/m2_fix_dup_email.php --fix-keep=<ID> --yes
 
 被置为 NULL 的账号会走「登录后引导绑定邮箱」流程重新绑定（D3）。
 
+> **⚠️ 服务器 CLI PHP 缺少 mbstring 扩展**
+> 执行 `php scripts/...` 报 `Call to undefined function mb_substr()`。
+> 站点 Web 环境（php-fpm）的 mbstring 正常 —— 项目 20 个文件、42 处在用 `mb_*`，
+> 说明缺的只是 CLI 所用的 php.ini。
+> 处置：脚本内的 `u_cut()` / `u_pad()` 已改为**不依赖 mbstring**
+> （优先 `mb_substr`，缺失时回退 PCRE），两种环境输出已验证一致。
+> 后续 M3 新代码同样避免依赖 mbstring。
+
 - [x] 2.1 前置核验脚本 → `scripts/m2_precheck.php`（PHP 直连，规避 phpMyAdmin 选库问题）
   - [x] 已在服务器执行完毕，结果见上表
 - [x] 2.1b 重复邮箱处理脚本 → `scripts/m2_fix_dup_email.php`
