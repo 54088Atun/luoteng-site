@@ -1,0 +1,39 @@
+<?php
+/**
+ * SMTP 发信配置 —— 模板
+ *
+ * 使用方法：
+ *   cp api/mail_config.local.php.example api/mail_config.local.php
+ *   然后填入真实发信凭据（本文件为模板，不含真实密码，可随仓库分发）
+ *
+ * 注意：api/mail_config.local.php 已被 .gitignore 忽略，不会提交到仓库；
+ *       部署时需手动上传到服务器对应目录。
+ *
+ * 发信渠道：阿里云邮件推送 DirectMail（SMTP 接入）
+ *   - 控制台：https://dm.console.aliyun.com/
+ *   - 发信地址类型必须为「触发邮件」（注册验证 / 密码找回属事务性邮件）
+ *   - MAIL_PASS 是发信地址的「SMTP 密码」，不是阿里云账号登录密码
+ *   - 使用前需在宝塔放行【出站】465 端口，否则会静默发送失败
+ */
+
+// ---- SMTP 服务器（华东1 杭州，固定值）----
+define('MAIL_HOST', 'smtpdm.aliyun.com');
+define('MAIL_PORT', 465);
+define('MAIL_SECURE', 'ssl');           // 'ssl'（465）或 'tls'（587）
+
+// ---- 发信凭据（务必替换为真实值）----
+define('MAIL_USER', 'no-reply@你的域名');   // 发信地址，如 no-reply@mail.luoteng.top
+define('MAIL_PASS', '请填写SMTP密码');      // 控制台「设置 SMTP 密码」生成的值
+
+// ---- 发件人显示 ----
+define('MAIL_FROM', MAIL_USER);              // 一般与 MAIL_USER 一致
+define('MAIL_FROM_NAME', '陆筒工作室');
+// SMTP 接口无法自动获取控制台的回信地址，必须在此显式指定，否则用户回信无人接收
+define('MAIL_REPLY_TO', '3232762850@qq.com');
+
+// ---- 邮件内链接的站点地址（必须显式设置，避免测试/生产串环境）----
+// 测试环境填 https://test.luoteng.top，生产环境填 https://luoteng.top
+define('MAIL_SITE_URL', 'https://你的域名');
+
+// ---- 调试开关：仅 CLI 下生效，Web 请求下强制关闭（避免污染 JSON 响应）----
+define('MAIL_DEBUG', false);

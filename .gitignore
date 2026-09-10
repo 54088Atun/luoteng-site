@@ -15,6 +15,8 @@ desktop.ini
 .env.*.local
 config.local.php
 /api/ai-keys.local.php
+# SMTP 发信凭据（含密码，不入库；部署时手动上传服务器）
+/api/mail_config.local.php
 /config/db_config.php
 /db_config.php
 /redis_config.php

@@ -1,0 +1,382 @@
+# 邮箱验证 + 忘记密码 实施清单
+
+> 目标：上线邮箱验证体系，并为用户提供自助找回密码能力。
+> 发信渠道：**阿里云邮件推送 DirectMail**（SMTP 接入）
+> 创建日期：2026-09-10
+> 状态：待开工（M1 未开始）
+
+---
+
+## 0. 决策基线（已锁定，实现时不得偏离）
+
+| # | 决策项 | 结论 | 备注 |
+|---|---|---|---|
+| D1 | 验证范围 | **全部用户强制验证** | 仅豁免 `super_admin` / `admin` |
+| D2 | 观察者 | **必须验证**，但走引导式拦截 | `observer` 不豁免；用引导页而非 403，避免锁死 |
+| D3 | 存量无邮箱用户 | 登录后**引导绑定邮箱** | 验证前可浏览，限制投稿/评论等写操作 |
+| D4 | 发送策略 | **懒验证**（登录时才发） | 不做群发，规避 200 封/天限额 |
+| D5 | 注册邮箱 | **必填** + 格式校验 + 唯一性校验 | 与 D4 配合，新用户注册即发一封 |
+| D6 | 注册手机号 | **选填**，填了才校验格式 | 从「二选一」改为可选 |
+| D7 | 注册昵称 | **移除输入框**，一律随机生成 | `users.nickname` 列保留，个人中心可改 |
+| D8 | 发信渠道 | 阿里云 DirectMail（SMTP） | M1 可用 QQ 邮箱过渡打通链路 |
+| D9 | 邮件模板策略 | **不使用控制台模板**，代码内联渲染 HTML | 走 SMTP 直发可绕过 1-3 工作日审核；文案改动即时生效 |
+
+### 决策配套的风险处置
+
+- **D2 的锁死风险**：观察者未验证时，后台不可返回 403，必须跳转「绑定/验证邮箱」页并携带原路径参数，验证通过后回跳。否则观察者无法自助恢复。
+- **D3 的兼容风险**：存量手机注册用户 `email` 存的是空字符串 `''`，MySQL 唯一索引下 `''` 只能存在一行。迁移时必须**先批量转为 `NULL`**，否则第二个手机用户写入即失败。
+- **D4 的用户体验**：懒验证意味着存量用户在被"引导"时才感知到验证要求，需要在引导页文案中说明原因。
+- **D9 的依据**：控制台模板需 1-3 个工作日审核、要求带退订链接（与事务性邮件语义冲突）、且审核通过后重新编辑会重置为草稿需重提。本项目走 SMTP 直发原始 HTML，可完全规避。模板管理仅保留给后续可能的营销群发场景。
+
+---
+
+## 1. M1 · 发信层打通（先决条件）✅ 已完成
+
+> 验收标准：能用测试脚本真发一封邮件，并在 QQ 邮箱成功收到。
+> 状态：2026-09-10 实发成功，阿里云返回 `250 Data Ok: queued as freedom`
+
+- [x] 1.1 引入 PHPMailer：**内联至 `lib/PHPMailer/`（v6.9.3）**
+  - 偏离原计划（`composer require`），原因见下方说明
+  - 取 `PHPMailer.php` / `SMTP.php` / `Exception.php` / `LICENSE` 四个文件
+- [x] 1.2 新建 `api/mailer.php`，封装统一发信函数
+  - `send_mail(string $to, string $subject, string $html): bool`
+  - 辅助函数：`mail_config()` / `mail_is_configured()` / `mail_site_url()` / `mail_verify_url()` / `mail_reset_url()`
+  - 配置读取：`api/mail_config.local.php` → 常量缺失则返回 `false` 静默降级
+  - 发信失败只写 `error_log`，**不回显 SMTP 原始报错**（防信息泄露）
+  - `CharSet = 'UTF-8'` + `Encoding = base64`，解决中文主题/正文乱码
+  - `SMTPDebug` 仅 CLI 下生效，Web 请求强制关闭（调试输出会 echo，污染 JSON 响应）
+  - 显式 `addReplyTo()` —— SMTP 接口无法自动读取控制台回信地址
+  - `msgHTML()` 自动生成纯文本备选，提升反垃圾评分
+- [x] 1.3 新建 `api/mail_config.local.php.example`
+  - 字段：`MAIL_HOST` / `MAIL_PORT` / `MAIL_SECURE` / `MAIL_USER` / `MAIL_PASS` / `MAIL_FROM` / `MAIL_FROM_NAME` / `MAIL_REPLY_TO` / `MAIL_SITE_URL` / `MAIL_DEBUG`
+  - 新增 `MAIL_REPLY_TO`（原计划遗漏，SMTP 发信必需）
+  - 新增 `MAIL_SITE_URL`（原计划遗漏，邮件链接必须区分测试/生产环境）
+- [x] 1.4 新建 `api/mail_config.local.php` 并加入 `.gitignore`
+  - 测试环境 `MAIL_SITE_URL = https://test.luoteng.top`
+  - 生产环境需另建一份，`MAIL_SITE_URL = https://luoteng.top`
+  - 已验证：`git status` 中不出现该文件
+- [x] 1.5 编写两套邮件模板（内联样式 + table 布局，兼容老版邮箱客户端）
+  - 渲染在 `api/mailer.php` 内完成（`render_verify_email()` / `render_reset_email()`）
+  - 共用外壳 `mail_layout()` + 按钮块 `mail_button_block()`
+  - 页脚反馈邮箱取 `MAIL_REPLY_TO` 的值，非硬编码
+- [x] 1.6 编写一次性测试脚本 `scripts/test_mail.php`
+  - 用法：`php scripts/test_mail.php <收件邮箱>`
+  - 输出配置检查 + 链接预览 + SMTP 调试日志 + 失败原因排查清单
+  - 仅 CLI 可执行，避免被 Web 直接访问
+- [ ] 1.7 宝塔放行**出站** 465 端口 ⚠️ **需在服务器执行**
+- [x] 1.8 阿里云 DirectMail 控制台配置（已完成）
+  - [x] 1.8.1 新建发信域名 `mail.luoteng.top`
+  - [x] 1.8.2 添加 DNS 记录并验证
+  - [x] 1.8.3 域名状态「验证通过」
+  - [x] 1.8.4 创建发信地址 `no-reply@mail.luoteng.top`
+  - [x] 1.8.5 ~~创建邮件模板~~ **不需要**（见 D9）
+  - [x] 1.8.6 回信地址 `3232762850@qq.com`（已通过验证）
+  - [x] 1.8.7 **发信地址类型必须为「触发邮件」**（曾误选批量邮件，已修正）
+  - [x] 1.8.8 设置 SMTP 密码
+  - 另：已创建的两个发信配置（`reset_password` / `verify_email`）关联发信地址数为 0，处于未启用状态，无副作用
+
+**M1 交付物**：
+| 文件 | 说明 |
+|---|---|
+| `api/mailer.php` | 发信封装 + 模板渲染 |
+| `api/mail_config.local.php.example` | 配置模板（可入库） |
+| `api/mail_config.local.php` | 实际配置（已 gitignore） |
+| `scripts/test_mail.php` | 连通性测试脚本 |
+| `lib/PHPMailer/` | PHPMailer v6.9.3（4 个文件） |
+
+### 偏离说明：为何内联 PHPMailer 而非 composer
+
+原计划用 `composer require phpmailer/phpmailer`，实际改为内联至 `lib/PHPMailer/`，原因：
+
+1. `vendor/` 被 `.gitignore` 忽略，依赖无法随 git 部署
+2. `deploy/deploy.sh` 的 `--composer` 需服务器预装 composer 或 `composer.phar`
+3. 本机 composer 不在 PATH（本次为临时下载 `composer.phar` 使用后已删除）
+4. 内联后可零服务器工具依赖，随现有 git 部署流程直接生效
+
+代价：升级 PHPMailer 需手动替换文件（当前版本已在文件头部标注）。
+
+---
+
+## 2. M2 · 数据库迁移
+
+> 验收标准：`users` 表结构含验证字段，`email_tokens` 表可正常读写，存量数据无冲突。
+> 状态：**SQL 脚本已就绪，待服务器执行**（数据库为服务器本地 `127.0.0.1`，无法远程连接）
+
+- [x] 2.1 **前置核验脚本已编写** → `sql/m2_precheck.sql`（只读，7 组查询）
+  - [ ] ⬜ **待服务器执行**：在宝塔 phpMyAdmin 中运行，重点看「重复邮箱」是否为空
+- [x] 2.2 迁移脚本已编写 → `sql/add_email_auth.sql`（7 步，全部幂等）
+- [x] 2.3 `users` 新增 `email_verified TINYINT(1) NOT NULL DEFAULT 0`
+- [x] 2.4 空邮箱批量转 `NULL`（**置于加索引之前，顺序不可颠倒**）
+- [x] 2.5 补 `uk_email` 唯一索引（带重复数据防护：有重复则跳过并告警）
+- [x] 2.6 全量标记未验证并**豁免管理员**
+  ```sql
+  UPDATE users SET email_verified = 1, email_verified_at = NOW()
+  WHERE role IN ('super_admin', 'admin');
+  ```
+  （`observer` 不在豁免列表，D2 要求其必须验证）
+- [x] 2.7 `email_tokens` 建表语句（含 `uk_selector` / `idx_user_purpose` / `idx_expires`）
+- [ ] 2.8 过期令牌清理脚本 `scripts/purge_email_tokens.php` — 待 M3 一并编写
+- [ ] 2.9 待服务器执行迁移并核对第 7 步核验输出
+
+### M2 采用的技术手段
+
+迁移脚本全程使用 `information_schema` 判断 + `PREPARE/EXECUTE` 动态执行，
+使每条语句**幂等**——重复执行不会因「列/索引/表已存在」而中断，可安全重跑。
+
+`uk_email` 索引加了三重防护：索引不存在 **且** 无重复邮箱 **且** 空字符串已转 NULL 才执行；
+若检出重复数据，脚本跳过加索引并输出告警文案，不会中断整个迁移。
+
+**M2 交付物**：`sql/m2_precheck.sql`、`sql/add_email_auth.sql`
+
+---
+
+## 3. M3 · 邮箱验证闭环
+
+> 验收标准：注册后可收到验证邮件，点击链接后 `email_verified` 置 1。
+
+- [ ] 3.1 新建 `api/send_verify_email.php`
+  - 需登录态；生成令牌 → 入库 → 发信
+  - 限流：`ratelimit('send_verify', 3, 3600)`（每 IP 每小时 3 次）
+  - 同一用户重复请求时：作废旧令牌，只保留最新一封
+- [ ] 3.2 新建 `api/verify_email.php`
+  - 入参：`selector` + `token`
+  - 流程：按 selector 查库 → 校验 `purpose='verify'`、未使用、未过期 → 比对 `hash('sha256', $token)` → 更新 `users.email_verified=1`、`email_verified_at=NOW()` → 标记 `used_at`
+  - 校验通过后：将该用户所有 `purpose='verify'` 令牌标记失效（单次使用）
+  - 需核对 `email_tokens.email` 与 `users.email` 一致，防止改邮箱后旧链接仍然可用
+- [ ] 3.3 改造 `api/register.php`
+  - [ ] 3.3.1 邮箱改为**必填**：空值直接报错「请填写邮箱」
+  - [ ] 3.3.2 邮箱唯一性校验：`SELECT id FROM users WHERE email = ?`，命中则报「该邮箱已被注册」
+  - [ ] 3.3.3 手机号改为**选填**：删除「手机号和邮箱至少填写一项」判断，保留「填了才校验格式」
+  - [ ] 3.3.4 移除 `nickname` 入参处理，昵称一律走现有随机生成逻辑（形容词+名词+随机数，含去重重试）
+  - [ ] 3.3.5 注册成功后自动发一封验证邮件（发信失败不影响注册成功，仅记录日志）
+  - [ ] 3.3.6 注册响应体带上 `email_verified: 0`
+- [ ] 3.4 改造 `api/update_profile.php`
+  - [ ] 3.4.1 邮箱变更时强制 `email_verified = 0`、`email_verified_at = NULL`，并重发验证邮件（**否则改个邮箱就绕过了验证**）
+  - [ ] 3.4.2 邮箱清空时写入 `NULL` 而非空字符串（与 M2 的 uk_email 约束配套）
+  - [ ] 3.4.3 邮箱变更时做唯一性校验
+- [ ] 3.5 改造 `api/login.php`
+  - [ ] 3.5.1 登录响应体增加 `email_verified` 字段（查 `users` 时一并 SELECT）
+  - [ ] 3.5.2 懒验证触发：登录成功且 `email_verified=0` 且邮箱非空 → 异步发一封验证邮件
+  - [ ] 3.5.3 **不拦截登录**：验证状态交由前端守卫处理，避免登录失败导致用户无法自助操作
+- [ ] 3.6 改造 `api/config.php`
+  - [ ] 3.6.1 新增 `require_verified_email()`：读取当前用户 `email_verified`，为 0 且角色不在 `['super_admin','admin']` 时返回 401 + `need_email_verify`
+  - [ ] 3.6.2 在写操作接口挂载该守卫：投稿、评论、点赞、收藏等（浏览类接口不挂）
+- [ ] 3.7 改造 `api/admin/users.php`
+  - [ ] 3.7.1 用户列表 SELECT 增加 `email_verified` 字段
+  - [ ] 3.7.2 沿用 `mask_privacy()` 对 observer 视角脱敏（邮箱、手机号）
+
+**M3 交付物**：`api/send_verify_email.php`、`api/verify_email.php`，改造 `register.php` / `update_profile.php` / `login.php` / `config.php` / `admin/users.php`
+
+---
+
+## 4. M4 · 忘记密码闭环
+
+> 验收标准：未登录状态可自助重置密码，旧令牌与过期令牌均被拒绝。
+
+- [ ] 4.1 新建 `api/forgot_password.php`
+  - [ ] 4.1.1 入参：`email` + 图形验证码
+  - [ ] 4.1.2 校验 `captcha.php` 验证码（大小写不敏感，校验后立即销毁）
+  - [ ] 4.1.3 限流：`ratelimit('forgot', 3, 3600)`（每 IP 每小时 3 次）
+  - [ ] 4.1.4 **防用户枚举**：邮箱存在与否，均返回同一句「如果该邮箱已注册，我们已发送重置邮件」
+  - [ ] 4.1.5 邮箱存在时：生成令牌 → 入库 → 发重置邮件
+  - [ ] 4.1.6 同一用户重复请求时作废旧令牌，只保留最新一封
+- [ ] 4.2 新建 `api/reset_password.php`
+  - [ ] 4.2.1 入参：`selector` + `token` + `new_password` + `confirm_password`
+  - [ ] 4.2.2 密码规则沿用 `/^\S{8,20}$/`（与注册、改密保持一致）
+  - [ ] 4.2.3 令牌校验同 3.2：purpose 必须是 `reset`、未使用、未过期、哈希匹配
+  - [ ] 4.2.4 更新密码：`password_hash($pwd, PASSWORD_BCRYPT)`
+  - [ ] 4.2.5 **清除 `legacy_6digit` 标记**（新密码走新规则，不再补 00）
+  - [ ] 4.2.6 单次使用：改密成功后删除该用户全部 `purpose='reset'` 令牌
+  - [ ] 4.2.7 重置成功后 `session_regenerate_id(true)`（对齐 `change_password.php`）
+  - [ ] 4.2.8 重置成功后可选：写一条 `notifications` 站内信（复用 `MessagesView`）
+
+**M4 交付物**：`api/forgot_password.php`、`api/reset_password.php`
+
+---
+
+## 5. M5 · 前端页面与路由守卫
+
+> 验收标准：全流程可在手机端完成，未验证用户被正确引导且能自助恢复。
+
+- [ ] 5.1 改造 `frontend/src/api/auth.js`，新增 4 个方法
+  - `forgotPassword(email, captcha)` → `/forgot_password.php`
+  - `resetPassword({selector, token, new_password, confirm_password})` → `/reset_password.php`
+  - `verifyEmail(selector, token)` → `/verify_email.php`
+  - `sendVerifyEmail()` → `/send_verify_email.php`
+  - （当前该文件仅有 `checkSession` / `login` / `register` / `logout`）
+- [ ] 5.2 改造 `frontend/src/components/AuthModal.vue`
+  - [ ] 5.2.1 登录表单增加「忘记密码？」入口，跳 `?action=forgot`
+  - [ ] 5.2.2 扩展 `visible` 计算属性支持 `forgot` 模式（当前仅 `['login','register']`）
+  - [ ] 5.2.3 注册表单**删除昵称输入框**（对应 D7）
+  - [ ] 5.2.4 注册表单邮箱改为**必填**，placeholder 去掉「至少填一项」话术
+  - [ ] 5.2.5 注册表单手机号标注「选填」
+- [ ] 5.3 新增 `frontend/src/views/ForgotPasswordView.vue`
+  - 输入邮箱 + 图形验证码 → 提交 → 统一成功提示
+- [ ] 5.4 新增 `frontend/src/views/ResetPasswordView.vue`
+  - 读取 URL 的 `selector` + `token` → 输入新密码 + 确认密码 → 提交 → 引导去登录
+- [ ] 5.5 新增 `frontend/src/views/VerifyEmailView.vue`
+  - 读取 URL 的 `selector` + `token` → 自动提交 → 展示成功/失败（含过期与已使用两种文案）
+- [ ] 5.6 新增 `frontend/src/views/BindEmailView.vue`（**D2/D3 的核心承载页**）
+  - 场景一（存量无邮箱）：输入邮箱 → 发送验证邮件 → 等待验证
+  - 场景二（已绑未验证）：展示当前邮箱 → 「重新发送验证邮件」
+  - 支持 `?redirect=` 参数，验证通过后回跳原页面（观察者回跳后台）
+- [ ] 5.7 改造 `frontend/src/router/index.js`
+  - [ ] 5.7.1 注册 4 条新路由：`/forgot-password`、`/reset-password`、`/verify-email`、`/bind-email`
+  - [ ] 5.7.2 新增全局前置守卫：已登录且 `email_verified=0` 且角色不在 `['super_admin','admin']` → 强制跳 `/bind-email`
+  - [ ] 5.7.3 守卫需放行白名单：登录/注册/忘记密码/重置密码/验证邮箱等公开路径，避免死循环
+  - [ ] 5.7.4 后台路由命中未验证时，跳 `/bind-email?redirect=<原后台路径>`（引导式拦截，不做 403）
+- [ ] 5.8 改造 `frontend/src/stores/auth.js`
+  - 用户状态中保存 `email_verified`，供守卫判断
+  - `checkSession` 响应需带该字段（依赖 3.5.1）
+- [ ] 5.9 改造 `frontend/src/views/ProfileView.vue`
+  - [ ] 5.9.1 基本资料区邮箱旁增加「已验证 / 未验证」徽标
+  - [ ] 5.9.2 未验证时显示「重新发送验证邮件」按钮
+  - [ ] 5.9.3 昵称字段保留可编辑（对应 D7 的后续修改入口）
+- [ ] 5.10 手机端适配（**沿用项目既有规范，不留缺口**）
+  - 4 个新增页面全部采用 `768px` + `480px` 双断点
+  - 参照已完成的 `UploadView.vue` / `MessagesView.vue` 写法：小屏按钮满宽、字号逐级压缩、表单标签上下结构
+
+**M5 交付物**：4 个新页面，改造 `auth.js` / `AuthModal.vue` / `router/index.js` / `auth.js` store / `ProfileView.vue`
+
+---
+
+## 6. M6 · 安全加固（贯穿 M3/M4）
+
+- [ ] 6.1 令牌安全四要素
+  - 明文不落库：仅存 `hash('sha256', $token)`
+  - CSPRNG 生成：`random_bytes(32)` / `bin2hex`
+  - 单次使用：成功后立即失效全部同类令牌
+  - 有效期 1 小时：`expires_at = NOW() + INTERVAL 1 HOUR`
+- [ ] 6.2 防用户枚举：`forgot_password` 与 `register` 的响应文案不得泄露账号是否存在
+- [ ] 6.3 限流全覆盖
+  - 发送验证邮件：3 次/小时/IP
+  - 忘记密码：3 次/小时/IP
+  - 重置密码提交：10 次/小时/IP
+- [ ] 6.4 CSRF：所有写接口挂 `verify_csrf()`
+- [ ] 6.5 会话安全：重置密码后 `session_regenerate_id(true)`
+- [ ] 6.6 邮箱变更即失效：改邮箱后旧验证链接立即作废（依赖 3.4.1）
+- [ ] 6.7 邮件正文禁止含明文密码
+- [ ] 6.8 错误信息脱敏：SMTP 报错只进日志，不回显
+
+---
+
+## 7. M7 · 验证与上线
+
+### 静态检查
+- [ ] 7.1 所有新增 PHP 文件执行 `php -l` 语法检查
+- [ ] 7.2 前端执行 `npm run build` 确认构建通过
+
+### 功能测试（10 项，逐项确认）
+- [ ] 7.3 新用户注册：邮箱必填校验生效；手机号留空可注册；昵称自动生成
+- [ ] 7.4 注册后收到验证邮件，点击链接后 `email_verified` 置 1
+- [ ] 7.5 忘记密码全流程：提交 → 收信 → 重置 → 用新密码登录成功
+- [ ] 7.6 旧令牌重放被拒绝（已 `used_at` 的令牌）
+- [ ] 7.7 过期令牌被拒绝（构造 `expires_at` 过去的记录）
+- [ ] 7.8 防枚举：不存在邮箱与存在邮箱的响应文案完全一致
+- [ ] 7.9 重复邮箱注册被拒绝
+- [ ] 7.10 改邮箱后 `email_verified` 重置为 0，且**旧验证链接失效**
+- [ ] 7.11 **存量空邮箱用户**：登录后被引导到绑定页 → 绑定 → 验证 → 回跳，全流程通畅
+- [ ] 7.12 **观察者**：未验证时被引导到绑定页（非 403），验证后成功回跳后台
+- [ ] 7.13 手机端（375px / 414px）实测 4 个新页面，无横向溢出、按钮可点
+
+### 上线动作
+- [ ] 7.14 生产库执行 `sql/add_email_auth.sql`（**先备份数据库**）
+- [ ] 7.15 部署 `api/mail_config.local.php`（不入库，手动上传服务器）
+- [ ] 7.16 确认 DNS 的 SPF / DKIM / MX 记录生效，降低进垃圾箱概率
+- [ ] 7.17 先发一封真实测试信到 QQ 与 163 邮箱，确认到达率与排版
+- [ ] 7.18 提交推送两个仓库：`luoteng-site-test` 与 `luoteng-site`
+- [ ] 7.19 观察 48 小时发信日志，确认无异常退信
+
+---
+
+## 8. 文件变更总览
+
+### 新增（后端）
+| 文件 | 阶段 | 状态 |
+|---|---|---|
+| `api/mailer.php` | M1 | ✅ 已完成 |
+| `api/mail_config.local.php.example` | M1 | ✅ 已完成 |
+| `api/mail_config.local.php` | M1 | ✅ 已完成（已 gitignore） |
+| `lib/PHPMailer/`（4 个文件，v6.9.3） | M1 | ✅ 已完成 |
+| `scripts/test_mail.php` | M1 | ✅ 已完成 |
+| `api/send_verify_email.php` | M3 | 待做 |
+| `api/verify_email.php` | M3 | 待做 |
+| `api/forgot_password.php` | M4 | 待做 |
+| `api/reset_password.php` | M4 | 待做 |
+| `sql/m2_precheck.sql` | M2 | ✅ 已完成（待服务器执行） |
+| `sql/add_email_auth.sql` | M2 | ✅ 已完成（待服务器执行） |
+| `scripts/purge_email_tokens.php` | M2 | 待做 |
+
+### 改造（根目录）
+| 文件 | 改动要点 | 状态 |
+|---|---|---|
+| `.gitignore` | 新增 `/api/mail_config.local.php` 忽略规则 | ✅ 已完成 |
+
+### 改造（后端）
+| 文件 | 改动要点 |
+|---|---|
+| `api/register.php` | 邮箱必填+唯一、手机选填、移除昵称入参、注册后发验证信 |
+| `api/update_profile.php` | 改邮箱强制重置验证态并重发、空值写 NULL |
+| `api/login.php` | 响应带 `email_verified`、懒验证发信、不拦截登录 |
+| `api/config.php` | 新增 `require_verified_email()` |
+| `api/admin/users.php` | 验证状态字段 + 观察者脱敏 |
+
+### 新增（前端）
+| 文件 | 说明 |
+|---|---|
+| `frontend/src/views/ForgotPasswordView.vue` | 忘记密码 |
+| `frontend/src/views/ResetPasswordView.vue` | 重置密码 |
+| `frontend/src/views/VerifyEmailView.vue` | 验证邮箱 |
+| `frontend/src/views/BindEmailView.vue` | 绑定/补验邮箱（引导页） |
+
+### 改造（前端）
+| 文件 | 改动要点 |
+|---|---|
+| `frontend/src/api/auth.js` | 新增 4 个方法 |
+| `frontend/src/components/AuthModal.vue` | 忘记密码入口、注册表单删昵称改邮箱必填 |
+| `frontend/src/router/index.js` | 4 条路由 + 全局守卫 |
+| `frontend/src/stores/auth.js` | 存 `email_verified` |
+| `frontend/src/views/ProfileView.vue` | 验证徽标 + 重发按钮 |
+
+---
+
+## 9. 风险登记
+
+| 风险 | 影响 | 处置 |
+|---|---|---|
+| `uk_email` 索引状态不明 | 迁移可能直接失败 | M2 步骤 2.1 必须先核验 |
+| 空字符串邮箱未转 NULL | 唯一索引冲突，注册失败 | M2 步骤 2.4 顺序不可颠倒 |
+| 阿里云日限额 200 封 | 群发会打爆额度 | 采用懒验证（D4）规避 |
+| 域名未备案/未验证 | 无法发信 | M1 步骤 1.9 提前确认 |
+| SMTP 出站端口被封 | 发信静默失败 | M1 步骤 1.7 放行 465；发信失败不阻断业务 |
+| 观察者被拦在后台外 | 无法自助恢复 | 引导式拦截 + `redirect` 回跳（D2） |
+| 存量用户无邮箱 | 无法接收验证邮件 | 登录后引导绑定（D3） |
+| 邮件进垃圾箱 | 用户收不到 | 配齐 SPF/DKIM/MX；真机实测 |
+
+---
+
+## 10. 里程碑
+
+| 里程碑 | 内容 | 验收 | 状态 |
+|---|---|---|---|
+| M1 | 发信层打通 | 真发一封测试信成功送达 | ✅ 2026-09-10 完成 |
+| M2 | 数据库迁移 | 表结构与索引就绪，存量数据无冲突 | 🔶 脚本就绪，待服务器执行 |
+| M3 | 邮箱验证闭环 | 注册 → 收信 → 验证 → 状态置 1 | 待做 |
+| M4 | 忘记密码闭环 | 未登录可自助重置，旧/过期令牌被拒 | 待做 |
+| M5 | 前端页面与守卫 | 全流程手机端可完成 | 待做 |
+| M6 | 安全加固 | 令牌四要素 + 限流 + 防枚举全达标 | 待做 |
+| M7 | 验证与上线 | 13 项功能测试通过 + 双仓库推送 | 待做 |
+
+---
+
+## 11. M1 遗留事项（部署时必须执行）
+
+| # | 事项 | 位置 | 说明 |
+|---|---|---|---|
+| 1 | 放行**出站** 465 端口 | 服务器/宝塔 | 未放行会静默发信失败 |
+| 2 | 创建生产版 `api/mail_config.local.php` | 生产服务器 | `MAIL_SITE_URL` 改为 `https://luoteng.top` |
+| 3 | 生产版该文件需手动上传 | 生产服务器 | 已 gitignore，不会随部署同步 |
+| 4 | 部署后跑一次连通性测试 | 服务器 | `php scripts/test_mail.php <邮箱>` |
+| 5 | 测试环境同样需上传配置文件 | 测试服务器 | 本次仅在本地创建 |
+
+> 生产与测试的配置文件差异仅在 `MAIL_SITE_URL` 一项，其余相同。
