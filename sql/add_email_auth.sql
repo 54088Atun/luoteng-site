@@ -8,7 +8,11 @@
 --  USE luoteng_test;
 --
 -- 执行前提：
---   1. 已先执行 sql/m2_precheck.sql（或 php scripts/m2_precheck.php）并确认「重复邮箱」为空
+--   1. 已执行 php scripts/m2_precheck.php 并确认「重复邮箱」为空
+--      ⚠️ 若有重复邮箱，必须先处理，否则第 5 步会跳过加唯一索引：
+--         php scripts/m2_fix_dup_email.php                    # 查看重复分组
+--         php scripts/m2_fix_dup_email.php --fix-keep=<ID>    # 预览处理方案
+--         php scripts/m2_fix_dup_email.php --fix-keep=<ID> --yes   # 执行
 --   2. 已备份数据库（宝塔 → 数据库 → 备份）
 --   3. 执行完成务必查看第 8 步核验输出
 --
@@ -57,9 +61,11 @@ PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 
 
 -- ============================================================
--- 第 3 步：确保 email 列可空（若是 NOT NULL 则先放开）
---   原因：第 4 步要把空邮箱写成 NULL；若列是 NOT NULL 会直接失败。
---   本步自动读取原列类型，只改「可空性」，不会改变字段长度。
+-- 第 3 步：规范化 email 列（可空性 + 默认值）
+--   3a. 确保可空 —— 第 4 步要把空邮箱写成 NULL，NOT NULL 会直接失败
+--   3b. 默认值改为 NULL —— 原默认值是 ''，未指定邮箱的新用户会写入空字符串，
+--       在唯一索引下 '' 只能存在一行，第二行即冲突
+--   本步自动读取原 COLUMN_TYPE，只改「可空性 + 默认值」，不改字段长度。
 -- ============================================================
 SET @ctype := (SELECT COLUMN_TYPE FROM information_schema.COLUMNS
                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'
@@ -67,10 +73,13 @@ SET @ctype := (SELECT COLUMN_TYPE FROM information_schema.COLUMNS
 SET @isnull := (SELECT IS_NULLABLE FROM information_schema.COLUMNS
                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'
                   AND COLUMN_NAME = 'email');
+SET @isnull_default := (SELECT IFNULL(COLUMN_DEFAULT, 'NULL') FROM information_schema.COLUMNS
+                        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'
+                          AND COLUMN_NAME = 'email');
 SET @s := IF(@ctype IS NULL,
     'SELECT ''⚠️ email 列不存在，请确认库是否选对'' AS warning',
-    IF(@isnull = 'YES',
-        'SELECT ''email 列已可空，跳过'' AS info',
+    IF(@isnull = 'YES' AND @isnull_default = 'NULL',
+        'SELECT ''email 列已可空且默认 NULL，跳过'' AS info',
         CONCAT('ALTER TABLE users MODIFY COLUMN email ', @ctype,
                ' NULL DEFAULT NULL COMMENT ''邮箱（未绑定时为 NULL）''')));
 PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
@@ -100,7 +109,8 @@ SET @dup := (SELECT COUNT(*) FROM (
 SET @s := IF(@idx > 0,
     'SELECT ''uk_email 已存在，跳过'' AS info',
     IF(@dup > 0,
-        'SELECT ''⚠️ 存在重复邮箱，已跳过加索引！请先清理重复数据后重跑本脚本'' AS warning',
+        CONCAT('SELECT ''⚠️ 存在重复邮箱，已跳过加索引！请先执行 ',
+               'php scripts/m2_fix_dup_email.php --fix-keep=<ID> --yes 处理，再重跑本脚本'' AS warning'),
         'ALTER TABLE users ADD UNIQUE INDEX uk_email (email)'));
 PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 

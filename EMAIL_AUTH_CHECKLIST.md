@@ -33,7 +33,13 @@
 ## 1. M1 · 发信层打通（先决条件）✅ 已完成
 
 > 验收标准：能用测试脚本真发一封邮件，并在 QQ 邮箱成功收到。
-> 状态：2026-09-10 实发成功，阿里云返回 `250 Data Ok: queued as freedom`
+> 状态：**2026-09-10 完整验收通过**（本地 + 服务器双端实发成功，邮件渲染正常）
+
+- [x] 1.0 验收证据
+  - 本地：`250 Data Ok: queued as freedom ###envid=600000356435885376`
+  - 服务器：`250 Data Ok: queued as freedom ###envid=600000356493817543`
+  - 收件端确认：邮件标题、发件人「陆筒工作室」、中文正文、验证按钮、
+    备用链接、页脚反馈邮箱（`3232762850@qq.com`）全部渲染正常，无乱码
 
 - [x] 1.1 引入 PHPMailer：**内联至 `lib/PHPMailer/`（v6.9.3）**
   - 偏离原计划（`composer require`），原因见下方说明
@@ -106,14 +112,56 @@
 ## 2. M2 · 数据库迁移
 
 > 验收标准：`users` 表结构含验证字段，`email_tokens` 表可正常读写，存量数据无冲突。
-> 状态：**SQL 脚本已就绪，待服务器执行**（数据库为服务器本地 `127.0.0.1`，无法远程连接）
+> 状态：**⚠️ 阻塞中 —— 检出重复邮箱，需先处理**
 
-- [x] 2.1 **前置核验脚本已编写** → `sql/m2_precheck.sql`（只读，7 组查询）
-  - [ ] ⬜ **待服务器执行**：在宝塔 phpMyAdmin 中运行，重点看「重复邮箱」是否为空
-- [x] 2.2 迁移脚本已编写 → `sql/add_email_auth.sql`（7 步，全部幂等）
+### 服务器前置核验结果（2026-09-10 15:16）
+
+| 检查项 | 结果 | 判断 |
+|---|---|---|
+| PHP 版本 | 8.3.6 | ✅ |
+| 实际库名 | `luoteng_test`，与配置一致 | ✅ |
+| `users` 表 | 存在于 `luoteng_test`，约 6 行 | ✅ |
+| 邮箱数据 | 总数 6 / 空字符串 1 / NULL 0 / 有效 5 | ✅ 1 行需转 NULL |
+| `email` 列 | `varchar(100) NULL=YES DEFAULT=''` | ⚠️ 可空但默认值是空串，需改 NULL |
+| **重复邮箱** | **`3232762850@qq.com` × 3** | ❌ **阻塞项** |
+| `uk_email` 索引 | 不存在（现有 `idx_email` 为普通索引） | 待补 |
+| 角色分布 | `super_admin` 1 / `admin` 1 / `observer` 1 / `user` 3 | 2 豁免，4 需验证 |
+| `email_tokens` 表 | 不存在 | 待创建 |
+
+**关键发现**：`3232762850@qq.com` 被 3 个账号共用，会导致：
+1. `uk_email` 唯一索引创建失败（迁移第 5 步会跳过）
+2. 该邮箱的「忘记密码」会命中 3 条记录，无法确定重置哪个账号
+
+**必须先处理重复邮箱，再执行迁移。**
+
+### 处理步骤
+
+```bash
+cd /www/wwwroot/luoteng.top.test
+
+# 1. 查看重复分组与全部账号（只读）
+php scripts/m2_fix_dup_email.php
+
+# 2. 选定要保留邮箱的账号 ID 后，先预览方案
+php scripts/m2_fix_dup_email.php --fix-keep=<ID>
+
+# 3. 确认无误后执行（其余账号邮箱置为 NULL）
+php scripts/m2_fix_dup_email.php --fix-keep=<ID> --yes
+
+# 4. 复查无重复后，执行 sql/add_email_auth.sql
+```
+
+被置为 NULL 的账号会走「登录后引导绑定邮箱」流程重新绑定（D3）。
+
+- [x] 2.1 前置核验脚本 → `scripts/m2_precheck.php`（PHP 直连，规避 phpMyAdmin 选库问题）
+  - [x] 已在服务器执行完毕，结果见上表
+- [x] 2.1b 重复邮箱处理脚本 → `scripts/m2_fix_dup_email.php`
+  - 三段式：只读查看 / 预览方案 / 确认执行，防误操作
+- [ ] ⬜ **待执行**：处理重复邮箱（阻塞项）
+- [x] 2.2 迁移脚本已编写 → `sql/add_email_auth.sql`（8 步，全部幂等）
 - [x] 2.3 `users` 新增 `email_verified TINYINT(1) NOT NULL DEFAULT 0`
 - [x] 2.4 空邮箱批量转 `NULL`（**置于加索引之前，顺序不可颠倒**）
-- [x] 2.5 补 `uk_email` 唯一索引（带重复数据防护：有重复则跳过并告警）
+- [x] 2.5 补 `uk_email` 唯一索引（三重防护：索引不存在 + 无重复 + 已转 NULL）
 - [x] 2.6 全量标记未验证并**豁免管理员**
   ```sql
   UPDATE users SET email_verified = 1, email_verified_at = NOW()
@@ -122,17 +170,22 @@
   （`observer` 不在豁免列表，D2 要求其必须验证）
 - [x] 2.7 `email_tokens` 建表语句（含 `uk_selector` / `idx_user_purpose` / `idx_expires`）
 - [ ] 2.8 过期令牌清理脚本 `scripts/purge_email_tokens.php` — 待 M3 一并编写
-- [ ] 2.9 待服务器执行迁移并核对第 7 步核验输出
+- [ ] 2.9 待执行迁移并核对第 8 步核验输出
 
 ### M2 采用的技术手段
 
 迁移脚本全程使用 `information_schema` 判断 + `PREPARE/EXECUTE` 动态执行，
 使每条语句**幂等**——重复执行不会因「列/索引/表已存在」而中断，可安全重跑。
 
-`uk_email` 索引加了三重防护：索引不存在 **且** 无重复邮箱 **且** 空字符串已转 NULL 才执行；
-若检出重复数据，脚本跳过加索引并输出告警文案，不会中断整个迁移。
+核验与修复走 PHP 脚本直连业务库，而非 phpMyAdmin ——
+后者的「当前库」上下文可能停留在 `information_schema`，
+导致 `FROM users` 被解析到系统库并报 `#1109 Unknown table 'USERS'`。
 
-**M2 交付物**：`sql/m2_precheck.sql`、`sql/add_email_auth.sql`
+`email` 列规范化同时处理两件事：放开可空性、把默认值从 `''` 改为 `NULL`。
+后者不可省略——默认值为空串时，未指定邮箱的新用户会写入 `''`，
+在唯一索引下只能存在一行，第二个即冲突。
+
+**M2 交付物**：`scripts/m2_precheck.php`、`scripts/m2_fix_dup_email.php`、`sql/add_email_auth.sql`
 
 ---
 
@@ -309,8 +362,10 @@
 | `api/verify_email.php` | M3 | 待做 |
 | `api/forgot_password.php` | M4 | 待做 |
 | `api/reset_password.php` | M4 | 待做 |
-| `sql/m2_precheck.sql` | M2 | ✅ 已完成（待服务器执行） |
-| `sql/add_email_auth.sql` | M2 | ✅ 已完成（待服务器执行） |
+| `sql/m2_precheck.sql` | M2 | ✅ 已完成（PHP 版为首选路径） |
+| `scripts/m2_precheck.php` | M2 | ✅ 已完成（服务器已执行） |
+| `scripts/m2_fix_dup_email.php` | M2 | ✅ 已完成（待执行处理） |
+| `sql/add_email_auth.sql` | M2 | ✅ 已完成（待执行） |
 | `scripts/purge_email_tokens.php` | M2 | 待做 |
 
 ### 改造（根目录）
@@ -365,8 +420,8 @@
 
 | 里程碑 | 内容 | 验收 | 状态 |
 |---|---|---|---|
-| M1 | 发信层打通 | 真发一封测试信成功送达 | ✅ 2026-09-10 完成 |
-| M2 | 数据库迁移 | 表结构与索引就绪，存量数据无冲突 | 🔶 脚本就绪，待服务器执行 |
+| M1 | 发信层打通 | 真发一封测试信成功送达 | ✅ 2026-09-10 完整验收 |
+| M2 | 数据库迁移 | 表结构与索引就绪，存量数据无冲突 | ⚠️ 阻塞：待处理重复邮箱 |
 | M3 | 邮箱验证闭环 | 注册 → 收信 → 验证 → 状态置 1 | 待做 |
 | M4 | 忘记密码闭环 | 未登录可自助重置，旧/过期令牌被拒 | 待做 |
 | M5 | 前端页面与守卫 | 全流程手机端可完成 | 待做 |
