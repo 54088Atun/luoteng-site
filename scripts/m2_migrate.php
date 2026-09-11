@@ -32,6 +32,7 @@ if (PHP_SAPI !== 'cli') {
 $doExecute = false;   // 是否真正执行
 $doCheck   = false;   // 只做核验
 $doBackup  = false;   // 执行前备份
+$doUsers   = false;   // 逐账号列出验证状态
 foreach (array_slice($argv, 1) as $arg) {
     switch ($arg) {
         case '--yes':
@@ -41,21 +42,58 @@ foreach (array_slice($argv, 1) as $arg) {
         case '--check':
             $doCheck = true;
             break;
+        case '--users':
+            $doUsers = true;
+            break;
         case '--backup':
             $doBackup = true;
             break;
         case '--help':
         case '-h':
-            echo "用法: php scripts/m2_migrate.php [--yes] [--check] [--backup]\n";
+            echo "用法: php scripts/m2_migrate.php [--yes] [--check] [--users] [--backup]\n";
             echo "  （无参数）= 预览模式，只显示将执行的动作\n";
             echo "  --yes     = 正式执行迁移\n";
             echo "  --check   = 只做迁移后核验\n";
+            echo "  --users   = 逐账号列出邮箱验证状态（排查谁还没验证）\n";
             echo "  --backup  = 执行前用 mysqldump 备份（需配合 --yes）\n";
             exit(0);
         default:
             echo "未知参数: {$arg}（用 --help 查看用法）\n";
             exit(1);
     }
+}
+
+/** 按码点截断（CLI 可能没装 mbstring，不依赖它） */
+function u_cut(string $s, int $n): string {
+    if ($n <= 0) return '';
+    if (function_exists('mb_substr')) {
+        return mb_substr($s, 0, $n, 'UTF-8');
+    }
+    if (preg_match('/^.{0,' . $n . '}/us', $s, $m)) {
+        return $m[0];
+    }
+    return $s;
+}
+
+/** 显示宽度估算：CJK / 全角字符按 2 计，用于对齐表格 */
+function u_width(string $s): int {
+    $cps = preg_match_all('/./us', $s, $m) ? $m[0] : [];
+    $w = 0;
+    foreach ($cps as $ch) {
+        $wide = preg_match(
+            '/[\x{1100}-\x{115F}\x{2E80}-\x{A4CF}\x{AC00}-\x{D7A3}'
+            . '\x{F900}-\x{FAFF}\x{FE30}-\x{FE6F}\x{FF00}-\x{FF60}\x{FFE0}-\x{FFE6}]/u',
+            $ch
+        );
+        $w += $wide ? 2 : 1;
+    }
+    return $w;
+}
+
+/** 按显示宽度右侧补空格 */
+function u_pad(string $s, int $width): string {
+    $pad = $width - u_width($s);
+    return $pad > 0 ? $s . str_repeat(' ', $pad) : $s;
 }
 
 function line(string $s = ''): void { echo $s, "\n"; }
@@ -72,7 +110,7 @@ line(str_repeat('=', 72));
 line('PHP 版本   : ' . PHP_VERSION);
 line('配置主机   : ' . (defined('DB_HOST') ? DB_HOST : '(未定义)'));
 line('配置库名   : ' . (defined('DB_NAME') ? DB_NAME : '(未定义)'));
-line('执行模式   : ' . ($doCheck ? '仅核验' : ($doExecute ? '正式执行' : '预览（不改动任何数据）')));
+line('执行模式   : ' . ($doUsers ? '账号清单' : ($doCheck ? '仅核验' : ($doExecute ? '正式执行' : '预览（不改动任何数据）'))));
 line('执行时间   : ' . date('Y-m-d H:i:s'));
 line();
 
@@ -128,6 +166,71 @@ $columnMeta = function (string $table, string $column) use ($pdo): ?array {
 if (!$hasColumn('users', 'id')) {
     line('❌ 当前库中找不到 users 表，请确认库选对了。');
     exit(1);
+}
+
+// ---------- --users：逐账号列出验证状态 ----------
+if ($doUsers) {
+    $hasCol = $hasColumn('users', 'email_verified');
+    if (!$hasCol) {
+        line('❌ users.email_verified 字段不存在，请先执行迁移。');
+        exit(1);
+    }
+
+    line();
+    line(str_repeat('=', 72));
+    line('账号邮箱验证状态');
+    line(str_repeat('=', 72));
+
+    $rows = $pdo->query(
+        "SELECT id, username, nickname, role, email, email_verified, email_verified_at
+         FROM users ORDER BY id"
+    )->fetchAll();
+
+    line(u_pad('ID', 5) . u_pad('用户名', 18) . u_pad('角色', 14)
+        . u_pad('邮箱', 30) . '验证状态');
+    hr();
+
+    $nExempt = 0; $nVerified = 0; $nPending = 0; $nNoMail = 0;
+    foreach ($rows as $u) {
+        $role     = (string)$u['role'];
+        $mail     = trim((string)($u['email'] ?? ''));
+        $isExempt = in_array($role, ['super_admin', 'admin'], true);
+        $ok       = ((int)$u['email_verified'] === 1);
+
+        if ($isExempt) {
+            $nExempt++;
+            $status = '豁免（管理员）';
+        } elseif ($ok) {
+            $nVerified++;
+            $status = '✅ 已验证';
+            if (!empty($u['email_verified_at'])) {
+                $status .= ' ' . substr((string)$u['email_verified_at'], 0, 16);
+            }
+        } elseif ($mail === '') {
+            $nNoMail++;
+            $status = '⚠️ 未绑定邮箱';
+        } else {
+            $nPending++;
+            $status = '⬜ 未验证（登录会引导）';
+        }
+
+        line(u_pad((string)$u['id'], 5)
+            . u_pad(u_cut((string)$u['username'], 16), 18)
+            . u_pad(u_cut($role, 12), 14)
+            . u_pad($mail === '' ? '(未绑定)' : u_cut($mail, 28), 30)
+            . $status);
+    }
+
+    hr();
+    line(sprintf(
+        '合计：豁免 %d · 已验证 %d · 未验证 %d · 未绑定邮箱 %d · 总计 %d',
+        $nExempt, $nVerified, $nPending, $nNoMail, count($rows)
+    ));
+    line();
+    line('说明：豁免与「未绑定邮箱」都不计入「未验证」。');
+    line('      「未验证」用户浏览不受影响，仅在投稿/评论/点赞/后台时被引导。');
+    line();
+    exit(0);
 }
 
 // ---------- 迁移后核验 ----------
