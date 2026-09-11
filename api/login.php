@@ -106,24 +106,26 @@ if ($legacyPrompt || $user['legacy_6digit']) {
 // ===== 邮箱验证状态（D4 懒验证）=====
 // 登录不因未验证被拦截（验证状态交由前端守卫引导），仅在需要时补发一封验证邮件。
 $userEmail = trim((string)($user['email'] ?? ''));
-$hasEmailVerifiedCol = function_exists('users_has_email_verified') && users_has_email_verified();
-$isExemptRole = in_array((string)$user['role'], ['super_admin', 'admin'], true);
+$ready = email_auth_ready();   // 迁移完成（email_verified 列 + email_tokens 表都在）
+$isExemptRole = in_array((string)$user['role'], EMAIL_VERIFY_EXEMPT_ROLES, true);
 
 $emailVerified = false;
-if ($hasEmailVerifiedCol && !$isExemptRole && $userEmail !== '') {
+if ($ready && !$isExemptRole && $userEmail !== '') {
     $stmt = $pdo->prepare('SELECT email_verified FROM users WHERE id = ?');
     $stmt->execute([$user['id']]);
     $emailVerified = ((int)$stmt->fetchColumn() === 1);
 }
 
-$response['user']['email'] = $userEmail !== '' ? $userEmail : null;
-$response['user']['email_verified'] = $isExemptRole ? 1 : ($emailVerified ? 1 : 0);
-if ($isExemptRole) {
-    $response['user']['email_verify_exempt'] = 1;
-}
+// 迁移未执行时 helper 统一按豁免返回，避免前端把全部非管理员用户导向尚不可用的绑定页
+$response['user'] = array_merge($response['user'], email_verify_flags_for_client(
+    (string)$user['role'],
+    $userEmail,
+    $emailVerified ? 1 : 0
+));
 
 // 懒验证：未验证且邮箱非空时补发一封；已有未过期令牌则不重复发（避免每次登录都发信）
-if ($hasEmailVerifiedCol && !$isExemptRole && $userEmail !== '' && !$emailVerified) {
+// 需 email_auth_ready()：迁移未执行时 email_tokens 表不存在，发信必然失败
+if ($ready && !$isExemptRole && $userEmail !== '' && !$emailVerified) {
     try {
         require_once __DIR__ . '/email_flow_lib.php';
         if (!email_token_has_active((int)$user['id'], 'verify')) {

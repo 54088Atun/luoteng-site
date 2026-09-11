@@ -19,6 +19,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     json_out(['ok' => false, 'msg' => '请求方式错误'], 405);
 }
 
+// 迁移未执行时该功能尚未开放（此期间不存在任何有效令牌，此处兜底防止 500）
+if (!email_auth_ready()) {
+    json_out(['ok' => false, 'msg' => '密码重置服务暂未开放，请稍后再试'], 503);
+}
+
 ratelimit('reset_password', 10, 3600);
 
 $data = get_post();

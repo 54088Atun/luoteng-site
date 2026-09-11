@@ -18,6 +18,11 @@
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/email_token_lib.php';
 
+// 迁移未执行时该功能尚未开放（此期间不存在任何有效令牌，此处兜底防止 500）
+if (!email_auth_ready()) {
+    json_out(['ok' => false, 'msg' => '邮箱验证服务暂未开放，请稍后再试'], 503);
+}
+
 $data = get_post();
 $selector = trim((string)($data['selector'] ?? $_GET['selector'] ?? ''));
 $token    = trim((string)($data['token']    ?? $_GET['token']    ?? ''));

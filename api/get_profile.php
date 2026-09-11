@@ -20,8 +20,11 @@ if (!$user) {
 }
 
 // 邮箱验证状态（供个人中心展示徽标 / 重发按钮）
-$user['email'] = ($user['email'] === null || $user['email'] === '') ? null : (string)$user['email'];
-$user['email_verified'] = ($hasVerifiedCol && (int)($user['email_verified'] ?? 0) === 1) ? 1 : 0;
-$user['email_verify_exempt'] = in_array((string)$user['role'], EMAIL_VERIFY_EXEMPT_ROLES, true) ? 1 : 0;
+// 迁移未执行时 helper 会统一按豁免处理，避免徽标与按钮指向尚不可用的功能
+$user = array_merge($user, email_verify_flags_for_client(
+    (string)$user['role'],
+    $user['email'] ?? null,
+    (int)($user['email_verified'] ?? 0)
+));
 
 json_out(['ok' => true, 'user' => $user]);

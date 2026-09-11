@@ -21,6 +21,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 if (empty($_SESSION['user_id'])) {
     json_out(['ok' => false, 'msg' => '请先登录'], 401);
 }
+// 迁移未执行时功能尚未就绪：此时前端不会引导用户到此页，此处兜底防止 500
+if (!email_auth_ready()) {
+    json_out(['ok' => false, 'msg' => '邮箱验证服务暂未开放，请稍后再试'], 503);
+}
 verify_csrf();
 ratelimit('send_verify_mail', 5, 3600);
 

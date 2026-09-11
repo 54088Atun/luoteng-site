@@ -153,6 +153,55 @@ function users_has_email_verified(): bool {
 }
 
 /**
+ * email_tokens 表是否已创建（与 email_verified 列同属 M2 迁移产物）。
+ * 用于令牌相关接口的就绪判断，避免半迁移状态下抛 500。
+ */
+function email_tokens_ready(): bool {
+    static $ready = null;
+    if ($ready !== null) return $ready;
+    try {
+        $stmt = db()->query("SHOW TABLES LIKE 'email_tokens'");
+        $ready = ($stmt->fetch() !== false);
+    } catch (Throwable $e) {
+        $ready = false;
+    }
+    return $ready;
+}
+
+/** 邮箱验证功能是否整体就绪（列 + 令牌表都在） */
+function email_auth_ready(): bool {
+    return users_has_email_verified() && email_tokens_ready();
+}
+
+/**
+ * 归一化「邮箱验证态」，供接口返回给前端（login / check_session / get_profile 共用）。
+ *
+ * 灰度关键点：M2 迁移尚未执行时 users.email_verified 列不存在。
+ * 若此时照常返回 email_verified=0，前端路由守卫会把**所有**非管理员用户
+ * 引导到 /bind-email；而该页依赖的 email_tokens 表同样不存在，重发按钮会报错，
+ * 形成全站性的错误引导。
+ *
+ * 因此这里把「列不存在」一律按豁免处理 —— 前端不做任何引导。
+ * 迁移执行完成后无需重新部署代码，字段会自动恢复真实状态。
+ *
+ * @param string $role       users.role
+ * @param mixed  $email      users.email（可能为 NULL 或 ''）
+ * @param int    $verifiedDb 库中的 email_verified（列不存在时传 0）
+ * @return array{email:?string, email_verified:int, email_verify_exempt:int}
+ */
+function email_verify_flags_for_client(string $role, $email, int $verifiedDb = 0): array {
+    $hasCol       = users_has_email_verified();
+    $isExemptRole = in_array($role, EMAIL_VERIFY_EXEMPT_ROLES, true);
+
+    return [
+        'email'               => ($email === null || $email === '') ? null : (string)$email,
+        // 列不存在 → 视为已通过，避免全站错误引导
+        'email_verified'      => (!$hasCol || $isExemptRole || $verifiedDb === 1) ? 1 : 0,
+        'email_verify_exempt' => (!$hasCol || $isExemptRole) ? 1 : 0,
+    ];
+}
+
+/**
  * 取指定用户的邮箱验证状态。
  *
  * @return array{role:string, email:?string, verified:bool, exempt:bool}|null
