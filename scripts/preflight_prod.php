@@ -26,6 +26,15 @@ if (PHP_SAPI !== 'cli') {
 function line(string $s = ''): void { echo $s, "\n"; }
 function hr(): void { line(str_repeat('-', 72)); }
 
+/**
+ * 函数是否可用。
+ * 被 disable_functions 禁用的函数会从函数表中移除，
+ * 此时 function_exists() 即返回 false，无需另解析 ini。
+ */
+function fn_exists(string $fn): bool {
+    return function_exists($fn);
+}
+
 $blockers = [];   // 必须先解决的问题
 $warnings = [];   // 需要留意但不阻塞
 $nextSteps = [];
@@ -42,6 +51,12 @@ line();
 line('【1】运行时环境');
 hr();
 
+// 探测 CLI 侧的 exec / shell_exec 可用性（必须早于输出使用）
+// 注意：这里读的是 **CLI 的 ini**。宝塔 FPM ini 里的 disable_functions
+//      只作用于 Web 请求，与本脚本无关（脚本另有 CLI-only 守卫）。
+$canShell = fn_exists('shell_exec');
+$canExec  = fn_exists('exec');
+
 $phpVer = PHP_VERSION;
 $hasCurl = function_exists('curl_init');
 $tz = date_default_timezone_get();
@@ -52,8 +67,12 @@ printf("  php.ini         : %s\n", php_ini_loaded_file() ?: '(无)');
 printf("  时区            : %s\n", $tz);
 printf("  curl 扩展       : %s\n", $hasCurl ? '✅ 有' : '⚠️ 无（发信走 SMTP socket，不依赖 curl；但 m2_selftest 需要）');
 printf("  站点根目录      : %s\n", $siteDir);
-printf("  shell_exec      : %s\n", (function_exists('shell_exec') && !in_array('shell_exec', array_map('trim', explode(',', (string)ini_get('disable_functions'))), true)) ? '✅ 可用' : '❌ 被禁用（宝塔默认；影响 --backup 自动备份）');
-printf("  exec            : %s\n", (function_exists('exec') && !in_array('exec', array_map('trim', explode(',', (string)ini_get('disable_functions'))), true)) ? '✅ 可用' : '❌ 被禁用（--backup 依赖它调 mysqldump）');
+printf("  shell_exec      : %s\n", $canShell ? '✅ 可用' : '❌ 被禁用（将影响 --backup 调用 mysqldump）');
+printf("  exec            : %s\n", $canExec ? '✅ 可用' : '❌ 被禁用（将影响 --backup 调用 mysqldump）');
+line();
+line('  注：脚本以 CLI 运行，此处读的是【CLI 的 ini】（见上方 php.ini 路径）。');
+line('      宝塔 FPM ini（如 /www/server/php/82/etc/php.ini）里的 disable_functions');
+line('      只作用于 Web 请求，不影响本脚本。');
 
 // 版本判断：站点要求 PHP 8.x
 if (version_compare($phpVer, '8.0.0', '<')) {
@@ -77,9 +96,7 @@ line();
 // ============================================================
 // 2. 代码版本
 // ============================================================
-// 宝塔生产环境常禁用 shell_exec / exec —— 先探测，避免误判
-$canShell = function_exists('shell_exec') && !in_array('shell_exec', array_map('trim', explode(',', (string)ini_get('disable_functions'))), true);
-$canExec  = function_exists('exec') && !in_array('exec', array_map('trim', explode(',', (string)ini_get('disable_functions'))), true);
+// 宝塔生产环境常禁用 shell_exec / exec —— 已在【1】之前探测，此处直接使用
 
 /** 不依赖 shell_exec 读取 git HEAD：直接解析 .git */
 function read_git_head(string $dir): string {
@@ -360,12 +377,18 @@ if ($mysqldump === '') {
     if ($found !== '') $mysqldump = $found;
 }
 printf("  mysqldump       : %s\n", $mysqldump !== '' ? '✅ ' . $mysqldump : '⚠️ 未找到');
-printf("  --backup 方案   : %s\n", ($mysqldump !== '' && $canExec)
-    ? 'mysqldump（含 routines/triggers）'
-    : '纯 PHP 导出回退（数据与表结构完整，不含 routines/triggers）');
-if ($mysqldump === '') {
-    $warnings[] = '未找到 mysqldump：--backup 会自动回退到纯 PHP 导出，功能不受影响';
+$useDump = ($mysqldump !== '' && $canExec);
+printf("  --backup 方案   : %s\n", $useDump
+    ? 'mysqldump（表+数据+视图+触发器）'
+    : '纯 PHP 导出回退（表+数据+视图）');
+if (!$useDump) {
+    $why = [];
+    if ($mysqldump === '') $why[] = '未找到 mysqldump';
+    if (!$canExec)        $why[] = 'exec 被禁用';
+    $warnings[] = '--backup 将走纯 PHP 导出回退（' . implode(' + ', $why)
+        . '）：覆盖表+数据+视图，不含 routines/events，足以回放迁移';
 }
+line('  两者均不含 routines / events；本库实测无视图/触发器/routines/events，故等价。');
 line();
 
 // 站点内是否有遗留备份（安全）

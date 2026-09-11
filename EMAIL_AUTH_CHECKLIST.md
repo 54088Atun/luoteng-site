@@ -647,12 +647,27 @@ cd /www/wwwroot/luoteng.top.test
 
 ### 上线动作
 
-> **⚠️ 两条环境铁律（宝塔生产实测）**
-> 1. **PHP 一律显式指定 82 版本**：`/usr/bin/php` 是 8.3 CLI（**无 curl**、tz=UTC），
->    与站点 php-fpm 8.2 不是同一安装，用错会产生"结论与站点行为不符"的假象。
-> 2. **`exec` / `shell_exec` 在宝塔生产默认被禁用**，这会影响 `--backup` 调用 mysqldump。
->    `m2_migrate.php --backup` 已内置**纯 PHP 导出回退**（PDO 读取建表语句 + 全量数据，
->    数据与表结构完整可回放，仅不含 routines/triggers），因此备份始终可用。
+> **⚠️ 环境注意（已实测澄清，勿凭猜测）**
+>
+> **1. PHP 一律显式指定 82 版本**
+> `/usr/bin/php` 是 8.3 CLI（**无 curl**、tz=UTC），`/www/server/php/82/bin/php` 是 8.2（含 curl、tz=PRC），
+> 站点 php-fpm 用后者。用错会产生"结论与站点行为不符"的假象。
+>
+> **2. `disable_functions` 要看 CLI 的 ini，不是 FPM 的**
+> 曾误判「宝塔生产默认禁用 exec/shell_exec」——那个 `disable_functions = passthru,exec,...`
+> 位于 `/www/server/php/82/etc/php.ini:323`，是 **FPM（Web）** 用的 ini。
+> 实测 `/www/server/php/82/etc/php-cli.ini` 的 `disable_functions` 为空、
+> `function_exists('exec') === true`、`/www/server/mysql/bin/mysqldump` 可执行，
+> 且本脚本有 CLI-only 守卫（非 CLI 直接 403）根本走不到 FPM 那条路。
+> **结论：`--backup` 走 mysqldump 分支，纯 PHP 导出是兜底而非常规路径。**
+>
+> **备份覆盖范围（两条路径都不含 routines / events）**
+> | 路径 | 含 | 不含 |
+> |---|---|---|
+> | mysqldump（常规） | 表结构 + 数据 + 视图 + 触发器（默认） | routines / events（需 `--routines --events`） |
+> | 纯 PHP 导出（兜底） | 表结构 + 数据 + 视图 | routines / events |
+> 本库实测：无视图、无触发器、无 routines、无 events，故两条路径产物等价。
+> 兜底路径在 V1 中曾**静默丢弃视图**，已修复为显式导出视图（并剥离 DEFINER 以便跨库回放）。
 
 **第 0 步：一键前置自检（只读，强烈建议先跑）**
 
@@ -680,6 +695,15 @@ cd /www/wwwroot/luoteng.top
   $PHP scripts/m2_migrate.php --users     # 逐账号查看验证状态
   ```
   生产库若有重复邮箱，先按 M2 处理步骤清掉再迁移（`preflight_prod.php` 会直接报出分组）。
+
+  **可选：先验证兜底备份真的可用**
+  ```bash
+  $PHP scripts/m2_migrate.php --backup-test
+  ```
+  常规路径走 mysqldump，纯 PHP 导出只在异常时才触发——属于"平时不执行"的兜底代码，
+  不主动验证就等于没验证过。该开关会：导出一份测试备份 → 检查文件存在/大小/完成标记/
+  无残留 `.part` → **逐表与库中 `COUNT(*)` 比对** → 通过则自动删除测试文件。
+  全程不改动任何库数据。
 - [ ] 7.15 部署 `api/mail_config.local.php`（不入库，手动上传服务器）
   - 生产版 `MAIL_SITE_URL` 必须为 `https://luoteng.top`（误填测试域名会导致邮件链接跳站）
   - 同机可直接拷：`cp /www/wwwroot/luoteng.top.test/api/mail_config.local.php /www/wwwroot/luoteng.top/api/mail_config.local.php` 后改站点地址
@@ -777,7 +801,8 @@ cd /www/wwwroot/luoteng.top
 | **PHP 与 MySQL 时区错位** | 一度误判为影响令牌寿命 | ⚠️ **订正**：实为 CLI 的 PHP(8.3.6, UTC) 与站点 php-fpm 的 PHP(8.2, PRC) 是**两个 PHP**；Web 运行时一直是 +8，令牌逻辑未失效。已做两项健壮性改进（config 统一时区 + 过期改 SQL 侧判定），并增强 `diag_timezone.php` 以区分 CLI/Web |
 | **备份落在 web 根内且未 gitignore** | 备份含全站用户数据，有泄漏/误提交风险 | ✅ 2026-09-11 已修复：备份默认改到 `/www/backup/db`（web 根外）；`.gitignore` 加 `/storage/`。服务器侧遗留备份已由运维清理并核验 |
 | **同一台机存在两个 PHP 安装** | 脚本/命令的结论可能整体失准 | ⚠️ 实测：`/usr/bin/php` 为 8.3 CLI（**无 curl**、tz=UTC），`/www/server/php/82/bin/php` 为 8.2（含 curl、tz=PRC），站点 php-fpm 用后者。**凡涉及站点行为的脚本，一律显式指定 82 版本**；`m2_selftest.php` 已内置传输能力自检，不可用则直接中止而非给假红 |
-| **宝塔生产禁用 exec / shell_exec** | `--backup` 无法调用 mysqldump，迁移失去安全网 | ✅ 已修复：`m2_migrate.php --backup` 内置**纯 PHP 导出回退**（PDO 读取 `SHOW CREATE TABLE` + 全量数据，分批 flush，数据与表结构完整可回放，仅不含 routines/triggers）。`preflight_prod.php` 会提前告知实际使用的备份方案 |
+| **`disable_functions` 误读（曾判错）** | 一度误以为 `--backup` 永远走不到 mysqldump，回退成了死代码 | ✅ 已澄清：`disable_functions` 在 **FPM ini**（`/www/server/php/82/etc/php.ini:323`），CLI ini 为空、`exec` 可用、mysqldump 可执行 → **常规走 mysqldump**。纯 PHP 导出是兜底路径。`preflight_prod.php` 现在明确区分「CLI ini」并如实报告实际方案 |
+| **纯 PHP 回退的四个缺陷（V1）** | 备份可能不完整 / 不一致 / 半成品被误用 | ✅ 已修：① 加 `REPEATABLE READ + WITH CONSISTENT SNAPSHOT`（等价 `--single-transaction`）；② 切 unbuffered query 逐行流式读取，不再整表进内存；③ 统计跳过对象，>0 即整体判失败；④ 先写 `.part` 成功后 rename，fatal 不会留半成品。另：补齐视图导出（原为静默丢弃） |
 | **生产 `MAIL_SITE_URL` 误填测试域名** | 生产发出的邮件链接跳转到测试站，用户无法完成验证 | ✅ `preflight_prod.php` 主动检测并**列为阻塞项**（含修复用 sed 命令）；同机拷贝配置的流程也在清单中强调了这一步 |
 | **迁移未执行时误伤全部写操作** | 正常用户无法投稿/评论 | `require_verified_email()` 在 `email_verified` 列不存在时直接放行（灰度开关），迁移后自动生效 |
 | **存量用户（含观察者）批量变为「未验证」** | 首次登录即被引导 | 属预期行为（D1/D2）；引导页提供「稍后再说」，不阻断浏览 |

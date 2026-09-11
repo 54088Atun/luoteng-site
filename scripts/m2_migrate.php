@@ -33,6 +33,7 @@ $doExecute = false;   // 是否真正执行
 $doCheck   = false;   // 只做核验
 $doBackup  = false;   // 执行前备份
 $doUsers   = false;   // 逐账号列出验证状态
+$doBackupTest = false; // 仅测试「纯 PHP 导出」回退路径（不迁移）
 foreach (array_slice($argv, 1) as $arg) {
     switch ($arg) {
         case '--yes':
@@ -48,14 +49,19 @@ foreach (array_slice($argv, 1) as $arg) {
         case '--backup':
             $doBackup = true;
             break;
+        case '--backup-test':
+            $doBackupTest = true;
+            break;
         case '--help':
         case '-h':
-            echo "用法: php scripts/m2_migrate.php [--yes] [--check] [--users] [--backup]\n";
-            echo "  （无参数）= 预览模式，只显示将执行的动作\n";
-            echo "  --yes     = 正式执行迁移\n";
-            echo "  --check   = 只做迁移后核验\n";
-            echo "  --users   = 逐账号列出邮箱验证状态（排查谁还没验证）\n";
-            echo "  --backup  = 执行前自动备份（优先 mysqldump；exec 被禁用时回退纯 PHP 导出）\n";
+            echo "用法: php scripts/m2_migrate.php [--yes] [--check] [--users] [--backup] [--backup-test]\n";
+            echo "  （无参数）      = 预览模式，只显示将执行的动作\n";
+            echo "  --yes           = 正式执行迁移\n";
+            echo "  --check         = 只做迁移后核验\n";
+            echo "  --users         = 逐账号列出邮箱验证状态（排查谁还没验证）\n";
+            echo "  --backup        = 执行前自动备份（优先 mysqldump；失败回退纯 PHP 导出）\n";
+            echo "  --backup-test   = 只测试「纯 PHP 导出」回退路径：导出 + 逐表核对行数，不迁移\n";
+            echo "                    用于验证兜底备份真的可用（默认 mysqldump 可用时它不会被执行）\n";
             exit(0);
         default:
             echo "未知参数: {$arg}（用 --help 查看用法）\n";
@@ -161,6 +167,128 @@ $columnMeta = function (string $table, string $column) use ($pdo): ?array {
     $row = $stmt->fetch();
     return $row ?: null;
 };
+
+// ---------- --backup-test：只验证「纯 PHP 导出」回退路径 ----------
+// 为什么需要：常规路径走 mysqldump，纯 PHP 导出只有在 mysqldump 缺失/exec 被禁用/
+// mysqldump 失败时才会触发。也就是说它是「兜底但平时不被执行」的代码——
+// 不主动验证就等于没验证过。本开关让它可被随时实测（不改任何库数据）。
+if ($doBackupTest) {
+    line();
+    line(str_repeat('=', 72));
+    line('纯 PHP 导出回退路径测试（不迁移、不改数据）');
+    line(str_repeat('=', 72));
+
+    $backupDir = getenv('M2_BACKUP_DIR') ?: (getenv('BACKUP_DIR') ?: '/www/backup/db');
+    if (!is_dir($backupDir)) {
+        @mkdir($backupDir, 0755, true);
+    }
+    if (!is_dir($backupDir) || !is_writable($backupDir)) {
+        line('❌ 备份目录不可写：' . $backupDir);
+        line('   可用 M2_BACKUP_DIR=/your/path 指定其他目录后重试。');
+        exit(1);
+    }
+
+    $file = rtrim($backupDir, '/') . '/backuptest_' . DB_NAME . '_' . date('Ymd_His') . '.sql';
+
+    line('目标文件 : ' . $file);
+    line('说明     : 先测流式模式，失败自动退回缓冲模式');
+    line();
+
+    // ① 流式模式；失败则 ② 缓冲模式重试
+    $counts = [];
+    line('① 流式模式（unbuffered）…');
+    $r = php_native_backup($pdo, $file, true, $counts);
+
+    if ($r['ok']) {
+        line('   ✅ ' . $r['msg']);
+    } else {
+        line('   ❌ ' . $r['msg']);
+        $counts = [];
+        line('② 缓冲模式（buffered）重试…');
+        $r = php_native_backup($pdo, $file, false, $counts);
+
+        if ($r['ok']) {
+            line('   ✅ ' . $r['msg']);
+        } else {
+            line('   ❌ ' . $r['msg']);
+            line();
+            line('❌ 两条路径均失败，纯 PHP 导出不可用。');
+            line('   迁移前请务必手动备份（宝塔 → 数据库 → 备份），');
+            line('   或确认 mysqldump 可用后再执行 --backup。');
+            exit(1);
+        }
+    }
+
+    line();
+    line('文件检查：');
+    $exists = is_file($file);
+    $size   = $exists ? filesize($file) : 0;
+    line('   存在     : ' . ($exists ? '是' : '否'));
+    line('   大小     : ' . number_format($size / 1024, 1) . ' KB');
+
+    // 残留 .part 应为 0（成功路径会 rename 掉）
+    $leftPart = glob($file . '.part') ?: [];
+    line('   残留.part: ' . (count($leftPart) === 0 ? '无 ✅' : '⚠️ 有 ' . count($leftPart) . ' 个'));
+
+    // 完成标记（写入在文件末尾，可用于判断是否被中途打断）
+    $marker = false;
+    if ($exists) {
+        $tail = (string)@file_get_contents($file, false, null, max(0, $size - 400));
+        $marker = (strpos($tail, '-- 导出结束：') !== false);
+    }
+    line('   完成标记 : ' . ($marker ? '有 ✅' : '⚠️ 无（可能被截断）'));
+
+    line();
+    line('逐表行数核对（导出 vs 库中 COUNT(*)）：');
+    hr();
+
+    $mismatch = [];
+    $tables = $pdo->query('SHOW FULL TABLES')->fetchAll(PDO::FETCH_NUM);
+    $baseCount = 0;
+    $totalDb = 0;
+    foreach ($tables as $t) {
+        $name = (string)$t[0];
+        if (strtoupper((string)($t[1] ?? '')) === 'VIEW') {
+            continue;
+        }
+        $baseCount++;
+        $dbRows = (int)$pdo->query('SELECT COUNT(*) FROM ' . '`' . str_replace('`', '``', $name) . '`')->fetchColumn();
+        $exRows = $counts[$name] ?? null;
+        $totalDb += $dbRows;
+
+        if ($exRows === null) {
+            $mismatch[] = "{$name}: 导出中缺失（库中 {$dbRows} 行）";
+            printf("  ❌ %-34s 库=%d  导出=缺失\n", $name, $dbRows);
+        } elseif ($exRows !== $dbRows) {
+            $mismatch[] = "{$name}: 导出 {$exRows} ≠ 库 {$dbRows}";
+            printf("  ❌ %-34s 库=%d  导出=%d\n", $name, $dbRows, $exRows);
+        }
+    }
+
+    printf("  %d 张基础表，库中合计 %d 行；逐表比对 %s\n",
+        $baseCount, $totalDb,
+        $mismatch ? '发现 ' . count($mismatch) . ' 处不符' : '全部一致 ✅');
+
+    line();
+    line(str_repeat('-', 72));
+    $allOk = $exists && $size > 0 && $marker && count($leftPart) === 0 && !$mismatch;
+    if ($allOk) {
+        line('✅ 纯 PHP 导出回退路径验证通过（可安全兜底）');
+        line('   已删除测试文件：' . basename($file));
+        @unlink($file);
+        exit(0);
+    }
+
+    line('❌ 验证未通过：');
+    foreach ($mismatch as $m) {
+        line('   - ' . $m);
+    }
+    if (!$marker) line('   - 文件缺少完成标记，可能被中途截断');
+    if (count($leftPart) > 0) line('   - 残留 .part 文件，rename 未完成');
+    line();
+    line('测试文件已保留以便排查：' . $file);
+    exit(1);
+}
 
 // ---------- 前置检查：users 表必须存在 ----------
 if (!$hasColumn('users', 'id')) {
@@ -484,89 +612,168 @@ if (!$doExecute) {
 line('开始执行迁移…');
 line();
 
-/** 判断某函数是否可用（含 disable_functions 检测） */
+/**
+ * 函数是否可用。
+ *
+ * 注：被 disable_functions 禁用的函数会从函数表中移除，
+ *     此时 function_exists() 本身即返回 false，无需再解析 ini 的 disable_functions。
+ */
 function fn_available(string $fn): bool {
-    if (!function_exists($fn)) return false;
-    $disabled = array_map('trim', explode(',', (string)ini_get('disable_functions')));
-    return !in_array($fn, $disabled, true);
+    return function_exists($fn);
 }
 
 /**
  * 纯 PHP 数据库备份（不依赖 mysqldump / exec / shell_exec）。
  *
- * 为什么需要它：宝塔生产环境默认禁用 shell_exec / exec，
- * 此时无法调用 mysqldump，但「迁移前必须备份」是硬要求，不能因此放弃。
- * 本函数用 PDO 读取每张表的 SHOW CREATE TABLE 与全部数据，拼成可回放的 SQL。
+ * 定位：**兜底方案**，不是常规路径。
+ *   本机实测：/www/server/php/82/etc/php-cli.ini 的 disable_functions 为空，
+ *   function_exists('exec') === true，且 /www/server/mysql/bin/mysqldump 可执行，
+ *   因此常规情况走上方 mysqldump 分支。
+ *   本函数覆盖三种异常情况：mysqldump 缺失 / exec 被禁用 / mysqldump 执行失败。
+ *   注意：宝塔 FPM ini（/www/server/php/82/etc/php.ini）里的 disable_functions
+ *   只作用于 Web 请求；本脚本有 CLI-only 守卫，不受其影响。
  *
- * 适用场景：中小规模库（本次目标库仅 7 行 users + 少量业务表）。
- * 大库（GB 级）仍建议用 mysqldump，本函数可能受 memory_limit 限制。
+ * 覆盖范围（与 mysqldump 的差异，务必知悉）：
+ *   含：BASE TABLE 的建表语句 + 全量数据、VIEW 的建视图语句
+ *   不含：存储过程 / 函数 / 事件（需 mysqldump --routines --events）
+ *   本站实测：无视图、无 routines、无 events、无 triggers，故两者等价
  *
+ * 一致性：REPEATABLE READ + WITH CONSISTENT SNAPSHOT，
+ *         读取期间的线上写入不会进入本次快照（等价 mysqldump --single-transaction）。
+ *
+ * 内存：默认切换为 unbuffered query 逐行流式读取，
+ *       避免 PDO_MySQL 默认缓冲把整表拉进 PHP 内存（分批 flush 只解决输出侧）。
+ *       若流式模式在你的环境不可用（PDO 驱动差异等），调用方会自动退回
+ *       缓冲模式重试一次——宁可多占内存，也不能拿不到备份。
+ *
+ * 原子性：先写 <file>.part，全部成功后才 rename。
+ *         中途发生 fatal（OOM / 超时，catch 抓不到）只会留下 .part，
+ *         不会被误当成可用备份。
+ *
+ * 完整性：任一对象读取失败即整体判失败并删除半成品，
+ *         不产出「显示成功、实则缺表」的备份。
+ *
+ * @param bool       $useUnbuffered 是否启用流式读取（false = 缓冲模式，占用内存但兼容性最好）
+ * @param array|null $tableRows     出参：每张表的导出行数，供调用方与库中 COUNT(*) 核对
  * @return array{ok:bool, msg:string, bytes:int}
  */
-function php_native_backup(PDO $pdo, string $file): array {
-    $fh = @fopen($file, 'wb');
+function php_native_backup(PDO $pdo, string $file, bool $useUnbuffered = true, ?array &$tableRows = null): array {
+    $part = $file . '.part';
+    $fh = @fopen($part, 'wb');
     if (!$fh) {
-        return ['ok' => false, 'msg' => '无法写入备份文件：' . $file, 'bytes' => 0];
+        return ['ok' => false, 'msg' => '无法写入备份文件：' . $part, 'bytes' => 0];
     }
 
-    $dbName = (string)$pdo->query('SELECT DATABASE()')->fetchColumn();
     $written = 0;
+    $skipped = [];   // 读取建表/建视图语句失败而被跳过的对象
+    $bufferedOriginal = null;   // null = 该属性不可控，未改动
 
     $w = function (string $s) use ($fh, &$written): void {
         $written += strlen($s);
         fwrite($fh, $s);
     };
+    // 失败出口统一在此：删半成品 + 还原连接属性。
+    // 还原属性是必须的——否则调用方的「缓冲模式重试」会因为属性残留为
+    // unbuffered 而继续以流式模式跑，重试形同虚设。
+    $fail = function (string $msg) use ($fh, $part, &$written, $pdo, &$bufferedOriginal): array {
+        @fclose($fh);
+        @unlink($part);
+        if ($bufferedOriginal !== null && defined('PDO::MYSQL_ATTR_USE_BUFFERED_QUERY')) {
+            try {
+                $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, $bufferedOriginal);
+            } catch (Throwable $e) {
+                // 还原失败无法补救，交由调用方判断
+            }
+            $bufferedOriginal = null;
+        }
+        return ['ok' => false, 'msg' => $msg, 'bytes' => $written];
+    };
+
+    // ---- 建立一致性快照 + 按需切换读取模式 ----
+    try {
+        $dbName = (string)$pdo->query('SELECT DATABASE()')->fetchColumn();
+
+        $pdo->exec('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        $pdo->exec('START TRANSACTION WITH CONSISTENT SNAPSHOT');
+
+        if (defined('PDO::MYSQL_ATTR_USE_BUFFERED_QUERY')) {
+            $bufferedOriginal = (bool)$pdo->getAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY);
+            // 目标：流式时不缓冲；缓冲模式时显式设回 true
+            // （重试场景下属性可能被上一次尝试改成了 false，必须主动纠正）
+            $target = !$useUnbuffered;
+            if ($bufferedOriginal !== $target) {
+                $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, $target);
+            }
+        }
+    } catch (Throwable $e) {
+        return $fail('初始化备份会话失败：' . $e->getMessage());
+    }
 
     $w("-- 纯 PHP 导出（未使用 mysqldump）\n");
     $w("-- 数据库: {$dbName}\n");
     $w('-- 时间: ' . date('Y-m-d H:i:s') . "\n");
-    $w("-- 说明：exec/shell_exec 不可用时的回退方案\n\n");
+    $w("-- 一致性: REPEATABLE READ + WITH CONSISTENT SNAPSHOT\n");
+    $w('-- 读取模式: ' . ($useUnbuffered ? 'unbuffered（流式）' : 'buffered（缓冲）') . "\n");
+    $w("-- 覆盖: 表结构 + 数据 + 视图；不含 routines / events\n");
+    $w("-- 回放: 需先创建并 USE 目标库（本文件不含 CREATE DATABASE / USE）\n\n");
     $w("SET NAMES utf8mb4;\n");
     $w("SET FOREIGN_KEY_CHECKS=0;\n\n");
 
     try {
-        $tables = $pdo->query('SHOW FULL TABLES')->fetchAll(PDO::FETCH_NUM);
+        $objects = $pdo->query('SHOW FULL TABLES')->fetchAll(PDO::FETCH_NUM);
     } catch (Throwable $e) {
-        fclose($fh);
-        return ['ok' => false, 'msg' => '枚举表失败：' . $e->getMessage(), 'bytes' => $written];
+        return $fail('枚举表失败：' . $e->getMessage());
+    }
+
+    $q = static fn(string $name): string => '`' . str_replace('`', '``', $name) . '`';
+
+    // 视图依赖表，故先导表、后导视图
+    $baseTables = [];
+    $views = [];
+    foreach ($objects as $o) {
+        $name = (string)$o[0];
+        if (strtoupper((string)($o[1] ?? '')) === 'VIEW') {
+            $views[] = $name;
+        } else {
+            $baseTables[] = $name;
+        }
     }
 
     $tableCount = 0;
     $rowTotal = 0;
 
-    foreach ($tables as $t) {
-        $table  = (string)$t[0];
-        $isView = (strtoupper((string)($t[1] ?? '')) === 'VIEW');
-        if ($isView) continue;
-
+    foreach ($baseTables as $table) {
+        $stmt = null;
         try {
-            $createRow = $pdo->query(
-                'SHOW CREATE TABLE `' . str_replace('`', '``', $table) . '`'
-            )->fetch(PDO::FETCH_NUM);
+            $stmt = $pdo->query('SHOW CREATE TABLE ' . $q($table));
+            $createRow = $stmt ? $stmt->fetch(PDO::FETCH_NUM) : false;
+            if ($stmt) $stmt->closeCursor();
+
             if (!is_array($createRow) || !isset($createRow[1]) || (string)$createRow[1] === '') {
-                $w("-- ⚠️ 表 {$table} 无法读取建表语句，已跳过\n\n");
+                $skipped[] = $table;
                 continue;
             }
             $create = (string)$createRow[1];
 
             $w("-- ---------- 表 {$table} ----------\n");
-            $w("DROP TABLE IF EXISTS `{$table}`;\n");
+            $w("DROP TABLE IF EXISTS {$q($table)};\n");
             $w($create . ";\n\n");
 
-            // 分批读取，避免大表单次 fetchAll 撑爆内存
-            $stmt = $pdo->query('SELECT * FROM `' . str_replace('`', '``', $table) . '`');
+            $stmt = $pdo->query('SELECT * FROM ' . $q($table));
+            if ($stmt === false) {
+                $skipped[] = $table;
+                continue;
+            }
+
+            $cols = null;
             $buffer = [];
             $bufferRows = 0;
-            $cols = null;
+            $tRows = 0;   // 本表累计行数（供出参核对）
 
-            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            while (($row = $stmt->fetch(PDO::FETCH_ASSOC)) !== false) {
                 if ($cols === null) {
-                    $cols = array_map(
-                        static fn($c) => '`' . str_replace('`', '``', (string)$c) . '`',
-                        array_keys($row)
-                    );
+                    $cols = array_map($q, array_keys($row));
                 }
-
                 $vals = [];
                 foreach ($row as $v) {
                     if ($v === null) {
@@ -580,36 +787,112 @@ function php_native_backup(PDO $pdo, string $file): array {
                 $buffer[] = '(' . implode(', ', $vals) . ')';
                 $bufferRows++;
                 $rowTotal++;
+                $tRows++;
 
-                // 每 200 行 flush 一次
                 if ($bufferRows >= 200) {
-                    $w("INSERT INTO `{$table}` (" . implode(', ', $cols) . ") VALUES\n"
+                    $w("INSERT INTO {$q($table)} (" . implode(', ', $cols) . ") VALUES\n"
                         . implode(",\n", $buffer) . ";\n");
                     $buffer = [];
                     $bufferRows = 0;
                 }
             }
+            // unbuffered 模式必须释放游标，否则连接无法执行下一条查询
+            $stmt->closeCursor();
 
             if ($buffer) {
-                $w("INSERT INTO `{$table}` (" . implode(', ', $cols) . ") VALUES\n"
+                $w("INSERT INTO {$q($table)} (" . implode(', ', $cols) . ") VALUES\n"
                     . implode(",\n", $buffer) . ";\n");
             }
             $w("\n");
+            if ($tableRows !== null) {
+                $tableRows[$table] = $tRows;
+            }
             $tableCount++;
         } catch (Throwable $e) {
+            $skipped[] = $table;
             $w("-- ⚠️ 表 {$table} 导出失败：{$e->getMessage()}\n\n");
-            fclose($fh);
-            return ['ok' => false, 'msg' => "表 {$table} 导出失败：" . $e->getMessage(), 'bytes' => $written];
+        } finally {
+            // 兜底释放：unbuffered 模式下若异常路径不释放，连接会保持 busy，
+            // 后续所有查询都会失败（Cannot execute queries while other unbuffered
+            // queries are active）。放 finally 覆盖异常路径。
+            if ($stmt instanceof PDOStatement) {
+                try { $stmt->closeCursor(); } catch (Throwable $e2) {}
+            }
         }
     }
 
+    // 视图：仅结构（数据为派生，无需导出）
+    $viewCount = 0;
+    foreach ($views as $view) {
+        $stmt = null;
+        try {
+            $stmt = $pdo->query('SHOW CREATE VIEW ' . $q($view));
+            $row = $stmt ? $stmt->fetch(PDO::FETCH_ASSOC) : false;
+            if ($stmt) $stmt->closeCursor();
+
+            $ddl = is_array($row) ? (string)($row['Create View'] ?? '') : '';
+            if ($ddl === '') {
+                $skipped[] = $view;
+                continue;
+            }
+            // 去掉 DEFINER：回放到不含该账号的库时否则会失败
+            $ddl = preg_replace('/\sDEFINER\s*=\s*`[^`]*`@`[^`]*`/i', '', $ddl) ?? $ddl;
+
+            $w("-- ---------- 视图 {$view} ----------\n");
+            $w("DROP VIEW IF EXISTS {$q($view)};\n");
+            $w($ddl . ";\n\n");
+            $viewCount++;
+        } catch (Throwable $e) {
+            $skipped[] = $view;
+            $w("-- ⚠️ 视图 {$view} 导出失败：{$e->getMessage()}\n\n");
+        } finally {
+            if ($stmt instanceof PDOStatement) {
+                try { $stmt->closeCursor(); } catch (Throwable $e2) {}
+            }
+        }
+    }
+
+    // ---- 恢复连接属性、结束只读事务 ----
+    if ($bufferedOriginal !== null && defined('PDO::MYSQL_ATTR_USE_BUFFERED_QUERY')) {
+        try {
+            $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, $bufferedOriginal);
+        } catch (Throwable $e) {
+            // 属性恢复失败不影响已导出的内容
+        }
+        $bufferedOriginal = null;
+    }
+    try {
+        $pdo->exec('COMMIT');
+    } catch (Throwable $e) {
+        // 只读事务，提交失败无副作用
+    }
+
+    // 有跳过对象即判失败：不能留下「看起来成功、实则缺表」的备份
+    if ($skipped) {
+        return $fail(
+            '导出不完整，已放弃本次备份（跳过 ' . count($skipped) . ' 个对象：'
+            . implode(', ', array_slice($skipped, 0, 8))
+            . (count($skipped) > 8 ? ' …' : '') . '）'
+        );
+    }
+
     $w("SET FOREIGN_KEY_CHECKS=1;\n");
-    $w("-- 导出结束：{$tableCount} 张表，{$rowTotal} 行\n");
-    fclose($fh);
+    $w("-- 导出结束：{$tableCount} 张表 / {$viewCount} 个视图 / {$rowTotal} 行\n");
+
+    if (!@fclose($fh)) {
+        @unlink($part);
+        return ['ok' => false, 'msg' => '备份文件写入收尾失败', 'bytes' => $written];
+    }
+
+    // 原子落盘：只有全部成功才出现最终文件
+    if (!@rename($part, $file)) {
+        @unlink($part);
+        return ['ok' => false, 'msg' => '备份文件落盘失败（rename）', 'bytes' => $written];
+    }
 
     return [
         'ok'    => true,
-        'msg'   => "纯 PHP 导出成功：{$tableCount} 张表 / {$rowTotal} 行",
+        'msg'   => "纯 PHP 导出成功：{$tableCount} 张表 / {$viewCount} 个视图 / {$rowTotal} 行",
         'bytes' => $written,
     ];
 }
@@ -636,7 +919,9 @@ if ($doBackup) {
     }
     $file = rtrim($backupDir, '/') . '/db_' . DB_NAME . '_' . date('Ymd_His') . '.sql';
 
-    // 优先用 mysqldump（完整、含 routines/triggers）；不可用时回退纯 PHP 导出
+    // 优先用 mysqldump；缺失 / exec 被禁用 / 执行失败时回退纯 PHP 导出
+    // 覆盖范围差异：mysqldump 默认含「表 + 数据 + 视图 + 触发器」，不含 routines/events
+    //              纯 PHP 回退含「表 + 数据 + 视图」，同样不含 routines/events
     $mysqldump = null;
     foreach (['/www/server/mysql/bin/mysqldump', '/usr/bin/mysqldump', '/usr/local/bin/mysqldump'] as $c) {
         if (is_file($c) && is_executable($c)) { $mysqldump = $c; break; }
@@ -647,15 +932,38 @@ if ($doBackup) {
     }
 
     $backupOk = false;
+    $cnfFile = null;
 
     if ($mysqldump !== null && fn_available('exec')) {
         line('备份方式：mysqldump（' . $mysqldump . '）');
-        $cmd = escapeshellarg($mysqldump)
-            . ' --single-transaction --default-character-set=utf8mb4'
-            . ' -h ' . escapeshellarg(DB_HOST)
-            . ' -u ' . escapeshellarg(DB_USER)
-            . ' -p' . escapeshellarg(DB_PASS)
-            . ' ' . escapeshellarg(DB_NAME)
+        line('  覆盖：表结构 + 数据 + 视图 + 触发器（mysqldump 默认）；不含 routines / events');
+
+        // 凭据优先走临时 defaults 文件：避免 -p<密码> 短暂出现在 ps 进程列表
+        $cnfFile = @tempnam(sys_get_temp_dir(), 'm2dump');
+        $useCnf = false;
+        if (is_string($cnfFile) && $cnfFile !== '') {
+            $useCnf = @file_put_contents(
+                $cnfFile,
+                "[client]\nhost=" . DB_HOST . "\nuser=" . DB_USER . "\npassword=" . DB_PASS . "\n"
+            ) !== false;
+            if ($useCnf) {
+                @chmod($cnfFile, 0600);
+            }
+        }
+        if (!$useCnf) {
+            line('  ⚠️ 临时凭据文件创建失败，回退命令行传参（密码会短暂出现在 ps 中）');
+        }
+
+        // --defaults-extra-file 必须是第一个选项
+        $connArgs = $useCnf
+            ? '--defaults-extra-file=' . escapeshellarg((string)$cnfFile) . ' '
+            : '-h ' . escapeshellarg(DB_HOST)
+                . ' -u ' . escapeshellarg(DB_USER)
+                . ' -p' . escapeshellarg(DB_PASS) . ' ';
+
+        $cmd = escapeshellarg($mysqldump) . ' ' . $connArgs
+            . '--single-transaction --default-character-set=utf8mb4 '
+            . escapeshellarg(DB_NAME)
             . ' --result-file=' . escapeshellarg($file);
 
         $out = [];
@@ -668,16 +976,29 @@ if ($doBackup) {
             foreach (array_slice($out, 0, 5) as $o) line('     ' . $o);
             @unlink($file);
         }
+
+        if ($useCnf && $cnfFile !== null) {
+            @unlink($cnfFile);
+            $cnfFile = null;
+        }
     } else {
         $why = [];
         if ($mysqldump === null) $why[] = '未找到 mysqldump';
-        if (!fn_available('exec')) $why[] = 'exec 被禁用（宝塔默认）';
-        line('备份方式：纯 PHP 导出（' . implode(' + ', $why) . '）');
-        line('  注：不含存储过程/触发器，数据与表结构完整可回放');
+        if (!fn_available('exec')) $why[] = 'exec 被禁用';
+        line('备份方式：纯 PHP 导出回退（' . implode(' + ', $why) . '）');
+        line('  覆盖：表结构 + 数据 + 视图；不含 routines / events');
     }
 
     if (!$backupOk) {
-        $r = php_native_backup($pdo, $file);
+        // 先试流式（省内存）；失败则退回缓冲模式重试一次（兼容性优先）。
+        // 两者都失败才中止——「拿不到备份」比「多占点内存」严重得多。
+        $r = php_native_backup($pdo, $file, true);
+        if (!$r['ok']) {
+            line('  ⚠️ 流式导出未成功：' . $r['msg']);
+            line('  改用缓冲模式重试一次（占用内存更高，但兼容性最好）…');
+            $r = php_native_backup($pdo, $file, false);
+        }
+
         if ($r['ok']) {
             $backupOk = true;
             line('  ' . $r['msg']);
