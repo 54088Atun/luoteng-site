@@ -112,7 +112,7 @@
 ## 2. M2 · 数据库迁移
 
 > 验收标准：`users` 表结构含验证字段，`email_tokens` 表可正常读写，存量数据无冲突。
-> 状态：**✅ 重复邮箱已处理，迁移脚本待执行**
+> 状态：**✅ 迁移已完成（2026-09-11 12:42 服务器执行，含备份）**
 
 ### 服务器前置核验结果（2026-09-10 15:16）
 
@@ -202,10 +202,22 @@ php scripts/m2_fix_dup_email.php --fix-keep=<ID> --yes
   （`observer` 不在豁免列表，D2 要求其必须验证）
 - [x] 2.7 `email_tokens` 建表语句（含 `uk_selector` / `idx_user_purpose` / `idx_expires`）
 - [x] 2.8 过期令牌清理脚本 → `scripts/purge_email_tokens.php`（支持 `--dry` 试运行与自定义保留天数）
-- [ ] 2.9 待执行迁移并核对核验输出
+- [x] 2.9 **迁移已执行完成（2026-09-11 12:42 服务器）**
   - 命令：`php scripts/m2_migrate.php --yes --backup`
-  - 预期：`用户统计` 出现已验证/未验证/无邮箱三类计数；`email_tokens 表` = 已创建；
-    `uk_email 唯一索引` 有输出；管理员被豁免
+  - 备份：`storage/backups/db_luoteng_test_20260911_124217.sql`（67.3 KB）
+  - 结果：7 项变更全部 ✅
+  ```
+  ✅ 新增 email_verified 字段
+  ✅ 新增 email_verified_at 字段
+  ✅ 规范化 email 列
+  ✅ 空字符串邮箱转为 NULL（1 行）
+  ✅ 加 uk_email 唯一索引
+  ✅ 豁免管理员邮箱验证（2 行）
+  ✅ 创建 email_tokens 表
+  ```
+  - 核验：`已验证=2, 未验证=4, 无邮箱=1, 总数=6`；`email_tokens` 索引
+    `idx_expires / idx_user_purpose / PRIMARY / uk_selector` 齐全
+  - 遗留：`idx_email` 已被 `uk_email` 覆盖（冗余，可选清理，不影响功能）
 
 ### M2 采用的技术手段
 
@@ -386,22 +398,63 @@ php scripts/m2_fix_dup_email.php --fix-keep=<ID> --yes
 - [x] 7.2 前端执行 `npm run build` 确认构建通过
   - `✓ built in 17.70s`（仅有既有的 chunk >500kB 提示，非错误）
 
-### 功能测试（10 项，逐项确认）
+### 功能测试（逐项确认）
+
+**前置：确认发信链路仍可用**
+
+```bash
+cd /www/wwwroot/luoteng.top.test
+php scripts/test_mail.php <你的邮箱>     # 应打印 250 Data Ok
+```
+
+**测试账号对照（存量数据，迁移后状态）**
+
+| ID | 用户名 | 角色 | 邮箱 | 预期行为 |
+|---|---|---|---|---|
+| 2 | test2 | admin | 323276@qq.com | **豁免**，登录直进 |
+| 3 | test3 | super_admin | 3232762850@qq.com | **豁免**，登录直进 |
+| 1 | test1 | observer | 3232@qq.com | 未验证 → 引导到绑定页（**D2 核心用例**） |
+| 6 | test4 | user | test4@qq.com | 未验证 → 可重发验证邮件 |
+| 4 | traetest_10730 | user | NULL | 未验证 + 无邮箱 → 需先绑定 |
+| 5 | traetest_20483 | user | test20483@example.com | 邮箱为保留域名，**收不到信**，仅验证拦截逻辑 |
+
 - [ ] 7.3 新用户注册：邮箱必填校验生效；手机号留空可注册；昵称自动生成
 - [ ] 7.4 注册后收到验证邮件，点击链接后 `email_verified` 置 1
-- [ ] 7.5 忘记密码全流程：提交 → 收信 → 重置 → 用新密码登录成功
-- [ ] 7.6 旧令牌重放被拒绝（已 `used_at` 的令牌）
-- [ ] 7.7 过期令牌被拒绝（构造 `expires_at` 过去的记录）
+  - 验证方式：`php scripts/m2_migrate.php --check`，看「已验证」数量 +1
+- [ ] 7.5 忘记密码全流程：登录框「忘记密码？」→ 邮箱 + 验证码 → 收信 → 重置 → 新密码登录
+- [ ] 7.6 旧令牌重放被拒绝：同一封重置邮件再点一次，应提示「该重置链接已被使用」
+- [ ] 7.7 过期令牌被拒绝（构造 `expires_at` 过去的记录，或用 1 小时前的旧邮件）
 - [ ] 7.8 防枚举：不存在邮箱与存在邮箱的响应文案完全一致
-- [ ] 7.9 重复邮箱注册被拒绝
+- [ ] 7.9 重复邮箱注册被拒绝（用 `test4@qq.com` 注册，应提示「该邮箱已被注册」）
 - [ ] 7.10 改邮箱后 `email_verified` 重置为 0，且**旧验证链接失效**
-- [ ] 7.11 **存量空邮箱用户**：登录后被引导到绑定页 → 绑定 → 验证 → 回跳，全流程通畅
-- [ ] 7.12 **观察者**：未验证时被引导到绑定页（非 403），验证后成功回跳后台
+- [ ] 7.11 **存量空邮箱用户**（traetest_10730）：登录 → 绑定页 → 绑定 → 验证 → 回跳
+- [ ] 7.12 **观察者**（test1）：未验证时被引导到绑定页（非 403），验证后成功回跳后台
 - [ ] 7.13 手机端（375px / 414px）实测 4 个新页面，无横向溢出、按钮可点
 
+> 浏览器务必**硬刷新（Ctrl+F5）**，否则可能命中旧版 `dist` 缓存。
+
+### 可选清理（不影响功能）
+
+`users` 上 `idx_email` 已被 `uk_email` 完全覆盖，可删以省写入开销：
+
+```sql
+ALTER TABLE users DROP INDEX idx_email;
+```
+
+生产库执行迁移后如出现同样提示，可一并处理。执行前建议先跑一次
+`SHOW INDEX FROM users;` 确认 `uk_email` 确实存在。
+
 ### 上线动作
-- [ ] 7.14 生产库执行 `sql/add_email_auth.sql`（**先备份数据库**）
+- [ ] 7.14 生产库执行迁移（**先备份数据库**）
+  ```bash
+  cd /www/wwwroot/<生产站点>
+  php scripts/m2_fix_dup_email.php                     # 先确认生产库无重复邮箱
+  php scripts/m2_migrate.php                          # 预览
+  php scripts/m2_migrate.php --yes --backup           # 执行（含备份）
+  ```
+  生产库若也有重复邮箱，先按 M2 处理步骤清掉再迁移。
 - [ ] 7.15 部署 `api/mail_config.local.php`（不入库，手动上传服务器）
+  - 生产版 `MAIL_SITE_URL` 必须改为 `https://luoteng.top`
 - [ ] 7.16 确认 DNS 的 SPF / DKIM / MX 记录生效，降低进垃圾箱概率
 - [ ] 7.17 先发一封真实测试信到 QQ 与 163 邮箱，确认到达率与排版
 - [ ] 7.18 提交推送两个仓库：`luoteng-site-test` 与 `luoteng-site`
@@ -497,7 +550,7 @@ php scripts/m2_fix_dup_email.php --fix-keep=<ID> --yes
 | 里程碑 | 内容 | 验收 | 状态 |
 |---|---|---|---|
 | M1 | 发信层打通 | 真发一封测试信成功送达 | ✅ 2026-09-10 完整验收 |
-| M2 | 数据库迁移 | 表结构与索引就绪，存量数据无冲突 | ⚠️ 重复邮箱已清，待执行 SQL |
+| M2 | 数据库迁移 | 表结构与索引就绪，存量数据无冲突 | ✅ 2026-09-11 12:42 已执行（含备份） |
 | M3 | 邮箱验证闭环 | 注册 → 收信 → 验证 → 状态置 1 | ✅ 已完成 |
 | M4 | 忘记密码闭环 | 未登录可自助重置，旧/过期令牌被拒 | ✅ 已完成 |
 | M5 | 前端页面与守卫 | 全流程手机端可完成 | ✅ 已完成（构建通过） |
