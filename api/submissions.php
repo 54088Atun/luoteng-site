@@ -20,6 +20,11 @@ if (empty($_SESSION['user_id'])) {
     json_out(['ok' => false, 'msg' => '请先登录'], 401);
 }
 
+// 邮箱验证门禁（D3）：写操作需已验证；GET 列表/详情为浏览行为，不受限
+if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+    require_verified_email();
+}
+
 $pdo = db();
 $uid = (int)$_SESSION['user_id'];
 $method = $_SERVER['REQUEST_METHOD'];

@@ -27,8 +27,12 @@ if ($method === 'GET') {
     }
     $whereSQL = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
+    // email_verified 列在迁移执行前不存在，按列存在性拼 SQL 平滑降级
+    $hasVerifiedCol = users_has_email_verified();
     $result = db_paginate(
-        "SELECT id, username, nickname, phone, email, role, perms, created_at, last_login FROM users $whereSQL ORDER BY created_at DESC",
+        "SELECT id, username, nickname, phone, email, role, perms, created_at, last_login"
+        . ($hasVerifiedCol ? ', email_verified' : '')
+        . " FROM users $whereSQL ORDER BY created_at DESC",
         $params,
         $page,
         20
@@ -37,6 +41,8 @@ if ($method === 'GET') {
     $rows = $result['rows'];
     foreach ($rows as &$r) {
         $r['perms'] = decode_user_perms($r['perms'] ?? null);
+        // 邮箱验证状态（供后台列表展示）
+        $r['email_verified'] = $hasVerifiedCol ? (int)($r['email_verified'] ?? 0) : 0;
         // 观察者仅查看：手机 / 邮箱等隐私字段掩码显示
         if (is_observer()) {
             $r['phone'] = mask_privacy($r['phone'] ?? null);

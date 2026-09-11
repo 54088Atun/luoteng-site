@@ -130,6 +130,103 @@ function require_super_admin(): void {
     }
 }
 
+// ===== 邮箱验证门禁（D1/D2：仅 super_admin / admin 豁免，observer 必须验证）=====
+
+/** 豁免邮箱验证的角色 */
+const EMAIL_VERIFY_EXEMPT_ROLES = ['super_admin', 'admin'];
+
+/**
+ * users.email_verified 列是否存在。
+ * 迁移（sql/add_email_auth.sql）执行前为 false，用于让代码平滑降级，
+ * 避免旧库上调用登录/会话接口时因缺列而 500。
+ */
+function users_has_email_verified(): bool {
+    static $has = null;
+    if ($has !== null) return $has;
+    try {
+        $stmt = db()->query("SHOW COLUMNS FROM users LIKE 'email_verified'");
+        $has = ($stmt->fetch() !== false);
+    } catch (Throwable $e) {
+        $has = false;
+    }
+    return $has;
+}
+
+/**
+ * 取指定用户的邮箱验证状态。
+ *
+ * @return array{role:string, email:?string, verified:bool, exempt:bool}|null
+ */
+function email_verify_state(int $userId): ?array {
+    if ($userId <= 0) return null;
+    $hasCol = users_has_email_verified();
+    $sql = $hasCol
+        ? 'SELECT role, email, email_verified FROM users WHERE id = ?'
+        : 'SELECT role, email FROM users WHERE id = ?';
+    $stmt = db()->prepare($sql);
+    $stmt->execute([$userId]);
+    $row = $stmt->fetch();
+    if (!$row) return null;
+
+    $role = (string)($row['role'] ?? '');
+    return [
+        'role'     => $role,
+        'email'    => ($row['email'] === null || $row['email'] === '') ? null : (string)$row['email'],
+        'verified' => $hasCol && ((int)($row['email_verified'] ?? 0) === 1),
+        'exempt'   => in_array($role, EMAIL_VERIFY_EXEMPT_ROLES, true),
+    ];
+}
+
+/**
+ * 当前登录用户是否已完成邮箱验证（含豁免判定）。
+ * 用于前端展示与写操作前的软校验。
+ */
+function current_user_email_verified(): bool {
+    if (!isset($_SESSION['user_id'])) return false;
+    $state = email_verify_state((int)$_SESSION['user_id']);
+    if ($state === null) return false;
+    return $state['exempt'] || $state['verified'];
+}
+
+/**
+ * 写操作门禁：要求邮箱已验证（豁免角色放行）。
+ *
+ * 响应区分两种待办，便于前端精准引导：
+ *  - need_email_bind=true   未绑定邮箱 → 引导到绑定页
+ *  - need_email_verify=true 已绑定未验证 → 引导到验证页
+ *
+ * 注意：本函数不用于浏览类接口，仅用于投稿 / 评论 / 点赞等写操作（D3）。
+ */
+function require_verified_email(): void {
+    if (!isset($_SESSION['user_id'])) {
+        json_out(['ok' => false, 'msg' => '请先登录'], 401);
+    }
+    // 迁移（sql/add_email_auth.sql）未执行时该列不存在 → 门禁整体不生效，
+    // 避免上线前把全部写操作误伤（灰度安全开关）
+    if (!users_has_email_verified()) {
+        return;
+    }
+    $state = email_verify_state((int)$_SESSION['user_id']);
+    if ($state === null) {
+        json_out(['ok' => false, 'msg' => '用户不存在'], 404);
+    }
+    if ($state['exempt'] || $state['verified']) {
+        return;
+    }
+    if ($state['email'] === null) {
+        json_out([
+            'ok' => false,
+            'msg' => '请先绑定邮箱后再操作',
+            'need_email_bind' => true,
+        ], 403);
+    }
+    json_out([
+        'ok' => false,
+        'msg' => '请先完成邮箱验证后再操作',
+        'need_email_verify' => true,
+    ], 403);
+}
+
 // ===== 观察者只读策略工具（A-09）=====
 
 /** 当前会话是否观察者（仅查看角色） */

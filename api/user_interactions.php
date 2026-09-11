@@ -64,6 +64,9 @@ if ($method === 'GET') {
 }
 
 /* ================= POST 点赞 / 收藏切换 ================= */
+
+// 邮箱验证门禁（D3）：点赞 / 收藏属写操作；上方 GET 查询状态不受限
+require_verified_email();
 if ($method === 'POST') {
     if (empty($_SESSION['user_id'])) {
         json_out(['ok' => false, 'msg' => '请先登录后再操作'], 401);

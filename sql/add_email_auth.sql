@@ -2,6 +2,14 @@
 -- M2 · 邮箱验证体系数据库迁移
 -- 目标：users 增加验证状态字段 + 新建 email_tokens 令牌表
 --
+-- ⭐ 推荐改用 PHP 脚本执行（无选库歧义，幂等，带核验报告）：
+--      cd /www/wwwroot/luoteng.top.test
+--      php scripts/m2_migrate.php            # 先预览将执行的变更
+--      php scripts/m2_migrate.php --yes      # 确认后执行
+--      php scripts/m2_migrate.php --yes --backup   # 执行前自动备份（推荐）
+--    本 SQL 文件保留给习惯用 phpMyAdmin / mysql 客户端的场景，
+--    但导入前必须在左侧栏先点中站点库，否则会报 #1109。
+--
 -- ⚠️ 若报 #1109 Unknown table 'USERS' in information_schema
 --    说明 phpMyAdmin 的当前库不是业务库（可能停留在 information_schema）。
 --    解决：取消下面这行的注释并改成实际库名后整体执行

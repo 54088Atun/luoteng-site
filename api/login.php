@@ -36,7 +36,7 @@ if (!in_array($field, ['phone', 'email', 'username'], true)) {
     json_out(['ok' => false, 'msg' => '无效的登录方式'], 400);
 }
 
-$stmt = $pdo->prepare("SELECT id, username, nickname, role, password_hash, legacy_6digit FROM users WHERE $field = ?");
+$stmt = $pdo->prepare("SELECT id, username, nickname, role, password_hash, legacy_6digit, email FROM users WHERE $field = ?");
 $stmt->execute([$account]);
 $user = $stmt->fetch();
 
@@ -101,6 +101,43 @@ $response = ['ok' => true, 'msg' => '登录成功', 'user' => [
 if ($legacyPrompt || $user['legacy_6digit']) {
     $response['legacy_6digit'] = true;
     $response['msg'] = '登录成功。您的账户仍使用原 6 位密码，系统已自动在末尾补两个 0 以兼容新规则，建议尽快修改密码。';
+}
+
+// ===== 邮箱验证状态（D4 懒验证）=====
+// 登录不因未验证被拦截（验证状态交由前端守卫引导），仅在需要时补发一封验证邮件。
+$userEmail = trim((string)($user['email'] ?? ''));
+$hasEmailVerifiedCol = function_exists('users_has_email_verified') && users_has_email_verified();
+$isExemptRole = in_array((string)$user['role'], ['super_admin', 'admin'], true);
+
+$emailVerified = false;
+if ($hasEmailVerifiedCol && !$isExemptRole && $userEmail !== '') {
+    $stmt = $pdo->prepare('SELECT email_verified FROM users WHERE id = ?');
+    $stmt->execute([$user['id']]);
+    $emailVerified = ((int)$stmt->fetchColumn() === 1);
+}
+
+$response['user']['email'] = $userEmail !== '' ? $userEmail : null;
+$response['user']['email_verified'] = $isExemptRole ? 1 : ($emailVerified ? 1 : 0);
+if ($isExemptRole) {
+    $response['user']['email_verify_exempt'] = 1;
+}
+
+// 懒验证：未验证且邮箱非空时补发一封；已有未过期令牌则不重复发（避免每次登录都发信）
+if ($hasEmailVerifiedCol && !$isExemptRole && $userEmail !== '' && !$emailVerified) {
+    try {
+        require_once __DIR__ . '/email_flow_lib.php';
+        if (!email_token_has_active((int)$user['id'], 'verify')) {
+            $sent = email_send_verification((int)$user['id'], $userEmail);
+            if (!empty($sent['ok'])) {
+                $response['user']['email_verify_sent'] = 1;
+            }
+        } else {
+            $response['user']['email_verify_pending'] = 1;
+        }
+    } catch (Throwable $e) {
+        // 发信失败不影响登录
+        error_log('[LOGIN] 验证邮件补发失败: ' . $e->getMessage());
+    }
 }
 
 json_out($response);

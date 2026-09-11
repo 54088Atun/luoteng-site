@@ -26,6 +26,10 @@ import MahjongRoomView from '@/views/mahjong/MahjongRoomView.vue'
 import MahjongGameView from '@/views/mahjong/MahjongGameView.vue'
 import NotFoundView from '@/views/NotFoundView.vue'
 import MaintenanceView from '@/views/MaintenanceView.vue'
+import ForgotPasswordView from '@/views/ForgotPasswordView.vue'
+import ResetPasswordView from '@/views/ResetPasswordView.vue'
+import VerifyEmailView from '@/views/VerifyEmailView.vue'
+import BindEmailView from '@/views/BindEmailView.vue'
 
 // 后台（含 AdminLayout 壳）全部懒加载：ECharts、Element Plus 管理视图代码移出首屏 chunk
 const AdminLayout = () => import('@/layouts/AdminLayout.vue')
@@ -83,7 +87,7 @@ const routes = [
     path: '/upload',
     name: 'Upload',
     component: UploadView,
-    meta: { title: '投稿作品与小页面 - 陆筒工作室' }
+    meta: { title: '投稿作品与小页面 - 陆筒工作室', requiresVerifiedEmail: true }
   },
   {
     path: '/messages',
@@ -192,6 +196,31 @@ const routes = [
     name: 'Maintenance',
     component: MaintenanceView,
     meta: { title: '网站维护中 - 陆筒工作室', layout: null }
+  },
+  // ==== 邮箱验证 / 找回密码（公开或半公开页面）====
+  {
+    path: '/forgot-password',
+    name: 'ForgotPassword',
+    component: ForgotPasswordView,
+    meta: { title: '忘记密码 - 陆筒工作室' }
+  },
+  {
+    path: '/reset-password',
+    name: 'ResetPassword',
+    component: ResetPasswordView,
+    meta: { title: '重置密码 - 陆筒工作室' }
+  },
+  {
+    path: '/verify-email',
+    name: 'VerifyEmail',
+    component: VerifyEmailView,
+    meta: { title: '邮箱验证 - 陆筒工作室' }
+  },
+  {
+    path: '/bind-email',
+    name: 'BindEmail',
+    component: BindEmailView,
+    meta: { title: '绑定邮箱 - 陆筒工作室', requiresAuth: true }
   },
   {
     path: '/admin/login',
@@ -338,6 +367,16 @@ const router = createRouter({
 // 后台维护管理联动（前台）：页面级开关关闭时提示维护并回首页，首页/后台不受此拦截
 const { load: loadMaintenance, pageOpen, openPageNotice } = useMaintenance()
 
+// 邮箱验证引导的放行路径（这些页面本身就是「验证 / 绑定 / 重置」流程，必须可达）
+const EMAIL_VERIFY_OPEN_PATHS = [
+  '/forgot-password',
+  '/reset-password',
+  '/verify-email',
+  '/bind-email',
+  '/admin/login',
+  '/maintenance'
+]
+
 // 根据路由元信息动态设置页面标题
 router.beforeEach(async (to) => {
   document.title = to.meta.title || '陆筒工作室 | Luto Studio'
@@ -380,6 +419,18 @@ router.beforeEach(async (to) => {
     }
     if (perm && (role === 'admin' || role === 'backend') && !auth.canManageModule(perm)) {
       return { path: '/admin/dashboard' }
+    }
+  }
+
+  // 邮箱验证引导（D2/D3）：
+  //  - 仅拦截「写操作路由」与后台（观察者必须验证），普通浏览不被阻断，避免锁死
+  //  - 已绑定但在页面内验证的路径（verify/bind/reset/forgot 等）必须放行，否则死循环
+  if (!EMAIL_VERIFY_OPEN_PATHS.includes(to.path)) {
+    if (to.meta.requiresVerifiedEmail || to.meta.requiresAdmin) {
+      if (!auth.user) await auth.checkSession()
+      if (auth.isLoggedIn && auth.needsEmailVerify) {
+        return { path: '/bind-email', query: { redirect: to.fullPath } }
+      }
     }
   }
 

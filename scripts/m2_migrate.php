@@ -1,0 +1,555 @@
+<?php
+/**
+ * M2 数据库迁移执行器（PHP 直连业务库，不依赖 phpMyAdmin / mysql 客户端）
+ *
+ * 为什么需要这个脚本：
+ *   sql/add_email_auth.sql 走 phpMyAdmin 导入时，若左侧未先选中站点库，
+ *   DATABASE() 会返回 information_schema，脚本里的 `FROM users` 被解析到
+ *   系统库，直接报 #1109 Unknown table 'USERS'。m2_precheck.sql 同理会一起失败。
+ *   本脚本经 config/db_config.php 直连业务库执行，没有选库歧义。
+ *
+ * 用法（在站点根目录执行）：
+ *   php scripts/m2_migrate.php              # 预览：只显示将要执行的动作，不改任何数据
+ *   php scripts/m2_migrate.php --check      # 只做迁移后核验
+ *   php scripts/m2_migrate.php --yes        # 正式执行迁移
+ *   php scripts/m2_migrate.php --yes --backup   # 先 mysqldump 备份，再执行
+ *
+ * 全部步骤幂等：重复执行不会因「列/索引/表已存在」而中断。
+ */
+
+require_once __DIR__ . '/../config.php';
+
+// config.php 内设了 error_reporting(0)，此处重新开启以便看到诊断信息
+error_reporting(E_ALL);
+ini_set('display_errors', '1');
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit("本脚本仅允许 CLI 执行\n");
+}
+
+// ---------- 参数解析 ----------
+$doExecute = false;   // 是否真正执行
+$doCheck   = false;   // 只做核验
+$doBackup  = false;   // 执行前备份
+foreach (array_slice($argv, 1) as $arg) {
+    switch ($arg) {
+        case '--yes':
+        case '-y':
+            $doExecute = true;
+            break;
+        case '--check':
+            $doCheck = true;
+            break;
+        case '--backup':
+            $doBackup = true;
+            break;
+        case '--help':
+        case '-h':
+            echo "用法: php scripts/m2_migrate.php [--yes] [--check] [--backup]\n";
+            echo "  （无参数）= 预览模式，只显示将执行的动作\n";
+            echo "  --yes     = 正式执行迁移\n";
+            echo "  --check   = 只做迁移后核验\n";
+            echo "  --backup  = 执行前用 mysqldump 备份（需配合 --yes）\n";
+            exit(0);
+        default:
+            echo "未知参数: {$arg}（用 --help 查看用法）\n";
+            exit(1);
+    }
+}
+
+function line(string $s = ''): void { echo $s, "\n"; }
+function hr(): void { line(str_repeat('-', 72)); }
+
+// 输出带状态图标的一步结果
+function step(string $tag, string $msg): void {
+    line(sprintf('  %s %s', $tag, $msg));
+}
+
+line(str_repeat('=', 72));
+line('M2 · 邮箱验证体系数据库迁移');
+line(str_repeat('=', 72));
+line('PHP 版本   : ' . PHP_VERSION);
+line('配置主机   : ' . (defined('DB_HOST') ? DB_HOST : '(未定义)'));
+line('配置库名   : ' . (defined('DB_NAME') ? DB_NAME : '(未定义)'));
+line('执行模式   : ' . ($doCheck ? '仅核验' : ($doExecute ? '正式执行' : '预览（不改动任何数据）')));
+line('执行时间   : ' . date('Y-m-d H:i:s'));
+line();
+
+// ---------- 连接数据库 ----------
+try {
+    $pdo = db();
+} catch (Throwable $e) {
+    line('❌ 数据库连接失败：' . $e->getMessage());
+    line('   请检查 config/db_config.php 的库名与凭据。');
+    exit(1);
+}
+line('数据库连接 : ✅ 成功');
+try {
+    $actualDb = (string)$pdo->query('SELECT DATABASE()')->fetchColumn();
+    line('当前实际库 : ' . $actualDb);
+    if (defined('DB_NAME') && $actualDb !== DB_NAME) {
+        line('⚠️ 实际库名与配置不一致，请先确认后再继续。');
+    }
+} catch (Throwable $e) {
+    line('⚠️ 无法读取当前库名：' . $e->getMessage());
+}
+line();
+
+// ---------- 元信息读取辅助 ----------
+$hasColumn = function (string $table, string $column) use ($pdo): bool {
+    $stmt = $pdo->prepare(
+        'SELECT COUNT(*) FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?'
+    );
+    $stmt->execute([$table, $column]);
+    return (int)$stmt->fetchColumn() > 0;
+};
+$hasIndex = function (string $table, string $index) use ($pdo): bool {
+    $stmt = $pdo->prepare(
+        'SELECT COUNT(*) FROM information_schema.STATISTICS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?'
+    );
+    $stmt->execute([$table, $index]);
+    return (int)$stmt->fetchColumn() > 0;
+};
+$columnMeta = function (string $table, string $column) use ($pdo): ?array {
+    $stmt = $pdo->prepare(
+        'SELECT COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, CHARACTER_SET_NAME, COLLATION_NAME
+         FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?'
+    );
+    $stmt->execute([$table, $column]);
+    $row = $stmt->fetch();
+    return $row ?: null;
+};
+
+// ---------- 前置检查：users 表必须存在 ----------
+if (!$hasColumn('users', 'id')) {
+    line('❌ 当前库中找不到 users 表，请确认库选对了。');
+    exit(1);
+}
+
+// ---------- 迁移后核验 ----------
+$runVerify = function () use ($pdo, $hasColumn, $hasIndex): void {
+    line();
+    line(str_repeat('=', 72));
+    line('迁移结果核验');
+    line(str_repeat('=', 72));
+
+    // 1. 新增字段
+    foreach (['email_verified', 'email_verified_at'] as $col) {
+        $stmt = $pdo->prepare(
+            "SELECT COLUMN_TYPE, IS_NULLABLE, IFNULL(COLUMN_DEFAULT, 'NULL') AS def
+             FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = ?"
+        );
+        $stmt->execute([$col]);
+        $r = $stmt->fetch();
+        if ($r) {
+            step('✅', sprintf(
+                '字段 %-18s %s, 可空=%s, 默认=%s',
+                $col, $r['COLUMN_TYPE'], $r['IS_NULLABLE'], $r['def']
+            ));
+        } else {
+            step('❌', "字段 {$col} 不存在");
+        }
+    }
+
+    // 2. email 列可空性与默认值
+    $stmt = $pdo->query(
+        "SELECT COLUMN_TYPE, IS_NULLABLE, IFNULL(COLUMN_DEFAULT, 'NULL') AS def
+         FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'email'"
+    );
+    $e = $stmt->fetch();
+    if ($e) {
+        $ok = ($e['IS_NULLABLE'] === 'YES' && $e['def'] === 'NULL');
+        step($ok ? '✅' : '⚠️', sprintf(
+            'email 列           %s, 可空=%s, 默认=%s%s',
+            $e['COLUMN_TYPE'], $e['IS_NULLABLE'], $e['def'],
+            $ok ? '' : '   ← 期望「可空 + 默认 NULL」'
+        ));
+    }
+
+    // 3. uk_email 唯一索引
+    if ($hasIndex('users', 'uk_email')) {
+        $stmt = $pdo->query(
+            "SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS cols, MAX(NON_UNIQUE) AS nq
+             FROM information_schema.STATISTICS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND INDEX_NAME = 'uk_email'"
+        );
+        $u = $stmt->fetch();
+        step((int)$u['nq'] === 0 ? '✅' : '⚠️', sprintf(
+            'uk_email 唯一索引  (%s)%s',
+            $u['cols'], (int)$u['nq'] === 0 ? '' : '   ← 非唯一，请检查'
+        ));
+    } else {
+        step('❌', 'uk_email 唯一索引 不存在（可能因重复邮箱被跳过，请重跑）');
+    }
+
+    // 4. 用户验证状态分布
+    if ($hasColumn('users', 'email_verified')) {
+        $stmt = $pdo->query(
+            "SELECT
+                SUM(CASE WHEN email_verified = 1 THEN 1 ELSE 0 END) AS v,
+                SUM(CASE WHEN email_verified = 0 THEN 1 ELSE 0 END) AS nv,
+                SUM(CASE WHEN email IS NULL OR email = '' THEN 1 ELSE 0 END) AS no_mail,
+                COUNT(*) AS total
+             FROM users"
+        );
+        $s = $stmt->fetch();
+        step('✅', sprintf(
+            '用户统计           已验证=%d, 未验证=%d, 无邮箱=%d, 总数=%d',
+            (int)$s['v'], (int)$s['nv'], (int)$s['no_mail'], (int)$s['total']
+        ));
+        line('     （无邮箱 > 0 属正常：登录后会引导绑定邮箱）');
+    }
+
+    // 5. email_tokens 表
+    $stmt = $pdo->query(
+        "SELECT COUNT(*) FROM information_schema.TABLES
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'email_tokens'"
+    );
+    $hasTokens = (int)$stmt->fetchColumn() > 0;
+    step($hasTokens ? '✅' : '❌', 'email_tokens 表    ' . ($hasTokens ? '已创建' : '不存在'));
+    if ($hasTokens) {
+        $stmt = $pdo->query('SELECT COUNT(*) FROM email_tokens');
+        $idx = $pdo->query(
+            "SELECT GROUP_CONCAT(DISTINCT INDEX_NAME ORDER BY INDEX_NAME)
+             FROM information_schema.STATISTICS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'email_tokens'"
+        )->fetchColumn();
+        step('  ', '索引               ' . ($idx ?: '(无)'));
+        step('  ', '现有令牌记录数     ' . (int)$stmt->fetchColumn());
+    }
+
+    // 6. 冗余索引提示
+    if ($hasIndex('users', 'uk_email') && $hasIndex('users', 'idx_email')) {
+        line();
+        line('  💡 提示：users 上已同时存在 uk_email 与 idx_email，后者已被覆盖（冗余）。');
+        line('     如需清理可执行：ALTER TABLE users DROP INDEX idx_email;');
+    }
+};
+
+// ---------- --check：只核验 ----------
+if ($doCheck) {
+    $runVerify();
+    line();
+    exit(0);
+}
+
+// ---------- 规划动作 ----------
+line('迁移步骤：');
+hr();
+
+$plan = [];   // 收集将要执行的 SQL（预览模式也用它打印）
+
+// 步骤 1：email_verified
+if ($hasColumn('users', 'email_verified')) {
+    step('⏭', '[1/8] email_verified 字段已存在，跳过');
+} else {
+    $sql = "ALTER TABLE users ADD COLUMN email_verified TINYINT(1) NOT NULL DEFAULT 0 "
+         . "COMMENT '邮箱是否已验证' AFTER email";
+    step('➕', '[1/8] 新增字段 users.email_verified TINYINT(1) NOT NULL DEFAULT 0');
+    $plan[] = ['新增 email_verified 字段', $sql];
+}
+
+// 步骤 2：email_verified_at
+if ($hasColumn('users', 'email_verified_at')) {
+    step('⏭', '[2/8] email_verified_at 字段已存在，跳过');
+} else {
+    $sql = "ALTER TABLE users ADD COLUMN email_verified_at DATETIME NULL DEFAULT NULL "
+         . "COMMENT '邮箱验证通过时间' AFTER email_verified";
+    step('➕', '[2/8] 新增字段 users.email_verified_at DATETIME NULL');
+    $plan[] = ['新增 email_verified_at 字段', $sql];
+}
+
+// 步骤 3：规范化 email 列（可空 + 默认 NULL）
+$emailMeta = $columnMeta('users', 'email');
+if ($emailMeta === null) {
+    step('❌', '[3/8] users.email 列不存在，请确认库是否选对');
+    exit(1);
+}
+$needNullable = ($emailMeta['IS_NULLABLE'] !== 'YES');
+$needNullDefault = ($emailMeta['COLUMN_DEFAULT'] !== null);
+if (!$needNullable && !$needNullDefault) {
+    step('⏭', '[3/8] email 列已「可空 + 默认 NULL」，跳过');
+} else {
+    $cs = '';
+    if (!empty($emailMeta['CHARACTER_SET_NAME'])) {
+        $cs = " CHARACTER SET {$emailMeta['CHARACTER_SET_NAME']}"
+            . " COLLATE {$emailMeta['COLLATION_NAME']}";
+    }
+    $sql = "ALTER TABLE users MODIFY COLUMN email {$emailMeta['COLUMN_TYPE']}{$cs} "
+         . "NULL DEFAULT NULL COMMENT '邮箱（未绑定时为 NULL）'";
+    $why = [];
+    if ($needNullable) $why[] = '放开可空';
+    if ($needNullDefault) $why[] = '默认值由空串改为 NULL';
+    step('🔧', '[3/8] 规范化 email 列（' . implode(' + ', $why) . '）');
+    $plan[] = ['规范化 email 列', $sql];
+}
+
+// 步骤 4：空字符串邮箱转 NULL
+$emptyCount = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE email = ''")->fetchColumn();
+if ($emptyCount === 0) {
+    step('⏭', '[4/8] 无空字符串邮箱，跳过');
+} else {
+    step('🔧', "[4/8] 将 {$emptyCount} 行空字符串邮箱转为 NULL（必须早于加唯一索引）");
+    $plan[] = ['空邮箱转 NULL', "UPDATE users SET email = NULL WHERE email = ''"];
+}
+
+// 步骤 5：补 uk_email 唯一索引
+if ($hasIndex('users', 'uk_email')) {
+    step('⏭', '[5/8] uk_email 唯一索引已存在，跳过');
+} else {
+    $dupCount = (int)$pdo->query(
+        "SELECT COUNT(*) FROM (
+            SELECT email FROM users
+            WHERE email IS NOT NULL AND email <> ''
+            GROUP BY email HAVING COUNT(*) > 1
+         ) AS d"
+    )->fetchColumn();
+    if ($dupCount > 0) {
+        step('⚠️', "[5/8] 检出 {$dupCount} 组重复邮箱，已跳过加索引");
+        line('        请先执行：php scripts/m2_fix_dup_email.php --fix-keep=<ID> --yes');
+    } else {
+        step('➕', '[5/8] 补充 uk_email 唯一索引');
+        $plan[] = ['加唯一索引', 'ALTER TABLE users ADD UNIQUE INDEX uk_email (email)'];
+    }
+}
+
+// 步骤 6：管理员豁免验证
+$exemptCount = $hasColumn('users', 'email_verified')
+    ? (int)$pdo->query(
+        "SELECT COUNT(*) FROM users
+         WHERE role IN ('super_admin','admin') AND email_verified = 0"
+      )->fetchColumn()
+    : -1;
+if ($exemptCount === 0) {
+    step('⏭', '[6/8] 管理员均已豁免，跳过');
+} else {
+    step('🔧', '[6/8] 豁免管理员邮箱验证（super_admin / admin）'
+        . ($exemptCount > 0 ? "，待处理 {$exemptCount} 人" : ''));
+    $plan[] = ['豁免管理员', "UPDATE users SET email_verified = 1, email_verified_at = NOW()
+    WHERE role IN ('super_admin','admin') AND email_verified = 0"];
+}
+
+// 步骤 7：建 email_tokens 表
+$tokensExists = (int)$pdo->query(
+    "SELECT COUNT(*) FROM information_schema.TABLES
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'email_tokens'"
+)->fetchColumn() > 0;
+if ($tokensExists) {
+    step('⏭', '[7/8] email_tokens 表已存在，跳过');
+} else {
+    step('➕', '[7/8] 创建 email_tokens 令牌表（含 uk_selector / idx_user_purpose / idx_expires）');
+    $plan[] = ['建 email_tokens 表', 'CREATE TABLE IF NOT EXISTS email_tokens (...)'];
+}
+
+// 步骤 8：核验
+step('🔍', '[8/8] 迁移后核验（见下方报告）');
+
+line();
+hr();
+
+// ---------- 预览模式：到此为止 ----------
+if (!$doExecute) {
+    if (empty($plan)) {
+        line('✅ 所有步骤均已完成，无需执行任何变更。');
+        line('   如需查看核验报告：php scripts/m2_migrate.php --check');
+    } else {
+        line('预览完成：共 ' . count($plan) . ' 项变更待执行。');
+        line();
+        line('将要执行的 SQL：');
+        foreach ($plan as $i => $item) {
+            line(sprintf('  [%d] %s', $i + 1, $item[0]));
+            foreach (explode("\n", $item[1]) as $l) {
+                line('      ' . $l);
+            }
+        }
+        line();
+        line('确认无误后执行：');
+        line('  php scripts/m2_migrate.php --yes            # 直接执行');
+        line('  php scripts/m2_migrate.php --yes --backup   # 先备份再执行（推荐）');
+    }
+    line();
+    exit(0);
+}
+
+// ---------- 正式执行 ----------
+line('开始执行迁移…');
+line();
+
+// 可选：备份
+if ($doBackup) {
+    $backupDir = __DIR__ . '/../storage/backups';
+    if (!is_dir($backupDir)) {
+        @mkdir($backupDir, 0755, true);
+    }
+    $file = rtrim($backupDir, '/') . '/db_' . DB_NAME . '_' . date('Ymd_His') . '.sql';
+
+    // 优先使用常见路径下的 mysqldump，其次交给 PATH 查找
+    $candidates = ['/www/server/mysql/bin/mysqldump', '/usr/bin/mysqldump', '/usr/local/bin/mysqldump'];
+    $mysqldump = null;
+    foreach ($candidates as $c) {
+        if (is_file($c) && is_executable($c)) { $mysqldump = $c; break; }
+    }
+    if ($mysqldump === null) {
+        $found = trim((string)@shell_exec('command -v mysqldump 2>/dev/null'));
+        if ($found !== '') $mysqldump = $found;
+    }
+
+    if ($mysqldump === null) {
+        line('⚠️ 未找到 mysqldump（或 exec 函数被禁用），已中止迁移。');
+        line('   请二选一后重跑：');
+        line('     A. 先到「宝塔 → 数据库 → 备份」手动备份，再执行：');
+        line('        php scripts/m2_migrate.php --yes        （不带 --backup）');
+        line('     B. 确认 mysqldump 可用后重跑：');
+        line('        php scripts/m2_migrate.php --yes --backup');
+        exit(1);
+    }
+
+    $cmd = escapeshellarg($mysqldump)
+        . ' --single-transaction --default-character-set=utf8mb4'
+        . ' -h ' . escapeshellarg(DB_HOST)
+        . ' -u ' . escapeshellarg(DB_USER)
+        . ' -p' . escapeshellarg(DB_PASS)
+        . ' ' . escapeshellarg(DB_NAME)
+        . ' --result-file=' . escapeshellarg($file);
+
+    $out = [];
+    $code = 0;
+    exec($cmd . ' 2>&1', $out, $code);
+    if ($code !== 0 || !is_file($file) || filesize($file) === 0) {
+        line('❌ 备份失败（退出码 ' . $code . '），已中止迁移。');
+        foreach ($out as $o) line('   ' . $o);
+        exit(1);
+    }
+    line('✅ 备份完成：' . $file . '（' . number_format(filesize($file) / 1024, 1) . ' KB）');
+    line();
+}
+
+$failed = 0;
+$execOne = function (string $label, string $sql) use ($pdo, &$failed): void {
+    try {
+        $pdo->exec($sql);
+        step('✅', $label);
+    } catch (Throwable $e) {
+        $failed++;
+        step('❌', $label . ' —— ' . $e->getMessage());
+    }
+};
+
+// 步骤 1
+if (!$hasColumn('users', 'email_verified')) {
+    $execOne('新增 email_verified 字段',
+        "ALTER TABLE users ADD COLUMN email_verified TINYINT(1) NOT NULL DEFAULT 0 "
+        . "COMMENT '邮箱是否已验证' AFTER email");
+} else {
+    step('⏭', 'email_verified 已存在');
+}
+
+// 步骤 2
+if (!$hasColumn('users', 'email_verified_at')) {
+    $execOne('新增 email_verified_at 字段',
+        "ALTER TABLE users ADD COLUMN email_verified_at DATETIME NULL DEFAULT NULL "
+        . "COMMENT '邮箱验证通过时间' AFTER email_verified");
+} else {
+    step('⏭', 'email_verified_at 已存在');
+}
+
+// 步骤 3
+$emailMeta = $columnMeta('users', 'email');
+if ($emailMeta !== null
+    && ($emailMeta['IS_NULLABLE'] !== 'YES' || $emailMeta['COLUMN_DEFAULT'] !== null)) {
+    $cs = '';
+    if (!empty($emailMeta['CHARACTER_SET_NAME'])) {
+        $cs = " CHARACTER SET {$emailMeta['CHARACTER_SET_NAME']}"
+            . " COLLATE {$emailMeta['COLLATION_NAME']}";
+    }
+    $execOne('规范化 email 列',
+        "ALTER TABLE users MODIFY COLUMN email {$emailMeta['COLUMN_TYPE']}{$cs} "
+        . "NULL DEFAULT NULL COMMENT '邮箱（未绑定时为 NULL）'");
+} else {
+    step('⏭', 'email 列无需规范化');
+}
+
+// 步骤 4
+try {
+    $stmt = $pdo->exec("UPDATE users SET email = NULL WHERE email = ''");
+    step('✅', '空字符串邮箱转为 NULL（' . (int)$stmt . ' 行）');
+} catch (Throwable $e) {
+    $failed++;
+    step('❌', '空邮箱转 NULL —— ' . $e->getMessage());
+}
+
+// 步骤 5
+if (!$hasIndex('users', 'uk_email')) {
+    $dupCount = (int)$pdo->query(
+        "SELECT COUNT(*) FROM (
+            SELECT email FROM users
+            WHERE email IS NOT NULL AND email <> ''
+            GROUP BY email HAVING COUNT(*) > 1
+         ) AS d"
+    )->fetchColumn();
+    if ($dupCount > 0) {
+        $failed++;
+        step('❌', '存在重复邮箱，跳过加索引（请先跑 m2_fix_dup_email.php）');
+    } else {
+        $execOne('加 uk_email 唯一索引', 'ALTER TABLE users ADD UNIQUE INDEX uk_email (email)');
+    }
+} else {
+    step('⏭', 'uk_email 已存在');
+}
+
+// 步骤 6
+try {
+    $stmt = $pdo->exec(
+        "UPDATE users SET email_verified = 1, email_verified_at = NOW()
+         WHERE role IN ('super_admin','admin') AND email_verified = 0"
+    );
+    step('✅', '豁免管理员邮箱验证（' . (int)$stmt . ' 行）');
+} catch (Throwable $e) {
+    $failed++;
+    step('❌', '豁免管理员 —— ' . $e->getMessage());
+}
+
+// 步骤 7
+$execOne('创建 email_tokens 表',
+    "CREATE TABLE IF NOT EXISTS email_tokens (
+        id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+        user_id     INT UNSIGNED NOT NULL                 COMMENT '关联 users.id',
+        email       VARCHAR(100) NOT NULL                 COMMENT '目标邮箱（用于校验是否已变更）',
+        selector    CHAR(32)     NOT NULL                 COMMENT '明文选择符，用于索引查找',
+        token_hash  CHAR(64)     NOT NULL                 COMMENT '验证码 SHA-256，明文仅在邮件链接中',
+        purpose     ENUM('verify','reset') NOT NULL       COMMENT '用途：邮箱验证 / 重置密码',
+        expires_at  DATETIME     NOT NULL                 COMMENT '过期时间（签发后 1 小时）',
+        used_at     DATETIME     NULL DEFAULT NULL        COMMENT '使用时间，非空表示已消费',
+        ip          VARCHAR(45)  NULL DEFAULT NULL        COMMENT '签发时客户端 IP',
+        created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY uk_selector (selector),
+        KEY idx_user_purpose (user_id, purpose),
+        KEY idx_expires (expires_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='邮箱验证/重置密码令牌'");
+
+line();
+if ($failed > 0) {
+    line('❌ 迁移结束，但有 ' . $failed . ' 个步骤失败，请把上面输出发给开发者排查。');
+} else {
+    line('✅ 迁移执行完毕。');
+}
+
+$runVerify();
+line();
+line(str_repeat('=', 72));
+line('下一步：');
+line('  1. 用真实邮箱走一遍注册 → 收信 → 验证');
+line('  2. 忘记密码全流程（提交 → 收信 → 重置 → 新密码登录）');
+line('  3. 观察者账号登录，确认被引导到绑定页且验证后可回跳后台');
+line('  4.（可选）挂每日清理计划任务：');
+line('     0 4 * * * cd ' . dirname(__DIR__) . ' && php scripts/purge_email_tokens.php');
+line(str_repeat('=', 72));
+
+exit($failed > 0 ? 1 : 0);

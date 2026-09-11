@@ -5,6 +5,9 @@ if (!isset($_SESSION['user_id'])) {
     json_out(['ok' => false, 'msg' => '请先注册/登录后再使用此功能'], 401);
 }
 
+// 邮箱验证门禁（D3）：发告白属写操作
+require_verified_email();
+
 // 防垃圾：每用户每 60 秒最多 3 条告白
 ratelimit('confess_u' . (int)$_SESSION['user_id'], 3, 60);
 

@@ -66,13 +66,27 @@ if ($phone !== '' && $phone !== $current['phone']) {
     $params[] = $phone;
 }
 
-// 邮箱：如果变更，校验格式
-if ($email !== '' && $email !== ($current['email'] ?? '')) {
+// 邮箱：变更时校验格式 + 唯一性，并强制重置验证状态后重发验证邮件
+$emailChanged = false;
+if ($email !== '' && $email !== trim((string)($current['email'] ?? ''))) {
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         json_out(['ok' => false, 'msg' => '邮箱格式不正确'], 400);
     }
+    // 唯一性：避免与他人重复（否则忘记密码会命中多个账号）
+    $stmt = $pdo->prepare('SELECT id FROM users WHERE email = ? AND id != ?');
+    $stmt->execute([$email, $_SESSION['user_id']]);
+    if ($stmt->fetch()) {
+        json_out(['ok' => false, 'msg' => '该邮箱已被其他账号使用'], 409);
+    }
     $updates[] = 'email = ?';
     $params[] = $email;
+    $emailChanged = true;
+
+    // 换邮箱必须重新验证，否则改个邮箱即绕过验证体系
+    if (users_has_email_verified()) {
+        $updates[] = 'email_verified = 0';
+        $updates[] = 'email_verified_at = NULL';
+    }
 }
 
 if (empty($updates)) {
@@ -84,4 +98,26 @@ $params[] = $_SESSION['user_id'];
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 
-json_out(['ok' => true, 'msg' => '资料更新成功', 'nickname' => $nickname !== '' ? $nickname : $current['nickname']]);
+// 邮箱变更后：作废旧验证令牌并向新邮箱发送验证邮件（失败不影响资料更新结果）
+$verifyMailMsg = '';
+if ($emailChanged) {
+    try {
+        require_once __DIR__ . '/email_flow_lib.php';
+        email_token_invalidate((int)$_SESSION['user_id'], 'verify');
+        $sent = email_send_verification((int)$_SESSION['user_id'], $email);
+        $verifyMailMsg = $sent['ok']
+            ? '，验证邮件已发送至新邮箱，请查收并完成验证'
+            : '，但验证邮件发送失败，请到个人中心重新发送';
+    } catch (Throwable $e) {
+        error_log('[UPDATE_PROFILE] 换邮箱后发送验证邮件失败: ' . $e->getMessage());
+        $verifyMailMsg = '，但验证邮件发送失败，请到个人中心重新发送';
+    }
+}
+
+json_out([
+    'ok' => true,
+    'msg' => '资料更新成功' . $verifyMailMsg,
+    'nickname' => $nickname !== '' ? $nickname : $current['nickname'],
+    'email_changed' => $emailChanged ? 1 : 0,
+    'email_verified' => $emailChanged ? 0 : null,
+]);

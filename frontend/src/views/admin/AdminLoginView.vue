@@ -65,6 +65,14 @@ async function submit() {
   }
 
   const redirect = route.query.redirect || '/admin/dashboard'
+
+  // 观察者等非豁免角色未完成邮箱验证 → 引导到绑定/验证页（D2：不做 403，验证后回跳后台）
+  await auth.checkSession()
+  if (auth.isLoggedIn && auth.needsEmailVerify) {
+    router.push({ path: '/bind-email', query: { redirect } })
+    return
+  }
+
   router.push(redirect)
 }
 </script>

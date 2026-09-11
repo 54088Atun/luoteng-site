@@ -27,6 +27,7 @@
             密码
             <input v-model="loginForm.password" type="password" autocomplete="current-password" placeholder="请输入密码" required />
           </label>
+          <button type="button" class="auth-forgot" @click="goForgot">忘记密码？</button>
           <button type="submit" class="auth-submit" :disabled="submitting">
             {{ submitting ? '登录中...' : '登录' }}
           </button>
@@ -39,16 +40,12 @@
             <input v-model="registerForm.username" type="text" autocomplete="username" placeholder="留空将自动生成" />
           </label>
           <label>
-            昵称
-            <input v-model="registerForm.nickname" type="text" autocomplete="nickname" placeholder="留空将自动生成" />
-          </label>
-          <label>
-            手机号
-            <input v-model="registerForm.phone" type="tel" autocomplete="tel" placeholder="手机号或邮箱至少填一项" />
-          </label>
-          <label>
             邮箱
-            <input v-model="registerForm.email" type="email" autocomplete="email" placeholder="手机号或邮箱至少填一项" />
+            <input v-model="registerForm.email" type="email" autocomplete="email" placeholder="用于接收验证邮件（必填）" required />
+          </label>
+          <label>
+            手机号（选填）
+            <input v-model="registerForm.phone" type="tel" autocomplete="tel" placeholder="选填，可用于登录" />
           </label>
           <label>
             密码
@@ -58,6 +55,7 @@
             确认密码
             <input v-model="registerForm.confirm_password" type="password" autocomplete="new-password" placeholder="再次输入密码" required />
           </label>
+          <p class="auth-hint">昵称将由系统自动生成，注册后可在个人中心修改</p>
           <button type="submit" class="auth-submit" :disabled="submitting">
             {{ submitting ? '注册中...' : '注册' }}
           </button>
@@ -90,7 +88,6 @@ const messageType = ref('')
 const loginForm = ref({ account: '', password: '' })
 const registerForm = ref({
   username: '',
-  nickname: '',
   phone: '',
   email: '',
   password: '',
@@ -100,6 +97,16 @@ const registerForm = ref({
 function setMode(m) {
   message.value = ''
   router.replace({ query: { ...route.query, action: m } })
+}
+
+// 忘记密码：关闭弹层并跳转独立页面（含图形验证码，弹层空间不足）
+function goForgot() {
+  const q = { ...route.query }
+  delete q.action
+  const redirect = q.redirect
+  delete q.redirect
+  message.value = ''
+  router.replace({ path: '/forgot-password', query: redirect ? { redirect } : {} })
 }
 
 function close() {
@@ -152,6 +159,13 @@ async function handleLogin() {
     auth.setUser(res.user)
     await auth.checkSession()
     await refreshMjJwt()
+    // 已登录但邮箱未验证 → 引导到绑定 / 验证页（D2/D4 懒验证引导，不拦截登录本身）
+    if (auth.needsEmailVerify) {
+      const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+      message.value = ''
+      router.replace({ path: '/bind-email', query: redirect ? { redirect } : {} })
+      return
+    }
     showMessage(res.message || '登录成功', 'success')
     setTimeout(close, 600)
   } else {
@@ -161,19 +175,18 @@ async function handleLogin() {
 
 async function handleRegister() {
   message.value = ''
-  if (!registerForm.value.password || registerForm.value.password !== registerForm.value.confirm_password) {
-    showMessage('两次输入的密码不一致', 'error')
+  if (!registerForm.value.email.trim()) {
+    showMessage('请填写邮箱', 'error')
     return
   }
-  if (!registerForm.value.phone.trim() && !registerForm.value.email.trim()) {
-    showMessage('手机号和邮箱至少填写一项', 'error')
+  if (!registerForm.value.password || registerForm.value.password !== registerForm.value.confirm_password) {
+    showMessage('两次输入的密码不一致', 'error')
     return
   }
 
   submitting.value = true
   const payload = {
     username: registerForm.value.username.trim(),
-    nickname: registerForm.value.nickname.trim(),
     phone: registerForm.value.phone.trim(),
     email: registerForm.value.email.trim(),
     password: registerForm.value.password,
@@ -186,8 +199,10 @@ async function handleRegister() {
     auth.setUser(res.user)
     await auth.checkSession()
     await refreshMjJwt()
-    showMessage(res.message || '注册成功', 'success')
-    setTimeout(close, 600)
+    // 注册后邮箱必填但未验证：直接引导去验证页（验证邮件已随注册自动发出）
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+    message.value = ''
+    router.replace({ path: '/bind-email', query: redirect ? { redirect } : {} })
   } else {
     showMessage(res.message || res.msg || '注册失败', 'error')
   }
@@ -303,6 +318,29 @@ async function handleRegister() {
 .auth-form input:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-glow);
+}
+
+.auth-hint {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  line-height: 1.6;
+  margin-top: -0.2rem;
+}
+
+.auth-forgot {
+  align-self: flex-end;
+  margin-top: -0.3rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.auth-forgot:hover {
+  color: var(--accent);
 }
 
 .auth-submit {

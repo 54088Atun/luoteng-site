@@ -15,6 +15,8 @@ try {
     if (empty($_SESSION['user_id'])) {
         json_out(['ok' => false, 'msg' => '请先登录'], 401);
     }
+    // 邮箱验证门禁（D3）：投稿上传属写操作
+    require_verified_email();
     verify_csrf();
     ratelimit('sub_upload', 40, 600); // 每 IP 10 分钟 40 次
 

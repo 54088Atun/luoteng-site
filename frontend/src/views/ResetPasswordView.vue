@@ -1,0 +1,356 @@
+<template>
+  <div class="authpage">
+    <section class="authpage-card">
+      <h1 class="authpage-title">重置密码</h1>
+
+      <!-- 链接参数缺失 -->
+      <template v-if="!selector || !token">
+        <p class="authpage-sub">链接不完整，无法重置密码。</p>
+        <div class="authpage-actions">
+          <button type="button" class="authpage-btn" @click="goForgot">重新获取重置邮件</button>
+        </div>
+      </template>
+
+      <!-- 已成功 -->
+      <template v-else-if="done">
+        <div class="authpage-done">
+          <div class="authpage-done-icon">✓</div>
+          <p class="authpage-done-title">密码重置成功</p>
+          <p class="authpage-done-text">{{ doneMsg }}</p>
+          <div class="authpage-actions">
+            <button type="button" class="authpage-btn" @click="goAfter">进入个人中心</button>
+          </div>
+        </div>
+      </template>
+
+      <!-- 链接无效 / 已过期 / 已使用 -->
+      <template v-else-if="fatal">
+        <p class="authpage-sub">{{ fatal }}</p>
+        <div class="authpage-actions">
+          <button type="button" class="authpage-btn ghost" @click="goLogin">返回登录</button>
+          <button type="button" class="authpage-btn" @click="goForgot">重新获取重置邮件</button>
+        </div>
+      </template>
+
+      <!-- 表单 -->
+      <template v-else>
+        <p class="authpage-sub">请设置新的登录密码，重置后原密码立即失效</p>
+        <form class="authpage-form" @submit.prevent="submit">
+          <label class="authpage-field">
+            <span class="authpage-label">新密码</span>
+            <input
+              v-model="newPassword"
+              :type="showPwd ? 'text' : 'password'"
+              autocomplete="new-password"
+              maxlength="20"
+              placeholder="8-20 位，不含空格"
+              required
+            />
+          </label>
+          <label class="authpage-field">
+            <span class="authpage-label">确认新密码</span>
+            <input
+              v-model="confirmPassword"
+              :type="showPwd ? 'text' : 'password'"
+              autocomplete="new-password"
+              maxlength="20"
+              placeholder="再次输入新密码"
+              required
+            />
+          </label>
+
+          <label class="authpage-check">
+            <input v-model="showPwd" type="checkbox" />
+            <span>显示密码</span>
+          </label>
+
+          <p class="authpage-hint">密码需为 8-20 位，可使用数字、字母和特殊字符</p>
+
+          <button type="submit" class="authpage-btn" :disabled="submitting">
+            {{ submitting ? '提交中…' : '确认重置' }}
+          </button>
+        </form>
+      </template>
+
+      <p v-if="errMsg" class="authpage-msg err">{{ errMsg }}</p>
+    </section>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthApi } from '@/api/auth.js'
+import { useAuthStore } from '@/stores/auth.js'
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const { resetPassword } = useAuthApi()
+
+const selector = computed(() => (typeof route.query.selector === 'string' ? route.query.selector : ''))
+const token = computed(() => (typeof route.query.token === 'string' ? route.query.token : ''))
+
+const newPassword = ref('')
+const confirmPassword = ref('')
+const showPwd = ref(false)
+const submitting = ref(false)
+const errMsg = ref('')
+const fatal = ref('')
+const done = ref(false)
+const doneMsg = ref('密码重置成功，已自动登录')
+
+const redirect = computed(() => {
+  const r = route.query.redirect
+  return typeof r === 'string' && r.startsWith('/') ? r : ''
+})
+
+async function submit() {
+  errMsg.value = ''
+  if (!/^\S{8,20}$/.test(newPassword.value)) {
+    errMsg.value = '密码需为 8-20 位，可使用数字、字母和特殊字符'
+    return
+  }
+  if (newPassword.value !== confirmPassword.value) {
+    errMsg.value = '两次输入的密码不一致'
+    return
+  }
+
+  submitting.value = true
+  const res = await resetPassword({
+    selector: selector.value,
+    token: token.value,
+    new_password: newPassword.value,
+    confirm_password: confirmPassword.value
+  })
+  submitting.value = false
+
+  if (res.success) {
+    doneMsg.value = res.message || res.msg || '密码重置成功，已自动登录'
+    done.value = true
+    // 重置接口已自动登录，刷新本地会话（含新 CSRF 与验证状态）
+    await auth.checkSession()
+  } else {
+    const code = res.code || ''
+    if (['not_found', 'used', 'expired', 'mismatch'].includes(code)) {
+      fatal.value = res.message || res.msg || '链接无效或已失效，请重新获取'
+    } else {
+      errMsg.value = res.message || res.msg || '重置失败，请稍后重试'
+    }
+  }
+}
+
+function goForgot() {
+  router.push('/forgot-password')
+}
+
+function goLogin() {
+  router.push({ path: '/', query: { action: 'login' } })
+}
+
+async function goAfter() {
+  if (redirect.value) {
+    router.push(redirect.value)
+    return
+  }
+  router.push('/profile')
+}
+</script>
+
+<style scoped>
+.authpage {
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 0.5rem 0 2rem;
+}
+
+.authpage-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.75rem 1.5rem;
+}
+
+.authpage-title {
+  font-size: 1.35rem;
+  font-weight: 700;
+  margin-bottom: 0.4rem;
+}
+
+.authpage-sub {
+  color: var(--text-dim);
+  font-size: 0.88rem;
+  margin-bottom: 1.4rem;
+  line-height: 1.6;
+}
+
+.authpage-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.authpage-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.authpage-label {
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.authpage-form input {
+  width: 100%;
+  padding: 0.7rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.95rem;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.25s, box-shadow 0.25s;
+}
+
+.authpage-form input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-glow);
+}
+
+.authpage-check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.authpage-check input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+}
+
+.authpage-hint {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  margin-top: -0.4rem;
+}
+
+.authpage-btn {
+  padding: 0.72rem;
+  border: none;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: var(--accent-ink);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
+}
+
+.authpage-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 0 22px var(--accent-glow);
+}
+
+.authpage-btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.authpage-btn.ghost {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.authpage-btn.ghost:hover:not(:disabled) {
+  border-color: var(--accent);
+  box-shadow: none;
+}
+
+.authpage-msg {
+  margin-top: 1rem;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.authpage-msg.err {
+  color: #e05252;
+}
+
+.authpage-done {
+  text-align: center;
+}
+
+.authpage-done-icon {
+  width: 48px;
+  height: 48px;
+  margin: 0.25rem auto 0.75rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 1.5rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.authpage-done-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin-bottom: 0.4rem;
+}
+
+.authpage-done-text {
+  color: var(--text-dim);
+  font-size: 0.88rem;
+  line-height: 1.6;
+  margin-bottom: 1.25rem;
+}
+
+.authpage-actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.authpage-actions .authpage-btn {
+  flex: 1;
+}
+
+@media (max-width: 768px) {
+  .authpage {
+    padding: 0 0.25rem 1.5rem;
+  }
+
+  .authpage-card {
+    padding: 1.4rem 1.1rem;
+  }
+
+  .authpage-title {
+    font-size: 1.2rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .authpage-card {
+    padding: 1.2rem 0.95rem;
+    border-radius: 10px;
+  }
+
+  .authpage-btn {
+    width: 100%;
+    padding: 0.75rem;
+  }
+
+  .authpage-actions {
+    flex-direction: column;
+  }
+}
+</style>

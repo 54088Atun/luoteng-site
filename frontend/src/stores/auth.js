@@ -23,6 +23,24 @@ export const useAuthStore = defineStore('auth', () => {
   const isObserver = computed(() => user.value?.role === 'observer')
   const isSuperAdmin = computed(() => user.value?.role === 'super_admin')
 
+  // ==== 邮箱验证状态（D1/D2：仅 super_admin / admin 豁免）====
+  // 是否已绑定邮箱
+  const hasEmail = computed(() => !!user.value?.email)
+  // 是否已完成验证（豁免角色视为已通过）
+  const emailVerified = computed(() => {
+    const u = user.value
+    if (!u) return false
+    if (u.email_verify_exempt) return true
+    return Number(u.email_verified) === 1
+  })
+  // 是否需要引导（已登录 且 未豁免 且 未验证）
+  const needsEmailVerify = computed(() => {
+    const u = user.value
+    if (!u) return false
+    if (u.email_verify_exempt) return false
+    return Number(u.email_verified) !== 1
+  })
+
   // A-09：管理员模块写权限。perms 为空(null) = 全模块；仅对 admin/backend 生效。
   function canManageModule(module) {
     const role = user.value?.role
@@ -72,6 +90,9 @@ export const useAuthStore = defineStore('auth', () => {
     canAccessAdmin,
     isObserver,
     isSuperAdmin,
+    hasEmail,
+    emailVerified,
+    needsEmailVerify,
     canManageModule,
     checkSession,
     setUser,

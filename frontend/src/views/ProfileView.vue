@@ -89,7 +89,16 @@
               <div class="profile-row">
                 <span class="profile-label">邮箱</span>
                 <span class="profile-value">
-                  <input v-model="form.email" type="email" maxlength="50" placeholder="设置邮箱" />
+                  <span class="email-line">
+                    <input v-model="form.email" type="email" maxlength="50" placeholder="设置邮箱" />
+                    <span class="email-badge" :class="emailBadgeClass">{{ emailStatusText }}</span>
+                  </span>
+                  <span v-if="showResendVerify" class="email-verify-actions">
+                    <button type="button" class="btn-resend" :disabled="sendingVerify" @click="resendVerify">
+                      {{ sendingVerify ? '发送中…' : '重新发送验证邮件' }}
+                    </button>
+                    <button type="button" class="btn-bind" @click="goBindEmail">去验证</button>
+                  </span>
                 </span>
               </div>
               <div class="profile-row">
@@ -473,12 +482,14 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
 import { useProfileApi } from '@/api/profile.js'
+import { useAuthApi } from '@/api/auth.js'
 import { useSubmissionsApi } from '@/api/submissions.js'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const { fetchProfile, fetchHistory, updateProfile, changePassword: apiChangePassword, uploadAvatar: apiUploadAvatar } = useProfileApi()
+const { sendVerifyEmail } = useAuthApi()
 const submissionsApi = useSubmissionsApi()
 
 const profile = ref({})
@@ -493,6 +504,43 @@ const profileMsg = ref('')
 const profileMsgType = ref('')
 const pwdMsg = ref('')
 const pwdMsgType = ref('')
+const sendingVerify = ref(false)
+
+/* ===== 邮箱验证徽标（D3）===== */
+const emailVerifiedFlag = computed(() => Number(profile.value.email_verified) === 1)
+const emailExemptFlag = computed(() => Number(profile.value.email_verify_exempt) === 1)
+const hasEmailValue = computed(() => !!(profile.value.email || '').trim())
+
+const emailStatusText = computed(() => {
+  if (!hasEmailValue.value) return '未绑定'
+  return (emailExemptFlag.value || emailVerifiedFlag.value) ? '已验证' : '未验证'
+})
+
+const emailBadgeClass = computed(() => {
+  if (!hasEmailValue.value) return 'email-badge--none'
+  return (emailExemptFlag.value || emailVerifiedFlag.value) ? 'email-badge--ok' : 'email-badge--warn'
+})
+
+// 已绑定但未验证：展示重发按钮与「去验证」入口
+const showResendVerify = computed(
+  () => hasEmailValue.value && !emailExemptFlag.value && !emailVerifiedFlag.value
+)
+
+async function resendVerify() {
+  sendingVerify.value = true
+  if (!auth.csrfToken) await auth.checkSession()
+  const res = await sendVerifyEmail()
+  sendingVerify.value = false
+  if (res.ok) {
+    setProfileMsg(res.message || res.msg || '验证邮件已发送，请查收（含垃圾箱）', 'ok')
+  } else {
+    setProfileMsg(res.message || res.msg || '发送失败，请稍后重试', 'err')
+  }
+}
+
+function goBindEmail() {
+  router.push('/bind-email')
+}
 
 const pwd = ref({ old: '', new: '', confirm: '' })
 
@@ -980,6 +1028,8 @@ async function saveProfile() {
     profile.value.phone = form.value.phone.trim() || profile.value.phone
     profile.value.email = form.value.email.trim() || profile.value.email
     auth.setUser({ ...auth.user, ...profile.value })
+    // 改邮箱会强制重置验证状态并自动重发验证邮件：重新拉取以刷新徽标与按钮
+    if (res.email_changed) await loadProfile()
   } else {
     setProfileMsg(res.message || '保存失败', 'err')
   }
@@ -1429,6 +1479,111 @@ watch(activeTab, (tab) => {
 
 .profile-row--area {
   align-items: flex-start;
+}
+
+/* ===== 邮箱验证徽标 + 重发入口 ===== */
+.email-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.email-line input {
+  flex: 1;
+  min-width: 0;
+}
+
+.email-badge {
+  flex-shrink: 0;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.7;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.email-badge--ok {
+  color: #2f7d52;
+  background: rgba(47, 125, 82, 0.12);
+  border-color: rgba(47, 125, 82, 0.3);
+}
+
+.email-badge--warn {
+  color: #a5691a;
+  background: rgba(197, 138, 42, 0.14);
+  border-color: rgba(197, 138, 42, 0.32);
+}
+
+.email-badge--none {
+  color: var(--text-dim);
+  background: var(--surface-hover);
+  border-color: var(--border);
+}
+
+.email-verify-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.btn-resend,
+.btn-bind {
+  padding: 0.35rem 0.8rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s, box-shadow 0.2s, opacity 0.2s;
+}
+
+.btn-resend {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.btn-resend:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.btn-resend:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.btn-bind {
+  border: none;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.btn-bind:hover {
+  box-shadow: 0 0 16px var(--accent-glow);
+}
+
+@media (max-width: 480px) {
+  .email-line {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .email-badge {
+    align-self: flex-start;
+  }
+
+  .email-verify-actions {
+    flex-direction: column;
+  }
+
+  .btn-resend,
+  .btn-bind {
+    width: 100%;
+    text-align: center;
+  }
 }
 
 .profile-value.readonly {
