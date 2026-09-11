@@ -486,9 +486,23 @@ line();
 
 // 可选：备份
 if ($doBackup) {
-    $backupDir = __DIR__ . '/../storage/backups';
+    // 备份目录优先级：M2_BACKUP_DIR > BACKUP_DIR > /www/backup/db
+    // 刻意放在 **web 根目录之外**，与既有 scripts/backup_db.php 保持同一惯例：
+    //   - 避免依赖 nginx 的 *.sql 拦截规则（纵深防御，不把安全押在单条规则上）
+    //   - 避免落在站点目录内被 git 误提交（备份含全部用户数据）
+    $backupDir = getenv('M2_BACKUP_DIR') ?: (getenv('BACKUP_DIR') ?: '/www/backup/db');
     if (!is_dir($backupDir)) {
         @mkdir($backupDir, 0755, true);
+    }
+    if (!is_dir($backupDir) || !is_writable($backupDir)) {
+        line('⚠️ 备份目录不可写：' . $backupDir);
+        line('   已中止迁移，未做任何改动。');
+        line('   请二选一后重跑：');
+        line('     A. 先到「宝塔 → 数据库 → 备份」手动备份，再执行：');
+        line('        php scripts/m2_migrate.php --yes        （不带 --backup）');
+        line('     B. 指定一个可写目录后重跑：');
+        line('        M2_BACKUP_DIR=/your/path php scripts/m2_migrate.php --yes --backup');
+        exit(1);
     }
     $file = rtrim($backupDir, '/') . '/db_' . DB_NAME . '_' . date('Ymd_His') . '.sql';
 

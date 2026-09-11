@@ -62,6 +62,9 @@ tests/coverage/
 *.dump
 /backup/*.sql
 /backups/*.sql
+# 运行时数据目录（备份等；含全站用户数据，禁止入库）
+# 注：备份的正规位置是 web 根之外的 /www/backup/db，见 scripts/backup_db.php
+/storage/
 
 # === 运行时状态 ===
 /maintenance.json

@@ -387,6 +387,18 @@ php scripts/m2_fix_dup_email.php --fix-keep=<ID> --yes
     校验时再比对 `email_tokens.email` 与 `users.email` 是否一致（不一致即作废）
 - [x] 6.7 邮件正文禁止含明文密码（两套模板均不含任何密码字段）
 - [x] 6.8 错误信息脱敏：SMTP 报错只进 `error_log`，不回显给用户
+- [x] 6.9 **备份安全（M7 复查时补）**
+  - nginx 已有 `\.(local\.php|sql|md|log|bak|old|swp)$` 规则，`*.sql` 访问返回 403，
+    备份文件不会被公网下载（实测规则存在于 `test.luoteng.top.nginx.conf`）
+  - **但原实现把备份写到了站点内的 `storage/backups/`，存在两个问题**：
+    1. 依赖单条 nginx 规则兜底，安全不该押在扩展名匹配上
+    2. 站点目录内文件易被 `git add -A` 误提交（备份含全部用户数据）
+  - **已修复**：`m2_migrate.php --backup` 备份目录改为
+    `M2_BACKUP_DIR > BACKUP_DIR > /www/backup/db`，**默认落在 web 根之外**，
+    与既有 `scripts/backup_db.php` 同一惯例；目录不可写则中止迁移
+  - **已修复**：`.gitignore` 增加 `/storage/` 规则，防运行时数据入库
+  - 遗留：服务器上首次迁移产生的 `storage/backups/db_luoteng_test_20260911_124217.sql`
+    仍在站点目录内，建议移走或删除（见下方清理命令）
 
 ---
 
@@ -475,6 +487,20 @@ MySQL 用系统时区（东八区）。
 
 ### 可选清理（不影响功能）
 
+**1) 移走首次迁移落在站点内的备份**
+
+首次 `--backup` 执行时备份写到了站点目录内，建议移到 web 根之外：
+
+```bash
+cd /www/wwwroot/luoteng.top.test
+mkdir -p /www/backup/db
+mv storage/backups/*.sql /www/backup/db/ 2>/dev/null
+rmdir storage/backups storage 2>/dev/null
+ls -lh /www/backup/db/        # 确认备份已就位
+```
+
+**2) 删除冗余索引**
+
 `users` 上 `idx_email` 已被 `uk_email` 完全覆盖，可删以省写入开销：
 
 ```sql
@@ -483,6 +509,19 @@ ALTER TABLE users DROP INDEX idx_email;
 
 生产库执行迁移后如出现同样提示，可一并处理。执行前建议先跑一次
 `SHOW INDEX FROM users;` 确认 `uk_email` 确实存在。
+
+### 环境层面建议（非阻塞）
+
+服务器 `php.ini` 的 `date.timezone` 当前为 **UTC**，而 MySQL 是 **CST（东八区）**。
+代码层已在根 `config.php` 统一为 `Asia/Shanghai`，功能不受影响；
+但**未经过根 config.php 的 PHP 入口**（如 `deploy/deploy.php`、webhook、宝塔面板自身、
+phpMyAdmin）仍会按 UTC 计时。建议顺手在宝塔统一：
+
+```
+宝塔 → 软件商店 → PHP 8.2 → 设置 → 配置修改 → date.timezone = Asia/Shanghai
+```
+
+改完 `重载配置`。这样环境与应用层一致，排查问题时不会再被 8 小时偏移误导。
 
 ### 上线动作
 - [ ] 7.14 生产库执行迁移（**先备份数据库**）
@@ -581,7 +620,8 @@ ALTER TABLE users DROP INDEX idx_email;
 | 观察者被拦在后台外 | 无法自助恢复 | 引导式拦截 + `redirect` 回跳（D2） |
 | 存量用户无邮箱 | 无法接收验证邮件 | 登录后引导绑定（D3） |
 | 邮件进垃圾箱 | 用户收不到 | 配齐 SPF/DKIM/MX；真机实测 |
-| **PHP 与 MySQL 时区错位** | 1 小时令牌变 9 小时；邀请码/在线判定/回收站清理同时失准 | 2026-09-11 已修复：`config.php` 统一东八区 + 令牌过期改为 SQL 侧判定；新增 `diag_timezone.php` |
+| **PHP 与 MySQL 时区错位** | 1 小时令牌变 9 小时；邀请码/在线判定/回收站清理同时失准 | ✅ 2026-09-11 已修复：`config.php` 统一东八区 + 令牌过期改为 SQL 侧判定；新增 `diag_timezone.php` 可随时自查 |
+| **备份落在 web 根内且未 gitignore** | 备份含全站用户数据，有泄漏/误提交风险 | ✅ 2026-09-11 已修复：备份默认改到 `/www/backup/db`（web 根外）；`.gitignore` 加 `/storage/` |
 | **迁移未执行时误伤全部写操作** | 正常用户无法投稿/评论 | `require_verified_email()` 在 `email_verified` 列不存在时直接放行（灰度开关），迁移后自动生效 |
 | **存量用户（含观察者）批量变为「未验证」** | 首次登录即被引导 | 属预期行为（D1/D2）；引导页提供「稍后再说」，不阻断浏览 |
 
