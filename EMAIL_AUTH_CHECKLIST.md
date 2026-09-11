@@ -647,31 +647,48 @@ cd /www/wwwroot/luoteng.top.test
 
 ### 上线动作
 
-> **⚠️ PHP 可执行文件一律显式指定 82 版本**
-> 本机 `/usr/bin/php` 是 8.3 CLI（无 curl、tz=UTC），与站点 php-fpm 8.2 不是同一安装。
-> 下文命令统一用 `/www/server/php/82/bin/php`，避免出现"脚本跑出来的结论与站点行为不符"。
-> （`m2_migrate` / `purge_email_tokens` 等纯 DB 脚本用默认 php 也能跑，
-> 但时区显示会是 UTC，容易误读；统一用 82 最省心。）
+> **⚠️ 两条环境铁律（宝塔生产实测）**
+> 1. **PHP 一律显式指定 82 版本**：`/usr/bin/php` 是 8.3 CLI（**无 curl**、tz=UTC），
+>    与站点 php-fpm 8.2 不是同一安装，用错会产生"结论与站点行为不符"的假象。
+> 2. **`exec` / `shell_exec` 在宝塔生产默认被禁用**，这会影响 `--backup` 调用 mysqldump。
+>    `m2_migrate.php --backup` 已内置**纯 PHP 导出回退**（PDO 读取建表语句 + 全量数据，
+>    数据与表结构完整可回放，仅不含 routines/triggers），因此备份始终可用。
+
+**第 0 步：一键前置自检（只读，强烈建议先跑）**
+
+```bash
+cd /www/wwwroot/luoteng.top
+/www/server/php/82/bin/php scripts/preflight_prod.php
+```
+
+会一次性核对：运行时环境（PHP/curl/fsockopen/openssl/shell_exec/exec）、
+代码版本与关键文件齐备性、数据库连接与库名、**迁移状态**、
+**重复邮箱**（迁移硬阻塞）、角色分布、**`MAIL_SITE_URL` 是否误指向测试站**、
+备份目录可写性与备份方案，最后给出「下一步该做什么」。
+
+退出码 0 = 无阻塞，可继续；非 0 = 有阻塞项，先解决再重跑。
 
 - [ ] 7.14 生产库执行迁移（**先备份数据库**）
   ```bash
-  cd /www/wwwroot/<生产站点>
+  cd /www/wwwroot/luoteng.top
   PHP=/www/server/php/82/bin/php
 
-  $PHP scripts/m2_fix_dup_email.php                  # 先确认生产库无重复邮箱
-  $PHP scripts/m2_migrate.php                        # 预览
-  $PHP scripts/m2_migrate.php --yes --backup         # 执行（含备份）
-  $PHP scripts/m2_migrate.php --check                # 核验
+  $PHP scripts/m2_precheck.php            # 复核（也可用 preflight_prod.php 一次看全）
+  $PHP scripts/m2_migrate.php             # 预览，零改动
+  $PHP scripts/m2_migrate.php --yes --backup   # 执行（自动备份）
+  $PHP scripts/m2_migrate.php --check     # 核验
+  $PHP scripts/m2_migrate.php --users     # 逐账号查看验证状态
   ```
-  生产库若也有重复邮箱，先按 M2 处理步骤清掉再迁移。
+  生产库若有重复邮箱，先按 M2 处理步骤清掉再迁移（`preflight_prod.php` 会直接报出分组）。
 - [ ] 7.15 部署 `api/mail_config.local.php`（不入库，手动上传服务器）
-  - 生产版 `MAIL_SITE_URL` 必须改为 `https://luoteng.top`
+  - 生产版 `MAIL_SITE_URL` 必须为 `https://luoteng.top`（误填测试域名会导致邮件链接跳站）
+  - 同机可直接拷：`cp /www/wwwroot/luoteng.top.test/api/mail_config.local.php /www/wwwroot/luoteng.top/api/mail_config.local.php` 后改站点地址
 - [ ] 7.16 确认 DNS 的 SPF / DKIM / MX 记录生效，降低进垃圾箱概率
 - [ ] 7.17 先发一封真实测试信到 QQ 与 163 邮箱，确认到达率与排版
   ```bash
   /www/server/php/82/bin/php scripts/test_mail.php <你的邮箱>
   ```
-- [ ] 7.18 提交推送两个仓库：`luoteng-site-test` 与 `luoteng-site`
+- [ ] 7.18 提交推送两个仓库：`luoteng-site-test` 与 `luoteng-site`（**已完成**：均为 `df53ccf`，快进推送不改写历史）
 - [ ] 7.19 观察 48 小时发信日志，确认无异常退信
 
 ---
@@ -700,6 +717,7 @@ cd /www/wwwroot/luoteng.top.test
 | `scripts/purge_email_tokens.php` | M2 | ✅ 已完成（可挂每日计划任务） |
 | `scripts/diag_timezone.php` | M7 | ✅ 已完成（PHP/MySQL 时区诊断；含 SAPI / ini 路径 / 前后对比，可区分 CLI 与 Web） |
 | `scripts/m2_selftest.php` | M7 | ✅ 已完成（接口层令牌生命周期自测，10 项断言，dry-run 默认） |
+| `scripts/preflight_prod.php` | M7 | ✅ 已完成（生产上线一键前置自检，只读；含迁移状态/重复邮箱/MAIL_SITE_URL 误配检测） |
 
 ### 改造（根目录）
 | 文件 | 改动要点 | 状态 |
@@ -759,6 +777,8 @@ cd /www/wwwroot/luoteng.top.test
 | **PHP 与 MySQL 时区错位** | 一度误判为影响令牌寿命 | ⚠️ **订正**：实为 CLI 的 PHP(8.3.6, UTC) 与站点 php-fpm 的 PHP(8.2, PRC) 是**两个 PHP**；Web 运行时一直是 +8，令牌逻辑未失效。已做两项健壮性改进（config 统一时区 + 过期改 SQL 侧判定），并增强 `diag_timezone.php` 以区分 CLI/Web |
 | **备份落在 web 根内且未 gitignore** | 备份含全站用户数据，有泄漏/误提交风险 | ✅ 2026-09-11 已修复：备份默认改到 `/www/backup/db`（web 根外）；`.gitignore` 加 `/storage/`。服务器侧遗留备份已由运维清理并核验 |
 | **同一台机存在两个 PHP 安装** | 脚本/命令的结论可能整体失准 | ⚠️ 实测：`/usr/bin/php` 为 8.3 CLI（**无 curl**、tz=UTC），`/www/server/php/82/bin/php` 为 8.2（含 curl、tz=PRC），站点 php-fpm 用后者。**凡涉及站点行为的脚本，一律显式指定 82 版本**；`m2_selftest.php` 已内置传输能力自检，不可用则直接中止而非给假红 |
+| **宝塔生产禁用 exec / shell_exec** | `--backup` 无法调用 mysqldump，迁移失去安全网 | ✅ 已修复：`m2_migrate.php --backup` 内置**纯 PHP 导出回退**（PDO 读取 `SHOW CREATE TABLE` + 全量数据，分批 flush，数据与表结构完整可回放，仅不含 routines/triggers）。`preflight_prod.php` 会提前告知实际使用的备份方案 |
+| **生产 `MAIL_SITE_URL` 误填测试域名** | 生产发出的邮件链接跳转到测试站，用户无法完成验证 | ✅ `preflight_prod.php` 主动检测并**列为阻塞项**（含修复用 sed 命令）；同机拷贝配置的流程也在清单中强调了这一步 |
 | **迁移未执行时误伤全部写操作** | 正常用户无法投稿/评论 | `require_verified_email()` 在 `email_verified` 列不存在时直接放行（灰度开关），迁移后自动生效 |
 | **存量用户（含观察者）批量变为「未验证」** | 首次登录即被引导 | 属预期行为（D1/D2）；引导页提供「稍后再说」，不阻断浏览 |
 

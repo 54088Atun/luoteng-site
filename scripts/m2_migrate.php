@@ -55,7 +55,7 @@ foreach (array_slice($argv, 1) as $arg) {
             echo "  --yes     = 正式执行迁移\n";
             echo "  --check   = 只做迁移后核验\n";
             echo "  --users   = 逐账号列出邮箱验证状态（排查谁还没验证）\n";
-            echo "  --backup  = 执行前用 mysqldump 备份（需配合 --yes）\n";
+            echo "  --backup  = 执行前自动备份（优先 mysqldump；exec 被禁用时回退纯 PHP 导出）\n";
             exit(0);
         default:
             echo "未知参数: {$arg}（用 --help 查看用法）\n";
@@ -484,6 +484,136 @@ if (!$doExecute) {
 line('开始执行迁移…');
 line();
 
+/** 判断某函数是否可用（含 disable_functions 检测） */
+function fn_available(string $fn): bool {
+    if (!function_exists($fn)) return false;
+    $disabled = array_map('trim', explode(',', (string)ini_get('disable_functions')));
+    return !in_array($fn, $disabled, true);
+}
+
+/**
+ * 纯 PHP 数据库备份（不依赖 mysqldump / exec / shell_exec）。
+ *
+ * 为什么需要它：宝塔生产环境默认禁用 shell_exec / exec，
+ * 此时无法调用 mysqldump，但「迁移前必须备份」是硬要求，不能因此放弃。
+ * 本函数用 PDO 读取每张表的 SHOW CREATE TABLE 与全部数据，拼成可回放的 SQL。
+ *
+ * 适用场景：中小规模库（本次目标库仅 7 行 users + 少量业务表）。
+ * 大库（GB 级）仍建议用 mysqldump，本函数可能受 memory_limit 限制。
+ *
+ * @return array{ok:bool, msg:string, bytes:int}
+ */
+function php_native_backup(PDO $pdo, string $file): array {
+    $fh = @fopen($file, 'wb');
+    if (!$fh) {
+        return ['ok' => false, 'msg' => '无法写入备份文件：' . $file, 'bytes' => 0];
+    }
+
+    $dbName = (string)$pdo->query('SELECT DATABASE()')->fetchColumn();
+    $written = 0;
+
+    $w = function (string $s) use ($fh, &$written): void {
+        $written += strlen($s);
+        fwrite($fh, $s);
+    };
+
+    $w("-- 纯 PHP 导出（未使用 mysqldump）\n");
+    $w("-- 数据库: {$dbName}\n");
+    $w('-- 时间: ' . date('Y-m-d H:i:s') . "\n");
+    $w("-- 说明：exec/shell_exec 不可用时的回退方案\n\n");
+    $w("SET NAMES utf8mb4;\n");
+    $w("SET FOREIGN_KEY_CHECKS=0;\n\n");
+
+    try {
+        $tables = $pdo->query('SHOW FULL TABLES')->fetchAll(PDO::FETCH_NUM);
+    } catch (Throwable $e) {
+        fclose($fh);
+        return ['ok' => false, 'msg' => '枚举表失败：' . $e->getMessage(), 'bytes' => $written];
+    }
+
+    $tableCount = 0;
+    $rowTotal = 0;
+
+    foreach ($tables as $t) {
+        $table  = (string)$t[0];
+        $isView = (strtoupper((string)($t[1] ?? '')) === 'VIEW');
+        if ($isView) continue;
+
+        try {
+            $createRow = $pdo->query(
+                'SHOW CREATE TABLE `' . str_replace('`', '``', $table) . '`'
+            )->fetch(PDO::FETCH_NUM);
+            if (!is_array($createRow) || !isset($createRow[1]) || (string)$createRow[1] === '') {
+                $w("-- ⚠️ 表 {$table} 无法读取建表语句，已跳过\n\n");
+                continue;
+            }
+            $create = (string)$createRow[1];
+
+            $w("-- ---------- 表 {$table} ----------\n");
+            $w("DROP TABLE IF EXISTS `{$table}`;\n");
+            $w($create . ";\n\n");
+
+            // 分批读取，避免大表单次 fetchAll 撑爆内存
+            $stmt = $pdo->query('SELECT * FROM `' . str_replace('`', '``', $table) . '`');
+            $buffer = [];
+            $bufferRows = 0;
+            $cols = null;
+
+            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                if ($cols === null) {
+                    $cols = array_map(
+                        static fn($c) => '`' . str_replace('`', '``', (string)$c) . '`',
+                        array_keys($row)
+                    );
+                }
+
+                $vals = [];
+                foreach ($row as $v) {
+                    if ($v === null) {
+                        $vals[] = 'NULL';
+                    } elseif (is_int($v) || is_float($v)) {
+                        $vals[] = (string)$v;
+                    } else {
+                        $vals[] = $pdo->quote((string)$v);
+                    }
+                }
+                $buffer[] = '(' . implode(', ', $vals) . ')';
+                $bufferRows++;
+                $rowTotal++;
+
+                // 每 200 行 flush 一次
+                if ($bufferRows >= 200) {
+                    $w("INSERT INTO `{$table}` (" . implode(', ', $cols) . ") VALUES\n"
+                        . implode(",\n", $buffer) . ";\n");
+                    $buffer = [];
+                    $bufferRows = 0;
+                }
+            }
+
+            if ($buffer) {
+                $w("INSERT INTO `{$table}` (" . implode(', ', $cols) . ") VALUES\n"
+                    . implode(",\n", $buffer) . ";\n");
+            }
+            $w("\n");
+            $tableCount++;
+        } catch (Throwable $e) {
+            $w("-- ⚠️ 表 {$table} 导出失败：{$e->getMessage()}\n\n");
+            fclose($fh);
+            return ['ok' => false, 'msg' => "表 {$table} 导出失败：" . $e->getMessage(), 'bytes' => $written];
+        }
+    }
+
+    $w("SET FOREIGN_KEY_CHECKS=1;\n");
+    $w("-- 导出结束：{$tableCount} 张表，{$rowTotal} 行\n");
+    fclose($fh);
+
+    return [
+        'ok'    => true,
+        'msg'   => "纯 PHP 导出成功：{$tableCount} 张表 / {$rowTotal} 行",
+        'bytes' => $written,
+    ];
+}
+
 // 可选：备份
 if ($doBackup) {
     // 备份目录优先级：M2_BACKUP_DIR > BACKUP_DIR > /www/backup/db
@@ -506,43 +636,61 @@ if ($doBackup) {
     }
     $file = rtrim($backupDir, '/') . '/db_' . DB_NAME . '_' . date('Ymd_His') . '.sql';
 
-    // 优先使用常见路径下的 mysqldump，其次交给 PATH 查找
-    $candidates = ['/www/server/mysql/bin/mysqldump', '/usr/bin/mysqldump', '/usr/local/bin/mysqldump'];
+    // 优先用 mysqldump（完整、含 routines/triggers）；不可用时回退纯 PHP 导出
     $mysqldump = null;
-    foreach ($candidates as $c) {
+    foreach (['/www/server/mysql/bin/mysqldump', '/usr/bin/mysqldump', '/usr/local/bin/mysqldump'] as $c) {
         if (is_file($c) && is_executable($c)) { $mysqldump = $c; break; }
     }
-    if ($mysqldump === null) {
+    if ($mysqldump === null && fn_available('shell_exec')) {
         $found = trim((string)@shell_exec('command -v mysqldump 2>/dev/null'));
         if ($found !== '') $mysqldump = $found;
     }
 
-    if ($mysqldump === null) {
-        line('⚠️ 未找到 mysqldump（或 exec 函数被禁用），已中止迁移。');
-        line('   请二选一后重跑：');
-        line('     A. 先到「宝塔 → 数据库 → 备份」手动备份，再执行：');
-        line('        php scripts/m2_migrate.php --yes        （不带 --backup）');
-        line('     B. 确认 mysqldump 可用后重跑：');
-        line('        php scripts/m2_migrate.php --yes --backup');
-        exit(1);
+    $backupOk = false;
+
+    if ($mysqldump !== null && fn_available('exec')) {
+        line('备份方式：mysqldump（' . $mysqldump . '）');
+        $cmd = escapeshellarg($mysqldump)
+            . ' --single-transaction --default-character-set=utf8mb4'
+            . ' -h ' . escapeshellarg(DB_HOST)
+            . ' -u ' . escapeshellarg(DB_USER)
+            . ' -p' . escapeshellarg(DB_PASS)
+            . ' ' . escapeshellarg(DB_NAME)
+            . ' --result-file=' . escapeshellarg($file);
+
+        $out = [];
+        $code = 0;
+        exec($cmd . ' 2>&1', $out, $code);
+        if ($code === 0 && is_file($file) && filesize($file) > 0) {
+            $backupOk = true;
+        } else {
+            line('⚠️ mysqldump 失败（退出码 ' . $code . '），改用纯 PHP 导出重试');
+            foreach (array_slice($out, 0, 5) as $o) line('     ' . $o);
+            @unlink($file);
+        }
+    } else {
+        $why = [];
+        if ($mysqldump === null) $why[] = '未找到 mysqldump';
+        if (!fn_available('exec')) $why[] = 'exec 被禁用（宝塔默认）';
+        line('备份方式：纯 PHP 导出（' . implode(' + ', $why) . '）');
+        line('  注：不含存储过程/触发器，数据与表结构完整可回放');
     }
 
-    $cmd = escapeshellarg($mysqldump)
-        . ' --single-transaction --default-character-set=utf8mb4'
-        . ' -h ' . escapeshellarg(DB_HOST)
-        . ' -u ' . escapeshellarg(DB_USER)
-        . ' -p' . escapeshellarg(DB_PASS)
-        . ' ' . escapeshellarg(DB_NAME)
-        . ' --result-file=' . escapeshellarg($file);
-
-    $out = [];
-    $code = 0;
-    exec($cmd . ' 2>&1', $out, $code);
-    if ($code !== 0 || !is_file($file) || filesize($file) === 0) {
-        line('❌ 备份失败（退出码 ' . $code . '），已中止迁移。');
-        foreach ($out as $o) line('   ' . $o);
-        exit(1);
+    if (!$backupOk) {
+        $r = php_native_backup($pdo, $file);
+        if ($r['ok']) {
+            $backupOk = true;
+            line('  ' . $r['msg']);
+        } else {
+            line('❌ 备份失败：' . $r['msg']);
+            line('   已中止迁移，未做任何改动。');
+            line('   请先到「宝塔 → 数据库 → 备份」手动备份，再执行：');
+            line('     php scripts/m2_migrate.php --yes        （不带 --backup）');
+            @unlink($file);
+            exit(1);
+        }
     }
+
     line('✅ 备份完成：' . $file . '（' . number_format(filesize($file) / 1024, 1) . ' KB）');
     line();
 }
