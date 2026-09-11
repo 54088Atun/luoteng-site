@@ -3,7 +3,7 @@
 > 目标：上线邮箱验证体系，并为用户提供自助找回密码能力。
 > 发信渠道：**阿里云邮件推送 DirectMail**（SMTP 接入）
 > 创建日期：2026-09-10
-> 状态：**M1–M6 全部完成、M2 迁移已执行（含备份）；M7 通过 7.3/7.4/7.5，令牌生命周期已由自测脚本覆盖（7.6/7.7/7.8/7.10 接口层）；剩余 7.9 / 7.11 / 7.12 / 7.13 与生产上线**
+> 状态：**M1–M6 全部完成、M2 迁移已执行（含备份）；M7 通过 7.3/7.4/7.5/7.6/7.7/7.10（令牌自测 10/10）；剩余 7.8 提交层、7.9、7.11、7.12、7.13 与生产上线**
 
 ---
 
@@ -416,7 +416,7 @@ php scripts/m2_fix_dup_email.php --fix-keep=<ID> --yes
 
 ```bash
 cd /www/wwwroot/luoteng.top.test
-php scripts/test_mail.php <你的邮箱>     # 应打印 250 Data Ok
+/www/server/php/82/bin/php scripts/test_mail.php <你的邮箱>   # 应打印 250 Data Ok
 ```
 
 **测试账号对照（存量数据，迁移后状态）**
@@ -468,21 +468,26 @@ php scripts/test_mail.php <你的邮箱>     # 应打印 250 Data Ok
 **教训**：诊断脚本运行在 CLI 下时，其结论不能直接套用到 Web 运行时；
 排查环境问题要先确认"被观测的进程是否就是出问题的进程"。
 
-- [ ] 7.6 旧令牌重放被拒绝
-  - 已由 `scripts/m2_selftest.php` 的 **C2 / D2 / A5** 覆盖（无需邮件与浏览器）
-- [ ] 7.7 过期令牌被拒绝
-  - 已由 `scripts/m2_selftest.php` 的 **A3 / A4** 覆盖
+- [x] 7.6 旧令牌重放被拒绝
+  - ✅ 接口层已验证：**C2 / D2**（成功消费后原链接再点 → `not_found`）+ **A5**（`used` 行被拒）
+  - 手工测同样结论，无需邮件与浏览器
+- [x] 7.7 过期令牌被拒绝
+  - ✅ 接口层已验证：**A3**（`expires_at` 回填到过去 → `expired`）
+  - ✅ **A4** 额外锁住判定顺序：过期行配错误 token 仍返回 `expired`，
+    证明 `email_token_check()` 严格按 used → expired → 比对 hash 执行
   - 注：**手工测此条有坑**——`email_token_issue()` 每次签发会 DELETE 同用途旧令牌，
     所以"重发过之后点旧邮件"得到的是 `not_found` 而非 `expired`；
     只有"期间未重发"的旧链接才会命中 `expired`。脚本用回填 `expires_at` 规避了这一点。
 - [ ] 7.8 防枚举：不存在邮箱与存在邮箱的响应文案完全一致
-  - 接口层由 `m2_selftest.php` 的 **A1** 覆盖（`not_found` 与其它失败分支文案统一）
-  - 提交层（`forgot_password.php` 的邮箱存在性）仍需人工确认文案一致
+  - 接口层由 `m2_selftest.php` 的 **A1** 覆盖（`not_found` 与其它失败分支文案统一为
+    「链接无效或已失效，请重新获取」）
+  - ⬜ **提交层仍需人工确认**：`forgot_password.php` 对存在/不存在邮箱是否返回同一句
 - [ ] 7.9 重复邮箱注册被拒绝（用 `test4@qq.com` 注册，应提示「该邮箱已被注册」）
-- [ ] 7.10 改邮箱后 `email_verified` 重置为 0，且**旧验证链接失效**
-  - 接口层由 `m2_selftest.php` 的 **B1** 覆盖（`email_changed` 分支）
-  - **预期偏差（已确认，非缺陷）**：`update_profile.php` 换邮箱时调用
-    `email_token_invalidate()` 会**删除**旧 verify 令牌，因此点旧链接得到的是
+- [x] 7.10 改邮箱后 `email_verified` 重置为 0，且**旧验证链接失效**
+  - ✅ 接口层已验证：**B1**（令牌邮箱 ≠ 账号当前邮箱 → `email_changed`）
+  - ✅ 代码复核：`update_profile.php` 改邮箱即置 `email_verified=0`、`email_verified_at=NULL`，
+    并 `email_token_invalidate()` 删除旧 verify 令牌后重发新验证信
+  - **预期偏差（已确认，非缺陷）**：因旧 verify 令牌被**删除**，点旧验证链接得到的是
     `not_found` → 通用文案「链接无效或已失效，请重新获取」，
     **不会**出现专门的「账号邮箱已变更…」文案。
     该 `email_changed` 文案只在令牌行仍存在时触发（如 `reset` 用途，换邮箱不删 reset 令牌）。
@@ -549,41 +554,94 @@ CLI 的 PHP（8.3.6）ini 为 UTC，而站点 php-fpm 的 PHP 8.2 ini 为 `PRC`�
 | 修改 php.ini 的 `date.timezone` | **不执行** | 见上方"环境层面" |
 | `scripts/m2_selftest.php` 自动化补测 | **已交付**（脚本已入库，dry-run 默认） | 见下方用法；不含邮件投递与浏览器环节 |
 
-### 手动补测（`scripts/m2_selftest.php`）
+### 手动补测（`scripts/m2_selftest.php`）✅ 已执行通过 10/10（2026-09-11 21:35）
 
 令牌是双段式设计（明文仅存在于邮件），数据库里拿不到可用链接，
-人工测「过期」还要等满 1 小时。本脚本直接签发已知令牌再打真实接口断言，覆盖 10 项：
+人工测「过期」还要等满 1 小时。本脚本直接签发已知令牌再打真实接口断言。
+
+**⚠️ 必须指定站点同版本的 PHP（否则断言全部假红）**
+
+本机存在**两个 PHP 安装**，能力不同：
+
+| PHP | 路径 | curl | 时区 | 用途 |
+|---|---|---|---|---|
+| 8.3.6 CLI | `/usr/bin/php`（默认） | ❌ 无 | UTC | 系统默认，**不能用来跑本脚本** |
+| 8.2.31 CLI | `/www/server/php/82/bin/php` | ✅ 有 | PRC | 与站点 php-fpm 同版本，**用这个** |
+
+用默认 `php` 执行时，`curl_init()` 不存在 → 10 条断言全判红，属环境问题而非代码问题。
+脚本已内置防护：启动打印 `SAPI / PHP 版本 / php.ini 路径 / 时区 / HTTP 传输方式`，
+并在 `--run` 时先做 HTTP 能力自检（curl 缺失自动回退 stream，两者都不可用则**直接中止**）。
 
 ```bash
 cd /www/wwwroot/luoteng.top.test
-git pull
 
-php scripts/m2_selftest.php                        # ① 预览：不发请求、不建账号
-php scripts/m2_selftest.php --run                  # ② 执行（自动建临时号，结束即清理）
+# ① 预览（不发请求、不建账号，任意 PHP 可跑）
+/www/server/php/82/bin/php scripts/m2_selftest.php
+
+# ② 执行
+/www/server/php/82/bin/php scripts/m2_selftest.php --run
 ```
 
-覆盖：`not_found` / `mismatch` / `expired` / **expired 优先级**（证明先判过期再比哈希）/
-`used` / `email_changed` / verify 闭环 / verify 重放 / reset 闭环 / reset 重放。
+**执行结果（PHP 8.2.31 / `https://test.luoteng.top`）**
 
-安全设计：仅 CLI；默认 dry-run；自动建独立临时账号（`__m2_selftest_*`）并在
-`register_shutdown_function` 中**无论成败一律清理**；命中生产站域名时直接拒绝执行。
+| 断言 | 结果 |
+|---|---|
+| A1 `not_found` 伪造 selector | ✅ HTTP 400 / code=not_found |
+| A2 `mismatch` 真实 selector + 错误 token | ✅ code=mismatch |
+| A3 `expired` expires_at 回填到过去 | ✅ code=expired |
+| A4 **expired 优先级**（过期行 + 错误 token） | ✅ code=expired（证明先判过期再比哈希） |
+| A5 `used` used_at 已置位 | ✅ code=used |
+| B1 `email_changed` 令牌邮箱 ≠ 当前邮箱 | ✅ code=email_changed |
+| C1 verify 正常闭环 | ✅ HTTP 200 / ok=true / email_verified=1 |
+| C2 verify 重放 | ✅ code=not_found |
+| D1 reset 正常闭环 | ✅ HTTP 200 / ok=true / 新密码校验通过 / 旧密码失效 / legacy_6digit=0 |
+| D2 reset 重放 | ✅ code=not_found |
+
+**通过 10 / 10，失败 0。**
+
+**跑后核验（无残留）**
+
+| 检查 | 结果 |
+|---|---|
+| 残留 `__m2_selftest%` 账号 | 0 |
+| `users` 表 | 仍为原 7 行（id1–7），数据未变 |
+| `email_tokens` | 仍为 id3(test4/22:09)、id4(test1/22:11)，未受影响 |
+| 孤儿令牌（无对应用户） | 0 |
+| `users` AUTO_INCREMENT | 前进到 9（临时号 id=8 已删），仅序号空洞，无影响 |
+
+**安全设计**：仅 CLI；默认 dry-run；自动建独立临时账号（`__m2_selftest_*`）并在
+`register_shutdown_function` 中**无论成败一律清理**（清理步骤各自独立，
+`notifications` 表缺失也不会中断删号）；命中生产站域名时直接拒绝执行（已实测拦截）。
 
 > 它**不覆盖**邮件投递（已由 `test_mail.php` + test5→163 真机收信验证）
 > 和浏览器路由跳转（7.12 仍需人工）。
 
 ### 上线动作
+
+> **⚠️ PHP 可执行文件一律显式指定 82 版本**
+> 本机 `/usr/bin/php` 是 8.3 CLI（无 curl、tz=UTC），与站点 php-fpm 8.2 不是同一安装。
+> 下文命令统一用 `/www/server/php/82/bin/php`，避免出现"脚本跑出来的结论与站点行为不符"。
+> （`m2_migrate` / `purge_email_tokens` 等纯 DB 脚本用默认 php 也能跑，
+> 但时区显示会是 UTC，容易误读；统一用 82 最省心。）
+
 - [ ] 7.14 生产库执行迁移（**先备份数据库**）
   ```bash
   cd /www/wwwroot/<生产站点>
-  php scripts/m2_fix_dup_email.php                     # 先确认生产库无重复邮箱
-  php scripts/m2_migrate.php                          # 预览
-  php scripts/m2_migrate.php --yes --backup           # 执行（含备份）
+  PHP=/www/server/php/82/bin/php
+
+  $PHP scripts/m2_fix_dup_email.php                  # 先确认生产库无重复邮箱
+  $PHP scripts/m2_migrate.php                        # 预览
+  $PHP scripts/m2_migrate.php --yes --backup         # 执行（含备份）
+  $PHP scripts/m2_migrate.php --check                # 核验
   ```
   生产库若也有重复邮箱，先按 M2 处理步骤清掉再迁移。
 - [ ] 7.15 部署 `api/mail_config.local.php`（不入库，手动上传服务器）
   - 生产版 `MAIL_SITE_URL` 必须改为 `https://luoteng.top`
 - [ ] 7.16 确认 DNS 的 SPF / DKIM / MX 记录生效，降低进垃圾箱概率
 - [ ] 7.17 先发一封真实测试信到 QQ 与 163 邮箱，确认到达率与排版
+  ```bash
+  /www/server/php/82/bin/php scripts/test_mail.php <你的邮箱>
+  ```
 - [ ] 7.18 提交推送两个仓库：`luoteng-site-test` 与 `luoteng-site`
 - [ ] 7.19 观察 48 小时发信日志，确认无异常退信
 
@@ -671,6 +729,7 @@ php scripts/m2_selftest.php --run                  # ② 执行（自动建临�
 | 邮件进垃圾箱 | 用户收不到 | 配齐 SPF/DKIM/MX；真机实测 |
 | **PHP 与 MySQL 时区错位** | 一度误判为影响令牌寿命 | ⚠️ **订正**：实为 CLI 的 PHP(8.3.6, UTC) 与站点 php-fpm 的 PHP(8.2, PRC) 是**两个 PHP**；Web 运行时一直是 +8，令牌逻辑未失效。已做两项健壮性改进（config 统一时区 + 过期改 SQL 侧判定），并增强 `diag_timezone.php` 以区分 CLI/Web |
 | **备份落在 web 根内且未 gitignore** | 备份含全站用户数据，有泄漏/误提交风险 | ✅ 2026-09-11 已修复：备份默认改到 `/www/backup/db`（web 根外）；`.gitignore` 加 `/storage/`。服务器侧遗留备份已由运维清理并核验 |
+| **同一台机存在两个 PHP 安装** | 脚本/命令的结论可能整体失准 | ⚠️ 实测：`/usr/bin/php` 为 8.3 CLI（**无 curl**、tz=UTC），`/www/server/php/82/bin/php` 为 8.2（含 curl、tz=PRC），站点 php-fpm 用后者。**凡涉及站点行为的脚本，一律显式指定 82 版本**；`m2_selftest.php` 已内置传输能力自检，不可用则直接中止而非给假红 |
 | **迁移未执行时误伤全部写操作** | 正常用户无法投稿/评论 | `require_verified_email()` 在 `email_verified` 列不存在时直接放行（灰度开关），迁移后自动生效 |
 | **存量用户（含观察者）批量变为「未验证」** | 首次登录即被引导 | 属预期行为（D1/D2）；引导页提供「稍后再说」，不阻断浏览 |
 
@@ -686,7 +745,7 @@ php scripts/m2_selftest.php --run                  # ② 执行（自动建临�
 | M4 | 忘记密码闭环 | 未登录可自助重置，旧/过期令牌被拒 | ✅ 已完成 |
 | M5 | 前端页面与守卫 | 全流程手机端可完成 | ✅ 已完成（构建通过） |
 | M6 | 安全加固 | 令牌四要素 + 限流 + 防枚举全达标 | ✅ 已完成（功能测试待执行） |
-| M7 | 验证与上线 | 13 项功能测试通过 + 双仓库推送 | 待做 |
+| M7 | 验证与上线 | 13 项功能测试通过 + 双仓库推送 | 进行中：已通过 7.1–7.7、7.10（含令牌自测 10/10）；剩余 7.8 提交层、7.9、7.11、7.12、7.13 与生产上线 |
 
 ---
 

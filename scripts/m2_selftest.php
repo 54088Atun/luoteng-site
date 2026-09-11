@@ -29,11 +29,24 @@
  *   - 自动创建独立的临时账号（__m2_selftest_xxx），结束后无论成败一律清理（含其令牌）
  *   - 不读取、不修改任何真实用户数据
  *
- * 用法：
+ * 用法（⚠️ 必须用与站点同版本、且带 curl 的 PHP，见下方「PHP 版本」）：
  *   php scripts/m2_selftest.php                        # 预览（不发请求、不建账号）
  *   php scripts/m2_selftest.php --run                  # 执行
  *   php scripts/m2_selftest.php --run --url=https://test.luoteng.top
  *   php scripts/m2_selftest.php --run --keep           # 保留临时账号，便于排查
+ *
+ * ⚠️ PHP 版本（宝塔环境实测，务必注意）
+ *   本机默认的 /usr/bin/php 是 8.3 CLI，其 ini 未启用 curl 扩展，
+ *   且时区为 UTC —— 与站点运行的 PHP 8.2（php-fpm）不是同一个安装。
+ *   若用默认 php 执行，HTTP 请求会全部失败，导致 10 条断言**假红**。
+ *
+ *   请显式指定站点同版本的 PHP：
+ *     /www/server/php/82/bin/php scripts/m2_selftest.php --run
+ *
+ *   本脚本已内置两层防护：
+ *     1. 启动时打印 SAPI / PHP 版本 / php.ini 路径 / HTTP 传输方式，便于当场核对
+ *     2. 先做 HTTP 能力自检：curl 缺失时自动回退到 stream（需 allow_url_fopen=On）；
+ *        两者都不可用则**直接中止**，不会产生假红结论
  */
 
 require_once __DIR__ . '/../config.php';
@@ -65,6 +78,10 @@ foreach (array_slice($argv, 1) as $arg) {
         echo "  --run         = 正式执行（会临时建号并在结束时清理）\n";
         echo "  --url=<地址>  = 指定站点根地址，默认取 MAIL_SITE_URL\n";
         echo "  --keep        = 保留临时账号（默认清理）\n";
+        echo "\n";
+        echo "⚠️ 必须用与站点同版本、且带 curl 的 PHP：\n";
+        echo "     /www/server/php/82/bin/php scripts/m2_selftest.php --run\n";
+        echo "   （默认的 /usr/bin/php 是 8.3 CLI，无 curl，会导致断言假红）\n";
         exit(0);
     } else {
         echo "未知参数: {$arg}（用 --help 查看用法）\n";
@@ -83,30 +100,79 @@ function record(string $id, string $name, bool $ok, string $detail = ''): void {
     printf("  %s [%s] %s%s\n", $ok ? '✅' : '❌', $id, $name, $detail !== '' ? ' —— ' . $detail : '');
 }
 
-// ---------- HTTP：POST JSON ----------
+// ---------- HTTP 传输能力 ----------
+/**
+ * 返回可用的传输方式：'curl' | 'stream' | ''（不可用）
+ * 优先级 curl > stream。stream 需要 allow_url_fopen=On。
+ */
+function http_transport(): string {
+    if (function_exists('curl_init')) return 'curl';
+    if (ini_get('allow_url_fopen')) return 'stream';
+    return '';
+}
+
+/**
+ * POST JSON。
+ * 不强制依赖 curl：缺 curl 时回退到 stream context（allow_url_fopen=On）。
+ * 4xx/5xx 也要拿到响应体（接口的失败分支正是断言对象）。
+ */
 function http_post_json(string $url, array $payload): array {
-    if (!function_exists('curl_init')) {
-        return ['http' => 0, 'json' => null, 'raw' => '', 'err' => 'curl 扩展不可用'];
+    $body = json_encode($payload, JSON_UNESCAPED_UNICODE);
+
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => $body,
+            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT        => 15,
+        ]);
+        $raw  = curl_exec($ch);
+        $err  = (string)curl_error($ch);
+        $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        return [
+            'http' => $http,
+            'json' => is_string($raw) ? json_decode($raw, true) : null,
+            'raw'  => is_string($raw) ? $raw : '',
+            'err'  => $err,
+        ];
     }
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_UNICODE),
-        CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => 5,
-        CURLOPT_TIMEOUT        => 15,
+
+    // 回退：stream context
+    if (!ini_get('allow_url_fopen')) {
+        return ['http' => 0, 'json' => null, 'raw' => '', 'err' => '无 curl 且 allow_url_fopen=Off'];
+    }
+
+    $ctx = stream_context_create([
+        'http' => [
+            'method'        => 'POST',
+            'header'        => "Content-Type: application/json\r\n",
+            'content'       => $body,
+            'timeout'       => 15,
+            'ignore_errors' => true,   // 关键：4xx/5xx 仍需读取响应体
+        ],
+        'ssl' => [
+            'verify_peer'      => true,
+            'verify_peer_name' => true,
+        ],
     ]);
-    $raw  = curl_exec($ch);
-    $err  = (string)curl_error($ch);
-    $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+
+    $raw  = @file_get_contents($url, false, $ctx);
+    $http = 0;
+    if (isset($http_response_header[0])
+        && preg_match('#\s(\d{3})\s#', (string)$http_response_header[0], $m)) {
+        $http = (int)$m[1];
+    }
 
     return [
         'http' => $http,
         'json' => is_string($raw) ? json_decode($raw, true) : null,
         'raw'  => is_string($raw) ? $raw : '',
-        'err'  => $err,
+        'err'  => $raw === false ? 'stream 请求失败（网络或 TLS 错误）' : '',
     ];
 }
 
@@ -117,16 +183,20 @@ if ($baseUrl === '') {
 $verifyUrl = $baseUrl . '/api/verify_email.php';
 $resetUrl  = $baseUrl . '/api/reset_password.php';
 
+$transport = http_transport();
+
 line(str_repeat('=', 72));
 line('M2 接口层自测 · 令牌生命周期');
 line(str_repeat('=', 72));
-line('PHP 版本   : ' . PHP_VERSION);
+line('PHP 版本   : ' . PHP_VERSION . '  (SAPI: ' . PHP_SAPI . ')');
+line('php.ini    : ' . (php_ini_loaded_file() ?: '(无)'));
+line('时区       : ' . date_default_timezone_get() . '  (' . date('Y-m-d H:i:s') . ')');
+line('HTTP 传输  : ' . ($transport !== '' ? $transport : '❌ 不可用'));
 line('站点地址   : ' . $baseUrl);
 line('验证接口   : ' . $verifyUrl);
 line('重置接口   : ' . $resetUrl);
 line('执行模式   : ' . ($doRun ? '正式执行' : '预览（不发请求、不建账号）'));
 line('清理策略   : ' . ($doKeep ? '保留临时账号' : '结束时清理'));
-line('执行时间   : ' . date('Y-m-d H:i:s'));
 line();
 
 if ($baseUrl === '' || strpos($baseUrl, 'http') !== 0) {
@@ -136,6 +206,19 @@ if ($baseUrl === '' || strpos($baseUrl, 'http') !== 0) {
 if (stripos($baseUrl, 'luoteng.top') !== false && stripos($baseUrl, 'test.') === false) {
     line('⚠️ 站点地址看起来像【生产站】（不含 test.）。本脚本会临时建号并删号。');
     line('   生产环境请勿执行；若确需执行，请自行确认后重跑。');
+    exit(1);
+}
+
+// HTTP 能力自检（仅正式执行时需要；预览不发请求，任意环境可跑）
+if ($doRun && $transport === '') {
+    line('❌ 当前 PHP 无法发起 HTTP 请求：既没有 curl 扩展，allow_url_fopen 也是 Off。');
+    line('   若强行执行，10 条断言会全部判红 —— 那是环境问题，不是代码问题。');
+    line();
+    line('   请改用站点同版本的 PHP（宝塔环境实测可用）：');
+    line('     /www/server/php/82/bin/php scripts/m2_selftest.php --run');
+    line();
+    line('   本机差异说明：/usr/bin/php 为 8.3 CLI（无 curl、tz=UTC），');
+    line('   站点 php-fpm 为 8.2（含 curl、tz=PRC）—— 两者不是同一个 PHP 安装。');
     exit(1);
 }
 
