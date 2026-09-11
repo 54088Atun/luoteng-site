@@ -90,8 +90,12 @@ function email_token_check(string $selector, string $token, string $purpose): ar
     }
 
     $pdo = db();
+    // 过期判断交给 MySQL 侧完成：expires_at 本身由 MySQL NOW() 生成，
+    // 若改由 PHP 用 strtotime() 解析再与 time() 比较，
+    // 一旦 PHP 与 MySQL 时区不一致就会把有效期算错（曾出现 1 小时变约 9 小时）。
     $stmt = $pdo->prepare(
-        'SELECT id, user_id, email, selector, token_hash, purpose, expires_at, used_at
+        'SELECT id, user_id, email, selector, token_hash, purpose, expires_at, used_at,
+                (expires_at <= NOW()) AS is_expired
          FROM email_tokens WHERE selector = ? AND purpose = ? LIMIT 1'
     );
     $stmt->execute([$selector, $purpose]);
@@ -103,7 +107,7 @@ function email_token_check(string $selector, string $token, string $purpose): ar
     if (!empty($row['used_at'])) {
         return $fail('used');
     }
-    if (strtotime((string)$row['expires_at']) < time()) {
+    if ((int)$row['is_expired'] === 1) {
         return $fail('expired');
     }
     // 恒定时间比对，避免时序侧信道

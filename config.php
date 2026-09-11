@@ -2,6 +2,18 @@
 require_once __DIR__ . '/config/db_config.php';
 require_once __DIR__ . '/lib/image_utils.php';
 
+// ===== 时区统一（务必早于任何时间计算）=====
+// 服务器 php.ini 未设置 date.timezone 时，PHP 默认回退 UTC，
+// 而 MySQL 使用系统时区（东八区），两者相差 8 小时。
+// 这会让 email_token_lib 的令牌过期判断（strtotime(expires_at) < time()）失效：
+// 由 MySQL NOW() 生成的 1 小时有效期，被 PHP 按 UTC 解析后实际变成约 9 小时。
+// 此处显式对齐到站点所在的东八区，与 MySQL 保持一致。
+// 诊断脚本：php scripts/diag_timezone.php
+if (!ini_get('date.timezone')) {
+    ini_set('date.timezone', 'Asia/Shanghai');
+}
+date_default_timezone_set('Asia/Shanghai');
+
 error_reporting(0);
 ini_set('display_errors', '0');
 header('Content-Type: application/json; charset=utf-8');
