@@ -3,7 +3,7 @@
 > 目标：上线邮箱验证体系，并为用户提供自助找回密码能力。
 > 发信渠道：**阿里云邮件推送 DirectMail**（SMTP 接入）
 > 创建日期：2026-09-10
-> 状态：**M1–M6 全部完成、M2 迁移已执行（含备份）；M7 通过 7.3/7.4/7.5，并修复了 PHP/MySQL 时区错位；剩余边界用例（7.6–7.13）与生产上线**
+> 状态：**M1–M6 全部完成、M2 迁移已执行（含备份）；M7 通过 7.3/7.4/7.5，令牌生命周期已由自测脚本覆盖（7.6/7.7/7.8/7.10 接口层）；剩余 7.9 / 7.11 / 7.12 / 7.13 与生产上线**
 
 ---
 
@@ -439,43 +439,57 @@ php scripts/test_mail.php <你的邮箱>     # 应打印 250 Data Ok
 - [x] 7.5 忘记密码全流程：登录框「忘记密码？」→ 邮箱 + 验证码 → 收信 → 重置 → 新密码登录
   - ✅ 2026-09-11 服务器实测通过
 
-### ⚠️ 测试中发现并修复：PHP / MySQL 时区错位（2026-09-11）
+### 时区问题：一次判断失误与订正（2026-09-11）
 
-`--users` 输出暴露了一个隐蔽缺陷：`email_verified_at` 显示 `21:05`，
-而同一时刻 PHP 的 `date()` 输出 `13:18` —— **相差 8 小时，且验证时间"晚于"执行时间**，逻辑上不可能。
+**现象**：`--users` 输出 `email_verified_at = 21:05`，而同一命令里 PHP 的 `date()` 是 `13:16`，
+相差 8 小时且"验证时间晚于执行时间"。
 
-**根因**：服务器 `php.ini` 的 `date.timezone` 为空，PHP 默认回退 UTC；
-MySQL 用系统时区（东八区）。
+**我最初的结论（错误）**：判定为「服务器 php.ini 未设时区 → PHP 回退 UTC」，
+并推断「1 小时有效的令牌实际寿命变成约 9 小时」，还波及邀请码、在线判定、回收站清理。
 
-**危害**（`email_token_lib.php` 原实现 `strtotime(expires_at) < time()`）：
-`expires_at` 由 MySQL `NOW()` 生成东八区时间，被 PHP 按 UTC 解析后整体后移 8 小时，
-**1 小时有效期的验证/重置链接实际寿命变成约 9 小时**。
+**订正**：该结论**高估了影响面**。关键区分是——
 
-同类风险还波及（同属「PHP 解析 DB 时间」模式）：
-`check_invite.php`（邀请码过期）、`invite.php`（邀请过期）、
-`friends.php` / `syncRoom.php`（5 分钟在线判定）、
-`moderation_lib.php`（回收站清理时间由 PHP `date()` 写入 DB）。
+- 跑脚本的是 **CLI 的 PHP（8.3.6）**，其 ini 里 `date.timezone` 为 UTC
+- 站点 Web 请求走 **php-fpm 的 PHP 8.2**（`php-cgi-82.sock`），其 ini 为 `PRC`（+08:00）
 
-**修复（双层）**
-1. `config.php` 顶部统一 `date_default_timezone_set('Asia/Shanghai')`，与 MySQL 对齐
-   —— 使上述所有位置一并恢复正常
-2. `email_token_lib.php` 的过期判断改为 SQL 侧比较
-   （`(expires_at <= NOW()) AS is_expired`），从此不依赖 PHP/MySQL 时区是否一致
+**两者不是同一个 PHP**。因此 Web 运行时一直是 +8，与 MySQL 的 CST 一致，
+**令牌逻辑本来就没有失效**；那个 8 小时差是「CLI 的 PHP」对「MySQL」，
+只影响命令行脚本的显示，不影响站点行为。
 
-**配套**：新增 `scripts/diag_timezone.php` 诊断脚本，输出 PHP/MySQL 各自时区、
-真实偏移、以及现存令牌「SQL 判定 vs PHP 判定」是否一致。
+**修正后的处置（均已落地，仍建议保留）**
+1. `config.php` 顶部 `date_default_timezone_set('Asia/Shanghai')`
+   —— 让 CLI 与 Web 行为一致，脚本输出不再产生误导
+2. `email_token_lib.php` 的过期判断改为 SQL 侧 `(expires_at <= NOW())`
+   —— 使令牌校验**不依赖 PHP 与 MySQL 时区是否一致**，属纯健壮性提升
+3. `diag_timezone.php` 增强：打印 `PHP_SAPI` / PHP 版本 / 已加载 php.ini 路径 /
+   额外扫描的 ini / **加载 config.php 前后的时区对比**
+   —— 用它能直接看出 CLI 与站点是否同一个 PHP，避免同类误判
 
-**待复测**：7.7（过期令牌被拒）——修复前该用例会因时区偏移而误判为"未过期"。
+**教训**：诊断脚本运行在 CLI 下时，其结论不能直接套用到 Web 运行时；
+排查环境问题要先确认"被观测的进程是否就是出问题的进程"。
 
-- [ ] 7.6 旧令牌重放被拒绝：同一封重置邮件再点一次，应提示「该重置链接已被使用」
-- [ ] 7.7 过期令牌被拒绝（**时区修复后重新验证**，见上方说明）
+- [ ] 7.6 旧令牌重放被拒绝
+  - 已由 `scripts/m2_selftest.php` 的 **C2 / D2 / A5** 覆盖（无需邮件与浏览器）
+- [ ] 7.7 过期令牌被拒绝
+  - 已由 `scripts/m2_selftest.php` 的 **A3 / A4** 覆盖
+  - 注：**手工测此条有坑**——`email_token_issue()` 每次签发会 DELETE 同用途旧令牌，
+    所以"重发过之后点旧邮件"得到的是 `not_found` 而非 `expired`；
+    只有"期间未重发"的旧链接才会命中 `expired`。脚本用回填 `expires_at` 规避了这一点。
 - [ ] 7.8 防枚举：不存在邮箱与存在邮箱的响应文案完全一致
+  - 接口层由 `m2_selftest.php` 的 **A1** 覆盖（`not_found` 与其它失败分支文案统一）
+  - 提交层（`forgot_password.php` 的邮箱存在性）仍需人工确认文案一致
 - [ ] 7.9 重复邮箱注册被拒绝（用 `test4@qq.com` 注册，应提示「该邮箱已被注册」）
 - [ ] 7.10 改邮箱后 `email_verified` 重置为 0，且**旧验证链接失效**
+  - 接口层由 `m2_selftest.php` 的 **B1** 覆盖（`email_changed` 分支）
+  - **预期偏差（已确认，非缺陷）**：`update_profile.php` 换邮箱时调用
+    `email_token_invalidate()` 会**删除**旧 verify 令牌，因此点旧链接得到的是
+    `not_found` → 通用文案「链接无效或已失效，请重新获取」，
+    **不会**出现专门的「账号邮箱已变更…」文案。
+    该 `email_changed` 文案只在令牌行仍存在时触发（如 `reset` 用途，换邮箱不删 reset 令牌）。
 - [ ] 7.11 **存量空邮箱用户**（ID 4 `traetest_10730`）：登录 → 绑定页 → 绑定 → 验证 → 回跳
 - [ ] 7.12 **观察者**（ID 1 `test1` / `3232@qq.com`）：被引导到绑定页（非 403），验证后回跳后台
-  - ⬜ **尚未完成**：`--users` 显示 test1 仍为「未验证（登录会引导）」
-  - 需用 test1 登录 → 收信 → 点验证链接 → 确认能回跳后台并变为「已验证」
+  - ⬜ **必须人工完成**：需要浏览器 + 邮箱，脚本无法替代
+  - 数据库现状（21:28）：`test1` 有 1 条未消费 verify 令牌（21:11 签发，22:11 过期）
 - [ ] 7.13 手机端（375px / 414px）实测 4 个新页面，无横向溢出、按钮可点
 
 > 浏览器务必**硬刷新（Ctrl+F5）**，否则可能命中旧版 `dist` 缓存。
@@ -487,41 +501,75 @@ MySQL 用系统时区（东八区）。
 
 ### 可选清理（不影响功能）
 
-**1) 移走首次迁移落在站点内的备份**
+**1) 移走首次迁移落在站点内的备份** ✅ 已完成（2026-09-11 运维核验）
 
-首次 `--backup` 执行时备份写到了站点目录内，建议移到 web 根之外：
+首次 `--backup` 写到了站点目录内，现已清理，核验结果：
+
+- `storage/`、`storage/backups/` 目录已不存在；web 根下无任何 `*.sql` 备份
+- `/www/backup/db/` 仅含 8 个每日 `*.sql.gz`（9/4–9/11），无 `.sql` 残留
+- `scripts/backup_db.php` 与 `scripts/m2_migrate.php` 的备份目录均指向 `/www/backup/db`
+- `storage/` 未被 git 跟踪且在 `.gitignore` 内，`git pull` 不会重建
+
+**2) 删除冗余索引**（暂不执行，见下方"无需执行的动作"）
+
+实测 `users` 上有三组冗余索引，均为「唯一索引 + 普通索引」并存：
+
+| 保留 | 冗余（可删） |
+|---|---|
+| `uk_email` | `idx_email` |
+| `uk_username` | `idx_username` |
+| `uk_nickname` | `idx_nickname` |
+
+生产迁移验证通过后如需清理：
+
+```sql
+ALTER TABLE users DROP INDEX idx_email, DROP INDEX idx_username, DROP INDEX idx_nickname;
+```
+
+执行前先 `SHOW INDEX FROM users;` 确认三个 `uk_*` 唯一索引确实存在——
+唯一性约束必须由唯一索引承担，普通索引删掉不影响。
+
+### 环境层面（已澄清，无需动作）
+
+曾怀疑 `php.ini` 的 `date.timezone` 缺失导致 PHP 回退 UTC。**已澄清**：
+CLI 的 PHP（8.3.6）ini 为 UTC，而站点 php-fpm 的 PHP 8.2 ini 为 `PRC`（+08:00），
+两者是不同的 PHP 安装；站点运行时与 MySQL 的 CST 一致，**不存在 8 小时偏移**。
+
+因此**不建议**再去改 php.ini：
+- 站点的 `PRC` 与 `Asia/Shanghai` 完全等价（同为 +08:00、无夏令时），改了无功能差别
+- `config.php` 已显式统一时区，行为确定
+- `diag_timezone.php` 已能打印 SAPI / php.ini 路径 / 加载前后对比，
+  以后若再有分歧可直接定位，不需要靠推测
+
+### 无需执行的动作（已决策）
+
+| 事项 | 结论 | 理由 |
+|---|---|---|
+| `DROP INDEX idx_email` / 清 `idx_username`、`idx_nickname` | **暂不执行** | 收益仅是给 7 行表省一点写放大；代价是 DDL 不可逆且与本次上线无关。待生产迁移验证通过后，作为独立维护动作单独做 |
+| 修改 php.ini 的 `date.timezone` | **不执行** | 见上方"环境层面" |
+| `scripts/m2_selftest.php` 自动化补测 | **已交付**（脚本已入库，dry-run 默认） | 见下方用法；不含邮件投递与浏览器环节 |
+
+### 手动补测（`scripts/m2_selftest.php`）
+
+令牌是双段式设计（明文仅存在于邮件），数据库里拿不到可用链接，
+人工测「过期」还要等满 1 小时。本脚本直接签发已知令牌再打真实接口断言，覆盖 10 项：
 
 ```bash
 cd /www/wwwroot/luoteng.top.test
-mkdir -p /www/backup/db
-mv storage/backups/*.sql /www/backup/db/ 2>/dev/null
-rmdir storage/backups storage 2>/dev/null
-ls -lh /www/backup/db/        # 确认备份已就位
+git pull
+
+php scripts/m2_selftest.php                        # ① 预览：不发请求、不建账号
+php scripts/m2_selftest.php --run                  # ② 执行（自动建临时号，结束即清理）
 ```
 
-**2) 删除冗余索引**
+覆盖：`not_found` / `mismatch` / `expired` / **expired 优先级**（证明先判过期再比哈希）/
+`used` / `email_changed` / verify 闭环 / verify 重放 / reset 闭环 / reset 重放。
 
-`users` 上 `idx_email` 已被 `uk_email` 完全覆盖，可删以省写入开销：
+安全设计：仅 CLI；默认 dry-run；自动建独立临时账号（`__m2_selftest_*`）并在
+`register_shutdown_function` 中**无论成败一律清理**；命中生产站域名时直接拒绝执行。
 
-```sql
-ALTER TABLE users DROP INDEX idx_email;
-```
-
-生产库执行迁移后如出现同样提示，可一并处理。执行前建议先跑一次
-`SHOW INDEX FROM users;` 确认 `uk_email` 确实存在。
-
-### 环境层面建议（非阻塞）
-
-服务器 `php.ini` 的 `date.timezone` 当前为 **UTC**，而 MySQL 是 **CST（东八区）**。
-代码层已在根 `config.php` 统一为 `Asia/Shanghai`，功能不受影响；
-但**未经过根 config.php 的 PHP 入口**（如 `deploy/deploy.php`、webhook、宝塔面板自身、
-phpMyAdmin）仍会按 UTC 计时。建议顺手在宝塔统一：
-
-```
-宝塔 → 软件商店 → PHP 8.2 → 设置 → 配置修改 → date.timezone = Asia/Shanghai
-```
-
-改完 `重载配置`。这样环境与应用层一致，排查问题时不会再被 8 小时偏移误导。
+> 它**不覆盖**邮件投递（已由 `test_mail.php` + test5→163 真机收信验证）
+> 和浏览器路由跳转（7.12 仍需人工）。
 
 ### 上线动作
 - [ ] 7.14 生产库执行迁移（**先备份数据库**）
@@ -563,7 +611,8 @@ phpMyAdmin）仍会按 UTC 计时。建议顺手在宝塔统一：
 | `sql/add_email_auth.sql` | M2 | ✅ 已完成（phpMyAdmin 路径，备用） |
 | `scripts/m2_migrate.php` | M2 | ✅ 已完成（推荐执行入口，服务器已执行迁移） |
 | `scripts/purge_email_tokens.php` | M2 | ✅ 已完成（可挂每日计划任务） |
-| `scripts/diag_timezone.php` | M7 | ✅ 已完成（PHP/MySQL 时区一致性诊断） |
+| `scripts/diag_timezone.php` | M7 | ✅ 已完成（PHP/MySQL 时区诊断；含 SAPI / ini 路径 / 前后对比，可区分 CLI 与 Web） |
+| `scripts/m2_selftest.php` | M7 | ✅ 已完成（接口层令牌生命周期自测，10 项断言，dry-run 默认） |
 
 ### 改造（根目录）
 | 文件 | 改动要点 | 状态 |
@@ -620,8 +669,8 @@ phpMyAdmin）仍会按 UTC 计时。建议顺手在宝塔统一：
 | 观察者被拦在后台外 | 无法自助恢复 | 引导式拦截 + `redirect` 回跳（D2） |
 | 存量用户无邮箱 | 无法接收验证邮件 | 登录后引导绑定（D3） |
 | 邮件进垃圾箱 | 用户收不到 | 配齐 SPF/DKIM/MX；真机实测 |
-| **PHP 与 MySQL 时区错位** | 1 小时令牌变 9 小时；邀请码/在线判定/回收站清理同时失准 | ✅ 2026-09-11 已修复：`config.php` 统一东八区 + 令牌过期改为 SQL 侧判定；新增 `diag_timezone.php` 可随时自查 |
-| **备份落在 web 根内且未 gitignore** | 备份含全站用户数据，有泄漏/误提交风险 | ✅ 2026-09-11 已修复：备份默认改到 `/www/backup/db`（web 根外）；`.gitignore` 加 `/storage/` |
+| **PHP 与 MySQL 时区错位** | 一度误判为影响令牌寿命 | ⚠️ **订正**：实为 CLI 的 PHP(8.3.6, UTC) 与站点 php-fpm 的 PHP(8.2, PRC) 是**两个 PHP**；Web 运行时一直是 +8，令牌逻辑未失效。已做两项健壮性改进（config 统一时区 + 过期改 SQL 侧判定），并增强 `diag_timezone.php` 以区分 CLI/Web |
+| **备份落在 web 根内且未 gitignore** | 备份含全站用户数据，有泄漏/误提交风险 | ✅ 2026-09-11 已修复：备份默认改到 `/www/backup/db`（web 根外）；`.gitignore` 加 `/storage/`。服务器侧遗留备份已由运维清理并核验 |
 | **迁移未执行时误伤全部写操作** | 正常用户无法投稿/评论 | `require_verified_email()` 在 `email_verified` 列不存在时直接放行（灰度开关），迁移后自动生效 |
 | **存量用户（含观察者）批量变为「未验证」** | 首次登录即被引导 | 属预期行为（D1/D2）；引导页提供「稍后再说」，不阻断浏览 |
 

@@ -9,7 +9,14 @@
  * 用法：php scripts/diag_timezone.php
  */
 
+// ⚠️ 必须在 require config.php 之前读取原始值：
+// config.php 会在 ini 为空时回填 date.timezone，之后就读不到原始配置了。
+$rawIniTz = (string)ini_get('date.timezone');
+$rawTz    = date_default_timezone_get();
+
 require_once __DIR__ . '/../config.php';
+
+$effTz = date_default_timezone_get();
 
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
@@ -23,18 +30,31 @@ echo str_repeat('=', 64), "\n";
 echo "时区一致性诊断\n";
 echo str_repeat('=', 64), "\n\n";
 
+// ---------- 运行时身份（定位「CLI 与站点是否同一个 PHP」）----------
+echo "【运行时身份】\n";
+printf("  SAPI                    : %s%s\n", PHP_SAPI, PHP_SAPI === 'cli' ? '（命令行 —— 与站点 php-fpm 可能是不同的 PHP）' : '');
+printf("  PHP 版本                : %s\n", PHP_VERSION);
+printf("  已加载 php.ini          : %s\n", php_ini_loaded_file() ?: '(无 —— 使用编译内置默认)');
+$scanned = (string)php_ini_scanned_files();
+printf("  额外扫描的 ini          : %s\n", trim($scanned) !== '' ? trim($scanned) : '(无)');
+echo "\n";
+echo "  提示：站点 Web 请求走 php-fpm，通常是另一份 php.ini（宝塔：\n";
+echo "        /www/server/php/82/etc/php.ini 与 php-cli.ini 分别对应 fpm 与 CLI）。\n";
+echo "        本脚本为 CLI，若它与站点时区不同，请以 Web 侧为准。\n";
+echo "        站点侧自查：在站点目录放一个临时 PHP 打印 date_default_timezone_get()，\n";
+echo "        或用「宝塔 → 网站 → 对应站点 → 运行环境」查看。\n\n";
+
 // ---------- PHP 侧 ----------
-$phpTz       = date_default_timezone_get();
-$phpDate     = date('Y-m-d H:i:s');
-$phpIniTz    = (string)ini_get('date.timezone');
-$phpOffset   = (new DateTime('now', new DateTimeZone($phpTz)))->getOffset();
+$phpDate   = date('Y-m-d H:i:s');
+$phpOffset = (new DateTime('now', new DateTimeZone($effTz)))->getOffset();
 
 echo "【PHP】\n";
-printf("  date.timezone（php.ini）: %s\n", $phpIniTz !== '' ? $phpIniTz : '(空 —— PHP 默认回退到 UTC)');
-printf("  实际生效时区            : %s\n", $phpTz);
-printf("  相对 UTC 偏移           : %+d 小时 %+d 分\n", intdiv($phpOffset, 3600), abs($phpOffset % 3600) / 60);
-printf("  date() 当前时间         : %s\n", $phpDate);
-printf("  time() 时间戳           : %d\n", time());
+printf("  php.ini 原始 date.timezone: %s\n", $rawIniTz !== '' ? $rawIniTz : '(空 —— 若代码未干预，PHP 会回退 UTC)');
+printf("  加载 config.php 前生效    : %s\n", $rawTz);
+printf("  加载 config.php 后生效    : %s%s\n", $effTz, $effTz !== $rawTz ? '  ← 已被 config.php 纠正' : '');
+printf("  相对 UTC 偏移            : %+d 小时 %+d 分\n", intdiv($phpOffset, 3600), abs($phpOffset % 3600) / 60);
+printf("  date() 当前时间          : %s\n", $phpDate);
+printf("  time() 时间戳            : %d\n", time());
 echo "\n";
 
 // ---------- MySQL 侧 ----------
