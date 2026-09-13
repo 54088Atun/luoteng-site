@@ -366,22 +366,55 @@ function csrf_token(): string {
 /**
  * 校验 CSRF Token
  * 优先从 X-CSRF-Token Header 获取，其次从 POST body / multipart 获取
+ *
+ * 失败时额外返回 code=csrf，供前端识别并自动刷新令牌后重试一次。
+ *
+ * 为什么需要这个标记：会话在多条路径上会被清空（退出登录、空闲超时、
+ * user_id 失效）。客户端缓存的令牌随之作废，但若只返回一个笼统的 403，
+ * 前端无法判断该刷新令牌，用户便会陷入「怎么点都失败」的死局 ——
+ * 且因为失败信息与验证码错误混在一起，现象会被误读成「验证码有问题」。
  */
 function verify_csrf(): void {
-    $token = null;
+    $token = '';
 
     // 1. Header（主要通道，AJAX fetch 附加）
     if (!empty($_SERVER['HTTP_X_CSRF_TOKEN'])) {
-        $token = $_SERVER['HTTP_X_CSRF_TOKEN'];
+        $token = (string)$_SERVER['HTTP_X_CSRF_TOKEN'];
     }
     // 2. multipart/form-data（文件上传等场景）
     elseif (!empty($_POST['csrf_token'])) {
-        $token = $_POST['csrf_token'];
+        $token = (string)$_POST['csrf_token'];
     }
 
-    if (empty($token) || $token !== ($_SESSION['csrf_token'] ?? '')) {
-        json_out(['ok' => false, 'msg' => 'CSRF 验证失败，请刷新页面重试'], 403);
+    $expected = (string)($_SESSION['csrf_token'] ?? '');
+
+    // hash_equals：定时安全比较，避免逐字符比较泄漏令牌
+    if ($token === '' || $expected === '' || !hash_equals($expected, $token)) {
+        json_out(['ok' => false, 'code' => 'csrf', 'msg' => '登录状态已更新，请重试'], 403);
     }
+}
+
+/**
+ * 清空当前会话、更换会话 ID，返回**新会话**的 CSRF Token。
+ *
+ * 用于「会话中的 user_id 已失效 / 主动退出」等场景。
+ *
+ * 关键点：必须在清空**之后**再取令牌。旧写法（先取令牌再 session_destroy）
+ * 会把属于「已销毁会话」的令牌下发给客户端，客户端拿它做的每一次写操作
+ * 都会 403 —— 这正是「忘记密码怎么点都没反应」的直接成因。
+ *
+ * 实现上不调用 session_destroy() 再 session_start()（同一请求内重复启动
+ * 会话存在行为差异），改用「清数据 + 换 ID」达到等价效果：
+ * 旧会话文件被删除，新 ID 下无任何数据。
+ */
+function session_fresh_start(): string {
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        $_SESSION = [];
+        if (!headers_sent()) {
+            session_regenerate_id(true);
+        }
+    }
+    return csrf_token();
 }
 
 /**

@@ -51,6 +51,15 @@ export const useAuthStore = defineStore('auth', () => {
     return !!perms[module]
   }
 
+  // 同步 CSRF 令牌到 store 与 window（useApi 从 window.CSRF_TOKEN 取用）
+  function syncCsrfToken(token) {
+    if (!token) return
+    csrfToken.value = token
+    if (typeof window !== 'undefined') {
+      window.CSRF_TOKEN = token
+    }
+  }
+
   // 检查当前会话
   async function checkSession() {
     loading.value = true
@@ -61,12 +70,7 @@ export const useAuthStore = defineStore('auth', () => {
     } else {
       user.value = null
     }
-    if (res.ok && res.csrf_token) {
-      csrfToken.value = res.csrf_token
-      if (typeof window !== 'undefined') {
-        window.CSRF_TOKEN = res.csrf_token
-      }
-    }
+    syncCsrfToken(res.csrf_token)
     return res
   }
 
@@ -77,8 +81,17 @@ export const useAuthStore = defineStore('auth', () => {
 
   // 退出登录
   async function logout() {
-    await apiLogout()
+    const res = await apiLogout()
     user.value = null
+    // 后端退出时已更换会话并下发新令牌，这里必须同步：
+    // 否则客户端仍持有已作废的旧令牌，退出后立刻做「忘记密码」等写操作
+    // 会一路 403（用户会误以为是验证码坏了）。
+    if (res && res.csrf_token) {
+      syncCsrfToken(res.csrf_token)
+    } else {
+      // 兜底：老版本接口未返回令牌时，主动重取一次
+      await checkSession()
+    }
   }
 
   return {

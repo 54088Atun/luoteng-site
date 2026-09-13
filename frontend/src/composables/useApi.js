@@ -5,6 +5,44 @@ import { reportError } from '@/utils/errorMonitor.js'
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 
 /**
+ * ===== CSRF 令牌自愈 =====
+ *
+ * 会话会在多条路径上被清空（退出登录、登录后空闲超 30 分钟、user_id 失效），
+ * 客户端缓存的 window.CSRF_TOKEN 随之作废。后端此时返回 403 + code=csrf。
+ *
+ * 这里负责重新取回令牌，并让调用方重试一次。没有这层自愈，用户会遇到
+ * 「怎么点都失败」——而且失败提示与验证码错误混在一起，现象容易被误读成
+ * 「验证码坏了」。
+ */
+let csrfRefreshPromise = null
+
+function refreshCsrfToken() {
+  // 并发去重：多个请求同时撞上令牌失效时只发一次
+  if (csrfRefreshPromise) return csrfRefreshPromise
+
+  csrfRefreshPromise = (async () => {
+    try {
+      const res = await fetch(API_BASE + '/check_session.php', {
+        credentials: 'same-origin',
+        cache: 'no-store'
+      })
+      const data = await res.json()
+      const token = data && data.csrf_token ? data.csrf_token : ''
+      if (token && typeof window !== 'undefined') {
+        window.CSRF_TOKEN = token
+      }
+      return token
+    } catch (e) {
+      return ''
+    } finally {
+      csrfRefreshPromise = null
+    }
+  })()
+
+  return csrfRefreshPromise
+}
+
+/**
  * 统一 API 请求封装
  * 继承原 api-utils.js 的容错逻辑：
  *  - 自动注入 CSRF Token（若页面存在 window.CSRF_TOKEN）
@@ -88,7 +126,7 @@ export function useApi() {
     return { success: true, ok: true, data, message: '', msg: '' }
   }
 
-  async function request(path, options = {}) {
+  async function request(path, options = {}, retried = false) {
     loading.value = true
     error.value = null
 
@@ -117,6 +155,15 @@ export function useApi() {
       const raw = await safeJson(res)
       const data = normalizeResponse(raw)
       data._status = res.status
+
+      // 令牌失效（会话被清空）：自动重取令牌并重试一次，避免用户陷入
+      // 「怎么点都失败」的死局。只重试一次，防止在异常情况下反复请求。
+      if (res.status === 403 && raw && raw.code === 'csrf' && !retried) {
+        const fresh = await refreshCsrfToken()
+        if (fresh) {
+          return request(path, options, true)
+        }
+      }
 
       if (res.status >= 500) {
         console.error('[useApi] 服务器错误', path, res.status)

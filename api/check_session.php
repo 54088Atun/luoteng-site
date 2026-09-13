@@ -2,9 +2,8 @@
 require __DIR__ . '/config.php';
 
 $logged_in = isset($_SESSION['user_id']);
-$csrf = csrf_token();
 if (!$logged_in) {
-    json_out(['ok' => true, 'logged_in' => false, 'csrf_token' => $csrf]);
+    json_out(['ok' => true, 'logged_in' => false, 'csrf_token' => csrf_token()]);
 }
 
 $pdo = db();
@@ -21,8 +20,10 @@ $stmt->execute([$_SESSION['user_id']]);
 $user = $stmt->fetch();
 
 if (!$user) {
-    session_destroy();
-    json_out(['ok' => true, 'logged_in' => false, 'csrf_token' => $csrf]);
+    // user_id 指向已不存在的用户：清空会话，并下发**新会话的**令牌。
+    // 旧写法先取 $csrf 再 session_destroy()，等于把已销毁会话的令牌发给客户端，
+    // 客户端后续所有写操作都会 403（表现为「怎么点都失败」）。
+    json_out(['ok' => true, 'logged_in' => false, 'csrf_token' => session_fresh_start()]);
 }
 
 $user['perms'] = decode_user_perms($user['perms'] ?? null);
@@ -35,4 +36,4 @@ $user = array_merge($user, email_verify_flags_for_client(
     (int)($user['email_verified'] ?? 0)
 ));
 
-json_out(['ok' => true, 'logged_in' => true, 'user' => $user, 'csrf_token' => $csrf]);
+json_out(['ok' => true, 'logged_in' => true, 'user' => $user, 'csrf_token' => csrf_token()]);

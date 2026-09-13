@@ -15,8 +15,10 @@ $stmt->execute([$_SESSION['user_id']]);
 $user = $stmt->fetch();
 
 if (!$user) {
-    session_destroy();
-    json_out(['ok' => false, 'msg' => '用户不存在'], 404);
+    // 会话中的 user_id 已失效：清空会话并下发新令牌。
+    // 旧写法只 session_destroy() 而不补发令牌，客户端缓存的令牌随之作废，
+    // 后续写操作会持续 403。
+    json_out(['ok' => false, 'msg' => '用户不存在', 'csrf_token' => session_fresh_start()], 404);
 }
 
 // 邮箱验证状态（供个人中心展示徽标 / 重发按钮）
