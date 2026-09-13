@@ -58,8 +58,8 @@
           <span class="authpage-hint">看不清？点击验证码可刷新</span>
         </label>
 
-        <button type="submit" class="authpage-btn" :disabled="submitting">
-          {{ submitting ? '发送中…' : '发送重置邮件' }}
+        <button type="submit" class="authpage-btn" :disabled="submitting || waitSeconds > 0">
+          {{ submitText }}
         </button>
 
         <p class="authpage-link-row">
@@ -73,7 +73,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthApi } from '@/api/auth.js'
 import { useAuthStore } from '@/stores/auth.js'
@@ -94,9 +94,47 @@ const captchaMode = ref('image')
 const captchaUrl = ref('')
 const captchaQuestion = ref('')
 
+// ===== 限流倒计时 =====
+// 后端超限时返回 code='rate_limited' 与 retry_after（剩余秒数）。
+// 这里展示倒计时并禁用提交，避免用户反复点击却始终失败。
+const waitSeconds = ref(0)
+let waitTimer = null
+
+const submitText = computed(() => {
+  if (submitting.value) return '发送中…'
+  if (waitSeconds.value > 0) return `${formatWait(waitSeconds.value)}后可重试`
+  return '发送重置邮件'
+})
+
+function formatWait(s) {
+  if (s >= 120) return '约 ' + Math.ceil(s / 60) + ' 分钟'
+  if (s >= 60) return '约 1 分钟'
+  return Math.max(1, s) + ' 秒'
+}
+
+function startWait(seconds) {
+  stopWait()
+  waitSeconds.value = Math.max(0, Math.floor(Number(seconds) || 0))
+  if (waitSeconds.value <= 0) return
+  waitTimer = setInterval(() => {
+    waitSeconds.value -= 1
+    if (waitSeconds.value <= 0) stopWait()
+  }, 1000)
+}
+
+function stopWait() {
+  if (waitTimer) {
+    clearInterval(waitTimer)
+    waitTimer = null
+  }
+  waitSeconds.value = 0
+}
+
 onMounted(() => {
   loadCaptcha()
 })
+
+onUnmounted(stopWait)
 
 async function loadCaptcha() {
   errMsg.value = ''
@@ -144,9 +182,20 @@ async function submit() {
     sentMsg.value = res.message || res.msg || '如果该邮箱已注册，我们已发送重置邮件'
     sent.value = true
   } else {
+    const code = res.code || ''
     errMsg.value = res.message || res.msg || '发送失败，请稍后重试'
-    // 验证码错误 / 过期时自动换一张
-    loadCaptcha()
+
+    if (code === 'rate_limited') {
+      // 限流：与验证码无关。
+      // 关键：这里**不能**刷新验证码 —— 旧实现对所有失败都调 loadCaptcha()，
+      // 于是限流的 429 也会让验证码闪一下，用户看到的现象就是「验证码一直在变、
+      // 怎么点都没反应」，从而误判成验证码故障。
+      startWait(res.retry_after)
+    } else {
+      // 验证码错误 / 过期：换一张，并清空已填内容
+      stopWait()
+      loadCaptcha()
+    }
   }
 }
 

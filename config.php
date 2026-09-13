@@ -213,23 +213,82 @@ function safe_error(string $logMsg, string $userMsg = '服务器内部错误'): 
     json_out(data: ['ok' => false, 'msg' => $userMsg], code: 500);
 }
 
-function ratelimit(string $action, int $max = 10, int $window = 60): void {
+/** 限流文件路径（按 动作 + 作用域 + 客户端 IP） */
+function ratelimit_file(string $action, string $scope = ''): string {
     $ip  = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
-    $key = 'rl_' . $action . '_' . str_replace([':', '.'], '_', $ip);
-    $file = sys_get_temp_dir() . '/rl_' . md5($key) . '.txt';
+    $key = 'rl_' . $action . ($scope !== '' ? '_' . $scope : '') . '_'
+         . str_replace([':', '.'], '_', $ip);
+    return sys_get_temp_dir() . '/rl_' . md5($key) . '.txt';
+}
+
+/**
+ * 只读检查限流：返回剩余等待秒数（0 = 未超限，可继续）。
+ *
+ * 与 ratelimit() 的区别：**不写文件**，因此「检查」本身不消耗配额。
+ * 用于「先校验输入、通过后再计数」的场景（见 forgot_password.php）。
+ *
+ * 边界语义：`count < $max` 才放行，即窗口内**恰好允许 $max 次**。
+ * 必须与旧实现（增量后 `count > $max` 才拦）保持一致，否则等于把全站
+ * 每个接口的额度都放宽一次 —— 这正是本函数首版写成 `<=` 时引入的回归。
+ */
+function ratelimit_peek(string $action, int $max = 10, int $window = 60, string $scope = ''): int {
+    $file = ratelimit_file($action, $scope);
+    $now  = time();
+    $data = @json_decode(@file_get_contents($file), true);
+    if (!is_array($data) || !isset($data['ts'], $data['count'])) return 0;
+
+    $elapsed = $now - (int)$data['ts'];
+    if ($elapsed > $window) return 0;         // 窗口已滚动，视为放行
+    if ((int)$data['count'] < $max) return 0; // 未达上限
+    return max(1, $window - $elapsed);        // 剩余等待秒数
+}
+
+/** 记录一次调用（消耗一个配额） */
+function ratelimit_hit(string $action, int $window = 60, string $scope = ''): void {
+    $file = ratelimit_file($action, $scope);
     $now  = time();
     $data = @json_decode(@file_get_contents($file), true) ?: ['ts' => $now, 'count' => 0];
 
-    if ($now - $data['ts'] > $window) {
+    if ($now - (int)($data['ts'] ?? 0) > $window) {
         $data = ['ts' => $now, 'count' => 1];
     } else {
-        $data['count']++;
+        $data['count'] = (int)($data['count'] ?? 0) + 1;
     }
     @file_put_contents($file, json_encode($data), LOCK_EX);
+}
 
-    if ($data['count'] > $max) {
-        json_out(data: ['ok' => false, 'msg' => '操作过于频繁，请稍后再试'], code: 429);
+/** 剩余秒数 → 中文等待提示（如「约 25 分钟」「45 秒」） */
+function ratelimit_wait_text(int $seconds): string {
+    if ($seconds >= 120) return '约 ' . (int)ceil($seconds / 60) . ' 分钟';
+    if ($seconds >= 60)  return '约 1 分钟';
+    return max(1, $seconds) . ' 秒';
+}
+
+/**
+ * 限流：检查 + 记数 + 超限返回 429。
+ *
+ * 超限响应同时携带：
+ *   code        = 'rate_limited'（供前端区分「限流」与「验证码错误」）
+ *   retry_after = 剩余秒数（供前端显示倒计时）
+ * 并设置标准的 Retry-After 头。
+ *
+ * 注意：本函数会**立即记数**，因此调用它就意味着消耗一次配额。
+ * 若希望「校验通过后才计数」，请改用 ratelimit_peek() + ratelimit_hit()。
+ */
+function ratelimit(string $action, int $max = 10, int $window = 60, string $scope = ''): void {
+    $wait = ratelimit_peek($action, $max, $window, $scope);
+    if ($wait > 0) {
+        if (!headers_sent()) {
+            header('Retry-After: ' . $wait);
+        }
+        json_out([
+            'ok'          => false,
+            'code'        => 'rate_limited',
+            'msg'         => '操作过于频繁，请稍后再试（' . ratelimit_wait_text($wait) . '后可重试）',
+            'retry_after' => $wait,
+        ], 429);
     }
+    ratelimit_hit($action, $window, $scope);
 }
 
 /**
