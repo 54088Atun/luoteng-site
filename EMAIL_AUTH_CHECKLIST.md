@@ -3,7 +3,7 @@
 > 目标：上线邮箱验证体系，并为用户提供自助找回密码能力。
 > 发信渠道：**阿里云邮件推送 DirectMail**（SMTP 接入）
 > 创建日期：2026-09-10
-> 状态：**M1–M6 全部完成、M2 迁移已执行（含备份）；M7 通过 7.3/7.4/7.5/7.6/7.7/7.10（令牌自测 10/10）；剩余 7.8 提交层、7.9、7.11、7.12、7.13 与生产上线**
+> 状态：**M1–M6 全部完成；M7 生产已上线（2026-09-13 18:44 迁移执行完毕，7 步全绿 + 备份 231KB）；剩余 7.16 DNS 记录与 7.19 48 小时观察**
 
 ---
 
@@ -683,7 +683,7 @@ cd /www/wwwroot/luoteng.top
 
 退出码 0 = 无阻塞，可继续；非 0 = 有阻塞项，先解决再重跑。
 
-- [ ] 7.14 生产库执行迁移（**先备份数据库**）
+- [x] 7.14 生产库执行迁移（**已完成** 2026-09-13 18:44）
   ```bash
   cd /www/wwwroot/luoteng.top
   PHP=/www/server/php/82/bin/php
@@ -704,16 +704,36 @@ cd /www/wwwroot/luoteng.top
   不主动验证就等于没验证过。该开关会：导出一份测试备份 → 检查文件存在/大小/完成标记/
   无残留 `.part` → **逐表与库中 `COUNT(*)` 比对** → 通过则自动删除测试文件。
   全程不改动任何库数据。
-- [ ] 7.15 部署 `api/mail_config.local.php`（不入库，手动上传服务器）
-  - 生产版 `MAIL_SITE_URL` 必须为 `https://luoteng.top`（误填测试域名会导致邮件链接跳站）
-  - 同机可直接拷：`cp /www/wwwroot/luoteng.top.test/api/mail_config.local.php /www/wwwroot/luoteng.top/api/mail_config.local.php` 后改站点地址
+- [x] 7.15 部署 `api/mail_config.local.php`（**无需操作**：生产站已存在，`MAIL_SITE_URL=https://luoteng.top` 正确）
 - [ ] 7.16 确认 DNS 的 SPF / DKIM / MX 记录生效，降低进垃圾箱概率
-- [ ] 7.17 先发一封真实测试信到 QQ 与 163 邮箱，确认到达率与排版
+- [x] 7.17 发真实测试信确认链路（**已发** 2026-09-13 18:44 → `250 Data Ok: queued as freedom`）
   ```bash
   /www/server/php/82/bin/php scripts/test_mail.php <你的邮箱>
   ```
-- [ ] 7.18 提交推送两个仓库：`luoteng-site-test` 与 `luoteng-site`（**已完成**：均为 `df53ccf`，快进推送不改写历史）
+- [x] 7.18 提交推送两个仓库（**已完成**：均为 `17883c2`，快进推送不改写历史）
 - [ ] 7.19 观察 48 小时发信日志，确认无异常退信
+
+### 生产上线执行记录（2026-09-13）
+
+| 项 | 结果 |
+|---|---|
+| 生产站点 | `/www/wwwroot/luoteng.top`，库 `luoteng` |
+| 代码版本 | `17883c2`（与测试站同一 commit） |
+| 前置自检 | ✅ 零阻塞（PHP 8.2.31 / curl / fsockopen / openssl / exec 均可用；时区 Asia/Shanghai） |
+| 重复邮箱 | ✅ 无（迁移第 5 步唯一索引顺利建立） |
+| 兜底备份实测 | ✅ `--backup-test` 通过：27 表 / 1058 行逐表一致、无残留 `.part`、有完成标记 |
+| 迁移备份 | `/www/backup/db/db_luoteng_20260913_184401.sql`（231 KB，mysqldump） |
+| 迁移结果 | ✅ 7 步全绿；核验 6 项全绿 |
+| 数据变化 | 用户 20 人；空字符串邮箱 12 行 → NULL；豁免管理员 2 人；未验证 18 人 |
+| 表结构一致性 | ✅ 与测试库逐字段完全一致（`email_verified` / `email_verified_at` / `email` / `uk_selector` / 10 列） |
+| 接口冒烟 | ✅ `check_session` 200、`verify_email` 400 `not_found`、`reset_password` 400 `not_found`、`send_verify_email` 401、`forgot_password` 403（缺 CSRF，符合预期） |
+| 防枚举验证 | ✅ 存在与不存在的邮箱在验证码层返回**完全相同**文案 |
+| 页面可达性 | ✅ `/`、`/forgot-password`、`/reset-password`、`/verify-email`、`/bind-email` 全部 200 |
+| 错误日志 | ✅ 无 email/token 相关 PHP 错误（仅有无关的爬虫 404） |
+
+**说明**：`m2_selftest.php` 有意内置生产保护（无绕过开关），未在生产执行。
+其价值已在测试环境验证 10/10，且生产为同一 commit + 表结构逐字段一致，
+另以 `verify_email` 返回 `not_found`（而非 503）证明生产端就绪判断成立。
 
 ---
 
@@ -819,7 +839,7 @@ cd /www/wwwroot/luoteng.top
 | M4 | 忘记密码闭环 | 未登录可自助重置，旧/过期令牌被拒 | ✅ 已完成 |
 | M5 | 前端页面与守卫 | 全流程手机端可完成 | ✅ 已完成（构建通过） |
 | M6 | 安全加固 | 令牌四要素 + 限流 + 防枚举全达标 | ✅ 已完成（功能测试待执行） |
-| M7 | 验证与上线 | 13 项功能测试通过 + 双仓库推送 | 进行中：已通过 7.1–7.7、7.10（含令牌自测 10/10）；剩余 7.8 提交层、7.9、7.11、7.12、7.13 与生产上线 |
+| M7 | 验证与上线 | 13 项功能测试通过 + 双仓库推送 | ✅ **生产已上线**（2026-09-13）：迁移 7 步全绿 + 备份 231KB；测试站令牌自测 10/10；生产接口冒烟 5/5 符合预期；双仓库均 `17883c2`。剩余 7.16 DNS 记录、7.19 48 小时发信观察 |
 
 ---
 
