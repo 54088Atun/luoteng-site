@@ -735,6 +735,53 @@ cd /www/wwwroot/luoteng.top
 其价值已在测试环境验证 10/10，且生产为同一 commit + 表结构逐字段一致，
 另以 `verify_email` 返回 `not_found`（而非 503）证明生产端就绪判断成立。
 
+### 上线后修复：CSRF 令牌失效导致「忘记密码没反应」（2026-09-13）
+
+**现象**：忘记密码页填入正确验证码后点击发送毫无反应，验证码自动刷新；
+控制台报 `api/forgot_password.php 403`。现象极易被误判为「验证码坏了」。
+
+**根因**：与验证码无关 —— 是 CSRF 令牌失效后前端无法自愈。
+
+后端有三条路径会清空会话，会话中的 `csrf_token` 随之消失：
+
+| 路径 | 位置 |
+|---|---|
+| 主动退出登录 | `api/logout.php` |
+| 登录后空闲超 30 分钟 | `config.php` 会话超时块 |
+| 会话中的 user_id 已失效 | `api/check_session.php`、`api/get_profile.php` |
+
+而 `verify_csrf()` 只返回笼统的 403（无机器可读标记），前端也不重试 ——
+客户端于是永久持有一个已作废的令牌，**怎么点都失败，直到整页刷新**。
+
+另有两处放大问题的顺序错误：`check_session.php` 与 `get_profile.php`
+先取 `$csrf` 再 `session_destroy()`，等于把「已销毁会话的令牌」下发给客户端，
+后续写操作必然 403。
+
+**修复**
+
+后端：
+- `verify_csrf()` 失败返回 `code: 'csrf'`；比较改用 `hash_equals`
+- 新增 `session_fresh_start()`：清空会话 + 更换会话 ID + 返回**新会话的**令牌
+- `check_session.php` / `get_profile.php` 改为在清空**之后**取令牌
+- `logout.php` 退出时下发新令牌
+
+前端：
+- `useApi.js` 新增 CSRF 自愈：遇 403 + `code=csrf` 自动重取令牌并重试一次（并发去重）
+- `stores/auth.js` 新增 `syncCsrfToken()`；`logout()` 同步新令牌，缺失时回退 `checkSession`
+
+**验证（生产环境实测）**
+
+| 步骤 | 结果 |
+|---|---|
+| 取初始令牌 → 退出登录 | 退出响应携带新令牌 ✅ |
+| 用**旧**令牌提交 | `403` + `{"code":"csrf"}` ✅（修复前无 `code`，前端无法识别） |
+| 用**新**令牌提交 | 越过 CSRF，进入验证码校验 ✅ |
+| 前端产物 | 已含自愈分支 `status===403 && code==="csrf" && !retried` ✅ |
+| 回归 | 令牌自测 10/10 ✅ |
+| 两站版本 | 均为 `2512127` ✅ |
+
+**用户处置**：硬刷新（Ctrl+F5）即恢复；修复后无需再手动刷新。
+
 ---
 
 ## 8. 文件变更总览
