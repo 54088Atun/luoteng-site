@@ -137,9 +137,15 @@ ensure_moderation_schema();
 
 /**
  * 站内消息推送（投稿审核结果通知共用）
- * @param string $kind announcement|submission
+ *
+ * @param string $kind notifications.kind，取值 announcement|submission（缺省 announcement）。
+ *                     此前漏传该参数导致 $kind 为 null，触发
+ *                     「1048 Column 'kind' cannot be null」写入失败，此处补齐并做白名单兜底。
  */
-function moderation_notify(PDO $pdo, int $userId, string $title, string $content, string $link = ''): void {
+function moderation_notify(PDO $pdo, int $userId, string $title, string $content, string $link = '', string $kind = 'announcement'): void {
+    if (!in_array($kind, ['announcement', 'submission'], true)) {
+        $kind = 'announcement';
+    }
     try {
         $pdo->prepare('INSERT INTO notifications (user_id, kind, title, content, link, is_read) VALUES (?, ?, ?, ?, ?, 0)')
             ->execute([$userId, $kind, mb_strimwidth($title, 0, 100, '', 'UTF-8'), mb_strimwidth($content, 0, 500, '', 'UTF-8'), mb_strimwidth($link, 0, 300, '', 'UTF-8')]);
@@ -463,7 +469,7 @@ function moderation_auto_review(PDO $pdo, int $id): array {
         $reason = '提交内容包含违禁词，请检查文字与链接说明后重新提交';
         $pdo->prepare('UPDATE submissions SET status=?, review_reason=?, reviewed_at=NOW() WHERE id=?')
             ->execute(['rejected', $reason, $id]);
-        moderation_notify($pdo, (int)$row['user_id'], $row['type'] === 'artwork' ? '作品投稿未通过' : '小页面投稿未通过', '自动审核拦截：' . $reason, '/profile');
+        moderation_notify($pdo, (int)$row['user_id'], $row['type'] === 'artwork' ? '作品投稿未通过' : '小页面投稿未通过', '自动审核拦截：' . $reason, '/profile', 'submission');
         return ['status' => 'rejected', 'reason' => $reason, 'ai' => null];
     }
 
@@ -535,7 +541,7 @@ function moderation_auto_review(PDO $pdo, int $id): array {
             'rejected' => '未通过审核：' . $reason,
             default    => '投稿已进入人工审核，请耐心等待。',
         };
-        moderation_notify($pdo, (int)$row['user_id'], $titleMap . '审核结果', $contentMap, '/profile');
+        moderation_notify($pdo, (int)$row['user_id'], $titleMap . '审核结果', $contentMap, '/profile', 'submission');
     }
 
     return ['status' => $status, 'reason' => $reason, 'ai' => $verdict];
@@ -695,7 +701,7 @@ function moderation_approve(PDO $pdo, int $id, int $reviewerId): array {
         $notifyLink = $payload['result_ref'] === 'artwork'
             ? '/artwork/' . (int)$payload['result_id']
             : '/extras';
-        moderation_notify($pdo, $userId, ($row['type'] === 'artwork' ? '作品投稿' : '小页面投稿') . '已发布', '你的投稿已通过审核并成功发布，快去看看吧。', $notifyLink);
+        moderation_notify($pdo, $userId, ($row['type'] === 'artwork' ? '作品投稿' : '小页面投稿') . '已发布', '你的投稿已通过审核并成功发布，快去看看吧。', $notifyLink, 'submission');
     } catch (Throwable $e) {
         error_log('[MODERATION_APPROVE] notify skipped: ' . $e->getMessage());
     }
@@ -743,7 +749,7 @@ function moderation_trash(PDO $pdo, int $id, string $deleteAfter = 'P30D', strin
 
     // 已上架内容被下架时，向投稿人推送站内信（未上架投稿的驳回/删除通知由调用方按需推送）
     if ($notify && $row['status'] === 'approved') {
-        moderation_notify($pdo, (int)$row['user_id'], ($row['type'] === 'artwork' ? '作品' : '小页面') . '已被下架', '该内容因不符合社区规范已被下架，已保留在你的草稿中，可修改后重新提交。', '/profile?tab=submissions&status=draft');
+        moderation_notify($pdo, (int)$row['user_id'], ($row['type'] === 'artwork' ? '作品' : '小页面') . '已被下架', '该内容因不符合社区规范已被下架，已保留在你的草稿中，可修改后重新提交。', '/profile?tab=submissions&status=draft', 'submission');
     }
     return ['ok' => true, 'msg' => '已移入回收站草稿', 'trashed_at' => date('Y-m-d H:i:s')];
 }

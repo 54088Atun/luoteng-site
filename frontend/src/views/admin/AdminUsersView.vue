@@ -22,6 +22,18 @@
         <el-option label="超级管理员" value="super_admin" />
         <el-option label="管理员" value="admin" />
         <el-option label="普通用户" value="user" />
+        <el-option label="观察员" value="observer" />
+      </el-select>
+      <el-select
+        v-model="query.emailStatus"
+        placeholder="邮箱验证"
+        clearable
+        style="width: 150px; margin-left: 12px"
+      >
+        <el-option label="全部邮箱状态" value="" />
+        <el-option label="已验证" value="verified" />
+        <el-option label="未验证" value="unverified" />
+        <el-option label="未绑定" value="none" />
       </el-select>
       <el-button type="primary" style="margin-left: 12px" @click="handleSearch">
         搜索
@@ -35,6 +47,18 @@
         <el-table-column prop="nickname" label="昵称" min-width="120" />
         <el-table-column prop="phone" label="手机" min-width="130" />
         <el-table-column prop="email" label="邮箱" min-width="180" />
+        <el-table-column label="邮箱验证" width="120">
+          <template #default="{ row }">
+            <el-tooltip
+              v-if="row.email_verified_at"
+              :content="`验证时间：${row.email_verified_at}`"
+              placement="top"
+            >
+              <el-tag :type="emailVerifyType(row)" size="small">{{ emailVerifyLabel(row) }}</el-tag>
+            </el-tooltip>
+            <el-tag v-else :type="emailVerifyType(row)" size="small">{{ emailVerifyLabel(row) }}</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="角色" width="120">
           <template #default="{ row }">
             <el-tag :type="roleTagType(row.role)" size="small">
@@ -81,6 +105,10 @@
           <div class="mob-fields">
             <div class="mob-field"><label>手机</label><span>{{ u.phone || '—' }}</span></div>
             <div class="mob-field"><label>邮箱</label><span>{{ u.email || '—' }}</span></div>
+            <div class="mob-field">
+              <label>邮箱验证</label>
+              <span><el-tag :type="emailVerifyType(u)" size="small">{{ emailVerifyLabel(u) }}</el-tag></span>
+            </div>
             <div class="mob-field"><label>注册时间</label><span>{{ formatDate(u.created_at) }}</span></div>
           </div>
           <div v-if="isSuperAdmin" class="mob-actions mob-actions--2">
@@ -177,7 +205,8 @@ const perPage = ref(10)
 const query = reactive({
   page: 1,
   search: '',
-  role: ''
+  role: '',
+  emailStatus: ''
 })
 
 const isSuperAdmin = computed(() => auth.user?.role === 'super_admin')
@@ -267,12 +296,32 @@ function formatDate(date) {
   return d.toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-')
 }
 
+// 邮箱验证状态。
+// 注意：super_admin / admin 属验证豁免角色（后端 EMAIL_VERIFY_EXEMPT_ROLES），
+// 库中 email_verified 恒为 0，直接显示「未验证」会造成误导，故单列「已豁免」。
+function emailVerifyExempt(row) {
+  return row.role === 'super_admin' || row.role === 'admin'
+}
+
+function emailVerifyLabel(row) {
+  if (emailVerifyExempt(row)) return '已豁免'
+  if (!row.email) return '未绑定'
+  return Number(row.email_verified) === 1 ? '已验证' : '未验证'
+}
+
+function emailVerifyType(row) {
+  if (emailVerifyExempt(row)) return 'info'
+  if (!row.email) return 'info'
+  return Number(row.email_verified) === 1 ? 'success' : 'warning'
+}
+
 async function load() {
   loading.value = true
   try {
     const params = { page: query.page }
     if (query.search) params.search = query.search
     if (query.role) params.role = query.role
+    if (query.emailStatus) params.email_status = query.emailStatus
     const res = await getUsers(params)
     if (res.ok) {
       users.value = res.users || []

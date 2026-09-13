@@ -782,6 +782,55 @@ cd /www/wwwroot/luoteng.top
 
 **用户处置**：硬刷新（Ctrl+F5）即恢复；修复后无需再手动刷新。
 
+### 新增：邮件去向管理（邮件追踪后台，2026-09-13）
+
+**起因**：重置密码邮件「收件端没收到」，但服务端无从判断邮件到底发出去没有、有没有被点开。
+
+**数据表 `mail_logs`**（15 列 / 7 索引，`scripts/mail_logs_migrate.php` 幂等迁移）
+
+| 字段 | 含义 |
+|---|---|
+| `purpose` | 邮件种类：`verify` 邮箱验证 / `reset` 重置密码 / `test` 连通性测试 / `notify` 系统通知 / `other` |
+| `status` | 发送状态：`pending` 待发送 / `sent` 已发出 / `failed` 发送失败 |
+| `error` | 失败原因（仅失败时写入，不回显给用户） |
+| `smtp_response` | SMTP 应答摘要，含 **`250 Data Ok: queued as ... ###envid=...`** |
+| `selector` | 关联 `email_tokens.selector`，形成「发出 → 点击」闭环 |
+| `clicked_at` / `click_count` / `last_click_result` | 首次点击时间 / 链接访问次数 / 最近一次点击结果 |
+| `ip` | 触发发送的客户端 IP |
+
+**埋点位置**
+
+| 环节 | 位置 |
+|---|---|
+| 发送（pending → sent/failed） | `api/email_flow_lib.php` 的 `email_send_verification()` / `email_send_reset()` |
+| 点击（含失败结果） | `api/verify_email.php`、`api/reset_password.php`、`api/email_token_peek.php` |
+
+**新增接口**
+
+- `api/admin/mail_logs.php`：GET 列表（种类/状态/点击/关键词/日期筛选 + 分页 + `stats=1` 统计 + `list_purposes=1` 分布）、`export=1` CSV（升级为 admin）、POST `resend`（重发）/ `purge`（清理，仅超管）
+- `api/email_token_peek.php`：公开探针，**只校验不消费**令牌，用于重置页提前提示「链接已过期/已使用」，同时记录点击
+
+**后台页面**
+
+- 新增「邮件去向管理」（`/admin/mail-logs`，位于「系统设置」分组，权限键 `mail`）：统计卡片 + 五维筛选 + 列表 + 移动端卡片 + CSV 导出 + 重发
+- 用户管理新增「邮箱验证」列与筛选（已验证 / 未验证 / 未绑定），豁免角色显示「已豁免」
+
+**修掉的两个真实缺陷**
+
+1. **`smtp_response` 一直是「221 Bye」**：`getLastReply()` 返回的是**最后一次**应答，而发信成功后 PHPMailer 会发 `QUIT`，服务端回 `221 Bye` —— 真正有价值的 `250 Data Ok: queued as ...` 被覆盖掉了。改为开启 `SMTP_DEBUG` 并用 `Debugoutput` 回调**只截留服务端 250 应答**（CLIENT 行一律丢弃，从源头避免凭据进入邮件日志）。
+2. **点击率可超过 100%**：`clicked / sent` 在「发送中途进程被杀留下 pending 行且该行被点击」时会溢出，自测中真实复现为 200%，已夹取到 `[0, 100]`。
+
+顺带修复：`moderation_notify()` 使用了未定义变量 `$kind`（导致 `notifications.kind` 为 NULL 触发 `1048` 报错，生产日志中可见），已补齐参数与白名单，并给投稿类通知显式传 `'submission'`。
+
+**验证**：`scripts/mail_logs_selftest.php` 自测 **49/49 通过**（A 表结构 / B 发送埋点 / C 失败埋点 / D 点击累加与首次时间 / E 白名单兜底 / F 公开探针 / G 后台鉴权与统计 / H 用户管理字段与筛选 / I 真实发信）。临时数据零残留。
+真实发信实测：`status=sent`、`smtp_response=250 Data Ok: queued as freedom ###envid=600000356681183592`。
+
+**⚠️ 能追踪到什么、追踪不到什么**
+
+- ✅ 能：邮件是否成功交给 DirectMail（`sent` + `envid`）、用户是否点开过链接、点了多少次、链接为何失效（过期/已用/不存在）
+- ❌ 不能：是否真正投进收件箱。这需要接阿里云 DirectMail 的**投递回执 / Webhook**，当前未接入。因此「状态=已发出但从未点击」的邮件，需要拿 `envid` 去 DirectMail 控制台查投递明细，或让收件人查垃圾箱。
+- 说明：`click_count` 统计的是**链接被访问的次数**。重置密码流程中「打开页面（探针）」与「提交新密码」各记一次，故成功重置会显示 2 次。
+
 ---
 
 ## 8. 文件变更总览

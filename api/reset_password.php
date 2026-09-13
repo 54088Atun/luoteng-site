@@ -14,6 +14,7 @@
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/email_token_lib.php';
+require_once __DIR__ . '/mail_log_lib.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     json_out(['ok' => false, 'msg' => '请求方式错误'], 405);
@@ -44,6 +45,8 @@ if ($newPassword !== $confirmPassword) {
 
 $check = email_token_check($selector, $token, 'reset');
 if (!$check['ok']) {
+    // 点击埋点：令牌校验失败（not_found / used / expired / mismatch）
+    mail_log_track_click($selector, (string)$check['reason']);
     json_out([
         'ok' => false,
         'code' => $check['reason'],
@@ -83,6 +86,9 @@ $pdo->prepare('UPDATE users SET password_hash = ?, legacy_6digit = 0 WHERE id = 
 email_token_consume((int)$row['id']);
 $pdo->prepare("DELETE FROM email_tokens WHERE user_id = ? AND purpose = 'reset'")
     ->execute([(int)$user['id']]);
+
+// 点击埋点：成功改密（令牌已校验通过并消费）
+mail_log_track_click($selector, 'ok');
 
 // 重置成功后自动登录（提升体验），并做会话固定防护
 session_regenerate_id(true);

@@ -11,6 +11,14 @@
         </div>
       </template>
 
+      <!-- 链接预校验中 -->
+      <template v-else-if="peekState === 'checking'">
+        <div class="authpage-done">
+          <div class="authpage-spinner"></div>
+          <p class="authpage-done-text">正在校验重置链接，请稍候…</p>
+        </div>
+      </template>
+
       <!-- 已成功 -->
       <template v-else-if="done">
         <div class="authpage-done">
@@ -78,10 +86,13 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthApi } from '@/api/auth.js'
 import { useAuthStore } from '@/stores/auth.js'
+
+// 与 useApi 一致的基础路径（公开的链接预校验接口直接用原生 fetch）
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -99,11 +110,44 @@ const errMsg = ref('')
 const fatal = ref('')
 const done = ref(false)
 const doneMsg = ref('密码重置成功，已自动登录')
+// 链接预校验：'checking' | 'ok' | 'invalid'
+const peekState = ref('checking')
 
 const redirect = computed(() => {
   const r = route.query.redirect
   return typeof r === 'string' && r.startsWith('/') ? r : ''
 })
+
+// 前置校验重置链接：无效/已用/过期/不匹配时提前给出提示，避免用户白填一遍密码。
+// 请求失败一律静默降级为可填表单，保持原有行为，不阻塞页面。
+async function peekLink() {
+  if (!selector.value || !token.value) return
+  peekState.value = 'checking'
+  try {
+    const params = new URLSearchParams({
+      selector: selector.value,
+      token: token.value,
+      purpose: 'reset'
+    })
+    const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE
+    const res = await fetch(`${base}/email_token_peek.php?${params.toString()}`, {
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+    const data = await res.json()
+    if (data && data.ok && data.valid === false) {
+      fatal.value = data.msg || '链接无效或已失效，请重新获取'
+      peekState.value = 'invalid'
+    } else {
+      peekState.value = 'ok'
+    }
+  } catch {
+    // 静默降级：接口不可用时不影响用户正常提交
+    peekState.value = 'ok'
+  }
+}
+
+onMounted(peekLink)
 
 async function submit() {
   errMsg.value = ''
@@ -286,6 +330,20 @@ async function goAfter() {
 
 .authpage-done {
   text-align: center;
+}
+
+.authpage-spinner {
+  width: 40px;
+  height: 40px;
+  margin: 0.5rem auto 1rem;
+  border-radius: 50%;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  animation: authpage-spin 0.9s linear infinite;
+}
+
+@keyframes authpage-spin {
+  to { transform: rotate(360deg); }
 }
 
 .authpage-done-icon {

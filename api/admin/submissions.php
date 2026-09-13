@@ -157,9 +157,9 @@ if ($method === 'PATCH') {
     // 人工处理结果通知投稿人
     $titleMap = $sub['type'] === 'artwork' ? '作品投稿' : '小页面投稿';
     if ($verdict === 'rejected') {
-        moderation_notify($pdo, (int)$sub['user_id'], $titleMap . '未通过', '很遗憾，你的投稿未通过审核：' . $reason, '/profile');
+        moderation_notify($pdo, (int)$sub['user_id'], $titleMap . '未通过', '很遗憾，你的投稿未通过审核：' . $reason, '/profile', 'submission');
     } elseif ($verdict === 'manual') {
-        moderation_notify($pdo, (int)$sub['user_id'], $titleMap . '审核中', '投稿已转人工复核，请耐心等待结果。', '/profile');
+        moderation_notify($pdo, (int)$sub['user_id'], $titleMap . '审核中', '投稿已转人工复核，请耐心等待结果。', '/profile', 'submission');
     }
 
     admin_log('review_submission', json_encode(['id' => $id, 'verdict' => $verdict, 'reviewer' => $reviewer]));
@@ -191,13 +191,13 @@ if ($method === 'DELETE') {
         // 回收站记录：彻底删除并通知投稿人
         $res = moderation_purge($pdo, $id);
         if ($res['ok']) {
-            moderation_notify($pdo, $uid, '投稿已被管理员删除', '你被删除/驳回的' . $titleMap . '投稿「' . $sub['title'] . '」已被管理员彻底删除，无法再恢复。', '/profile');
+            moderation_notify($pdo, $uid, '投稿已被管理员删除', '你被删除/驳回的' . $titleMap . '投稿「' . $sub['title'] . '」已被管理员彻底删除，无法再恢复。', '/profile', 'submission');
         }
     } else {
         // 未上架记录：删除 + 通知
         $res = moderation_remove($pdo, $id);
         if ($res['ok']) {
-            moderation_notify($pdo, $uid, $titleMap . '投稿已被删除', '你的投稿「' . $sub['title'] . '」已被管理员删除，如对结果有疑问可重新投稿或联系管理员。', '/profile');
+            moderation_notify($pdo, $uid, $titleMap . '投稿已被删除', '你的投稿「' . $sub['title'] . '」已被管理员删除，如对结果有疑问可重新投稿或联系管理员。', '/profile', 'submission');
         }
     }
     if (!$res['ok']) json_out($res, 404);

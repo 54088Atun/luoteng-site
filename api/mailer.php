@@ -88,21 +88,29 @@ function mail_reset_url(string $selector, string $token): string {
 /**
  * 发送邮件
  *
- * @param string $to      收件地址
- * @param string $subject 邮件主题（UTF-8）
- * @param string $html    邮件 HTML 正文
+ * @param string      $to      收件地址
+ * @param string      $subject 邮件主题（UTF-8）
+ * @param string      $html    邮件 HTML 正文
+ * @param array|null &$meta    出参：发信结果摘要，便于上层埋点。结构：
+ *                             ['ok'=>bool, 'response'=>string, 'error'=>string]
+ *                             不传该参数时行为与旧版完全一致（向后兼容）
  * @return bool 成功返回 true；未配置 / 地址非法 / SMTP 异常均返回 false 并写日志
  */
-function send_mail(string $to, string $subject, string $html): bool {
+function send_mail(string $to, string $subject, string $html, ?array &$meta = null): bool {
+    // 默认先置失败，任何提前返回的分支都不会留下脏值
+    $meta = ['ok' => false, 'response' => '', 'error' => ''];
+
     $to = trim($to);
     if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
         error_log('[MAIL] 收件地址非法，已跳过：' . $subject);
+        $meta['error'] = '收件地址非法';
         return false;
     }
 
     $cfg = mail_config();
     if ($cfg['host'] === '' || $cfg['user'] === '' || $cfg['pass'] === '') {
         error_log('[MAIL] 未配置 SMTP（缺少 api/mail_config.local.php），已跳过：' . $subject);
+        $meta['error'] = 'SMTP 未配置';
         return false;
     }
 
@@ -121,10 +129,32 @@ function send_mail(string $to, string $subject, string $html): bool {
             ? PHPMailer::ENCRYPTION_STARTTLS
             : PHPMailer::ENCRYPTION_SMTPS;
         $mail->Timeout    = 15;
-        // 调试输出会直接 echo，Web 请求下必须强制关闭以免污染 JSON 响应
-        $mail->SMTPDebug  = ($cfg['debug'] && PHP_SAPI === 'cli')
-            ? SMTP::DEBUG_SERVER
-            : SMTP::DEBUG_OFF;
+
+        // ===== SMTP 应答采集 =====
+        //
+        // 为什么必须开 DEBUG 才能拿到有意义的应答：
+        // getLastReply() 返回「最后一次」应答，而发信成功后 PHPMailer 会发 QUIT，
+        // 服务端回「221 Bye」——直接用它会让邮件日志里永远只看到 221 Bye，
+        // 看不到真正有价值的「250 Data Ok: queued as ...」（已实测确认）。
+        //
+        // 故开启 DEBUG_SERVER 并挂 Debugoutput 回调截留服务端应答：
+        //  - 回调接管输出后不再 echo，Web 请求的 JSON 响应不会被污染
+        //  - 只保留 SERVER -> CLIENT 行；CLIENT 行一律丢弃，
+        //    从源头避免任何客户端凭据进入邮件日志
+        //    （PHPMailer 本身已把密码打印为 [credentials hidden]，这里再兜一层）
+        //  - CLI 调试模式（scripts/test_mail.php 等排查场景）额外回显完整会话
+        $smtpReplies = [];
+        $echoTrace   = ($cfg['debug'] && PHP_SAPI === 'cli');
+        $mail->SMTPDebug  = SMTP::DEBUG_SERVER;
+        $mail->Debugoutput = function ($str, $level) use (&$smtpReplies, $echoTrace): void {
+            $str = (string)$str;
+            if (preg_match('/SERVER -> CLIENT:\s*(\d{3}[^\r\n]*)/i', $str, $m)) {
+                $smtpReplies[] = trim($m[1]);
+            }
+            if ($echoTrace) {
+                echo $str, "\n";
+            }
+        };
 
         $from = $cfg['from'] !== '' ? $cfg['from'] : $cfg['user'];
         $mail->setFrom($from, $cfg['from_name']);
@@ -139,12 +169,38 @@ function send_mail(string $to, string $subject, string $html): bool {
         $mail->msgHTML($html);
 
         $mail->send();
+
+        // 取 DATA 阶段的服务端应答（「250 Data Ok: queued as ...」）。
+        // 取最后一个 250：EHLO / MAIL FROM / RCPT TO 的 250 会被后面的覆盖，
+        // 而 QUIT 的 221 不以 250 开头，天然排除。
+        $reply = '';
+        foreach ($smtpReplies as $r) {
+            if (str_starts_with($r, '250')) {
+                $reply = $r;
+            }
+        }
+        // 回退：极端情况下未捕获到（如连接中途异常），退回 getLastReply()。
+        // 取不到就保持空串，绝不伪造成 '250 OK'。
+        if ($reply === '') {
+            try {
+                $smtp = $mail->getSMTPInstance();
+                if (is_object($smtp) && method_exists($smtp, 'getLastReply')) {
+                    $reply = trim((string)$smtp->getLastReply());
+                }
+            } catch (\Throwable $e2) {
+                $reply = '';
+            }
+        }
+        $meta = ['ok' => true, 'response' => $reply, 'error' => ''];
         return true;
     } catch (MailException $e) {
         error_log('[MAIL] 发送失败：' . $e->getMessage() . ' | to=' . $to . ' | subject=' . $subject);
+        // 失败原因仅入库 / 写日志，绝不向调用方回显 SMTP 原始报错
+        $meta = ['ok' => false, 'response' => '', 'error' => $e->getMessage()];
         return false;
     } catch (\Throwable $e) {
         error_log('[MAIL] 发送异常：' . $e->getMessage() . ' | to=' . $to);
+        $meta = ['ok' => false, 'response' => '', 'error' => $e->getMessage()];
         return false;
     }
 }

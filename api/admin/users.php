@@ -12,7 +12,11 @@ $data = get_post();
 if ($method === 'GET') {
     $search = trim($_GET['search'] ?? '');
     $roleFilter = trim($_GET['role'] ?? '');
+    $emailStatus = trim($_GET['email_status'] ?? '');
     $page = max(1, (int)($_GET['page'] ?? 1));
+
+    // email_verified 列在迁移执行前不存在，按列存在性拼 SQL 平滑降级
+    $hasVerifiedCol = users_has_email_verified();
 
     $where = [];
     $params = [];
@@ -25,13 +29,20 @@ if ($method === 'GET') {
         $where[] = 'role = ?';
         $params[] = $roleFilter;
     }
+    // 邮箱验证状态筛选：verified / unverified / none（邮箱为空）/ ''（不筛选）
+    // verified / unverified 依赖 email_verified 列，列不存在时自动忽略
+    if ($emailStatus === 'verified' && $hasVerifiedCol) {
+        $where[] = 'email_verified = 1';
+    } elseif ($emailStatus === 'unverified' && $hasVerifiedCol) {
+        $where[] = "email_verified = 0 AND email IS NOT NULL AND email <> ''";
+    } elseif ($emailStatus === 'none') {
+        $where[] = "(email IS NULL OR email = '')";
+    }
     $whereSQL = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
-    // email_verified 列在迁移执行前不存在，按列存在性拼 SQL 平滑降级
-    $hasVerifiedCol = users_has_email_verified();
     $result = db_paginate(
         "SELECT id, username, nickname, phone, email, role, perms, created_at, last_login"
-        . ($hasVerifiedCol ? ', email_verified' : '')
+        . ($hasVerifiedCol ? ', email_verified, email_verified_at' : '')
         . " FROM users $whereSQL ORDER BY created_at DESC",
         $params,
         $page,
@@ -43,6 +54,8 @@ if ($method === 'GET') {
         $r['perms'] = decode_user_perms($r['perms'] ?? null);
         // 邮箱验证状态（供后台列表展示）
         $r['email_verified'] = $hasVerifiedCol ? (int)($r['email_verified'] ?? 0) : 0;
+        // 验证通过时间（可为 null）
+        $r['email_verified_at'] = $hasVerifiedCol ? ($r['email_verified_at'] ?? null) : null;
         // 观察者仅查看：手机 / 邮箱等隐私字段掩码显示
         if (is_observer()) {
             $r['phone'] = mask_privacy($r['phone'] ?? null);
@@ -64,7 +77,7 @@ if ($method === 'POST') {
         require_super_admin();
         $targetId = (int)($data['user_id'] ?? 0);
 
-        $stmt = $pdo->prepare('SELECT id, role FROM users WHERE id = ?');
+        $stmt = $pdo->prepare('SELECT id, role, email FROM users WHERE id = ?');
         $stmt->execute([$targetId]);
         $target = $stmt->fetch();
         if (!$target) json_out(['ok' => false, 'msg' => '用户不存在'], 404);
@@ -116,9 +129,23 @@ if ($method === 'POST') {
             json_out(['ok' => false, 'msg' => '用户名已存在'], 400);
         }
 
-        $pdo->prepare('UPDATE users SET username = ?, nickname = ?, phone = ?, email = ?, role = ?, perms = ? WHERE id = ?')
-            ->execute([$newUsername, $newNickname, $newPhone, $newEmail, $newRole, $permsJson, $targetId]);
-        admin_log('update_user', json_encode(['user_id' => $targetId, 'username' => $newUsername, 'role' => $newRole]));
+        // 一致性修复：管理员把邮箱改成不同值时，必须同时清空验证状态，
+        // 否则等于绕过验证体系（新邮箱未经确认却仍是「已验证」）。仅列存在时执行。
+        $oldEmail = trim((string)($target['email'] ?? ''));
+        $emailChanged = ($oldEmail !== $newEmail);
+        $resetVerifySql = '';
+        if (users_has_email_verified() && $emailChanged) {
+            $resetVerifySql = ', email_verified = 0, email_verified_at = NULL';
+        }
+
+        $pdo->prepare(
+            'UPDATE users SET username = ?, nickname = ?, phone = ?, email = ?, role = ?, perms = ?'
+            . $resetVerifySql . ' WHERE id = ?'
+        )->execute([$newUsername, $newNickname, $newPhone, $newEmail, $newRole, $permsJson, $targetId]);
+        admin_log('update_user', json_encode([
+            'user_id' => $targetId, 'username' => $newUsername, 'role' => $newRole,
+            'email_changed' => $emailChanged,
+        ], JSON_UNESCAPED_UNICODE));
         json_out(['ok' => true, 'msg' => '用户信息已更新']);
     }
 

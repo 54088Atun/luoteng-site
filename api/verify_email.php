@@ -17,6 +17,7 @@
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/email_token_lib.php';
+require_once __DIR__ . '/mail_log_lib.php';
 
 // 迁移未执行时该功能尚未开放（此期间不存在任何有效令牌，此处兜底防止 500）
 if (!email_auth_ready()) {
@@ -33,12 +34,17 @@ if ($selector === '' || $token === '') {
 
 $check = email_token_check($selector, $token, 'verify');
 if (!$check['ok']) {
+    // 点击埋点：令牌校验失败（not_found / used / expired / mismatch）
+    mail_log_track_click($selector, (string)$check['reason']);
     json_out([
         'ok' => false,
         'code' => $check['reason'],
         'msg' => email_token_reason_text($check['reason'], 'verify'),
     ], 400);
 }
+
+// 点击埋点：令牌校验通过（后续分支含 email_changed / 用户不存在 / 成功，均视为一次有效点击）
+mail_log_track_click($selector, 'ok');
 
 $row = $check['row'];
 $pdo = db();

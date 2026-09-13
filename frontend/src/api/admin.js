@@ -148,6 +148,25 @@ export function useAdminApi() {
       return get('/admin/logs.php?list_actions=1')
     },
 
+    // 邮件去向管理
+    getMailLogs(params = {}) {
+      return get('/admin/mail_logs.php?' + qs(params))
+    },
+
+    resendMail(id) {
+      return post('/admin/mail_logs.php', { action: 'resend', id })
+    },
+
+    purgeMailLogs(keepDays) {
+      return post('/admin/mail_logs.php', { action: 'purge', keep_days: keepDays })
+    },
+
+    // 邮件日志 CSV 导出（完整 URL，供下载使用）
+    mailLogsExportUrl(params = {}) {
+      const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE
+      return `${base}/admin/mail_logs.php?${qs({ export: '1', ...params })}`
+    },
+
     // 数据备份导出（A-08）
     backupUrl,
     backupTables: ['users', 'artworks', 'artwork_images', 'comments', 'announcements', 'confessions', 'moods', 'feedback', 'page_visits', 'admin_logs', 'changelog'],

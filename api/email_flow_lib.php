@@ -2,11 +2,12 @@
 /**
  * api/email_flow_lib.php —— 邮件业务流程（邮箱验证 / 重置密码 公共发送逻辑）
  *
- * 依赖：api/mailer.php（发信）、api/email_token_lib.php（令牌）
+ * 依赖：api/mailer.php（发信）、api/email_token_lib.php（令牌）、api/mail_log_lib.php（去向埋点）
  */
 
 require_once __DIR__ . '/mailer.php';
 require_once __DIR__ . '/email_token_lib.php';
+require_once __DIR__ . '/mail_log_lib.php';
 
 /** 邮件主题前缀用的站点署名 */
 function email_site_name(): string {
@@ -35,7 +36,28 @@ function email_send_verification(int $userId, string $email): array {
     $html = render_verify_email($url);
     $subject = '验证你的邮箱 - ' . email_site_name();
 
-    if (!send_mail($email, $subject, $html)) {
+    // 埋点：先落 pending 记录（带 selector）→ 发信 → 回写 sent/failed。
+    // mail_log_* 内部已做平滑降级与异常吞掉，绝不影响发信返回值。
+    $logId = mail_log_record([
+        'user_id'  => $userId,
+        'email'    => $email,
+        'purpose'  => 'verify',
+        'subject'  => $subject,
+        'selector' => $issued['selector'],
+        'ip'       => email_token_client_ip(),
+    ]);
+
+    $meta = null;
+    $sent = send_mail($email, $subject, $html, $meta);
+    if ($logId !== null) {
+        if ($sent) {
+            mail_log_mark_sent($logId, (string)($meta['response'] ?? ''));
+        } else {
+            mail_log_mark_failed($logId, (string)($meta['error'] ?? '未知错误'));
+        }
+    }
+
+    if (!$sent) {
         return ['ok' => false, 'msg' => '验证邮件发送失败，请稍后重试'];
     }
     return ['ok' => true, 'msg' => '验证邮件已发送，请查收（含垃圾箱）'];
@@ -62,7 +84,28 @@ function email_send_reset(int $userId, string $email): array {
     $html = render_reset_email($url);
     $subject = '重置密码 - ' . email_site_name();
 
-    if (!send_mail($email, $subject, $html)) {
+    // 埋点：先落 pending 记录（带 selector）→ 发信 → 回写 sent/failed。
+    // mail_log_* 内部已做平滑降级与异常吞掉，绝不影响发信返回值。
+    $logId = mail_log_record([
+        'user_id'  => $userId,
+        'email'    => $email,
+        'purpose'  => 'reset',
+        'subject'  => $subject,
+        'selector' => $issued['selector'],
+        'ip'       => email_token_client_ip(),
+    ]);
+
+    $meta = null;
+    $sent = send_mail($email, $subject, $html, $meta);
+    if ($logId !== null) {
+        if ($sent) {
+            mail_log_mark_sent($logId, (string)($meta['response'] ?? ''));
+        } else {
+            mail_log_mark_failed($logId, (string)($meta['error'] ?? '未知错误'));
+        }
+    }
+
+    if (!$sent) {
         return ['ok' => false, 'msg' => '重置邮件发送失败，请稍后重试'];
     }
     return ['ok' => true, 'msg' => '如果该邮箱已注册，我们已发送重置邮件'];

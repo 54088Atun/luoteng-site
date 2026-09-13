@@ -4,6 +4,7 @@ require_once __DIR__ . '/../config.php';
 // ===== A-09 后台可写模块集合（key → 展示名）=====
 const ADMIN_MODULES = [
     'users'         => '用户管理',
+    'mail'          => '邮件管理',
     'artworks'      => '作品管理',
     'categories'    => '分类标签',
     'comments'      => '评论管理',
@@ -29,6 +30,7 @@ function current_admin_module(): ?string {
     $script = basename($_SERVER['SCRIPT_NAME'] ?? '');
     $map = [
         'users.php'          => 'users',
+        'mail_logs.php'      => 'mail',
         'artworks.php'       => 'artworks',
         'artwork_images.php' => 'artworks',
         'taxonomy.php'       => 'categories',

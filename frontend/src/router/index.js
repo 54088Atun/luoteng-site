@@ -38,6 +38,7 @@ const AdminDashboardView = () => import('@/views/admin/AdminDashboardView.vue')
 const AdminMaintenanceView = () => import('@/views/admin/AdminMaintenanceView.vue')
 const AdminAnnouncementView = () => import('@/views/admin/AdminAnnouncementView.vue')
 const AdminUsersView = () => import('@/views/admin/AdminUsersView.vue')
+const AdminMailLogsView = () => import('@/views/admin/AdminMailLogsView.vue')
 const AdminCommentsView = () => import('@/views/admin/AdminCommentsView.vue')
 const AdminLogsView = () => import('@/views/admin/AdminLogsView.vue')
 const AdminFeedbackView = () => import('@/views/admin/AdminFeedbackView.vue')
@@ -262,6 +263,12 @@ const routes = [
         meta: { title: '用户管理 - 管理后台' }
       },
       {
+        path: 'mail-logs',
+        name: 'AdminMailLogs',
+        component: AdminMailLogsView,
+        meta: { title: '邮件去向管理 - 管理后台' }
+      },
+      {
         path: 'artworks',
         name: 'AdminArtworks',
         component: () => import('@/views/admin/AdminArtworksView.vue'),
@@ -448,6 +455,7 @@ router.beforeEach(async (to) => {
 function adminPathPerm(path) {
   const map = [
     ['/admin/users', 'users'],
+    ['/admin/mail-logs', 'mail'],
     ['/admin/artworks', 'artworks'],
     ['/admin/categories', 'categories'],
     ['/admin/comments', 'comments'],
