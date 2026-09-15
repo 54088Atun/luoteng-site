@@ -148,6 +148,15 @@ export function useAdminApi() {
       return get('/admin/logs.php?list_actions=1')
     },
 
+    // 操作日志清理（均限超级管理员，服务端二次校验）
+    purgeLogs(keepDays) {
+      return post('/admin/logs.php', { action: 'purge', keep_days: keepDays })
+    },
+
+    purgeAllLogs() {
+      return post('/admin/logs.php', { action: 'purge_all' })
+    },
+
     // 邮件去向管理
     getMailLogs(params = {}) {
       return get('/admin/mail_logs.php?' + qs(params))
@@ -159,6 +168,10 @@ export function useAdminApi() {
 
     purgeMailLogs(keepDays) {
       return post('/admin/mail_logs.php', { action: 'purge', keep_days: keepDays })
+    },
+
+    purgeAllMailLogs() {
+      return post('/admin/mail_logs.php', { action: 'purge_all' })
     },
 
     // 邮件日志 CSV 导出（完整 URL，供下载使用）
@@ -174,6 +187,10 @@ export function useAdminApi() {
 
     purgeVisitLogs(keepDays) {
       return post('/admin/visit_logs.php', { action: 'purge', keep_days: keepDays })
+    },
+
+    purgeAllVisitLogs() {
+      return post('/admin/visit_logs.php', { action: 'purge_all' })
     },
 
     // 访问日志 CSV 导出（完整 URL，供下载使用）

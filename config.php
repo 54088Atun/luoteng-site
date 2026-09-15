@@ -413,6 +413,48 @@ function admin_log(string $action, string $detail = ''): void {
 }
 
 /**
+ * 清理指定天数之前的管理员操作日志。
+ *
+ * 保留策略：日志默认永久保留，只在后台手动触发清理时才会删除。
+ * 这里不对 keepDays 做下限夹取以外的处理 —— 传 1 表示「只保留今天」。
+ *
+ * @param int $keepDays 保留天数（自动夹取到 1-3650）
+ * @return int 删除行数；失败返回 0
+ */
+function admin_logs_purge(int $keepDays): int {
+    $keepDays = max(1, min(3650, $keepDays));
+    try {
+        $stmt = db()->prepare(
+            'DELETE FROM admin_logs WHERE created_at < DATE_SUB(NOW(), INTERVAL ? DAY)'
+        );
+        $stmt->execute([$keepDays]);
+        return $stmt->rowCount();
+    } catch (Throwable $e) {
+        error_log('[ADMIN_LOGS] 清理失败: ' . $e->getMessage());
+        return 0;
+    }
+}
+
+/**
+ * 清空全部管理员操作日志（含今天）。
+ *
+ * 与 admin_logs_purge 的区别：按天数清理存在下限 1 天，当天的记录永远删不掉；
+ * 本函数用于「彻底清空」场景，由前端做二次输入确认后才调用。
+ *
+ * 注意：调用方应在删除**之后**再写一条 admin_log，否则这条审计记录会被自己删掉。
+ *
+ * @return int 删除行数；失败返回 0
+ */
+function admin_logs_purge_all(): int {
+    try {
+        return db()->exec('DELETE FROM admin_logs');
+    } catch (Throwable $e) {
+        error_log('[ADMIN_LOGS] 清空失败: ' . $e->getMessage());
+        return 0;
+    }
+}
+
+/**
  * 生成 CSRF Token 并存入 Session
  */
 function csrf_token(): string {

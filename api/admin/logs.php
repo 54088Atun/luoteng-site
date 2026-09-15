@@ -1,21 +1,69 @@
 <?php
 /**
- * 操作日志查询 / 导出 API（A-05）
- * 登录后台用户均可查；导出（export=1）返回 CSV 附件。
+ * 操作日志查询 / 导出 / 清理 API（A-05）
  *
- * 筛选参数：
+ * GET（登录后台用户均可查；导出 export=1 返回 CSV 附件）
  *   admin_name 管理员名（模糊）
  *   action     操作类型（精确）
  *   keyword    关键词（对 detail / action 模糊）
  *   date_from  开始日期 YYYY-MM-DD（含当天 00:00:00）
  *   date_to    结束日期 YYYY-MM-DD（含当天 23:59:59）
  *   page / export=1
- * 另支持 list_actions=1 返回操作类型分布（供筛选下拉）。
+ *   另支持 list_actions=1 返回操作类型分布（供筛选下拉）。
+ *
+ * POST（require_admin + verify_csrf；破坏性操作，均限超级管理员）
+ *   action=purge     + keep_days  清理指定天数之前的日志（1-3650）
+ *   action=purge_all              清空全部日志（含今天）
+ *
+ * 保留策略：日志默认永久保留，只有手动触发清理时才会删除（无定时清理任务）。
  */
 require __DIR__ . '/../config.php';
-require_backend();
 
 $method = $_SERVER['REQUEST_METHOD'];
+
+// ===== POST：清理（破坏性，仅超级管理员）=====
+if ($method === 'POST') {
+    require_admin();
+    verify_csrf();
+    $data   = get_post();
+    $action = $data['action'] ?? '';
+
+    if ($action === 'purge') {
+        require_super_admin();
+        $keepDays = (int)($data['keep_days'] ?? 90);
+        if ($keepDays < 1 || $keepDays > 3650) {
+            json_out(['ok' => false, 'msg' => '保留天数需在 1-3650 之间'], 400);
+        }
+
+        $deleted = admin_logs_purge($keepDays);
+        // 注意：这条审计记录写在删除之后，不会被本次清理误删
+        admin_log('admin_logs_purge', json_encode([
+            'keep_days' => $keepDays, 'deleted' => $deleted,
+        ], JSON_UNESCAPED_UNICODE));
+
+        json_out([
+            'ok'      => true,
+            'msg'     => "已清理 {$deleted} 条早于 {$keepDays} 天前的操作日志",
+            'deleted' => $deleted,
+        ]);
+    }
+
+    if ($action === 'purge_all') {
+        require_super_admin();
+        $deleted = admin_logs_purge_all();
+        admin_log('admin_logs_purge_all', json_encode(['deleted' => $deleted], JSON_UNESCAPED_UNICODE));
+
+        json_out([
+            'ok'      => true,
+            'msg'     => "已清空全部操作日志（共 {$deleted} 条）",
+            'deleted' => $deleted,
+        ]);
+    }
+
+    json_out(['ok' => false, 'msg' => '未知操作'], 400);
+}
+
+require_backend();
 
 // 操作类型分布（下拉选项来源）
 if ($_GET['list_actions'] ?? 0) {

@@ -167,6 +167,24 @@ function mail_log_track_click(?string $selector, string $result): void {
 }
 
 /**
+ * 清空全部邮件记录（含今天）。
+ *
+ * 与 mail_log_purge 的区别：按天数清理下限为 0 天仍会保留当日记录，
+ * 本函数用于「彻底清空」场景，由前端二次输入确认后才调用。
+ *
+ * @return int 删除行数；表未就绪或失败返回 0
+ */
+function mail_log_purge_all(): int {
+    if (!mail_logs_ready()) return 0;
+    try {
+        return db()->exec('DELETE FROM mail_logs');
+    } catch (Throwable $e) {
+        error_log('[MAIL_LOG] 清空失败: ' . $e->getMessage());
+        return 0;
+    }
+}
+
+/**
  * 清理历史邮件记录。
  *
  * @param int $keepDays 保留天数（默认 90）

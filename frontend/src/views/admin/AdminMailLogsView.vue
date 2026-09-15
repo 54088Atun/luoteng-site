@@ -77,10 +77,16 @@
       <div class="table-head">
         <span class="total-info">共 {{ total }} 条记录</span>
         <el-tag v-if="auth.isObserver" type="info" effect="plain" size="small">观察者仅查看，不可重发 / 导出</el-tag>
-        <el-button v-else type="success" plain @click="handleExport">
-          <el-icon><Download /></el-icon>
-          导出 CSV
-        </el-button>
+        <div v-else class="table-head-actions">
+          <el-button v-if="auth.isSuperAdmin" type="danger" plain @click="openPurge">
+            <el-icon><Delete /></el-icon>
+            清理日志
+          </el-button>
+          <el-button type="success" plain @click="handleExport">
+            <el-icon><Download /></el-icon>
+            导出 CSV
+          </el-button>
+        </div>
       </div>
 
       <el-table
@@ -228,15 +234,28 @@
         />
       </div>
     </el-card>
+
+    <!-- 清理日志（仅超管）：按天数清理 + 清空全部 -->
+    <LogPurgeDialog
+      v-model="purgeVisible"
+      title="清理邮件记录"
+      entity="邮件记录"
+      :total="total"
+      :busy="purging"
+      :busy-all="purgingAll"
+      @purge="handlePurge"
+      @purge-all="handlePurgeAll"
+    />
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Download, Message, Promotion, CircleClose, Pointer, TrendCharts } from '@element-plus/icons-vue'
+import { Download, Delete, Message, Promotion, CircleClose, Pointer, TrendCharts } from '@element-plus/icons-vue'
 import { useAdminApi } from '@/api/admin.js'
 import { useAuthStore } from '@/stores/auth.js'
+import LogPurgeDialog from '@/components/admin/LogPurgeDialog.vue'
 import {
   mailPurposeLabel as purposeLabel,
   mailPurposeTagType as purposeTagType,
@@ -416,6 +435,62 @@ function handleExport() {
   ElMessage.success('已开始导出 CSV')
 }
 
+// ===== 清理日志（仅超管）=====
+// 两种方式：按保留天数清理 / 清空全部（后者需输入确认词）。
+// keep_days 下限为 1，故「按天数」永远删不掉当天记录，彻底清空走 purge_all。
+const purgeVisible = ref(false)
+const purging = ref(false)
+const purgingAll = ref(false)
+
+function openPurge() {
+  if (!auth.isSuperAdmin) {
+    ElMessage.warning('仅超级管理员可清理')
+    return
+  }
+  purgeVisible.value = true
+}
+
+/** 清理成功后统一收尾：回到第一页并刷新列表与种类分布 */
+async function afterPurge() {
+  purgeVisible.value = false
+  page.value = 1
+  await Promise.all([fetchLogs(), fetchPurposes()])
+}
+
+async function handlePurge(keepDays) {
+  purging.value = true
+  try {
+    const res = await adminApi.purgeMailLogs(keepDays)
+    if (res.ok) {
+      ElMessage.success(res.msg || '已清理')
+      await afterPurge()
+    } else {
+      ElMessage.error(res.msg || '清理失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '清理失败')
+  } finally {
+    purging.value = false
+  }
+}
+
+async function handlePurgeAll() {
+  purgingAll.value = true
+  try {
+    const res = await adminApi.purgeAllMailLogs()
+    if (res.ok) {
+      ElMessage.success(res.msg || '已清空')
+      await afterPurge()
+    } else {
+      ElMessage.error(res.msg || '清空失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '清空失败')
+  } finally {
+    purgingAll.value = false
+  }
+}
+
 onMounted(() => {
   fetchPurposes()
   fetchLogs()
@@ -516,7 +591,13 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   margin-bottom: 12px;
+}
+
+.table-head-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .total-info {
@@ -852,6 +933,18 @@ onMounted(() => {
   .table-head :deep(.el-button) {
     flex: none;
     height: 40px;
+  }
+
+  /* 「清理日志」+「导出 CSV」并排时在 320px 会溢出，
+     让按钮组独占整行并各占半宽，顺带把触控目标抬够 */
+  .table-head-actions {
+    flex: 1 1 100%;
+  }
+
+  .table-head-actions :deep(.el-button) {
+    flex: 1 1 0;
+    margin-left: 0;
+    min-height: 40px;
   }
 
   /* ---------- 分页：居中且不溢出 ---------- */

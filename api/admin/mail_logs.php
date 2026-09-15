@@ -308,6 +308,23 @@ if ($method === 'POST') {
         ]);
     }
 
+    // 清空全部：仅超级管理员（按天数清理保留当日记录，此操作可彻底清空）
+    if ($action === 'purge_all') {
+        require_super_admin();
+        if (!$ready) {
+            json_out(['ok' => false, 'msg' => '邮件记录表尚未迁移，无法清空'], 503);
+        }
+
+        $deleted = mail_log_purge_all();
+        admin_log('mail_log_purge_all', json_encode(['deleted' => $deleted], JSON_UNESCAPED_UNICODE));
+
+        json_out([
+            'ok'      => true,
+            'msg'     => "已清空全部邮件记录（共 {$deleted} 条）",
+            'deleted' => $deleted,
+        ]);
+    }
+
     json_out(['ok' => false, 'msg' => '未知操作'], 400);
 }
 

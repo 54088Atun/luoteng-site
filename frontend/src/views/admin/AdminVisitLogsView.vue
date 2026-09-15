@@ -85,7 +85,7 @@
         <div v-else class="table-head-actions">
           <el-button v-if="auth.isSuperAdmin" type="danger" plain @click="openPurge">
             <el-icon><Delete /></el-icon>
-            清理历史
+            清理日志
           </el-button>
           <el-button type="success" plain @click="handleExport">
             <el-icon><Download /></el-icon>
@@ -181,19 +181,17 @@
       </div>
     </el-card>
 
-    <!-- 清理历史（仅超管） -->
-    <el-dialog v-model="purgeVisible" title="清理访问日志" width="420px">
-      <p class="purge-tip">将删除早于指定天数之前的访问记录，删除后无法恢复。</p>
-      <el-form label-width="100px">
-        <el-form-item label="保留天数">
-          <el-input-number v-model="purgeDays" :min="1" :max="3650" :step="30" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="purgeVisible = false">取消</el-button>
-        <el-button type="danger" :loading="purging" @click="handlePurge">确认清理</el-button>
-      </template>
-    </el-dialog>
+    <!-- 清理日志（仅超管）：按天数清理 + 清空全部 -->
+    <LogPurgeDialog
+      v-model="purgeVisible"
+      title="清理访问日志"
+      entity="访问记录"
+      :total="total"
+      :busy="purging"
+      :busy-all="purgingAll"
+      @purge="handlePurge"
+      @purge-all="handlePurgeAll"
+    />
   </div>
 </template>
 
@@ -205,6 +203,7 @@ import {
 } from '@element-plus/icons-vue'
 import { useAdminApi } from '@/api/admin.js'
 import { useAuthStore } from '@/stores/auth.js'
+import LogPurgeDialog from '@/components/admin/LogPurgeDialog.vue'
 
 const adminApi = useAdminApi()
 const auth = useAuthStore()
@@ -333,29 +332,35 @@ function handleExport() {
   window.open(adminApi.visitLogsExportUrl(params), '_blank')
 }
 
-// ===== 清理历史（仅超管） =====
+// ===== 清理日志（仅超管）=====
+// 两种方式：按保留天数清理 / 清空全部（后者需输入确认词）。
+// keep_days 下限为 1，故「按天数」永远删不掉当天记录，彻底清空走 purge_all。
 const purgeVisible = ref(false)
-const purgeDays = ref(90)
 const purging = ref(false)
+const purgingAll = ref(false)
 
 function openPurge() {
   if (!auth.isSuperAdmin) {
     ElMessage.warning('仅超级管理员可清理')
     return
   }
-  purgeDays.value = 90
   purgeVisible.value = true
 }
 
-async function handlePurge() {
+/** 清理成功后统一收尾：回到第一页并刷新列表与页面分布 */
+async function afterPurge() {
+  purgeVisible.value = false
+  page.value = 1
+  await Promise.all([fetchLogs(), fetchPages()])
+}
+
+async function handlePurge(keepDays) {
   purging.value = true
   try {
-    const res = await adminApi.purgeVisitLogs(purgeDays.value)
+    const res = await adminApi.purgeVisitLogs(keepDays)
     if (res.ok) {
       ElMessage.success(res.msg || '已清理')
-      purgeVisible.value = false
-      page.value = 1
-      await Promise.all([fetchLogs(), fetchPages()])
+      await afterPurge()
     } else {
       ElMessage.error(res.msg || '清理失败')
     }
@@ -363,6 +368,23 @@ async function handlePurge() {
     ElMessage.error(err?.message || '清理失败')
   } finally {
     purging.value = false
+  }
+}
+
+async function handlePurgeAll() {
+  purgingAll.value = true
+  try {
+    const res = await adminApi.purgeAllVisitLogs()
+    if (res.ok) {
+      ElMessage.success(res.msg || '已清空')
+      await afterPurge()
+    } else {
+      ElMessage.error(res.msg || '清空失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '清空失败')
+  } finally {
+    purgingAll.value = false
   }
 }
 
@@ -508,13 +530,6 @@ onMounted(() => {
   display: flex;
   justify-content: flex-end;
   margin-top: 14px;
-}
-
-.purge-tip {
-  margin: 0 0 14px;
-  font-size: 0.82rem;
-  color: var(--text-dim);
-  line-height: 1.6;
 }
 
 /* ===== 移动端（≤768px）=====

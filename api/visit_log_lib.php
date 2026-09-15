@@ -158,6 +158,24 @@ function visit_log_purge(int $keepDays): int {
 }
 
 /**
+ * 清空全部访问记录（含今天）。
+ *
+ * 与 visit_log_purge 的区别：按天数清理下限为 1 天，当天的记录删不掉；
+ * 本函数用于「彻底清空」场景，由前端二次输入确认后才调用。
+ *
+ * @return int 删除行数；表未就绪或失败返回 0
+ */
+function visit_log_purge_all(): int {
+    if (!visit_logs_ready()) return 0;
+    try {
+        return db()->exec('DELETE FROM visit_logs');
+    } catch (Throwable $e) {
+        error_log('[VISIT_LOG] 清空失败: ' . $e->getMessage());
+        return 0;
+    }
+}
+
+/**
  * 访客类型标签（后台筛选下拉与列表展示共用，避免两端各写一套）。
  *
  * @param int $userId 0 = 陌生人

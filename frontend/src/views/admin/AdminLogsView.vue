@@ -52,10 +52,16 @@
       <div class="table-head">
         <span class="total-info">共 {{ total }} 条记录</span>
         <el-tag v-if="auth.isObserver" type="info" effect="plain" size="small">观察者仅查看，不可导出</el-tag>
-        <el-button v-else type="success" plain :loading="exporting" @click="handleExport">
-          <el-icon><Download /></el-icon>
-          导出 CSV
-        </el-button>
+        <div v-else class="table-head-actions">
+          <el-button v-if="auth.isSuperAdmin" type="danger" plain @click="openPurge">
+            <el-icon><Delete /></el-icon>
+            清理日志
+          </el-button>
+          <el-button type="success" plain :loading="exporting" @click="handleExport">
+            <el-icon><Download /></el-icon>
+            导出 CSV
+          </el-button>
+        </div>
       </div>
 
       <el-table
@@ -124,15 +130,28 @@
         <el-button :disabled="page >= pages" @click="handleNext">下一页</el-button>
       </div>
     </div>
+
+    <!-- 清理日志（仅超管）：按天数清理 + 清空全部 -->
+    <LogPurgeDialog
+      v-model="purgeVisible"
+      title="清理操作日志"
+      entity="操作日志"
+      :total="total"
+      :busy="purging"
+      :busy-all="purgingAll"
+      @purge="handlePurge"
+      @purge-all="handlePurgeAll"
+    />
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Download } from '@element-plus/icons-vue'
+import { Download, Delete } from '@element-plus/icons-vue'
 import { useAdminApi } from '@/api/admin'
 import { useAuthStore } from '@/stores/auth.js'
+import LogPurgeDialog from '@/components/admin/LogPurgeDialog.vue'
 
 const adminApi = useAdminApi()
 const auth = useAuthStore()
@@ -301,6 +320,62 @@ const handleExport = async () => {
   }
 }
 
+// ===== 清理日志（仅超管）=====
+// 两种方式：按保留天数清理 / 清空全部（后者需输入确认词）。
+// keep_days 下限为 1，故「按天数」永远删不掉当天记录，彻底清空走 purge_all。
+const purgeVisible = ref(false)
+const purging = ref(false)
+const purgingAll = ref(false)
+
+const openPurge = () => {
+  if (!auth.isSuperAdmin) {
+    ElMessage.warning('仅超级管理员可清理')
+    return
+  }
+  purgeVisible.value = true
+}
+
+/** 清理成功后统一收尾：回到第一页并刷新列表与动作分布 */
+const afterPurge = async () => {
+  purgeVisible.value = false
+  page.value = 1
+  await Promise.all([fetchLogs(), fetchActions()])
+}
+
+const handlePurge = async (keepDays) => {
+  purging.value = true
+  try {
+    const res = await adminApi.purgeLogs(keepDays)
+    if (res.ok) {
+      ElMessage.success(res.msg || '已清理')
+      await afterPurge()
+    } else {
+      ElMessage.error(res.msg || '清理失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '清理失败')
+  } finally {
+    purging.value = false
+  }
+}
+
+const handlePurgeAll = async () => {
+  purgingAll.value = true
+  try {
+    const res = await adminApi.purgeAllLogs()
+    if (res.ok) {
+      ElMessage.success(res.msg || '已清空')
+      await afterPurge()
+    } else {
+      ElMessage.error(res.msg || '清空失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '清空失败')
+  } finally {
+    purgingAll.value = false
+  }
+}
+
 onMounted(() => {
   fetchActions()
   fetchLogs()
@@ -362,7 +437,13 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   margin-bottom: 12px;
+}
+
+.table-head-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .total-info {
