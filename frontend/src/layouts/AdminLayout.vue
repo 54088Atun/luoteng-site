@@ -67,7 +67,7 @@
         </el-sub-menu>
 
         <!-- 系统设置 -->
-        <el-sub-menu v-if="menuVisible(['users', 'mail', 'config', 'nav', 'maintenance', 'backup'])" index="grp-system">
+        <el-sub-menu v-if="menuVisible(['users', 'mail', 'visits', 'config', 'nav', 'maintenance', 'backup'])" index="grp-system">
           <template #title>
             <el-icon><Setting /></el-icon>
             <span>系统设置</span>
@@ -77,6 +77,9 @@
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('mail')" index="/admin/mail-logs">
             <span>邮件去向管理</span>
+          </el-menu-item>
+          <el-menu-item v-if="visibleMenu('visits')" index="/admin/visit-logs">
+            <span>访问日志管理</span>
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('config')" index="/admin/config">
             <span>站点配置</span>

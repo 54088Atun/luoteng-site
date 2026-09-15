@@ -8,6 +8,7 @@ import './styles/admin-mobile.css'
 import magnet from './directives/magnet.js'
 import { bindElementPlusApp } from './plugins/elementPlus.js'
 import { initErrorMonitor } from '@/utils/errorMonitor.js'
+import { initVisitTracking } from '@/utils/visitor.js'
 import { useThemeStore } from '@/stores/theme.js'
 
 const app = createApp(App)
@@ -30,6 +31,11 @@ initErrorMonitor(app, {
   endpoint: import.meta.env.VITE_ERROR_LOG_ENDPOINT || '/api/log_error.php',
   sampleRate: 1.0,
   enableConsoleError: true
+})
+
+// 访问日志埋点（前台，含未登录陌生人）；后台路由自动跳过，详见 utils/visitor.js
+initVisitTracking(router, {
+  endpoint: import.meta.env.VITE_VISIT_LOG_ENDPOINT || '/api/visit_log.php'
 })
 
 app.mount('#app')

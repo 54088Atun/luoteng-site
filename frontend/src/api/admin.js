@@ -167,6 +167,21 @@ export function useAdminApi() {
       return `${base}/admin/mail_logs.php?${qs({ export: '1', ...params })}`
     },
 
+    // 访问日志管理
+    getVisitLogs(params = {}) {
+      return get('/admin/visit_logs.php?' + qs(params))
+    },
+
+    purgeVisitLogs(keepDays) {
+      return post('/admin/visit_logs.php', { action: 'purge', keep_days: keepDays })
+    },
+
+    // 访问日志 CSV 导出（完整 URL，供下载使用）
+    visitLogsExportUrl(params = {}) {
+      const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE
+      return `${base}/admin/visit_logs.php?${qs({ export: '1', ...params })}`
+    },
+
     // 数据备份导出（A-08）
     backupUrl,
     backupTables: ['users', 'artworks', 'artwork_images', 'comments', 'announcements', 'confessions', 'moods', 'feedback', 'page_visits', 'admin_logs', 'changelog'],
