@@ -24,18 +24,21 @@
           controls-position="right"
         />
         <span class="purge-row-label">天</span>
-        <el-button
-          type="primary"
-          plain
-          :loading="busy"
-          :disabled="busyAll"
-          @click="emit('purge', keepDays)"
-        >
-          清理
-        </el-button>
+        <span class="purge-btn-wrap">
+          <el-button
+            type="primary"
+            plain
+            :loading="busy"
+            :disabled="busyAll"
+            @click="emit('purge', keepDays)"
+          >
+            清理
+          </el-button>
+        </span>
       </div>
       <p class="purge-note">
-        将删除 {{ keepDays }} 天前的记录。注意：当天的记录不受影响，即使设为 1 天也会保留。
+        将删除 {{ keepDays }} 天前的记录。当天的记录不受影响（即使设为 1 天也会保留）；
+        如需彻底清空，请使用下方「清空全部」。
       </p>
     </section>
 
@@ -49,19 +52,26 @@
       <div class="purge-row">
         <el-input
           v-model="confirmText"
-          :placeholder="`输入「${CONFIRM_WORD}」以确认`"
+          :placeholder="`请在此输入「${CONFIRM_WORD}」二字`"
           class="purge-confirm-input"
           :disabled="busy || busyAll"
         />
-        <el-button
-          type="danger"
-          :loading="busyAll"
-          :disabled="!canClearAll || busy"
-          @click="handleClearAll"
-        >
-          清空全部
-        </el-button>
+        <!-- 按钮 disabled 时不触发鼠标事件，tooltip 必须挂在外层 span 上才生效 -->
+        <el-tooltip :disabled="canClearAll" content="请先输入「清空」二字解锁" placement="top">
+          <span class="purge-btn-wrap">
+            <el-button
+              type="danger"
+              :loading="busyAll"
+              :disabled="!canClearAll || busy"
+              @click="handleClearAll"
+            >
+              清空全部
+            </el-button>
+          </span>
+        </el-tooltip>
       </div>
+      <!-- 实时反馈：让「为什么点不动」一眼可见，避免用户以为按钮坏了 -->
+      <p class="purge-status" :class="`is-${confirmState}`">{{ confirmHint }}</p>
     </section>
 
     <template #footer>
@@ -108,7 +118,35 @@ const totalLabel = computed(() =>
   props.total === null || props.total === undefined ? '未知' : props.total
 )
 
-const canClearAll = computed(() => confirmText.value.trim() === CONFIRM_WORD)
+/**
+ * 归一化确认输入：去掉首尾空白与零宽字符。
+ * 中文输入法容易带上全角空格（U+3000），只用 String.trim() 去不掉，
+ * 会让用户明明输入了正确文字却仍解锁失败 —— 这正是「按钮点不动」的成因之一。
+ */
+function normalizeConfirm(s) {
+  return String(s ?? '').replace(/^[\s\u3000\u200b]+|[\s\u3000\u200b]+$/g, '')
+}
+
+const canClearAll = computed(() => normalizeConfirm(confirmText.value) === CONFIRM_WORD)
+
+/** empty / wrong / ok —— 驱动下方提示文案与配色 */
+const confirmState = computed(() => {
+  const v = normalizeConfirm(confirmText.value)
+  if (v === '') return 'empty'
+  return v === CONFIRM_WORD ? 'ok' : 'wrong'
+})
+
+const confirmHint = computed(() => {
+  switch (confirmState.value) {
+    case 'ok':
+      return '已确认，可点击「清空全部」'
+    case 'wrong':
+      return `输入不匹配，请准确输入「${CONFIRM_WORD}」二字（中间不要有空格）`
+    default:
+      // 不用「右侧/下方」这类方向词：桌面端按钮在右、移动端折到下一行
+      return `需先输入「${CONFIRM_WORD}」二字，才能解锁清空按钮`
+  }
+})
 
 // 每次打开都回到初始状态：避免上一次残留的确认词让「清空全部」处于可点状态
 function resetState() {
@@ -171,6 +209,30 @@ function handleClearAll() {
   flex: 1 1 auto;
 }
 
+/* tooltip 包装层：需 inline-flex 才不影响行内布局 */
+.purge-btn-wrap {
+  display: inline-flex;
+}
+
+/* 确认状态实时提示：让「按钮为何点不动」一眼可见 */
+.purge-status {
+  margin: 8px 0 0;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.purge-status.is-empty {
+  color: var(--text-dim);
+}
+
+.purge-status.is-wrong {
+  color: #e0a458;
+}
+
+.purge-status.is-ok {
+  color: #27ae60;
+}
+
 .purge-note {
   margin: 10px 0 0;
   font-size: 0.75rem;
@@ -199,9 +261,26 @@ function handleClearAll() {
     width: 100%;
   }
 
-  .purge-row :deep(.el-button) {
+  /* 弹窗内输入默认仅 32px，低于项目移动端 40px 触控约定，此处抬齐 */
+  .purge-confirm-input :deep(.el-input__wrapper),
+  .purge-row :deep(.el-input-number .el-input__wrapper) {
+    min-height: 40px;
+  }
+
+  /* 清空按钮外层多了 tooltip 包装层，flex 需挂在包装层上 */
+  .purge-row .purge-btn-wrap {
     flex: 1 1 100%;
+  }
+
+  .purge-row .purge-btn-wrap :deep(.el-button) {
+    width: 100%;
+    min-height: 40px;
     margin-left: 0;
+  }
+
+  /* 关键引导文字：窄屏下 0.75rem 偏小，抬一档保证可读 */
+  .purge-status {
+    font-size: 0.8rem;
   }
 }
 </style>

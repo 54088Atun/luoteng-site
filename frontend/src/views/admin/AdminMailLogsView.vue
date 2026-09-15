@@ -462,7 +462,14 @@ async function handlePurge(keepDays) {
   try {
     const res = await adminApi.purgeMailLogs(keepDays)
     if (res.ok) {
-      ElMessage.success(res.msg || '已清理')
+      // 仅当明确返回 deleted=0 时才提示「未删除」：默认保留 90 天，
+      // 记录都在保留期内时结果恒为 0 条，用 success 会让用户误以为按钮失效
+      const deleted = Number(res.deleted)
+      if (Number.isFinite(deleted) && deleted === 0) {
+        ElMessage.info(`没有早于 ${keepDays} 天的邮件记录，未删除任何数据`)
+      } else {
+        ElMessage.success(res.msg || '已清理')
+      }
       await afterPurge()
     } else {
       ElMessage.error(res.msg || '清理失败')
