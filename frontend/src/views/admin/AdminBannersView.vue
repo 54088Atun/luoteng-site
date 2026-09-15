@@ -33,10 +33,12 @@
             <el-image :src="row.image" fit="cover" class="banner-thumb" :preview-src-list="[row.image]" />
           </template>
         </el-table-column>
-        <el-table-column label="标题" min-width="160">
+        <el-table-column label="文案" min-width="200">
           <template #default="{ row }">
             <div class="banner-title">{{ row.title || '（无标题）' }}</div>
             <div v-if="row.subtitle" class="banner-subtitle">{{ row.subtitle }}</div>
+            <div v-if="row.description" class="banner-desc">{{ row.description }}</div>
+            <div v-else class="banner-desc banner-desc--empty">未填详细简介</div>
           </template>
         </el-table-column>
         <el-table-column label="跳转" min-width="160">
@@ -84,6 +86,9 @@
               <button type="button" class="mob-action" :disabled="isLast(row)" @click="move(row, 'down')">↓</button>
             </div>
           </div>
+
+          <p v-if="row.description" class="mob-desc">{{ row.description }}</p>
+          <p v-else class="mob-desc mob-desc--empty">未填详细简介</p>
 
           <div class="mob-fields">
             <div class="mob-field">
@@ -169,6 +174,17 @@
             </el-form-item>
           </el-col>
         </el-row>
+        <p class="form-tip">标题与副标题显示在图片下方的浮层；详细简介显示在主页轮播右侧。</p>
+        <el-form-item label="详细简介（主页轮播右侧）">
+          <el-input
+            v-model="form.description"
+            type="textarea"
+            :rows="4"
+            maxlength="300"
+            show-word-limit
+            placeholder="填写后显示在主页轮播图右侧，并随图片切换而变化（可空）"
+          />
+        </el-form-item>
         <el-form-item label="点击跳转">
           <el-radio-group v-model="form.type">
             <el-radio value="internal">站内路由</el-radio>
@@ -211,6 +227,7 @@ const emptyForm = () => ({
   image: '',
   title: '',
   subtitle: '',
+  description: '',
   fit: 'cover',
   position: 'center',
   ratio: '16/9',
@@ -253,6 +270,7 @@ function openEdit(row) {
     image: row.image,
     title: row.title,
     subtitle: row.subtitle,
+    description: row.description || '',
     fit: row.fit || 'cover',
     position: row.position || 'center',
     ratio: row.ratio || '16/9',
@@ -359,6 +377,18 @@ onMounted(load)
 .banner-thumb { width: 140px; height: 60px; border-radius: 6px; }
 .banner-title { font-weight: 600; }
 .banner-subtitle { font-size: 0.75rem; color: var(--text-dim); margin-top: 2px; }
+/* 详细简介：后台列表里限两行，避免长文撑高行 */
+.banner-desc {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  margin-top: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.banner-desc--empty { opacity: 0.6; }
 .link-text { font-size: 0.8rem; color: var(--text-dim); margin-left: 6px; }
 :deep(.el-table) { background: transparent; --el-table-row-hover-bg-color: var(--surface-hover); --el-table-header-bg-color: var(--surface); --el-table-tr-bg-color: var(--surface); --el-table-border-color: var(--border); color: var(--text); }
 :deep(.el-table th.el-table__cell) { background: var(--surface); color: var(--text); }
@@ -442,6 +472,23 @@ onMounted(load)
   .mob-arrows .mob-action:disabled {
     opacity: 0.4;
     cursor: not-allowed;
+  }
+
+  /* 详细简介：移动端独立成段，避免挤进 label/值 网格 */
+  .mob-desc {
+    margin: 10px 0 0;
+    font-size: 0.78rem;
+    line-height: 1.6;
+    color: var(--text-dim);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .mob-desc--empty {
+    opacity: 0.6;
   }
 
   /* 跳转字段：地址文本 */

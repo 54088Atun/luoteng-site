@@ -41,24 +41,27 @@
       </div>
     </section>
 
-    <!-- 2) 图版区：左宽幅轮播 + 右错位说明 -->
+    <!-- 2) 图版区：左宽幅轮播 + 右错位简介（简介随当前图片切换） -->
     <section id="plate" class="section">
       <div class="wrap">
         <div class="head">
           <h2 class="head__title">在建图版</h2>
-          <span class="head__meta">图版 01 / 03</span>
+          <span class="head__meta">{{ plateMeta }}</span>
         </div>
 
         <div class="plate__grid">
           <div class="plate__wide">
-            <BannerCarousel />
+            <BannerCarousel @change="onBannerChange" />
             <p class="plate__cap">轮播图版 · 后台可配</p>
           </div>
           <div class="plate__tall">
             <span class="tag">生长中</span>
-            <p class="plate__desc">
-              图版不按季更新，攒够一批才换。这里同时放着做完的与只做了一半的，留下的空白占位就是还没长齐的部分。
-            </p>
+            <!-- 离场元素脱离文档流，切换时不会因高度塌陷带动版面跳动 -->
+            <div class="plate__copy">
+              <Transition name="plate-copy">
+                <p :key="plateDescKey" class="plate__desc">{{ plateDesc }}</p>
+              </Transition>
+            </div>
           </div>
         </div>
       </div>
@@ -145,7 +148,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { ArrowRight, ArrowUpRight } from 'lucide-vue-next'
 import { useArtworkApi } from '@/api/artworks.js'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal.js'
@@ -214,6 +217,30 @@ const worksRef = ref(null)
 const miniRef = ref(null)
 useScrollRevealGroup(worksRef, { selector: '.work', once: false })
 useScrollRevealGroup(miniRef, { selector: '.mini', once: false })
+
+/* ---------------- 图版区：右侧简介跟随轮播当前图片 ----------------
+   简介由后台「轮播 Banner 管理 → 详细简介」维护；未填写时回退到默认文案，
+   保证右侧栏位始终有内容、版式不塌。 */
+const PLATE_FALLBACK_DESC = '图版不按季更新，攒够一批才换。这里同时放着做完的与只做了一半的，留下的空白占位就是还没长齐的部分。'
+
+const activeBanner = ref(null)
+const bannerIndex = ref(0)
+const bannerTotal = ref(0)
+
+// 以文案本身作为过渡 key：文案相同则不播放动画，避免首屏异步加载时无谓闪烁
+const plateDesc = computed(() => String(activeBanner.value?.description || '').trim() || PLATE_FALLBACK_DESC)
+const plateDescKey = computed(() => plateDesc.value)
+
+const plateMeta = computed(() => {
+  if (!bannerTotal.value) return ''
+  return `图版 ${padNo(bannerIndex.value)} / ${String(bannerTotal.value).padStart(2, '0')}`
+})
+
+function onBannerChange(payload) {
+  activeBanner.value = payload?.banner || null
+  bannerIndex.value = Number(payload?.index) || 0
+  bannerTotal.value = Number(payload?.total) || 0
+}
 
 /* ---------------- 小页面入口配置（跳转与文案，维护 key 与后台分组一致） ---------------- */
 const miniPages = [
@@ -482,11 +509,39 @@ const miniPages = [
   white-space: nowrap;
 }
 
-.plate__desc {
+.plate__copy {
+  position: relative;
   margin-top: 14px;
+}
+
+.plate__desc {
   font-size: 15px;
   line-height: 1.8;
   color: var(--text-dim);
+}
+
+/* 简介随轮播图片切换：离场元素绝对定位脱离文档流，
+   避免切换瞬间高度塌陷带动整段版面跳动 */
+.plate-copy-enter-active,
+.plate-copy-leave-active {
+  transition:
+    opacity var(--dur-base) var(--ease-soft),
+    transform var(--dur-base) var(--ease-soft);
+}
+
+.plate-copy-leave-active {
+  position: absolute;
+  inset: 0;
+}
+
+.plate-copy-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.plate-copy-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
 }
 
 /* ---------- 3) 作品集目录 ---------- */
@@ -885,7 +940,9 @@ const miniPages = [
   .work__arrow,
   .mini__name,
   .mini__no,
-  .mini__arrow {
+  .mini__arrow,
+  .plate-copy-enter-active,
+  .plate-copy-leave-active {
     transition-duration: .01ms;
   }
   .btn:active {

@@ -24,6 +24,7 @@ foreach ($items as $it) {
         'image'  => $it['image'],
         'title'  => $it['title'] ?? '',
         'subtitle' => $it['subtitle'] ?? '',
+        'description' => $it['description'] ?? '',
         'fit'    => $it['fit'] ?? 'cover',
         'position' => $it['position'] ?? 'center',
         'ratio'  => $it['ratio'] ?? '16/9',

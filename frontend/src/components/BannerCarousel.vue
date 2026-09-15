@@ -61,13 +61,28 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { useSiteApi } from '@/api/site.js'
 
 const { getBanners } = useSiteApi()
 const banners = ref([])
 const idx = ref(0)
 let timer = null
+
+// 向父组件通报当前激活的轮播项：主页右侧「详细简介」需跟随图片切换
+const emit = defineEmits(['change'])
+
+watch(
+  [idx, banners],
+  () => {
+    emit('change', {
+      index: idx.value,
+      total: banners.value.length,
+      banner: banners.value[idx.value] || null
+    })
+  },
+  { immediate: true }
+)
 
 const FIT_MAP = {
   cover: 'cover',

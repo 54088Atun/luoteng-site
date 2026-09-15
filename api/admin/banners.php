@@ -34,6 +34,10 @@ function normalizeBanner(array $raw): array {
     if (mb_strlen($title, 'UTF-8') > 60) json_error('标题不能超过 60 字');
     if (mb_strlen($subtitle, 'UTF-8') > 120) json_error('副标题不能超过 120 字');
 
+    // 详细简介：主页轮播图右侧文案，随图片切换而变化（可空）
+    $description = trim((string)($raw['description'] ?? ''));
+    if (mb_strlen($description, 'UTF-8') > 300) json_error('详细简介不能超过 300 字');
+
     // A-04b：展示方式 —— cover 铺满裁剪 | contain 完整显示 | fill 拉伸铺满 | none 原尺寸 | scale-down 缩小完整显示
     $fitMap = ['cover', 'contain', 'fill', 'none', 'scale-down'];
     $fit = in_array($raw['fit'] ?? 'cover', $fitMap, true) ? $raw['fit'] : 'cover';
@@ -63,6 +67,7 @@ function normalizeBanner(array $raw): array {
         'image'      => $image,
         'title'      => $title,
         'subtitle'   => $subtitle,
+        'description' => $description,
         'fit'        => $fit,
         'position'   => $position,
         'ratio'      => $ratio === '' ? 'auto' : $ratio,
