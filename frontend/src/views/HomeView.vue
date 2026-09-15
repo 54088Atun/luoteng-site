@@ -269,6 +269,13 @@ const miniPages = [
   --h2: clamp(24px, 2.6vw, 34px);
   --body-l: clamp(16px, 1.15vw, 19px);
   --mono: 12px;
+
+  /* 结构线颜色：用 color-mix 从文字色派生，明暗主题自动反向，不写死色值。
+     三档层级从严到淡：区块表头线(--line-strong) > 页边竖线(7%) > 分栏线(4%)。
+     分栏线取 4% 而非更淡：叠在 #faf7f1 上约产生 9/255 的明度差，
+     低于 3.5% 时在低端屏上会直接看不见。 */
+  --rule-edge: color-mix(in srgb, var(--text) 7%, transparent);
+  --rule-col: color-mix(in srgb, var(--text) 4%, transparent);
 }
 
 /* 基础重置用 :where() 包裹：:where() 不贡献特异性，重置权重降到与单类选择器同级，
@@ -289,6 +296,8 @@ const miniPages = [
 }
 
 .wrap {
+  position: relative;
+  z-index: 1;
   max-width: var(--page-max);
   margin-inline: auto;
   padding-inline: var(--gutter);
@@ -296,10 +305,11 @@ const miniPages = [
 
 /* ---------- 1) Hero ---------- */
 .hero {
-  background-color: var(--bg);
+  /* 不用不透明底色：否则会遮住 body 上的纸纹层，首屏成为唯一没有颗粒感的一块 */
+  background-color: transparent;
   background-image: radial-gradient(
     120% 80% at 12% 0%,
-    color-mix(in srgb, var(--accent) 4%, transparent),
+    color-mix(in srgb, var(--accent) 5%, transparent),
     transparent 62%
   );
   padding-block-end: clamp(40px, 5vw, 72px);
@@ -426,6 +436,48 @@ const miniPages = [
 /* ---------- 通用区块头（标题与元信息同一行） ---------- */
 .section {
   padding-block: var(--space-section);
+  /* 满宽细横线：把 188px 的留白重新定义为「版面的空」，
+     而非一块什么都没有的同色区域（.section 满宽，故线条自然出血到视口边缘） */
+  border-top: 1px solid var(--line);
+}
+
+/* ---------- 印刷品结构层：页边竖线 + 12 列分栏线 ----------
+   衬在正文之下，把不可见的栅格画出来。
+   对齐方式：整体宽度复制 .wrap（max-width + padding-inline），
+   再用 background-origin/clip: content-box 让线条精确落在 .wrap 的内容盒上。 */
+.hero,
+.section {
+  position: relative;
+}
+
+.hero::before,
+.section::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  z-index: 0;
+  width: 100%;
+  max-width: var(--page-max);
+  transform: translateX(-50%);
+  padding-inline: var(--gutter);
+  box-sizing: border-box;
+  pointer-events: none;
+  background-image:
+    /* 左页边竖线 */
+    linear-gradient(to right, var(--rule-edge) 0 1px, transparent 1px),
+    /* 右页边竖线 */
+    linear-gradient(to left, var(--rule-edge) 0 1px, transparent 1px),
+    /* 内部 12 列分栏线：步长 = 列宽 + 列间距 = (容器宽 + gap) / 12 */
+    linear-gradient(to right, var(--rule-col) 0 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    100% 100%,
+    calc((100% + var(--grid-gap)) / 12) 100%;
+  background-repeat: no-repeat, no-repeat, repeat-x;
+  background-origin: content-box;
+  background-clip: content-box;
 }
 
 .head {
