@@ -112,6 +112,23 @@
                 <span class="work__arrow" aria-hidden="true"><ArrowRight :size="16" /></span>
               </router-link>
             </li>
+            <!-- 末尾入口：首页只列最近 6 件，由此进入完整作品集 -->
+            <li>
+              <router-link
+                class="work work--more"
+                to="/gallery"
+                data-mnt-key="gallery-page"
+              >
+                <span class="work__thumb work__thumb--more" aria-hidden="true">
+                  <Plus :size="18" />
+                </span>
+                <span class="work__main">
+                  <span class="work__title">更多作品</span>
+                  <span class="work__desc">浏览全部作品与实验记录</span>
+                </span>
+                <span class="work__arrow" aria-hidden="true"><ArrowRight :size="16" /></span>
+              </router-link>
+            </li>
           </ul>
         </div>
       </div>
@@ -148,7 +165,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { ArrowRight, ArrowUpRight } from 'lucide-vue-next'
+import { ArrowRight, ArrowUpRight, Plus } from 'lucide-vue-next'
 import { useArtworkApi } from '@/api/artworks.js'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal.js'
 import { useMaintenance } from '@/composables/useMaintenance.js'
@@ -727,6 +744,29 @@ const miniPages = [
   display: block;
 }
 
+/* 「更多作品」末行：复用作品行的同一套栅格，
+   使缩略图位、标题左沿、右侧箭头与上方各行保持同一条对齐轴。
+   缩略图位换成虚线占位框，作为「此处还有更多」的视觉提示。 */
+.work__thumb--more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: transparent;
+  border: 1px dashed var(--line-strong);
+  color: var(--text-3);
+  transition:
+    border-color var(--dur-base) var(--ease-out),
+    color var(--dur-base) var(--ease-out);
+}
+
+.work__thumb--more svg {
+  display: block;
+}
+
+.work--more .work__title {
+  color: var(--text);
+}
+
 /* 加载 / 空数据：保持目录行的表格语气 */
 .section-loading,
 .section-empty {
@@ -831,6 +871,10 @@ const miniPages = [
     color: var(--accent);
     transform: translateX(4px);
   }
+  .work--more:hover .work__thumb--more {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
   .mini:hover .mini__name {
     background-size: 100% 1px;
   }
@@ -853,6 +897,22 @@ const miniPages = [
 
 /* ---------- ≤900px ---------- */
 @media (max-width: 900px) {
+  /* 窄屏只保留两条页边竖线：12 列分栏线在 390px 下间距仅约 30px，
+     会密成一层网点布纹而不是结构，反而干扰阅读 */
+  .hero::before,
+  .section::before {
+    background-image:
+      linear-gradient(to right, var(--rule-edge) 0 1px, transparent 1px),
+      linear-gradient(to left, var(--rule-edge) 0 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%;
+    background-repeat: no-repeat, no-repeat;
+  }
+
+  /* 手机端收紧区块节奏：88px 的桌面级留白在 844px 高的屏幕上过于松散 */
+  .home-page {
+    --space-section: clamp(64px, 12vw, 88px);
+  }
+
   .hero__inner {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -966,8 +1026,17 @@ const miniPages = [
   .work__desc {
     display: none;
   }
+  /* 手机竖屏维持 2 列：6 个入口若单列堆叠会高达约 1100px，
+     而 2 列时每格约 163px，仍容纳得下 4–5 字标题与一行描述 */
   .mini-grid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 20px;
+  }
+  .mini {
+    padding-block: 20px;
+  }
+  .mini__name {
+    margin-top: 14px;
   }
 }
 

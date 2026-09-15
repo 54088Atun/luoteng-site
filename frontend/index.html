@@ -4,11 +4,37 @@
     <meta charset="UTF-8">
     <link rel="icon" href="/images/logo2D.png">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#fdfbf7">
+    <meta name="theme-color" content="#12100e">
     <title>陆筒工作室 | Luto Studio</title>
     <meta name="description" content="陆筒工作室（Luto Studio）官网，一处收纳设计、网页实验与零碎灵感的数字自留地，含作品集、互动小页面与经典小游戏合集。">
     <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- 主题预热：站点默认暗色，但主题原先只在 Vue 启动后才写入 data-theme，
+         首屏会先按 :root 的浅色令牌渲染再切成深色（白闪一下）。
+         这里在任何样式解析前就定好主题与强调色，逻辑与 stores/theme.js 保持一致。 -->
+    <script>
+      (function () {
+        var THEMES = ['light', 'dark', 'system']
+        var ACCENTS = ['gold', 'teal', 'rose']
+        var root = document.documentElement
+        var theme = 'dark'
+        var accent = 'gold'
+        try {
+          var storedTheme = localStorage.getItem('luto-theme')
+          if (storedTheme && THEMES.indexOf(storedTheme) !== -1) theme = storedTheme
+          var storedAccent = localStorage.getItem('luto-accent')
+          if (storedAccent && ACCENTS.indexOf(storedAccent) !== -1) accent = storedAccent
+        } catch (e) {
+          // 隐私模式下 localStorage 不可读，直接用默认值
+        }
+        var resolved = theme
+        if (theme === 'system') {
+          resolved = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        }
+        root.setAttribute('data-theme', resolved)
+        root.setAttribute('data-accent', accent)
+      })()
+    </script>
   </head>
   <body>
     <div id="app"></div>

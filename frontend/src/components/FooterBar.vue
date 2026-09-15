@@ -162,4 +162,22 @@ function onIconError() {
   height: 16px;
   border: 0;
 }
+
+/* 移动端根字号被全局降到 15px，0.62rem/0.72rem 会缩到 9.3px/10.8px，
+   低于可读下限；此处按 rem 补偿回 12px 左右。
+   底条含备案号（法规要求可读），必须保证字号 */
+@media (max-width: 768px) {
+  .footer__sub {
+    font-size: 0.8rem;
+  }
+
+  .footer__bar {
+    font-size: 0.8rem;
+    line-height: 1.7;
+  }
+
+  .footer__note {
+    font-size: 0.85rem;
+  }
+}
 </style>

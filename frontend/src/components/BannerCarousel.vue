@@ -241,27 +241,44 @@ onUnmounted(pause)
 
 .banner-dots {
   position: absolute;
-  bottom: 10px;
+  bottom: 4px;
   left: 0;
   right: 0;
   display: flex;
   justify-content: center;
-  gap: 8px;
+  /* 命中区自带内边距，故不再额外设 gap，避免圆点视觉间距被撑开 */
+  gap: 0;
   z-index: 2;
 }
 
+/* 圆点本体只有 8px，手指几乎点不中（远低于 44px 触控标准）。
+   改为 40×40 的透明按钮承载命中区，圆点用 ::before 绘制，
+   视觉尺寸与位置保持不变。 */
 .banner-dots button {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.banner-dots button::before {
+  content: '';
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  border: none;
   background: rgba(255, 255, 255, 0.5);
-  cursor: pointer;
-  padding: 0;
-  transition: all 0.25s;
+  transition:
+    width 0.25s,
+    border-radius 0.25s,
+    background-color 0.25s;
 }
 
-.banner-dots button.active {
+.banner-dots button.active::before {
   background: #fff;
   width: 18px;
   border-radius: 4px;
@@ -314,9 +331,10 @@ onUnmounted(pause)
 }
 
 @media (max-width: 768px) {
+  /* 触控设备上翻页按钮放大到 44px 命中区 */
   .banner-arrow {
-    width: 32px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
   }
   .banner-arrow.prev {
     left: 8px;

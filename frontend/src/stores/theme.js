@@ -13,13 +13,17 @@ function resolveTheme(value) {
   return value
 }
 
+// 站点默认暗色主题：未设置过偏好的访客直接进入深色，仍可在顶栏切换为浅色/跟随系统
+const DEFAULT_THEME = 'dark'
+const DEFAULT_ACCENT = 'gold'
+
 export const useThemeStore = defineStore('theme', () => {
-  const stored = localStorage.getItem(STORAGE_KEY) || 'system'
-  const mode = ref(VALID_THEMES.includes(stored) ? stored : 'system')
+  const stored = localStorage.getItem(STORAGE_KEY) || DEFAULT_THEME
+  const mode = ref(VALID_THEMES.includes(stored) ? stored : DEFAULT_THEME)
   const resolved = ref(resolveTheme(mode.value))
 
-  const storedAccent = localStorage.getItem(ACCENT_KEY) || 'gold'
-  const accent = ref(VALID_ACCENTS.includes(storedAccent) ? storedAccent : 'gold')
+  const storedAccent = localStorage.getItem(ACCENT_KEY) || DEFAULT_ACCENT
+  const accent = ref(VALID_ACCENTS.includes(storedAccent) ? storedAccent : DEFAULT_ACCENT)
 
   const isDark = computed(() => resolved.value === 'dark')
 

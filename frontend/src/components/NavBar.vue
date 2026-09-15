@@ -594,6 +594,9 @@ async function logoutAndClose() {
   .nav-menu-toggle {
     display: flex;
     margin-left: 0;
+    /* 触控设备上抬到 44px 命中区（原 36px 低于最小触控标准） */
+    width: 44px;
+    height: 44px;
   }
 
   /* 顶栏常驻头像（登录态始终可见） */
