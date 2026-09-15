@@ -730,6 +730,32 @@ onMounted(() => {
     margin-left: 0;
   }
 
+  /* 修复：原实现只给按钮设了高度，输入框/下拉/日期仍是 Element 默认 32px，
+     导致同一行控件高低不齐、触控区偏小；这里统一到 40px（480 档再抬到 44px） */
+  .toolbar :deep(.el-input),
+  .toolbar :deep(.el-select),
+  .toolbar :deep(.el-date-editor) {
+    --el-component-size: 40px;
+    --el-input-height: 40px;
+  }
+
+  .toolbar :deep(.el-input__wrapper),
+  .toolbar :deep(.el-select__wrapper) {
+    min-height: 40px;
+  }
+
+  /* 修复：移动卡片操作按钮全局为 40px、480 档为 38px，均低于 44px 触控标准。
+     本页「重发」是主操作，统一抬到 44px（768 档规则同样命中 ≤480，故不重复声明） */
+  .mob-action {
+    min-height: 44px;
+  }
+
+  /* 修复：模板用了 .mob-actions--2 网格但只渲染一个「重发」按钮，
+     默认只占半宽偏左；单按钮时让其占满整行，更易点 */
+  .mob-actions--2 .mob-action:only-child {
+    grid-column: 1 / -1;
+  }
+
   .table-card {
     background: transparent;
     border: none;
@@ -750,6 +776,179 @@ onMounted(() => {
   .pagination-row {
     justify-content: center;
     margin-top: 10px;
+  }
+}
+
+/* ===== 更窄屏精细档（≤480px，手机竖屏） =====
+   全局 admin-mobile.css 已提供移动卡片骨架（.mob-card/.mob-head/.mob-avatar/
+   .mob-main/.mob-name/.mob-sub/.mob-tags/.mob-fields/.mob-field/.mob-actions/
+   .mob-action/.mob-empty）及其 480 档压缩，这里不重复声明，
+   只补本页特有的差异：统计卡三列取舍、工具条触控高度、日期区间防溢出、
+   分页居中、长邮箱与字段两列的收口。 */
+@media (max-width: 480px) {
+  /* ---------- 竖向节奏：再收一档 ---------- */
+  .page-title {
+    font-size: 1.15rem;
+    margin-bottom: 12px;
+  }
+
+  /* ---------- 统计卡片 ----------
+     本页共 5 张卡：保持 3 列会排成 3+2（末行两卡并排，视觉更整）；
+     若改成 2 列则变成 2+2+1，第 5 张会孤悬一行，反而难看。
+     故不改列数，只压缩内边距、图标与字号：320px 屏下每卡约 102px，
+     仍能容纳「发送失败」这类 4 字标签，故保持 3 列是更优解。 */
+  .stat-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .stat-card {
+    padding: 10px 2px 8px;
+    border-radius: 8px;
+  }
+
+  .stat-icon {
+    margin-bottom: 2px;
+  }
+
+  /* el-icon 的 size 走内联 font-size，直接约束 svg 尺寸来缩小图标 */
+  .stat-icon :deep(svg) {
+    width: 22px;
+    height: 22px;
+  }
+
+  .stat-num {
+    font-size: 1.05rem;
+  }
+
+  .stat-label {
+    font-size: 0.68rem;
+    margin-top: 2px;
+  }
+
+  /* ---------- 工具条：控件整行 + 44px 触控高度 ---------- */
+  .toolbar-card {
+    margin-bottom: 12px;
+  }
+
+  .toolbar-card :deep(.el-card__body) {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  /* 关键词输入 / 下拉 / 日期区间统一到 44px 可点高度 */
+  .toolbar :deep(.el-input),
+  .toolbar :deep(.el-select),
+  .toolbar :deep(.el-date-editor) {
+    --el-component-size: 44px;
+    --el-input-height: 44px;
+  }
+
+  .toolbar :deep(.el-input__wrapper),
+  .toolbar :deep(.el-select__wrapper) {
+    min-height: 44px;
+  }
+
+  /* 搜索 / 重置：等宽并排（覆盖全局「整行堆叠」），高度对齐触控标准 */
+  .toolbar-card .toolbar :deep(.el-button) {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    min-height: 44px;
+    height: 44px;
+    margin-left: 0;
+    font-size: 15px;
+  }
+
+  /* 日期区间在 360px 屏易横向溢出：允许内部输入收缩并压缩分隔符 */
+  .date-range {
+    min-width: 0;
+  }
+
+  .date-range :deep(.el-range-input) {
+    min-width: 0;
+    font-size: 13px;
+  }
+
+  .date-range :deep(.el-range-separator) {
+    padding: 0 4px;
+  }
+
+  /* ---------- 表格头（含导出按钮）：窄屏可换行不溢出 ---------- */
+  .table-head {
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .total-info {
+    font-size: 12.5px;
+  }
+
+  .table-head :deep(.el-button) {
+    flex: none;
+    height: 40px;
+  }
+
+  /* ---------- 分页：居中且不溢出 ---------- */
+  .pagination-row {
+    justify-content: center;
+    margin-top: 10px;
+  }
+
+  .pagination-row :deep(.el-pagination) {
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 6px;
+    column-gap: 2px;
+  }
+
+  /* 窄屏压缩「共 N 条」文案字号，避免与页码挤在一行 */
+  .pagination-row :deep(.el-pagination__total) {
+    margin-right: 4px;
+    font-size: 12px;
+  }
+
+  /* ---------- 移动卡片：本页差异 ---------- */
+  /* 长邮箱必须不撑破卡片：显式单行 + 省略号，并加断词兜底 */
+  .mob-name--single {
+    display: block;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    word-break: break-all;
+    overflow-wrap: anywhere;
+  }
+
+  .mob-click-result {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  /* 字段两列：label 由全局 54px 再收到 48px，给值列（时间/失败原因）更多空间 */
+  .mob-fields {
+    gap: 5px;
+  }
+
+  .mob-field {
+    gap: 6px;
+  }
+
+  .mob-field label {
+    width: 48px;
+  }
+
+  /* 操作区：本页按钮已抬到 44px，间距再放大一点 */
+  .mob-actions {
+    margin-top: 8px;
+    padding-top: 8px;
+    gap: 8px;
+  }
+
+  .mob-action {
+    font-size: 13px;
   }
 }
 </style>

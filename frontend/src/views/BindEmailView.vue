@@ -375,6 +375,7 @@ function goAfter() {
   font-weight: 700;
 }
 
+/* ===== 移动端（≤768px）：平板 / 大屏手机 ===== */
 @media (max-width: 768px) {
   .authpage {
     padding: 0 0.25rem 1.5rem;
@@ -387,17 +388,241 @@ function goAfter() {
   .authpage-title {
     font-size: 1.2rem;
   }
+
+  /* 副标题：收紧行高与下间距，长邮箱/长用户名安全换行 */
+  .authpage-sub {
+    font-size: 0.86rem;
+    line-height: 1.7;
+    margin-bottom: 1.15rem;
+    overflow-wrap: anywhere;
+  }
+
+  .authpage-sub strong {
+    overflow-wrap: anywhere;
+  }
+
+  .authpage-form {
+    gap: 0.9rem;
+  }
+
+  /* 触屏可用性底线：输入框高度不低于 44px */
+  .authpage-form input {
+    min-height: 44px;
+  }
+
+  /* 按钮统一为居中容器，保证最小点按高度 */
+  .authpage-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  /* 「稍后再说」同样按可点区域处理，抬高到 44px */
+  .authpage-skip {
+    min-height: 44px;
+    padding: 0.7rem 0.5rem;
+    font-size: 0.86rem;
+  }
+
+  .authpage-done .authpage-actions {
+    margin-top: 1.15rem;
+  }
+
+  .authpage-done-icon {
+    width: 46px;
+    height: 46px;
+    font-size: 1.4rem;
+  }
+
+  .authpage-done-title {
+    font-size: 1.05rem;
+  }
+
+  .authpage-done-text {
+    font-size: 0.86rem;
+    overflow-wrap: anywhere;
+  }
+
+  .authpage-tips {
+    font-size: 0.8rem;
+    line-height: 1.75;
+    padding: 0.8rem 0.9rem;
+  }
+
+  .authpage-msg {
+    font-size: 0.84rem;
+    line-height: 1.6;
+  }
 }
 
+/* ===== 移动端（≤480px）：主流手机（重点） ===== */
 @media (max-width: 480px) {
+  .authpage {
+    padding: 0 0.15rem 1.25rem;
+  }
+
   .authpage-card {
     padding: 1.2rem 0.95rem;
     border-radius: 10px;
   }
 
+  .authpage-title {
+    font-size: 1.18rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .authpage-sub {
+    font-size: 0.84rem;
+    line-height: 1.65;
+    margin-bottom: 1rem;
+  }
+
+  .authpage-label {
+    font-size: 0.82rem;
+  }
+
+  .authpage-form {
+    gap: 0.8rem;
+  }
+
+  .authpage-form input {
+    padding: 0.7rem;
+    font-size: 0.92rem;
+    min-height: 46px;
+  }
+
+  /* 触屏下 focus 环略加粗，边缘更清晰 */
+  .authpage-form input:focus {
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  /* 主按钮占满整行，双按钮交给 .authpage-actions 纵向堆叠 */
   .authpage-btn {
     width: 100%;
     padding: 0.75rem;
+    min-height: 46px;
+    font-size: 0.93rem;
+  }
+
+  .authpage-actions {
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .authpage-done .authpage-actions {
+    margin-top: 1.05rem;
+  }
+
+  .authpage-skip {
+    margin-top: 0.75rem;
+    font-size: 0.84rem;
+  }
+
+  .authpage-done-icon {
+    width: 44px;
+    height: 44px;
+    font-size: 1.3rem;
+    margin-bottom: 0.7rem;
+  }
+
+  .authpage-done-title {
+    font-size: 1rem;
+  }
+
+  .authpage-done-text {
+    font-size: 0.84rem;
+    line-height: 1.6;
+  }
+
+  .authpage-tips {
+    margin-top: 0.95rem;
+    padding: 0.75rem 0.85rem;
+    font-size: 0.78rem;
+    line-height: 1.7;
+  }
+
+  .authpage-msg {
+    margin-top: 0.9rem;
+    font-size: 0.82rem;
+  }
+}
+
+/* ===== 小屏安卓（≤360px）：字号与内边距再降一档 ===== */
+@media (max-width: 360px) {
+  .authpage-card {
+    padding: 1.1rem 0.8rem;
+  }
+
+  .authpage-title {
+    font-size: 1.08rem;
+  }
+
+  .authpage-sub {
+    font-size: 0.82rem;
+  }
+
+  .authpage-form input {
+    padding: 0.65rem;
+    font-size: 0.88rem;
+  }
+
+  .authpage-btn {
+    padding: 0.7rem;
+    font-size: 0.9rem;
+  }
+
+  .authpage-done-title {
+    font-size: 0.96rem;
+  }
+
+  .authpage-done-text {
+    font-size: 0.82rem;
+  }
+
+  .authpage-tips {
+    font-size: 0.76rem;
+  }
+}
+
+/* ===== 横屏 / 矮屏：竖向空间紧张，整体压缩节奏 ===== */
+@media (max-width: 768px) and (orientation: landscape),
+       (max-height: 480px) {
+  .authpage {
+    padding-top: 0.25rem;
+    padding-bottom: 1rem;
+  }
+
+  .authpage-card {
+    padding: 1rem 1rem;
+  }
+
+  .authpage-title {
+    font-size: 1.1rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .authpage-sub {
+    margin-bottom: 0.85rem;
+  }
+
+  .authpage-skip {
+    margin-top: 0.6rem;
+  }
+
+  .authpage-done .authpage-actions {
+    margin-top: 0.85rem;
+  }
+
+  .authpage-done-icon {
+    width: 40px;
+    height: 40px;
+    font-size: 1.2rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .authpage-done-title {
+    font-size: 0.98rem;
   }
 }
 </style>

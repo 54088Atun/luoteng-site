@@ -436,6 +436,7 @@ function goLogin() {
   flex: 1;
 }
 
+/* ===== 移动端（≤768px）：平板 / 大屏手机 ===== */
 @media (max-width: 768px) {
   .authpage {
     padding: 0 0.25rem 1.5rem;
@@ -448,30 +449,287 @@ function goLogin() {
   .authpage-title {
     font-size: 1.2rem;
   }
+
+  /* 副标题：收紧行高与下间距，长文案安全换行 */
+  .authpage-sub {
+    font-size: 0.86rem;
+    line-height: 1.7;
+    margin-bottom: 1.15rem;
+    overflow-wrap: anywhere;
+  }
+
+  .authpage-form {
+    gap: 0.9rem;
+  }
+
+  /* 触屏可用性底线：输入框高度不低于 44px */
+  .authpage-form input {
+    min-height: 44px;
+  }
+
+  /* 验证码行允许换行，避免输入框被固定宽度的图片挤压 */
+  .authpage-captcha-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .authpage-hint {
+    font-size: 0.74rem;
+    line-height: 1.5;
+  }
+
+  .authpage-link-row {
+    font-size: 0.84rem;
+  }
+
+  /* 按钮统一为居中容器，保证最小点按高度 */
+  .authpage-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  .authpage-done .authpage-actions {
+    margin-top: 1.15rem;
+  }
+
+  .authpage-done-icon {
+    width: 46px;
+    height: 46px;
+    font-size: 1.4rem;
+  }
+
+  .authpage-done-title {
+    font-size: 1.05rem;
+  }
+
+  .authpage-done-text {
+    font-size: 0.86rem;
+    overflow-wrap: anywhere;
+  }
+
+  .authpage-tips {
+    font-size: 0.8rem;
+    line-height: 1.75;
+    padding: 0.8rem 0.9rem;
+  }
+
+  .authpage-msg {
+    font-size: 0.84rem;
+    line-height: 1.6;
+  }
 }
 
+/* ===== 移动端（≤480px）：主流手机（重点） ===== */
 @media (max-width: 480px) {
+  .authpage {
+    padding: 0 0.15rem 1.25rem;
+  }
+
   .authpage-card {
     padding: 1.2rem 0.95rem;
     border-radius: 10px;
   }
 
+  .authpage-title {
+    font-size: 1.18rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .authpage-sub {
+    font-size: 0.84rem;
+    line-height: 1.65;
+    margin-bottom: 1rem;
+  }
+
+  .authpage-label {
+    font-size: 0.82rem;
+  }
+
+  .authpage-form {
+    gap: 0.8rem;
+  }
+
   .authpage-form input {
+    padding: 0.7rem;
     font-size: 0.92rem;
+    min-height: 46px;
+  }
+
+  /* 触屏下 focus 环略加粗，边缘更清晰 */
+  .authpage-form input:focus {
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  /* 验证码：输入框按比例收缩，图片收窄但不降高度 */
+  .authpage-captcha-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .authpage-captcha-input {
+    flex: 1 1 130px;
+    min-width: 0;
   }
 
   .authpage-captcha-box {
-    width: 104px;
-    height: 42px;
+    flex: 0 0 auto;
+    width: 100px;
+    height: 46px;
   }
 
+  .authpage-captcha-loading {
+    font-size: 0.74rem;
+  }
+
+  .authpage-hint {
+    font-size: 0.72rem;
+  }
+
+  .authpage-link-row {
+    margin-top: 0.35rem;
+    font-size: 0.82rem;
+  }
+
+  /* 主按钮占满整行，双按钮交给 .authpage-actions 纵向堆叠 */
   .authpage-btn {
     width: 100%;
     padding: 0.75rem;
+    min-height: 46px;
+    font-size: 0.93rem;
   }
 
   .authpage-actions {
     flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .authpage-done .authpage-actions {
+    margin-top: 1.05rem;
+  }
+
+  .authpage-done-icon {
+    width: 44px;
+    height: 44px;
+    font-size: 1.3rem;
+    margin-bottom: 0.7rem;
+  }
+
+  .authpage-done-title {
+    font-size: 1rem;
+  }
+
+  .authpage-done-text {
+    font-size: 0.84rem;
+    line-height: 1.6;
+  }
+
+  .authpage-tips {
+    margin-top: 0.95rem;
+    margin-bottom: 1rem;
+    padding: 0.75rem 0.85rem;
+    font-size: 0.78rem;
+    line-height: 1.7;
+  }
+
+  .authpage-msg {
+    margin-top: 0.9rem;
+    font-size: 0.82rem;
+  }
+}
+
+/* ===== 小屏安卓（≤360px）：字号与内边距再降一档 ===== */
+@media (max-width: 360px) {
+  .authpage-card {
+    padding: 1.1rem 0.8rem;
+  }
+
+  .authpage-title {
+    font-size: 1.08rem;
+  }
+
+  .authpage-sub {
+    font-size: 0.82rem;
+  }
+
+  .authpage-form input {
+    padding: 0.65rem;
+    font-size: 0.88rem;
+  }
+
+  /* 验码输入与图片改为上下堆叠，彻底避免互相挤压 */
+  .authpage-captcha-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .authpage-captcha-box {
+    width: 100%;
+    height: 44px;
+  }
+
+  .authpage-captcha-box img {
+    object-fit: contain;
+  }
+
+  .authpage-btn {
+    padding: 0.7rem;
+    font-size: 0.9rem;
+  }
+
+  .authpage-done-title {
+    font-size: 0.96rem;
+  }
+
+  .authpage-done-text {
+    font-size: 0.82rem;
+  }
+
+  .authpage-tips {
+    font-size: 0.76rem;
+  }
+}
+
+/* ===== 横屏 / 矮屏：竖向空间紧张，整体压缩节奏 ===== */
+@media (max-width: 768px) and (orientation: landscape),
+       (max-height: 480px) {
+  .authpage {
+    padding-top: 0.25rem;
+    padding-bottom: 1rem;
+  }
+
+  .authpage-card {
+    padding: 1rem 1rem;
+  }
+
+  .authpage-title {
+    font-size: 1.1rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .authpage-sub {
+    margin-bottom: 0.85rem;
+  }
+
+  /* 矮屏下验证码行允许换行，不额外抢占垂直空间 */
+  .authpage-captcha-row {
+    flex-wrap: wrap;
+  }
+
+  .authpage-done .authpage-actions {
+    margin-top: 0.85rem;
+  }
+
+  .authpage-done-icon {
+    width: 40px;
+    height: 40px;
+    font-size: 1.2rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .authpage-done-title {
+    font-size: 0.98rem;
   }
 }
 </style>

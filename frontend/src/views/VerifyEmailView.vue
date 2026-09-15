@@ -213,29 +213,161 @@ function goHome() {
   box-shadow: none;
 }
 
+/* ===== 移动端（≤768px）：平板 / 大屏手机 ===== */
 @media (max-width: 768px) {
   .authpage {
     padding: 0 0.25rem 1.5rem;
   }
 
   .authpage-card {
-    padding: 1.6rem 1.1rem;
+    padding: 1.4rem 1.1rem;
+  }
+
+  .authpage-done-icon {
+    width: 46px;
+    height: 46px;
+    font-size: 1.4rem;
+  }
+
+  .authpage-done-title {
+    font-size: 1.05rem;
+  }
+
+  .authpage-done-text {
+    font-size: 0.86rem;
+    overflow-wrap: anywhere;
+  }
+
+  /* 多段说明文字之间留出呼吸感，避免连成一片 */
+  .authpage-done-text + .authpage-done-text {
+    margin-top: 0.35rem;
+  }
+
+  /* 校验中的 loading 圆环 */
+  .authpage-spinner {
+    width: 36px;
+    height: 36px;
+  }
+
+  /* 按钮统一为居中容器，保证最小点按高度 */
+  .authpage-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  .authpage-done .authpage-actions {
+    margin-top: 1.15rem;
   }
 }
 
+/* ===== 移动端（≤480px）：主流手机（重点） ===== */
 @media (max-width: 480px) {
+  .authpage {
+    padding: 0 0.15rem 1.25rem;
+  }
+
   .authpage-card {
-    padding: 1.4rem 0.95rem;
+    padding: 1.2rem 0.95rem;
     border-radius: 10px;
   }
 
+  .authpage-done-icon {
+    width: 44px;
+    height: 44px;
+    font-size: 1.3rem;
+    margin-bottom: 0.7rem;
+  }
+
+  .authpage-done-title {
+    font-size: 1rem;
+  }
+
+  .authpage-done-text {
+    font-size: 0.84rem;
+    line-height: 1.6;
+  }
+
+  .authpage-done-text + .authpage-done-text {
+    margin-top: 0.4rem;
+  }
+
+  .authpage-spinner {
+    width: 34px;
+    height: 34px;
+    margin: 0.4rem auto 0.9rem;
+  }
+
+  /* 成功/失败均为双按钮：窄屏纵向堆叠并占满整行 */
   .authpage-actions {
     flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .authpage-done .authpage-actions {
+    margin-top: 1.05rem;
   }
 
   .authpage-btn {
     width: 100%;
     padding: 0.75rem;
+    min-height: 46px;
+    font-size: 0.93rem;
+  }
+}
+
+/* ===== 小屏安卓（≤360px）：字号与内边距再降一档 ===== */
+@media (max-width: 360px) {
+  .authpage-card {
+    padding: 1.1rem 0.8rem;
+  }
+
+  .authpage-done-icon {
+    width: 40px;
+    height: 40px;
+    font-size: 1.2rem;
+  }
+
+  .authpage-done-title {
+    font-size: 0.96rem;
+  }
+
+  .authpage-done-text {
+    font-size: 0.82rem;
+  }
+
+  .authpage-btn {
+    padding: 0.7rem;
+    font-size: 0.9rem;
+  }
+}
+
+/* ===== 横屏 / 矮屏：竖向空间紧张，整体压缩节奏 ===== */
+@media (max-width: 768px) and (orientation: landscape),
+       (max-height: 480px) {
+  .authpage {
+    padding-top: 0.25rem;
+    padding-bottom: 1rem;
+  }
+
+  .authpage-card {
+    padding: 1rem 1rem;
+  }
+
+  .authpage-done .authpage-actions {
+    margin-top: 0.85rem;
+  }
+
+  .authpage-done-icon {
+    width: 40px;
+    height: 40px;
+    font-size: 1.2rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .authpage-done-title {
+    font-size: 0.98rem;
   }
 }
 </style>
