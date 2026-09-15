@@ -237,6 +237,13 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Download, Message, Promotion, CircleClose, Pointer, TrendCharts } from '@element-plus/icons-vue'
 import { useAdminApi } from '@/api/admin.js'
 import { useAuthStore } from '@/stores/auth.js'
+import {
+  mailPurposeLabel as purposeLabel,
+  mailPurposeTagType as purposeTagType,
+  mailStatusLabel as statusLabel,
+  mailStatusTagType as statusTagType,
+  mailClickResultLabel as clickResultLabel
+} from '@/constants/mailLogs.js'
 
 const adminApi = useAdminApi()
 const auth = useAuthStore()
@@ -276,51 +283,8 @@ const statList = computed(() => [
   { key: 'click_rate', label: '点击率', icon: TrendCharts, value: `${summary.click_rate || 0}%` }
 ])
 
-const PURPOSE_LABELS = {
-  verify: '邮箱验证',
-  reset: '重置密码',
-  test: '连通性测试',
-  notify: '系统通知',
-  other: '其他'
-}
-
-const STATUS_LABELS = {
-  pending: '待发送',
-  sent: '已发出',
-  failed: '发送失败'
-}
-
-const CLICK_RESULT_LABELS = {
-  ok: '点击成功',
-  used: '链接已使用',
-  expired: '链接已过期',
-  mismatch: '校验失败',
-  not_found: '链接不存在'
-}
-
-function purposeLabel(row) {
-  return row.purpose_label || PURPOSE_LABELS[row.purpose] || row.purpose || '其他'
-}
-
-function purposeTagType(purpose) {
-  if (purpose === 'verify') return 'primary'
-  if (purpose === 'reset') return 'warning'
-  return 'info'
-}
-
-function statusLabel(row) {
-  return row.status_label || STATUS_LABELS[row.status] || row.status
-}
-
-function statusTagType(status) {
-  if (status === 'sent') return 'success'
-  if (status === 'failed') return 'danger'
-  return 'info'
-}
-
-function clickResultLabel(code) {
-  return CLICK_RESULT_LABELS[code] || code
-}
+// 邮件种类/状态/点击结果的文案与 tag 类型已抽到 @/constants/mailLogs.js，
+// 与「数据概览」页共用同一份映射，避免两处各维护一套而漂移。
 
 function failReason(row) {
   return row.error || row.smtp_response || '未知原因'
