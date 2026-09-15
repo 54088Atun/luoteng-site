@@ -79,7 +79,8 @@ const label = computed(() => OPTIONS.find((o) => o.key === theme.accent)?.name |
   font-size: 0.75rem;
 }
 
-@media (max-width: 768px) {
+/* 中窄屏起只保留色点：避免工具簇过宽挤压顶栏导航 */
+@media (max-width: 1100px) {
   .accent-label {
     display: none;
   }

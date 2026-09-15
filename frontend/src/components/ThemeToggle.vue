@@ -79,7 +79,8 @@ watch(() => theme.mode, () => {
   font-size: 0.75rem;
 }
 
-@media (max-width: 768px) {
+/* 中窄屏起只保留图标：避免工具簇过宽挤压顶栏导航 */
+@media (max-width: 1100px) {
   .theme-label {
     display: none;
   }

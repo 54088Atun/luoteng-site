@@ -246,8 +246,11 @@ async function logoutAndClose() {
   border-bottom: 1px solid var(--line);
 }
 
-/* 主页：顶栏对齐编辑式 1440 版心，与首屏栅格同一条左右基线 */
+/* 主页：顶栏对齐编辑式 1440 版心，与首屏栅格同一条左右基线。
+   width: 100% 不可省略：顶栏是纵向 flex 容器的子项，只写 max-width + margin:auto
+   会因 auto 外边距吸收剩余空间而收缩到内容宽度，导致内部导航与工具簇重叠。 */
 .navbar--wide {
+  width: 100%;
   max-width: 1440px;
   margin-inline: auto;
   padding-inline: clamp(20px, 5vw, 84px);
@@ -301,19 +304,18 @@ async function logoutAndClose() {
   justify-content: flex-end;
 }
 
-/* 链接组：相对导航条水平绝对居中（视觉中心 = 视口中心） */
+/* 链接组：在字标与右侧工具/账号簇之间占据剩余空间并居中。
+   不使用绝对定位居中的原因：绝对定位脱离文档流，不参与宽度分配，
+   在较窄视口或右侧工具簇较宽时会与工具/账号直接重叠。 */
 .nav-links {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   gap: 0.5rem 1.5rem;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  max-width: 62%;
-  pointer-events: none;
+  pointer-events: auto;
 }
 
 .nav-links a {
@@ -535,7 +537,21 @@ async function logoutAndClose() {
   transform: translateY(-7px) rotate(-45deg);
 }
 
-@media (max-width: 768px) {
+/* 中窄屏紧凑化：导航收窄字距并隐藏英文小字，避免与右侧工具簇挤压换行 */
+@media (max-width: 1100px) and (min-width: 901px) {
+  .nav-links {
+    gap: 0.5rem 1rem;
+  }
+
+  .nav-links a i {
+    display: none;
+  }
+}
+
+/* ---------- ≤900px：切换为汉堡抽屉导航 ----------
+   断点取 900 而非 768：769–900（平板竖屏 / 窄窗口）若沿用桌面横排，
+   导航链接与右侧工具簇会因空间不足相互挤压换行。 */
+@media (max-width: 900px) {
   .navbar {
     padding: 0.7rem 1rem;
     flex-wrap: nowrap;
@@ -742,14 +758,11 @@ async function logoutAndClose() {
     flex: none;
     flex-direction: column;
     align-items: stretch;
+    justify-content: flex-start;
     gap: 0;
     padding-top: 0.25rem;
-    /* 复位桌面的绝对居中定位，回归文档流列布局 */
-    position: static;
-    left: auto;
-    top: auto;
-    transform: none;
-    max-width: none;
+    /* 移动端为抽屉内的纵向列表，不参与横向空间分配 */
+    min-width: 0;
     pointer-events: auto;
   }
 

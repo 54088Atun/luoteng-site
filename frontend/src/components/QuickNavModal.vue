@@ -249,6 +249,13 @@ onBeforeUnmount(() => {
   background: var(--bg);
 }
 
+/* 中窄屏隐藏快捷键提示：避免工具簇过宽挤压顶栏导航 */
+@media (max-width: 1100px) {
+  .quick-trigger-kbd {
+    display: none;
+  }
+}
+
 /* ---------- 面板浮层 ---------- */
 .qn-root {
   position: fixed;
