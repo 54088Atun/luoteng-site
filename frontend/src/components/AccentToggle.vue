@@ -23,14 +23,14 @@ import { useThemeStore } from '@/stores/theme.js'
 
 const theme = useThemeStore()
 
-// 三套强调色：展示名 + 色点（浅色主色）
+// 三套强调色（低饱和莫兰迪）：展示名 + 色点（浅色主色）
 const OPTIONS = [
-  { key: 'teal', name: '青瓷', dot: '#8cb4c5' },
-  { key: 'gold', name: '暖金', dot: '#c9a96e' },
-  { key: 'rose', name: '雾粉', dot: '#c08da4' }
+  { key: 'gold', name: '赭金', dot: '#8f5e1e' },
+  { key: 'teal', name: '青灰', dot: '#5f7a85' },
+  { key: 'rose', name: '灰粉', dot: '#9d7a8c' }
 ]
 
-const label = computed(() => OPTIONS.find((o) => o.key === theme.accent)?.name || '青瓷')
+const label = computed(() => OPTIONS.find((o) => o.key === theme.accent)?.name || '赭金')
 </script>
 
 <style scoped>
@@ -39,20 +39,21 @@ const label = computed(() => OPTIONS.find((o) => o.key === theme.accent)?.name |
   align-items: center;
   gap: 0.35rem;
   padding: 0.35rem 0.6rem;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-dim);
   cursor: pointer;
   font-size: 0.8rem;
-  transition: all 0.25s ease;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
   white-space: nowrap;
 }
 
 .accent-toggle:hover {
   border-color: var(--accent);
   color: var(--accent);
-  box-shadow: 0 0 12px var(--accent-glow);
 }
 
 .accent-swatches {

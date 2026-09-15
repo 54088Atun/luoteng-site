@@ -1,11 +1,13 @@
 <template>
-  <nav class="navbar">
+  <nav class="navbar" :class="{ 'navbar--wide': isWideLayout }">
     <div v-if="menuOpen" class="nav-backdrop" @click="closeMenu"></div>
 
     <router-link to="/" class="nav-logo">
-      <img :src="logoSrc" :alt="siteName" width="32" height="32" />
-      <span>{{ siteName }}</span>
-      <small>{{ subTitle }}</small>
+      <img :src="logoSrc" :alt="siteName" width="28" height="28" />
+      <span class="nav-logo__meta">
+        <span class="nav-logo__name">{{ siteName }}</span>
+        <small>LUTO STUDIO</small>
+      </span>
     </router-link>
 
     <div class="nav-right">
@@ -155,6 +157,10 @@ async function loadNav() {
 const siteName = computed(() => config.value?.sub_title || '陆筒工作室')
 const logoSrc = computed(() => config.value?.logo_2d || '/images/logo2D.png')
 
+// 主页为编辑式全宽版式（1440 版心 + 大留白），顶栏需与之对齐；
+// 其余页面沿用原有宽度，避免影响站内其他页面。
+const isWideLayout = computed(() => route.path === '/')
+
 const displayName = computed(() => auth.user?.nickname || auth.user?.username || '用户')
 
 // 账号角色中文文案（用于菜单账号区副标题）
@@ -232,36 +238,58 @@ async function logoutAndClose() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1rem 2rem;
+  padding: 0.9rem 2rem;
   gap: 1rem;
   position: relative;
   z-index: 100;
   flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+
+/* 主页：顶栏对齐编辑式 1440 版心，与首屏栅格同一条左右基线 */
+.navbar--wide {
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: clamp(20px, 5vw, 84px);
 }
 
 .nav-logo {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.55rem;
   color: inherit;
   text-decoration: none;
-  font-weight: 700;
-  font-size: 1.2rem;
   flex: none;
 }
 
 .nav-logo img {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
   object-fit: cover;
 }
 
+/* 两行品牌字标：站名 + 等宽英文小字 */
+.nav-logo__meta {
+  display: grid;
+  gap: 2px;
+  line-height: 1.15;
+}
+
+.nav-logo__name {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+}
+
 .nav-logo small {
-  font-size: 0.75rem;
-  opacity: 0.7;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  color: var(--text-3);
   font-weight: 400;
-  margin-left: 0.25rem;
+  white-space: nowrap;
 }
 
 /* 桌面：面板作为导航区（链接区绝对居中 + 工具/账号靠右） */
@@ -290,43 +318,31 @@ async function logoutAndClose() {
 
 .nav-links a {
   pointer-events: auto;
-  color: var(--text);
+  color: var(--text-3);
   text-decoration: none;
-  font-size: 0.95rem;
+  font-size: 0.85rem;
   position: relative;
   padding: 0.25rem 0;
-  transition: color 0.3s;
+  transition: color var(--dur-fast) var(--ease-out);
 }
 
+/* 英文小字：等宽 + 松字距，承担技术注释感 */
 .nav-links a i {
   display: block;
-  font-size: 0.7rem;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
   font-style: normal;
-  opacity: 0.5;
+  letter-spacing: 0.08em;
+  opacity: 0.65;
   text-align: center;
   line-height: 1;
-  margin-top: 2px;
+  margin-top: 3px;
 }
 
+/* 激活态只用字色一种强调方式，不叠加下划线或加粗 */
 .nav-links a:hover,
 .nav-links a.active {
-  color: var(--accent);
-}
-
-.nav-links a::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: -2px;
-  width: 0;
-  height: 2px;
-  background: var(--accent);
-  transition: width 0.3s;
-}
-
-.nav-links a:hover::after,
-.nav-links a.active::after {
-  width: 100%;
+  color: var(--text);
 }
 
 /* 工具 + 账号组合簇（桌面靠右，移动端回归文档流） */
@@ -407,13 +423,16 @@ async function logoutAndClose() {
 
 .btn {
   padding: 0.45rem 1rem;
-  border-radius: 6px;
-  border: 1px solid var(--border);
+  border-radius: 4px;
+  border: 1px solid var(--line);
   background: transparent;
   color: var(--text);
   cursor: pointer;
   font-size: 0.85rem;
-  transition: all 0.3s;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
   font-family: inherit;
 }
 
@@ -422,21 +441,23 @@ async function logoutAndClose() {
   color: var(--accent);
 }
 
+/* 主操作改用实色强调，不再使用双色渐变 */
 .btn-register {
-  background: linear-gradient(135deg, var(--accent), var(--accent2));
-  border-color: transparent;
+  background: var(--accent);
+  border-color: var(--accent);
   color: var(--accent-ink);
   font-weight: 600;
 }
 
 .btn-register:hover {
+  background: var(--accent2);
+  border-color: var(--accent2);
   color: var(--accent-ink);
-  opacity: 0.92;
 }
 
 .btn-logout:hover {
-  border-color: #c0392b;
-  color: #c0392b;
+  border-color: var(--state-error);
+  color: var(--state-error);
 }
 
 .admin-link {
@@ -520,13 +541,18 @@ async function logoutAndClose() {
     flex-wrap: nowrap;
   }
 
-  .nav-logo {
-    font-size: 1.05rem;
+  /* 主页顶栏与首屏栅格保持同一左右留白 */
+  .navbar--wide {
+    padding-inline: clamp(20px, 5vw, 84px);
+  }
+
+  .nav-logo__name {
+    font-size: 0.95rem;
   }
 
   .nav-logo img {
-    width: 30px;
-    height: 30px;
+    width: 26px;
+    height: 26px;
   }
 
   .nav-logo small {

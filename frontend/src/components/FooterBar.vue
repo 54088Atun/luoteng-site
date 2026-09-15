@@ -1,20 +1,37 @@
 <template>
-  <footer class="footer">
-    <p>© {{ year }} {{ studioName }} | Luto Studio · {{ tagline }}</p>
-    <p v-if="icp">
-      <a href="https://beian.miit.gov.cn/" rel="noreferrer" target="_blank">{{ icp }}</a>
-    </p>
-    <p v-if="beianText">
-      <a class="beian-link" href="https://beian.mps.gov.cn/#/query/webSearch?code=52012102005239" rel="noreferrer" target="_blank">
-        <img v-if="beianIcon" :src="beianIcon" alt="备案图标" loading="lazy" @error="onIconError" />
-        {{ beianText }}
-      </a>
-    </p>
+  <footer class="footer" :class="{ 'footer--wide': isWideLayout }">
+    <div class="footer__inner">
+      <!-- 上排：品牌字标 + 一句定位 -->
+      <div class="footer__brand">
+        <span class="footer__name">{{ studioName }}</span>
+        <span class="footer__sub">LUTO STUDIO</span>
+        <p class="footer__note">{{ tagline }}</p>
+      </div>
+
+      <!-- 底条：版权与备案（备案信息为法规要求展示，全部保留） -->
+      <div class="footer__bar">
+        <span class="footer__copy">© {{ year }} {{ studioName }}</span>
+        <span class="footer__meta">
+          <a v-if="icp" href="https://beian.miit.gov.cn/" rel="noreferrer" target="_blank">{{ icp }}</a>
+          <a
+            v-if="beianText"
+            class="beian-link"
+            href="https://beian.mps.gov.cn/#/query/webSearch?code=52012102005239"
+            rel="noreferrer"
+            target="_blank"
+          >
+            <img v-if="beianIcon" :src="beianIcon" alt="备案图标" loading="lazy" @error="onIconError" />
+            {{ beianText }}
+          </a>
+        </span>
+      </div>
+    </div>
   </footer>
 </template>
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useSiteStatus } from '@/composables/useSiteStatus.js'
 
 // 备案信息法规要求展示，故本地兜底：后台配置未返回/留空时仍显示默认值
@@ -23,6 +40,10 @@ const DEFAULT_BEIAN_TEXT = '贵公网安备52012102005239号'
 const DEFAULT_BEIAN_ICON = '/images/beian.png'
 
 const { config } = useSiteStatus()
+const route = useRoute()
+
+// 主页为编辑式全宽版式（1440 版心），页脚与之对齐；其余页面沿用原有内边距
+const isWideLayout = computed(() => route.path === '/')
 
 const year = new Date().getFullYear()
 
@@ -53,27 +74,86 @@ function onIconError() {
 
 <style scoped>
 .footer {
-  text-align: center;
-  padding: 2rem 1rem;
-  color: var(--text-dim);
-  font-size: 0.85rem;
+  border-top: 1px solid var(--line-strong);
+  padding: clamp(48px, 6vw, 80px) 1rem clamp(28px, 3.5vw, 48px);
+  color: var(--text-3);
+  font-size: 0.8rem;
   line-height: 1.8;
-  border-top: 1px solid var(--border);
+}
+
+/* 主页：页脚与顶部栅格共用同一条左右基线 */
+.footer--wide {
+  padding-inline: clamp(20px, 5vw, 84px);
+}
+
+.footer__inner {
+  max-width: 1440px;
+  margin-inline: auto;
+}
+
+.footer__brand {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+}
+
+.footer__name {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+/* 与顶栏同款的等宽英文小字 */
+.footer__sub {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  color: var(--text-3);
+  line-height: 1.2;
+}
+
+.footer__note {
+  margin-top: 14px;
+  max-width: 28em;
+  color: var(--text-3);
+}
+
+/* 底条：版权与备案两端对齐 */
+.footer__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  margin-top: clamp(36px, 4.5vw, 64px);
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-3);
+}
+
+.footer__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
 }
 
 .footer a {
-  color: var(--text-dim);
+  color: var(--text-3);
   text-decoration: none;
+  transition: color var(--dur-fast) var(--ease-out);
 }
 
 .footer a:hover {
-  color: var(--accent);
+  color: var(--text);
 }
 
 .beian-link {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 4px;
 }
 

@@ -6,69 +6,110 @@
 /* 继承原 style.css 的配色与关键动画，后续可逐步迁移完整样式 */
 
 :root {
-  --bg: #fdfbf7;
-  --surface: #f5f2ec;
-  --surface-hover: #ede8de;
-  --text: #4a4540;
-  --text-dim: #6b655e;
-  --accent: #8cb4c5;
-  --accent-glow: rgba(140, 180, 197, 0.3);
-  --accent2: #c9a96e;
-  /* 强调色表面上的前景文字（青/金/粉三套均适用，深色墨字保证对比度） */
-  --accent-ink: #101418;
-  --border: #e5e0d8;
-  --radius: 12px;
-  --shadow: 0 4px 24px rgba(74, 69, 64, 0.12);
+  /* === 纸面与墨色：层级靠明度差与细线建立，不靠阴影堆叠 === */
+  --bg: #faf7f1; /* 暖纸底 */
+  --surface: #ffffff; /* 卡片：纯白浮在暖纸上 */
+  --surface-hover: #f2ede4; /* hover / 选中 */
+  --text: #1c1917; /* 墨：主文字（与纸面形成出版级对比） */
+  --text-dim: #57534e; /* 次级文字 */
+  --text-3: #8a8177; /* 三级：技术注释 / 元信息 */
+
+  /* === 结构线：1px 细线取代卡片描边与阴影 === */
+  --line: #e4ded4; /* 常规分隔线 */
+  --line-strong: #d2c9bb; /* 分组强分隔 */
+
+  /* === 强调色（默认赭金，低饱和）：由 html[data-accent] 覆盖 === */
+  --accent: #8f5e1e;
+  --accent-glow: rgba(143, 94, 30, 0.22);
+  --accent2: #a8794a;
+  /* 强调色表面上的前景文字（低饱和三套均为中深色，故用纸白） */
+  --accent-ink: #fffbf3;
+
+  --border: #e4ded4;
+  --radius: 8px;
+  --shadow: 0 1px 3px rgba(28, 25, 23, 0.06);
+
+  /* 状态色：仅用于真实状态（错误 / 校验 / 危险操作），不作装饰 */
+  --state-error: #9b3b2f;
+
+  /* 等宽字体：承担编号、日期与元信息刻度 */
+  --font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
 
   /* === 动效规范：全站时长与缓动曲线（替换魔法数字） === */
   --dur-fast: 0.16s;
   --dur-base: 0.28s;
-  --dur-slow: 0.5s;
-  --ease-out: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --dur-slow: 0.64s;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-soft: cubic-bezier(0.16, 1, 0.3, 1); /* 进易出缓：进入/显现用 */
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* 微回弹：卡片/按钮浮起用 */
 }
 
 [data-theme="dark"] {
-  --bg: #0f1218;
-  --surface: #181c25;
-  --surface-hover: #202631;
-  --text: #e8e4dc;
-  --text-dim: #9a958d;
-  --accent: #8cb4c5;
-  --accent-glow: rgba(140, 180, 197, 0.25);
-  --accent2: #d4b57a;
-  --border: #2a2f3a;
-  --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+  --bg: #12100e;
+  --surface: #1a1815;
+  --surface-hover: #232019;
+  --text: #ece7df;
+  --text-dim: #b3aca1;
+  --text-3: #8a8378;
+  --line: #2a2723;
+  --line-strong: #3a3631;
+  --accent: #d0a058;
+  --accent-glow: rgba(208, 160, 88, 0.22);
+  --accent2: #b98a4a;
+  --accent-ink: #16130f;
+  --border: #2a2723;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --state-error: #d98a7a;
 }
 
-/* === F-02 强调色切换（data-accent 三个维度，叠加在明暗之上） === */
-/* 浅色 · 暖金 */
+/* === F-02 强调色切换（data-accent 三个维度，叠加在明暗之上） ===
+   三套均为低饱和莫兰迪调：保留换色趣味，同时不破坏墨色纸面的克制质感 */
+/* 浅色 · 赭金（默认） */
 html[data-accent='gold'] {
-  --accent: #b8924f;
-  --accent-glow: rgba(184, 146, 79, 0.28);
-  --accent2: #7fa8b8;
+  --accent: #8f5e1e;
+  --accent-glow: rgba(143, 94, 30, 0.22);
+  --accent2: #a8794a;
+  --accent-ink: #fffbf3;
 }
 
-/* 深色 · 暖金 */
+/* 深色 · 赭金 */
 html[data-theme='dark'][data-accent='gold'] {
-  --accent: #d2ae6f;
-  --accent-glow: rgba(210, 174, 111, 0.24);
-  --accent2: #8cb4c5;
+  --accent: #d0a058;
+  --accent-glow: rgba(208, 160, 88, 0.22);
+  --accent2: #b98a4a;
+  --accent-ink: #16130f;
 }
 
-/* 浅色 · 雾粉 */
+/* 浅色 · 青灰 */
+html[data-accent='teal'] {
+  --accent: #5f7a85;
+  --accent-glow: rgba(95, 122, 133, 0.22);
+  --accent2: #7d949c;
+  --accent-ink: #f7fbfc;
+}
+
+/* 深色 · 青灰 */
+html[data-theme='dark'][data-accent='teal'] {
+  --accent: #8fa9b3;
+  --accent-glow: rgba(143, 169, 179, 0.22);
+  --accent2: #6f8b95;
+  --accent-ink: #101418;
+}
+
+/* 浅色 · 灰粉 */
 html[data-accent='rose'] {
-  --accent: #c08da4;
-  --accent-glow: rgba(192, 141, 164, 0.28);
-  --accent2: #a89bc7;
+  --accent: #9d7a8c;
+  --accent-glow: rgba(157, 122, 140, 0.22);
+  --accent2: #b494a3;
+  --accent-ink: #fdf8fa;
 }
 
-/* 深色 · 雾粉 */
+/* 深色 · 灰粉 */
 html[data-theme='dark'][data-accent='rose'] {
-  --accent: #d6a3b8;
-  --accent-glow: rgba(214, 163, 184, 0.22);
-  --accent2: #b3a6d1;
+  --accent: #c4a3b2;
+  --accent-glow: rgba(196, 163, 178, 0.22);
+  --accent2: #a8889a;
+  --accent-ink: #16121a;
 }
 
 * {
@@ -104,7 +145,7 @@ button {
   font-family: inherit;
 }
 
-/* 背景动画层：静态底色 + 缓慢漂移的氛围光斑（随主题强调色变色） */
+/* 背景动画层：纸面底纹 + 极淡的同色相光池（跟随主题强调色） */
 .bg-particles {
   position: fixed;
   top: 0;
@@ -115,14 +156,14 @@ button {
   z-index: 0;
   overflow: hidden;
   background:
-    radial-gradient(ellipse 60% 45% at 12% 8%, rgba(140, 180, 197, 0.16) 0%, transparent 60%),
-    radial-gradient(ellipse 55% 40% at 90% 18%, rgba(201, 169, 110, 0.15) 0%, transparent 60%),
-    radial-gradient(ellipse 70% 55% at 85% 88%, rgba(140, 180, 197, 0.10) 0%, transparent 60%),
-    radial-gradient(ellipse 60% 45% at 8% 92%, rgba(201, 169, 110, 0.10) 0%, transparent 60%);
+    radial-gradient(ellipse 60% 45% at 12% 8%, color-mix(in srgb, var(--accent) 7%, transparent) 0%, transparent 60%),
+    radial-gradient(ellipse 55% 40% at 90% 18%, color-mix(in srgb, var(--accent2) 6%, transparent) 0%, transparent 60%),
+    radial-gradient(ellipse 70% 55% at 85% 88%, color-mix(in srgb, var(--accent) 5%, transparent) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 45% at 8% 92%, color-mix(in srgb, var(--accent2) 5%, transparent) 0%, transparent 60%);
   animation: fadeIn 1.5s ease-out;
 }
 
-/* 两大片缓漂光斑：位置/比例极缓慢变化，让背景"呼吸"，避免页面空感 */
+/* 两大片缓漂光斑：位置/比例极缓慢变化，让纸面保留微弱呼吸感 */
 .bg-particles::before,
 .bg-particles::after {
   content: '';
@@ -136,7 +177,7 @@ button {
 .bg-particles::before {
   top: -14vmax;
   left: -10vmax;
-  background: radial-gradient(circle at 38% 40%, color-mix(in srgb, var(--accent) 16%, transparent) 0%, transparent 66%);
+  background: radial-gradient(circle at 38% 40%, color-mix(in srgb, var(--accent) 7%, transparent) 0%, transparent 66%);
   animation: aura-drift-a 34s var(--ease-out) infinite alternate;
 }
 
@@ -145,7 +186,7 @@ button {
   bottom: -16vmax;
   width: 52vmax;
   height: 52vmax;
-  background: radial-gradient(circle at 60% 55%, color-mix(in srgb, var(--accent2) 15%, transparent) 0%, transparent 68%);
+  background: radial-gradient(circle at 60% 55%, color-mix(in srgb, var(--accent2) 6%, transparent) 0%, transparent 68%);
   animation: aura-drift-b 46s var(--ease-out) infinite alternate;
 }
 
@@ -197,9 +238,9 @@ button {
   content: '';
   display: block;
   width: 48px;
-  height: 3px;
-  background: linear-gradient(90deg, var(--accent), var(--accent2));
-  border-radius: 2px;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 1px;
   margin: 0.6rem auto 0;
 }
 
@@ -227,10 +268,10 @@ button {
 @keyframes pulseGlow {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(140, 180, 197, 0.4);
+    box-shadow: 0 0 0 0 var(--accent-glow);
   }
   50% {
-    box-shadow: 0 0 0 12px rgba(140, 180, 197, 0);
+    box-shadow: 0 0 0 12px transparent;
   }
 }
 

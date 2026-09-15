@@ -210,26 +210,27 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* 触发按钮：与主题切换按钮并排的胶囊入口 */
+/* 触发按钮：与主题切换按钮并排的入口 */
 .quick-trigger {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
   height: 34px;
   padding: 0 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
   color: var(--text-dim);
   cursor: pointer;
-  transition: border-color 0.2s, color 0.2s, background-color 0.2s, box-shadow 0.2s;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
   font-family: inherit;
 }
 
 .quick-trigger:hover {
   border-color: var(--accent);
   color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-glow);
 }
 
 .quick-trigger-icon {
@@ -238,11 +239,11 @@ onBeforeUnmount(() => {
 }
 
 .quick-trigger-kbd {
-  font-family: inherit;
+  font-family: var(--font-mono);
   font-size: 0.7rem;
-  color: var(--text-dim);
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  color: var(--text-3);
+  border: 1px solid var(--line);
+  border-radius: 3px;
   padding: 0 0.3rem;
   line-height: 1.5;
   background: var(--bg);

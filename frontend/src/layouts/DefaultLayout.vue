@@ -4,7 +4,7 @@
     <!-- 背景烟花：仅氛围型页面启用（专注页/游戏页排除） -->
     <Fireworks :active="ambientFireworks" />
     <NavBar />
-    <main class="main-content">
+    <main class="main-content" :class="{ 'main-content--wide': isWideLayout }">
       <!-- 页面切换过渡（F-06）：直接渲染匹配路由组件，保证过渡可靠触发 -->
       <transition name="page" mode="out-in">
         <component :is="viewComponent" v-if="viewComponent" :key="route.path" />
@@ -33,6 +33,10 @@ const viewComponent = computed(() => {
   const last = matched[matched.length - 1]
   return (last && last.components && last.components.default) || null
 })
+
+// 主页为编辑式全宽版式（自带 1440 版心与左右留白），需脱离全局窄容器；
+// 其余页面保持原有 1100px 居中容器不变。
+const isWideLayout = computed(() => route.path === '/')
 
 // 背景烟花开关：需要专注/安静/游戏操作体验的页面关闭，其余氛围型页面开启
 const AMBIENT_EXCLUDE = ['/games', '/extras/rain', '/admin']
@@ -84,9 +88,20 @@ onUnmounted(() => {
   margin: 0 auto;
 }
 
+/* 主页：全宽承载编辑式栅格，内边距与版心由页面自身控制 */
+.main-content--wide {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
 @media (max-width: 768px) {
   .main-content {
     padding: 1rem 0.75rem 2rem;
+  }
+
+  .main-content--wide {
+    padding: 0;
   }
 }
 </style>

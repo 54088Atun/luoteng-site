@@ -1,105 +1,152 @@
 <template>
   <div class="home-page">
-    <section class="hero">
-    <img src="/images/logo3D.png" alt="陆筒工作室" class="hero-logo" width="120" height="120" />
-    <h1 class="decode-title" aria-label="陆筒工作室">
-      <span
-        v-for="(ch, i) in titleChars"
-        :key="i"
-        class="decode-char"
-        :class="{ hl: i >= TITLE_HL_FROM }"
-      >{{ ch }}</span>
-    </h1>
-    <p class="hero-en">Luto Studio</p>
-    <p class="subtitle">
-      一处收纳设计、网页实验与零碎灵感的数字自留地。<br />
-      接纳半成品，缓慢创作，永久在建。
-    </p>
-    <p class="hero-tagline">
-      筒间一隅，收容所有未完成。<br />
-      <span>A corner to house all the unfinished.</span>
-    </p>
-    <div class="hero-actions">
-      <router-link to="/gallery" class="btn-primary" v-magnet="{ max: 9 }" data-mnt-key="gallery-page">浏览作品集</router-link>
-      <router-link to="/extras" class="btn-secondary" v-magnet="{ max: 9 }" data-mnt-key="extras">看看小页面</router-link>
-    </div>
-  </section>
+    <!-- 1) Hero：左品牌字标 + 右站点元信息（底对齐） -->
+    <section id="hero" class="hero">
+      <div class="wrap">
+        <div class="hero__inner">
+          <div class="hero__lead">
+            <h1 class="lockup">
+              <span class="lockup__display">陆筒</span>
+              <span class="lockup__sub">工作室</span>
+            </h1>
+            <div class="hero__baseline" aria-hidden="true"></div>
+            <p class="hero__lead-text">
+              一处收纳设计、网页实验与零碎灵感的数字自留地。接纳半成品，缓慢创作，永久在建。
+            </p>
+            <div class="hero__cta">
+              <router-link
+                v-magnet="{ max: 9 }"
+                to="/gallery"
+                class="btn btn--primary"
+                data-mnt-key="gallery-page"
+              >浏览作品集</router-link>
+              <router-link
+                v-magnet="{ max: 9 }"
+                to="/extras"
+                class="btn btn--ghost"
+                data-mnt-key="extras"
+              >看看小页面</router-link>
+            </div>
+          </div>
 
-  <!-- 轮播 Banner（A-04）：位于作品集上方 -->
-  <BannerCarousel />
-
-  <!-- 作品集预览（入口常驻；关闭时点击弹维护提示） -->
-  <section id="gallery" ref="galleryRef" class="section">
-    <h2 class="section-title">作品集</h2>
-    <div v-if="galleryLoading" class="section-loading">加载中...</div>
-    <div v-else class="gallery-grid">
-      <router-link
-        v-for="(work, i) in previewArtworks"
-        :key="work.id"
-        :to="`/artwork/${work.id}`"
-        class="gallery-card"
-        data-mnt-key="artwork"
-        data-reveal
-      >
-        <div class="card-image">
-          <img v-if="firstImage(work)" :src="firstImage(work)" :alt="work.title" loading="lazy" />
-          <span v-else class="card-icon">{{ icons[i % icons.length] }}</span>
+          <aside class="hero__meta" aria-label="站点状态">
+            <div class="hero__meta-rule" aria-hidden="true"></div>
+            <div class="hero__meta-body">
+              <span>永久在建 · v0.3</span>
+              <span>最后更新 2026.09.15</span>
+              <span>本地时间 {{ localTime }}</span>
+            </div>
+          </aside>
         </div>
-        <div class="card-body">
-          <span class="card-tag">{{ work.category }}</span>
-          <h3>{{ work.title }}</h3>
-          <p>{{ work.description }}</p>
-        </div>
-      </router-link>
-      <router-link to="/gallery" class="gallery-card gallery-more-card fx-card card-hover-lift" data-mnt-key="gallery-page" data-reveal>
-        <div class="page-icon">📂</div>
-        <h4>查看更多作品</h4>
-        <p>浏览全部作品 →</p>
-      </router-link>
-    </div>
-  </section>
+      </div>
+    </section>
 
-  <!-- 小页面（入口常驻；关闭时点击弹维护提示） -->
-  <section id="pages" ref="pagesRef" class="section">
-    <h2 class="section-title">小小众小页面</h2>
-    <div class="pages-grid">
-      <router-link to="/extras/fortune" class="page-card fx-card card-hover-lift" data-mnt-key="fortune" data-reveal>
-        <div class="page-icon">🀄</div>
-        <h3>每日一筒</h3>
-        <p>抽一张今日麻将签</p>
-      </router-link>
-      <router-link to="/extras/luck-meter" class="page-card fx-card card-hover-lift" data-mnt-key="spicy-meter" data-reveal>
-        <div class="page-icon">🌶️</div>
-        <h3>牌运测试</h3>
-        <p>测测你的今日牌运</p>
-      </router-link>
-      <router-link to="/extras/confession" class="page-card fx-card card-hover-lift" data-mnt-key="confession" data-reveal>
-        <div class="page-icon">💌</div>
-        <h3>告白墙</h3>
-        <p>匿名说点什么</p>
-      </router-link>
-      <router-link to="/games" class="page-card fx-card card-hover-lift" data-mnt-key="games" data-reveal>
-        <div class="page-icon">🎮</div>
-        <h3>小游戏合集</h3>
-        <p>精选 H5 小游戏随心玩</p>
-      </router-link>
-      <router-link to="/contact" class="page-card fx-card card-hover-lift" data-mnt-key="contact" data-reveal>
-        <div class="page-icon">📧</div>
-        <h3>联系我们</h3>
-        <p>有问题？发邮件吧</p>
-      </router-link>
-      <router-link to="/extras" class="page-card more-card fx-card card-hover-lift" data-mnt-key="extras" data-reveal>
-        <div class="page-icon">🔍</div>
-        <h3>查看更多小页面</h3>
-        <p>发掘更多有趣工具 →</p>
-      </router-link>
-    </div>
-  </section>
+    <!-- 2) 图版区：左宽幅轮播 + 右错位说明 -->
+    <section id="plate" class="section">
+      <div class="wrap">
+        <div class="head">
+          <h2 class="head__title">在建图版</h2>
+          <span class="head__meta">图版 01 / 03</span>
+        </div>
+
+        <div class="plate__grid">
+          <div class="plate__wide">
+            <BannerCarousel />
+            <p class="plate__cap">轮播图版 · 后台可配</p>
+          </div>
+          <div class="plate__tall">
+            <span class="tag">生长中</span>
+            <p class="plate__desc">
+              图版不按季更新，攒够一批才换。这里同时放着做完的与只做了一半的，留下的空白占位就是还没长齐的部分。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3) 作品集目录：表格式目录行，数据来自接口 -->
+    <section id="works" ref="worksRef" class="section">
+      <div class="wrap">
+        <div class="head">
+          <h2 class="head__title">作品集</h2>
+          <span class="head__meta">共 {{ works.length }} 件 · 按时间倒序</span>
+        </div>
+
+        <div class="works__cols" aria-hidden="true">
+          <span>编号</span>
+          <span>作品</span>
+          <span>分类</span>
+          <span>时间</span>
+        </div>
+
+        <!-- id="gallery" 供全局维护拦截判定「作品集区块整体关闭」时生效 -->
+        <div id="gallery">
+          <p v-if="worksLoading" class="section-loading">正在加载作品…</p>
+          <p v-else-if="!works.length" class="section-empty">暂无作品，稍后再来看看</p>
+          <ul v-else class="works">
+            <li v-for="(work, i) in works" :key="work.id">
+              <router-link
+                class="work"
+                :to="'/artwork/' + work.id"
+                data-mnt-key="artwork"
+              >
+                <span class="work__thumb">
+                  <img
+                    v-if="firstImage(work)"
+                    :src="firstImage(work)"
+                    :alt="work.title"
+                    loading="lazy"
+                  />
+                </span>
+                <span class="work__main">
+                  <span class="work__title">{{ work.title }}</span>
+                  <span v-if="work.description" class="work__desc">{{ work.description }}</span>
+                </span>
+                <span class="work__meta">
+                  <span class="work__no">{{ padNo(i) }}</span>
+                  <span class="work__cat">{{ work.category }}</span>
+                  <span class="work__date">{{ formatMonth(work.created_at) }}</span>
+                </span>
+                <span class="work__arrow" aria-hidden="true"><ArrowRight :size="16" /></span>
+              </router-link>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4) 小页面入口 -->
+    <section id="mini-pages" ref="miniRef" class="section">
+      <div class="wrap">
+        <div class="head">
+          <h2 class="head__title">小小众小页面</h2>
+          <span class="head__meta">6 个入口</span>
+        </div>
+
+        <div class="mini-grid">
+          <router-link
+            v-for="(item, i) in miniPages"
+            :key="item.to"
+            class="mini"
+            :to="item.to"
+            :data-mnt-key="item.key"
+          >
+            <span class="mini__top">
+              <span class="mini__no">{{ padNo(i) }}</span>
+              <span class="mini__arrow" aria-hidden="true"><ArrowUpRight :size="16" /></span>
+            </span>
+            <h3 class="mini__name">{{ item.name }}</h3>
+            <p class="mini__desc">{{ item.desc }}</p>
+          </router-link>
+        </div>
+      </div>
+    </section>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ArrowRight, ArrowUpRight } from 'lucide-vue-next'
 import { useArtworkApi } from '@/api/artworks.js'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal.js'
 import { useMaintenance } from '@/composables/useMaintenance.js'
@@ -107,86 +154,21 @@ import BannerCarousel from '@/components/BannerCarousel.vue'
 
 const { getArtworks } = useArtworkApi()
 
-/* ---------------- 维护管理联动（作品集 / 小页面开关） ---------------- */
+/* ---------------- 维护管理联动（作品 / 小页面入口由全局点击拦截弹提示） ---------------- */
 const mnt = useMaintenance()
 mnt.load()
 
-/* ---------------- F-04 首页标题解码动画 ---------------- */
-const TITLE_FINAL = [...'陆筒工作室']
-const TITLE_HL_FROM = 2 // 「工作室」三个字用强调色
-const DECODE_KEY = 'home-title-decoded' // 本次会话仅播放一次
-// 乱码候选：取与「陆筒工作室」近形的部件/同部首字，观感统一不廉价
-const GLITCH_POOL = ['陆', '筒', '山', '水', '月', '日', '田', '由', '甲', '口', '井', '厂', '广', '人', '入', '八', '十', '艹', '宀', '二', '三', '工', '士', '王', '〇']
-const DELAY_STEP = 140   // 每字依次开始解码的间隔（ms），形成从左到右归位
-const SCRAMBLE_MS = 360  // 每个字的乱码跳动时长（ms）
+/* ---------------- 作品集目录：接口数据，首页只取前 6 件 ---------------- */
+const WORKS_LIMIT = 6
+const works = ref([])
+const worksLoading = ref(true)
 
-const titleChars = ref([...TITLE_FINAL])
-let decodeRaf = 0
-
-function randomGlitch() {
-  return GLITCH_POOL[(Math.random() * GLITCH_POOL.length) | 0]
-}
-
-function playTitleDecode() {
-  // 尊重系统减少动效偏好
-  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (reduceMotion || sessionStorage.getItem(DECODE_KEY)) return
-  sessionStorage.setItem(DECODE_KEY, '1')
-
-  // 首帧绘制前先把整行置乱，确保用户看到的第一眼就是「解码中」
-  titleChars.value = titleChars.value.map(() => randomGlitch())
-  const start = performance.now()
-
-  const tick = (now) => {
-    const elapsed = now - start
-    let settledAll = true
-    const next = [...TITLE_FINAL]
-    for (let i = 0; i < TITLE_FINAL.length; i++) {
-      const local = elapsed - i * DELAY_STEP
-      if (local < 0) {
-        next[i] = randomGlitch() // 尚未轮到：保持乱码
-        settledAll = false
-      } else if (local < SCRAMBLE_MS) {
-        // 解码中：正确字出现的概率随时间提高
-        next[i] = Math.random() < local / SCRAMBLE_MS + 0.25 ? TITLE_FINAL[i] : randomGlitch()
-        settledAll = false
-      }
-    }
-    titleChars.value = next
-    if (!settledAll && decodeRaf) {
-      decodeRaf = requestAnimationFrame(tick)
-    } else {
-      titleChars.value = [...TITLE_FINAL]
-      decodeRaf = 0
-    }
-  }
-  decodeRaf = requestAnimationFrame(tick)
-}
-
-const previewArtworks = ref([])
-const galleryLoading = ref(false)
-const icons = ['🎨', '📷', '✏️', '🖌️', '📐', '🖊️']
-
-const galleryRef = ref(null)
-const pagesRef = ref(null)
-
-onMounted(() => {
-  playTitleDecode()
-  loadPreview()
-})
-
-onBeforeUnmount(() => {
-  if (decodeRaf) cancelAnimationFrame(decodeRaf)
-  decodeRaf = 0
-})
-
-async function loadPreview() {
-  galleryLoading.value = true
+async function loadWorks() {
+  worksLoading.value = true
   const res = await getArtworks()
-  galleryLoading.value = false
+  worksLoading.value = false
   if (res.ok && res.artworks) {
-    // 首页仅展示前 5 个，其余引导到画廊页
-    previewArtworks.value = res.artworks.slice(0, 5)
+    works.value = res.artworks.slice(0, WORKS_LIMIT)
   }
 }
 
@@ -197,435 +179,722 @@ function firstImage(work) {
   return work.image_url || ''
 }
 
-// 双向滚动显现：卡片进入视口渐入、离开视口渐出
-useScrollRevealGroup(galleryRef, { selector: '.gallery-card', once: false })
-useScrollRevealGroup(pagesRef, { selector: '.page-card', once: false })
+// 目录序号：01 … 06
+function padNo(i) {
+  return String(i + 1).padStart(2, '0')
+}
+
+// created_at 形如「2026-07-28 12:20:45」，目录里只显示到月份
+function formatMonth(value) {
+  const m = /^(\d{4})-(\d{2})/.exec(String(value || ''))
+  return m ? `${m[1]}.${m[2]}` : ''
+}
+
+/* ---------------- hero 元信息：本地时间每秒刷新 ---------------- */
+const localTime = ref(new Date().toLocaleTimeString('zh-CN', { hour12: false }))
+let timeTimer = 0
+
+function tickTime() {
+  localTime.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
+}
+
+onMounted(() => {
+  tickTime()
+  timeTimer = window.setInterval(tickTime, 1000)
+  loadWorks()
+})
+
+onBeforeUnmount(() => {
+  if (timeTimer) window.clearInterval(timeTimer)
+  timeTimer = 0
+})
+
+/* ---------------- 滚动显现：作品目录行 / 小页面入口 ---------------- */
+const worksRef = ref(null)
+const miniRef = ref(null)
+useScrollRevealGroup(worksRef, { selector: '.work', once: false })
+useScrollRevealGroup(miniRef, { selector: '.mini', once: false })
+
+/* ---------------- 小页面入口配置（跳转与文案，维护 key 与后台分组一致） ---------------- */
+const miniPages = [
+  { name: '每日一筒', desc: '抽一张今日麻将签', to: '/extras/fortune', key: 'fortune' },
+  { name: '牌运测试', desc: '测测你的今日牌运', to: '/extras/luck-meter', key: 'spicy-meter' },
+  { name: '告白墙', desc: '匿名说点什么', to: '/extras/confession', key: 'confession' },
+  { name: '小游戏合集', desc: '精选 H5 小游戏随心玩', to: '/games', key: 'games' },
+  { name: '联系我们', desc: '有问题就发邮件', to: '/contact', key: 'contact' },
+  { name: '更多小页面', desc: '发掘更多有趣工具', to: '/extras', key: 'extras' }
+]
 </script>
 
 <style scoped>
-.hero {
-  text-align: center;
-  padding: 2rem 1rem 3rem;
+/* ============================================================
+   主页私有版式（编辑式排版）
+   12 列不对称栅格 + 1px 细结构线 + 表格式目录行
+   颜色 / 圆角 / 动效全部走全局语义 token，不写死色值
+   ============================================================ */
+
+.home-page {
+  /* 本页版式尺度（全局 token 未覆盖的排版度量） */
+  --page-max: 1440px;
+  --gutter: clamp(20px, 5vw, 84px);
+  --grid-gap: clamp(16px, 1.4vw, 28px);
+  --space-section: clamp(88px, 12vw, 188px);
+  --display: clamp(56px, 8.6vw, 128px);
+  --h2: clamp(24px, 2.6vw, 34px);
+  --body-l: clamp(16px, 1.15vw, 19px);
+  --mono: 12px;
 }
 
-.hero-logo {
+.home-page h1,
+.home-page h2,
+.home-page h3,
+.home-page p,
+.home-page ul,
+.home-page li {
+  margin: 0;
+  padding: 0;
+}
+
+.home-page ul {
+  list-style: none;
+}
+
+.home-page img {
   display: block;
-  width: 120px;
-  height: 120px;
-  border-radius: 16px;
-  object-fit: cover;
-  margin: 0 auto 1.5rem;
-  animation: hero-float 6s ease-in-out infinite;
-  will-change: transform;
+  max-width: 100%;
 }
 
-@keyframes hero-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
+.wrap {
+  max-width: var(--page-max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
 }
 
-.hero h1 {
-  font-size: 2.8rem;
-  font-weight: 700;
-  margin-bottom: 0.25rem;
+/* ---------- 1) Hero ---------- */
+.hero {
+  background-color: var(--bg);
+  background-image: radial-gradient(
+    120% 80% at 12% 0%,
+    color-mix(in srgb, var(--accent) 4%, transparent),
+    transparent 62%
+  );
+  padding-block-end: clamp(40px, 5vw, 72px);
 }
 
-.hero h1 .decode-char {
-  display: inline-block;
-}
-
-.hero h1 .decode-char.hl {
-  color: var(--accent);
-}
-
-.hero-en {
-  font-size: 1.1rem;
-  color: var(--text-dim);
-  letter-spacing: 2px;
-  margin-bottom: 1.25rem;
-}
-
-.subtitle {
-  color: var(--text-dim);
-  line-height: 1.8;
-  margin-bottom: 1rem;
-}
-
-.hero-tagline {
-  font-size: 1.1rem;
-  margin-bottom: 2rem;
-}
-
-.hero-tagline span {
-  color: var(--text-dim);
-  font-size: 0.9rem;
-}
-
-.hero-actions {
-  display: flex;
-  gap: 1rem;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-
-.btn-primary,
-.btn-secondary {
-  display: inline-block;
-  padding: 0.75rem 1.75rem;
-  border-radius: 8px;
-  text-decoration: none;
-  font-weight: 600;
-  transition:
-    transform var(--dur-slow) var(--ease-spring),
-    box-shadow var(--dur-base) var(--ease-soft),
-    border-color var(--dur-base) var(--ease-soft),
-    background-color var(--dur-base) var(--ease-soft),
-    color var(--dur-base) var(--ease-soft);
-  will-change: transform;
-}
-
-.btn-primary {
-  background: linear-gradient(135deg, var(--accent), var(--accent2));
-  color: var(--accent-ink);
-}
-
-.btn-primary:hover {
-  box-shadow: 0 10px 26px -6px var(--accent-glow);
-  transform: translateY(-2px);
-}
-
-.btn-primary:active {
-  transform: translateY(0) scale(0.97);
-}
-
-.btn-secondary {
-  border: 1px solid var(--border);
-  color: var(--text);
-}
-
-.btn-secondary:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 22px -10px var(--accent-glow);
-}
-
-.btn-secondary:active {
-  transform: translateY(0) scale(0.97);
-}
-
-.section {
-  padding: 2rem 0;
-  border-top: 1px solid var(--border);
-}
-
-.section-loading {
-  text-align: center;
-  color: var(--text-dim);
-  padding: 2rem 0;
-}
-
-.gallery-grid {
+.hero__inner {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 1.5rem;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--grid-gap);
+  align-content: end;
+  /* 站点有全局顶栏，用 70svh 避免顶出首屏；70vh 作旧浏览器回退 */
+  min-height: 70vh;
+  min-height: 70svh;
+  padding-top: clamp(28px, 3.6vw, 52px);
 }
 
-.gallery-card {
-  background: color-mix(in srgb, var(--surface) 58%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--border));
-  border-radius: var(--radius);
-  overflow: hidden;
-  text-decoration: none;
-  color: inherit;
-  -webkit-backdrop-filter: blur(14px) saturate(150%);
-  backdrop-filter: blur(14px) saturate(150%);
+.hero__lead {
+  grid-column: 1 / 9;
 }
 
-.gallery-card:hover {
-  box-shadow: 0 12px 34px -12px var(--accent-glow), var(--shadow);
-  background: color-mix(in srgb, var(--surface) 74%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
+.lockup {
+  display: block;
 }
 
-.gallery-more-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  border-style: dashed;
-  min-height: 200px;
-}
-
-.gallery-more-card .page-icon {
-  font-size: 2.5rem;
-  margin-bottom: 0.5rem;
-}
-
-.gallery-more-card h4 {
+.lockup__display {
+  display: block;
+  font-size: var(--display);
+  font-weight: 700;
+  line-height: .96;
+  letter-spacing: -.02em;
   color: var(--text);
-  margin-bottom: 0.25rem;
+  word-break: keep-all;
 }
 
-.gallery-more-card p {
+.lockup__sub {
+  display: block;
+  font-size: clamp(20px, 2vw, 28px);
+  font-weight: 700;
+  letter-spacing: .18em;
+  color: var(--text-3);
+  margin-top: 6px;
+  padding-left: 4px;
+  word-break: keep-all;
+}
+
+.hero__baseline {
+  border-top: 1px solid var(--line);
+  margin-top: clamp(14px, 1.6vw, 22px);
+}
+
+.hero__lead-text {
+  font-size: var(--body-l);
+  line-height: 1.75;
   color: var(--text-dim);
-  font-size: 0.85rem;
+  max-width: 32em;
+  margin-top: clamp(20px, 2.4vw, 32px);
 }
 
-.card-image {
-  aspect-ratio: 4 / 3;
-  background: color-mix(in srgb, var(--bg) 55%, transparent);
+.hero__cta {
   display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: clamp(28px, 3.2vw, 44px);
+}
+
+.btn {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
+  min-height: 48px;
+  padding: 0 26px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
 
-.card-image img {
+.btn--primary {
+  background-color: var(--text);
+  color: var(--bg);
+}
+
+.btn--ghost {
+  background-color: transparent;
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.hero__meta {
+  grid-column: 10 / 13;
+  align-self: end;
+  text-align: right;
+}
+
+.hero__meta-rule {
+  border-top: 1px solid var(--line);
+}
+
+.hero__meta-body {
+  display: grid;
+  gap: 2px;
+  margin-top: 12px;
+  font-family: var(--font-mono);
+  font-size: var(--mono);
+  line-height: 1.9;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 通用区块头（标题与元信息同一行） ---------- */
+.section {
+  padding-block: var(--space-section);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line-strong);
+  margin-bottom: clamp(28px, 3vw, 48px);
+}
+
+.head__title {
+  font-size: var(--h2);
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+  word-break: keep-all;
+  text-wrap: balance;
+}
+
+.head__meta {
+  font-family: var(--font-mono);
+  font-size: var(--mono);
+  color: var(--text-3);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 2) 图版区 ---------- */
+.plate__grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--grid-gap);
+  align-items: start;
+}
+
+.plate__wide {
+  grid-column: 1 / 8;
+}
+
+.plate__tall {
+  grid-column: 9 / 13;
+  margin-top: clamp(40px, 6vw, 96px);
+}
+
+/* 真实轮播组件：去掉自带的居中留白与阴影，服从本页栅格与细线体系 */
+.plate__wide :deep(.banner-carousel) {
+  margin: 0;
+  max-width: none;
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+.plate__cap {
+  margin-top: clamp(12px, 1.4vw, 18px);
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: var(--mono);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 10px;
+  background-color: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--accent);
+  border: 1px dashed var(--line-strong);
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.plate__desc {
+  margin-top: 14px;
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--text-dim);
+}
+
+/* ---------- 3) 作品集目录 ---------- */
+.works__cols {
+  display: grid;
+  grid-template-columns: 88px 112px minmax(0, 1fr) 132px 120px 32px;
+  gap: 24px;
+  align-items: center;
+  margin-inline: -16px;
+  padding-inline: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: var(--mono);
+  letter-spacing: .06em;
+  color: var(--text-3);
+}
+
+.works__cols > span:nth-child(1) { grid-column: 1; }
+.works__cols > span:nth-child(2) { grid-column: 2 / 4; }
+.works__cols > span:nth-child(3) { grid-column: 4; }
+.works__cols > span:nth-child(4) { grid-column: 5; }
+
+.works li {
+  border-bottom: 1px solid var(--line);
+}
+
+.work {
+  display: grid;
+  grid-template-columns: 88px 112px minmax(0, 1fr) 132px 120px 32px;
+  gap: 24px;
+  align-items: center;
+  min-height: 104px;
+  padding-block: 14px;
+  margin-inline: -16px;
+  padding-inline: 16px;
+  border-radius: 2px;
+  /* 除设计稿的底色过渡外，补上滚动显现所需的位移/透明度过渡 */
+  transition:
+    background-color var(--dur-base) var(--ease-out),
+    opacity var(--dur-slow) var(--ease-soft),
+    transform var(--dur-slow) var(--ease-soft);
+}
+
+.work:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.work__meta {
+  display: contents;
+}
+
+.work__no {
+  order: 1;
+  grid-column: 1;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.work__thumb {
+  order: 2;
+  grid-column: 2;
+  display: block;
+  width: 112px;
+  height: 84px;
+  overflow: hidden;
+  background-color: var(--surface-hover);
+  border-radius: 2px;
+}
+
+.work__thumb img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   transition: transform var(--dur-slow) var(--ease-soft);
 }
 
-@media (hover: hover) {
-  .gallery-card:hover .card-image img {
-    transform: scale(1.05);
-  }
+.work__main {
+  order: 3;
+  grid-column: 3;
+  display: block;
+  min-width: 0;
 }
 
-.card-icon {
-  font-size: 3rem;
+.work__title {
+  display: block;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.4;
+  word-break: keep-all;
+  /* 长标题兜底：仅在单行放不下时才允许断行，避免与右侧分类列重叠 */
+  overflow-wrap: anywhere;
 }
 
-.card-body {
-  padding: 1rem;
-}
-
-.card-tag {
-  display: inline-block;
-  font-size: 0.75rem;
-  color: var(--accent);
-  border: 1px solid var(--accent-glow);
-  padding: 0.2rem 0.5rem;
-  border-radius: 4px;
-  margin-bottom: 0.5rem;
-}
-
-.card-body h3 {
-  font-size: 1.05rem;
-  margin-bottom: 0.5rem;
-}
-
-.card-body p {
-  font-size: 0.85rem;
-  color: var(--text-dim);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+.work__desc {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-3);
+  line-height: 1.6;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.pages-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 1.25rem;
-}
-
-.page-card {
-  background: color-mix(in srgb, var(--surface) 58%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--border));
-  border-radius: var(--radius);
-  padding: 1.5rem;
-  text-align: center;
-  text-decoration: none;
-  color: inherit;
-  -webkit-backdrop-filter: blur(14px) saturate(150%);
-  backdrop-filter: blur(14px) saturate(150%);
-}
-
-.page-card:hover {
-  box-shadow: 0 12px 34px -12px var(--accent-glow), var(--shadow);
-  background: color-mix(in srgb, var(--surface) 74%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
-}
-
-/* 图标悬停轻微上浮 + 放大（配合卡片回弹） */
-.page-icon {
-  display: inline-block;
-  font-size: 2.5rem;
-  margin-bottom: 0.75rem;
-  transition: transform var(--dur-slow) var(--ease-spring);
-}
-
-@media (hover: hover) {
-  .page-card:hover .page-icon {
-    transform: translateY(-3px) scale(1.08);
-  }
-}
-
-.page-card h3 {
-  font-size: 1.05rem;
-  margin-bottom: 0.4rem;
-}
-
-.page-card p {
-  font-size: 0.85rem;
+.work__cat {
+  order: 4;
+  grid-column: 4;
+  font-size: 13px;
   color: var(--text-dim);
 }
 
-@media (max-width: 768px) {
-  .hero {
-    padding: 0.9rem 0.25rem 1.25rem;
+.work__date {
+  order: 5;
+  grid-column: 5;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.work__arrow {
+  order: 6;
+  grid-column: 6;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: color-mix(in srgb, var(--text-3) 62%, transparent);
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    color var(--dur-base) var(--ease-out);
+}
+
+.work__arrow svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+/* 加载 / 空数据：保持目录行的表格语气 */
+.section-loading,
+.section-empty {
+  padding-block: 28px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: var(--mono);
+  color: var(--text-3);
+}
+
+/* ---------- 4) 小页面入口 ---------- */
+.mini-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: clamp(24px, 4vw, 56px);
+  row-gap: 0;
+}
+
+.mini {
+  display: block;
+  padding-block: clamp(24px, 2.6vw, 36px);
+  border-bottom: 1px solid var(--line);
+}
+
+.mini:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.mini__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mini__no {
+  font-family: var(--font-mono);
+  font-size: var(--mono);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  transition: color var(--dur-base) var(--ease-out);
+}
+
+.mini__arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: color-mix(in srgb, var(--text-3) 62%, transparent);
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    color var(--dur-base) var(--ease-out);
+}
+
+.mini__arrow svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.mini__name {
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 18px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.35;
+  word-break: keep-all;
+  background-image: linear-gradient(var(--text), var(--text));
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 0% 1px;
+  transition: background-size var(--dur-base) var(--ease-out);
+}
+
+.mini__desc {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-3);
+  line-height: 1.6;
+}
+
+/* ---------- 交互态（仅指针设备） ---------- */
+@media (hover: hover) {
+  .btn--primary:hover {
+    background-color: var(--accent);
+    color: var(--accent-ink);
+  }
+  .btn--ghost:hover {
+    border-color: var(--text);
+  }
+  .work:hover {
+    background-color: var(--surface-hover);
+  }
+  .work:hover .work__thumb img {
+    transform: scale(1.03);
+  }
+  .work:hover .work__arrow {
+    color: var(--accent);
+    transform: translateX(4px);
+  }
+  .mini:hover .mini__name {
+    background-size: 100% 1px;
+  }
+  .mini:hover .mini__arrow {
+    color: var(--accent);
+    transform: translate(3px, -3px);
+  }
+  .mini:hover .mini__no {
+    color: var(--accent);
+  }
+}
+
+/* ---------- 中窄屏：目录行压缩列间距 ---------- */
+@media (max-width: 1080px) and (min-width: 901px) {
+  .work,
+  .works__cols {
+    gap: 16px;
+  }
+}
+
+/* ---------- ≤900px ---------- */
+@media (max-width: 900px) {
+  .hero__inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero__lead,
+  .hero__meta {
+    grid-column: 1 / -1;
+  }
+  .hero__meta {
+    text-align: left;
+    margin-top: clamp(32px, 5vw, 56px);
+  }
+  .hero__meta-body {
+    justify-items: start;
   }
 
-  .hero-logo {
-    width: 68px;
-    height: 68px;
-    border-radius: 14px;
-    margin-bottom: 0.85rem;
+  .plate__grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(36px, 6vw, 56px) 0;
+  }
+  .plate__wide,
+  .plate__tall {
+    grid-column: 1 / -1;
+  }
+  .plate__tall {
+    margin-top: 0;
   }
 
-  .hero h1 {
-    font-size: 1.65rem;
-  }
-
-  .hero-en {
-    font-size: 0.88rem;
-    letter-spacing: 1px;
-    margin-bottom: 0.75rem;
-  }
-
-  .subtitle {
-    font-size: 0.85rem;
-    line-height: 1.7;
-    margin-bottom: 0.7rem;
-  }
-
-  .hero-tagline {
-    font-size: 0.85rem;
-    margin-bottom: 1.1rem;
-  }
-
-  .hero-actions {
-    flex-direction: row;
-    gap: 0.6rem;
-  }
-
-  .btn-primary,
-  .btn-secondary {
-    flex: 1 1 0;
-    min-width: 0;
-    width: auto;
-    max-width: none;
-    padding: 0.72rem 0.5rem;
-    font-size: 0.92rem;
-    border-radius: 10px;
-  }
-
-  .section {
-    padding: 1.25rem 0;
-  }
-
-  /* 与桌面同列数：作品 3 列 / 小页面 3 列，卡片等比缩小为高密度小卡 */
-  .gallery-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .pages-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .gallery-card {
-    border-radius: 10px;
-  }
-
-  .card-image {
-    aspect-ratio: 4 / 3;
-    border-radius: 8px;
-  }
-
-  .card-icon {
-    font-size: 1.8rem;
-  }
-
-  .card-body {
-    padding: 0.45rem 0.35rem 0.3rem;
-  }
-
-  .card-tag {
-    font-size: 0.6rem;
-    padding: 0.1rem 0.35rem;
-    border-radius: 3px;
-    margin-bottom: 0.3rem;
-    letter-spacing: 0.02em;
-  }
-
-  .card-body h3 {
-    font-size: 0.72rem;
-    line-height: 1.45;
-    margin-bottom: 0;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    min-height: 2.1em;
-    word-break: break-word;
-  }
-
-  .card-body p {
+  .works__cols {
     display: none;
   }
-
-  .gallery-more-card {
+  .work {
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    gap: 8px 14px;
+    align-items: start;
     min-height: 0;
-    border-radius: 10px;
+    padding-block: 18px;
+    margin-inline: -12px;
+    padding-inline: 12px;
+  }
+  .work__thumb {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    width: 72px;
+    height: 54px;
+  }
+  .work__main {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  /* 窄屏文字列更窄：允许正常断行，保证 375px 不横向溢出、不压到箭头 */
+  .work__title {
+    word-break: normal;
+    overflow-wrap: break-word;
+  }
+  .work__arrow {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .work__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    grid-column: 2 / 4;
+    grid-row: 2;
+    font-family: var(--font-mono);
+    font-size: var(--mono);
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .work__meta .work__no,
+  .work__meta .work__cat,
+  .work__meta .work__date {
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
   }
 
-  .gallery-more-card .page-icon {
-    font-size: 1.8rem;
-    margin-bottom: 0.3rem;
+  .mini-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
 
-  .gallery-more-card h4 {
-    font-size: 0.78rem;
-    padding-inline: 0.2rem;
-    text-align: center;
+/* ---------- ≤768px：品牌字号下调，保证 375px 不横向溢出 ---------- */
+@media (max-width: 768px) {
+  .lockup__display {
+    font-size: clamp(44px, 13vw, 64px);
   }
-
-  .gallery-more-card p {
-    font-size: 0.68rem;
-    text-align: center;
+  .lockup__sub {
+    font-size: clamp(16px, 4.6vw, 22px);
+    letter-spacing: .14em;
   }
-
-  .page-card {
-    padding: 0.6rem 0.3rem 0.5rem;
-    border-radius: 10px;
+  .hero__lead-text {
+    max-width: 100%;
   }
+}
 
-  .page-icon {
-    font-size: 1.7rem;
-    margin-bottom: 0.4rem;
+/* ---------- ≤560px ---------- */
+@media (max-width: 560px) {
+  .work {
+    grid-template-columns: 56px minmax(0, 1fr) auto;
   }
-
-  .page-card h3 {
-    font-size: 0.7rem;
-    line-height: 1.35;
-    margin-bottom: 0.2rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .work__thumb {
+    width: 56px;
+    height: 42px;
   }
+  .work__title {
+    font-size: 16px;
+  }
+  .work__desc {
+    display: none;
+  }
+  .mini-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 
-  .page-card p {
-    font-size: 0.62rem;
-    line-height: 1.3;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: var(--text-dim);
+/* ---------- 动效归零 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .work,
+  .work__thumb img,
+  .work__arrow,
+  .mini__name,
+  .mini__no,
+  .mini__arrow {
+    transition-duration: .01ms;
+  }
+  .btn:active {
+    transform: none;
+  }
+  .work:hover .work__thumb img,
+  .work:hover .work__arrow,
+  .mini:hover .mini__arrow {
+    transform: none;
   }
 }
 </style>

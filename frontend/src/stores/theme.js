@@ -4,7 +4,7 @@ import { defineStore } from 'pinia'
 const STORAGE_KEY = 'luto-theme'
 const ACCENT_KEY = 'luto-accent'
 const VALID_THEMES = ['light', 'dark', 'system']
-const VALID_ACCENTS = ['teal', 'gold', 'rose']
+const VALID_ACCENTS = ['gold', 'teal', 'rose']
 
 function resolveTheme(value) {
   if (value === 'system' || !VALID_THEMES.includes(value)) {
@@ -18,8 +18,8 @@ export const useThemeStore = defineStore('theme', () => {
   const mode = ref(VALID_THEMES.includes(stored) ? stored : 'system')
   const resolved = ref(resolveTheme(mode.value))
 
-  const storedAccent = localStorage.getItem(ACCENT_KEY) || 'teal'
-  const accent = ref(VALID_ACCENTS.includes(storedAccent) ? storedAccent : 'teal')
+  const storedAccent = localStorage.getItem(ACCENT_KEY) || 'gold'
+  const accent = ref(VALID_ACCENTS.includes(storedAccent) ? storedAccent : 'gold')
 
   const isDark = computed(() => resolved.value === 'dark')
 

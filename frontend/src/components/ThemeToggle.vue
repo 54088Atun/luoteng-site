@@ -6,7 +6,7 @@
     @click="theme.cycle()"
   >
     <span class="theme-icon" :class="{ rotate: rotating }" @transitionend="rotating = false">
-      {{ icon }}
+      <component :is="iconComp" :size="15" />
     </span>
     <span class="theme-label">{{ label }}</span>
   </button>
@@ -14,14 +14,16 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
+import { Moon, Sun, Monitor } from 'lucide-vue-next'
 import { useThemeStore } from '@/stores/theme.js'
 
 const theme = useThemeStore()
 const rotating = ref(false)
 
-const icon = computed(() => {
-  if (theme.mode === 'system') return '🌓'
-  return theme.isDark ? '🌙' : '☀️'
+// 用线性图标替代原先的 emoji（emoji 充当功能图标不符合本站视觉规范）
+const iconComp = computed(() => {
+  if (theme.mode === 'system') return Monitor
+  return theme.isDark ? Moon : Sun
 })
 
 const label = computed(() => {
@@ -44,27 +46,29 @@ watch(() => theme.mode, () => {
   align-items: center;
   gap: 0.35rem;
   padding: 0.35rem 0.6rem;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-dim);
   cursor: pointer;
   font-size: 0.8rem;
-  transition: all 0.25s ease;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
   white-space: nowrap;
 }
 
 .theme-toggle:hover {
   border-color: var(--accent);
   color: var(--accent);
-  box-shadow: 0 0 12px var(--accent-glow);
 }
 
 .theme-icon {
-  display: inline-block;
-  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   line-height: 1;
-  transition: transform 0.3s ease;
+  transition: transform var(--dur-base) var(--ease-out);
 }
 
 .theme-icon.rotate {
