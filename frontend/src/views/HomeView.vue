@@ -272,12 +272,10 @@ const miniPages = [
   --mono: 12px;
 }
 
-.home-page h1,
-.home-page h2,
-.home-page h3,
-.home-page p,
-.home-page ul,
-.home-page li {
+/* 基础重置用 :where() 包裹：:where() 不贡献特异性，重置权重降到与单类选择器同级，
+   靠源顺序让下方各区块自己的 margin 生效。否则 .home-page p（0,1,1）会盖过
+   .plate__cap / .hero__lead-text / .mini__desc 等（0,1,0），把它们的间距清零。 */
+.home-page :where(h1, h2, h3, h4, p, ul, li, figure, figcaption) {
   margin: 0;
   padding: 0;
 }
