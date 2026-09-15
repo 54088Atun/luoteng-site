@@ -52,7 +52,6 @@
         <div class="plate__grid">
           <div class="plate__wide">
             <BannerCarousel @change="onBannerChange" />
-            <p class="plate__cap">轮播图版 · 后台可配</p>
           </div>
           <div class="plate__tall">
             <span class="tag">生长中</span>
@@ -274,7 +273,7 @@ const miniPages = [
 
 /* 基础重置用 :where() 包裹：:where() 不贡献特异性，重置权重降到与单类选择器同级，
    靠源顺序让下方各区块自己的 margin 生效。否则 .home-page p（0,1,1）会盖过
-   .plate__cap / .hero__lead-text / .mini__desc 等（0,1,0），把它们的间距清零。 */
+   .plate__desc / .hero__lead-text / .mini__desc 等（0,1,0），把它们的间距清零。 */
 .home-page :where(h1, h2, h3, h4, p, ul, li, figure, figcaption) {
   margin: 0;
   padding: 0;
@@ -480,16 +479,6 @@ const miniPages = [
   max-width: none;
   border-radius: 2px;
   box-shadow: none;
-}
-
-.plate__cap {
-  margin-top: clamp(12px, 1.4vw, 18px);
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-  font-family: var(--font-mono);
-  font-size: var(--mono);
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
 }
 
 .tag {
