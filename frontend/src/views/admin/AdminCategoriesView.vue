@@ -51,13 +51,62 @@
 
     <el-card class="admin-card" shadow="never">
       <template #header>
-        <span>标签云</span>
+        <div class="card-header">
+          <span>作品标签</span>
+          <el-button v-if="!auth.isObserver" type="primary" size="small" @click="openAddTag">
+            新增标签
+          </el-button>
+        </div>
       </template>
-      <div v-if="tags.length === 0" class="empty-hint">暂无标签，在编辑作品时可添加标签。</div>
-      <div v-else class="tag-cloud">
+
+      <p class="card-hint">
+        这里的标签就是投稿页「标签」可选项的来源，与分类同一套词表，不再出现后台改了、投稿页看不到的情况。
+      </p>
+
+      <el-table :data="tags" stripe style="width: 100%" class="desk-table">
+        <el-table-column prop="name" label="标签名称" min-width="160" />
+        <el-table-column prop="count" label="使用作品数" width="120" />
+        <el-table-column label="来源" width="140">
+          <template #default="{ row }">
+            <el-tag v-if="row.in_pool" type="success" size="small" effect="plain">规范标签</el-tag>
+            <el-tag v-else type="info" size="small" effect="plain">仅作品在用</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column v-if="!auth.isObserver" label="操作" width="220">
+          <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="openRenameTag(row)">重命名</el-button>
+            <el-button link type="danger" size="small" @click="confirmDeleteTag(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <!-- 移动端标签卡片列表（窄屏替换表格） -->
+      <div v-if="tags.length" class="mob-cards">
+        <article v-for="t in tags" :key="t.name" class="mob-card">
+          <div class="mob-head">
+            <div class="mob-avatar">{{ (t.name || '?').charAt(0) }}</div>
+            <div class="mob-main">
+              <p class="mob-name mob-name--single">{{ t.name }}</p>
+              <div class="mob-tags">
+                <span class="mob-tag">{{ t.count || 0 }} 个作品</span>
+                <span v-if="!t.in_pool" class="mob-tag">仅作品在用</span>
+              </div>
+            </div>
+          </div>
+          <div v-if="!auth.isObserver" class="mob-actions mob-actions--2">
+            <button type="button" class="mob-action mob-action--primary" @click="openRenameTag(t)">重命名</button>
+            <button type="button" class="mob-action mob-action--danger" @click="confirmDeleteTag(t)">删除</button>
+          </div>
+          <p v-else class="mob-readonly">仅查看</p>
+        </article>
+      </div>
+      <p v-else class="empty-hint mob-cats-empty">{{ auth.isObserver ? '暂无标签。' : '暂无标签，可点击「新增标签」创建。' }}</p>
+
+      <!-- 标签云预览：一眼看出版面分布，不承担管理职责 -->
+      <div v-if="tags.length" class="tag-cloud">
         <el-tag
           v-for="t in tags"
-          :key="t.name"
+          :key="'cloud-' + t.name"
           class="tag-item"
           :style="tagStyle(t.count)"
           effect="plain"
@@ -70,13 +119,18 @@
     <!-- 新增 / 重命名 弹窗 -->
     <el-dialog
       v-model="dialogVisible"
-      :title="dialogMode === 'add' ? '新增分类' : '重命名分类'"
+      :title="dialogTitle"
       width="420px"
       :close-on-click-modal="false"
     >
       <el-form label-position="top">
-        <el-form-item label="分类名称">
-          <el-input v-model="categoryName" placeholder="如：插画 / 设计 / 网页" maxlength="20" show-word-limit />
+        <el-form-item :label="dialogMode === 'add_tag' || dialogMode === 'rename_tag' ? '标签名称' : '分类名称'">
+          <el-input
+            v-model="categoryName"
+            :placeholder="dialogMode === 'add_tag' || dialogMode === 'rename_tag' ? '如：赛博 / 机甲 / 手绘' : '如：插画 / 设计 / 网页'"
+            maxlength="20"
+            show-word-limit
+          />
         </el-form-item>
         <el-form-item v-if="dialogMode === 'delete'" label="该分类下作品将迁移到">
           <el-select v-model="fallback" style="width: 100%">
@@ -104,7 +158,11 @@ import { useAuthStore } from '@/stores/auth.js'
 import { useAdminApi } from '@/api/admin.js'
 
 const auth = useAuthStore()
-const { getCategories, getTagCloud, addCategory, renameCategory, deleteCategory } = useAdminApi()
+const {
+  getCategories, getTagCloud,
+  addCategory, renameCategory, deleteCategory,
+  addTag, renameTag, deleteTag
+} = useAdminApi()
 
 const loading = ref(false)
 const saving = ref(false)
@@ -112,13 +170,22 @@ const categories = ref([])
 const tags = ref([])
 
 const dialogVisible = ref(false)
-const dialogMode = ref('add') // add | rename
+// add | rename（分类）；add_tag | rename_tag（标签）
+const dialogMode = ref('add')
 const categoryName = ref('')
 const editingName = ref('')
 const deleting = ref(null)
 const fallback = ref('其他')
 
-const dialogTitle = computed(() => (dialogMode.value === 'add' ? '新增分类' : '重命名分类'))
+const dialogTitle = computed(() => {
+  switch (dialogMode.value) {
+    case 'add': return '新增分类'
+    case 'rename': return '重命名分类'
+    case 'add_tag': return '新增标签'
+    case 'rename_tag': return '重命名标签'
+    default: return '操作'
+  }
+})
 
 async function load() {
   loading.value = true
@@ -153,17 +220,34 @@ function openRename(row) {
   dialogVisible.value = true
 }
 
+function openAddTag() {
+  dialogMode.value = 'add_tag'
+  categoryName.value = ''
+  editingName.value = ''
+  dialogVisible.value = true
+}
+
+function openRenameTag(row) {
+  dialogMode.value = 'rename_tag'
+  editingName.value = row.name
+  categoryName.value = row.name
+  dialogVisible.value = true
+}
+
 async function submitCategory() {
   const name = categoryName.value.trim()
   if (!name) {
-    ElMessage.warning('请输入分类名称')
+    ElMessage.warning('请输入名称')
     return
   }
   saving.value = true
   try {
-    const res = dialogMode.value === 'add'
-      ? await addCategory(name)
-      : await renameCategory(editingName.value, name)
+    let res
+    if (dialogMode.value === 'add') res = await addCategory(name)
+    else if (dialogMode.value === 'rename') res = await renameCategory(editingName.value, name)
+    else if (dialogMode.value === 'add_tag') res = await addTag(name)
+    else res = await renameTag(editingName.value, name)
+
     if (res.success) {
       ElMessage.success(res.message || '操作成功')
       dialogVisible.value = false
@@ -194,6 +278,28 @@ function confirmDelete(row) {
   )
     .then(async ({ value }) => {
       const res = await deleteCategory(row.name, value.trim())
+      if (res.success) {
+        ElMessage.success(res.message || '已删除')
+        load()
+      } else {
+        ElMessage.error(res.message || '删除失败')
+      }
+    })
+    .catch(() => {})
+}
+
+function confirmDeleteTag(row) {
+  const inPool = row.in_pool
+  const ask = inPool
+    ? `删除标签「${row.name}」：将该标签移出规范池，投稿页不再可选；作品上已使用的标签会保留。`
+    : `标签「${row.name}」仅在作品上使用、不在规范池中。删除后将从 ${row.count} 个作品上一并移除。`
+  ElMessageBox.confirm(ask, inPool ? '移出规范池' : '删除标签', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    type: 'warning'
+  })
+    .then(async () => {
+      const res = await deleteTag(row.name, !inPool)
       if (res.success) {
         ElMessage.success(res.message || '已删除')
         load()
@@ -245,6 +351,18 @@ onMounted(load)
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
+  /* 与上方表格留出间距，作为「预览」而非管理区 */
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border);
+}
+
+/* 卡片说明：解释该区块与投稿页的对应关系 */
+.card-hint {
+  margin: 0 0 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-dim);
 }
 
 .tag-item {

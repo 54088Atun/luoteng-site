@@ -609,6 +609,19 @@ function moderation_approve(PDO $pdo, int $id, int $reviewerId): array {
                 $chk->execute([$artworkId, $userId]);
                 $updateMode = (bool)$chk->fetch();
             }
+            // 断链自愈：result_id 指向的作品已不存在或归属不符（历史「删除时把 id 整体 -1
+            // 重排」会把引用挪到别人的作品上），此时若直接 INSERT，线上就会多出一份
+            // 一样的作品。这里改按「同作者 + 同标题」找回原作品，原地更新。
+            if (!$updateMode && $artworkId > 0) {
+                $chk2 = $pdo->prepare('SELECT id FROM artworks WHERE author_id = ? AND title = ? ORDER BY id ASC LIMIT 1');
+                $chk2->execute([$userId, $title]);
+                $adopted = (int)$chk2->fetchColumn();
+                if ($adopted > 0) {
+                    error_log('[MODERATION_APPROVE] result_id ' . $artworkId . ' 断链，按同作者同标题认领作品 ' . $adopted);
+                    $artworkId = $adopted;
+                    $updateMode = true;
+                }
+            }
 
             if ($updateMode) {
                 // 同一条作品记录原地更新：先清空旧图关联（正式文件保留复用），再重建

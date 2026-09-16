@@ -299,6 +299,20 @@ export function useAdminApi() {
       return post('/admin/taxonomy.php', { action: 'delete', name, fallback })
     },
 
+    // ---- 标签（规范池）：与分类同一套词表，投稿页据此提供可选项 ----
+    addTag(name) {
+      return post('/admin/taxonomy.php', { action: 'add_tag', name })
+    },
+
+    renameTag(oldName, newName) {
+      return post('/admin/taxonomy.php', { action: 'rename_tag', old_name: oldName, new_name: newName })
+    },
+
+    /** strip=true 时同时从作品上移除该标签；默认仅移出规范池 */
+    deleteTag(name, strip = false) {
+      return post('/admin/taxonomy.php', { action: 'delete_tag', name, strip })
+    },
+
     // 通用上传
     uploadFile(formData) {
       return post('/admin/upload.php', formData)

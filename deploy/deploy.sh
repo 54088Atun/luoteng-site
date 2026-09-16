@@ -127,6 +127,7 @@ else
         --exclude=site_closed.json \
         --exclude=site_settings.json \
         --exclude=artwork_categories.json \
+        --exclude=artwork_tags.json \
         --exclude=banners.json \
         || true
 fi

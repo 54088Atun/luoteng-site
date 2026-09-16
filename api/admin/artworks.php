@@ -1,5 +1,7 @@
 <?php
 require __DIR__ . '/../config.php';
+// 复用投稿审核库：幂等补齐 artworks.author_id / notifications 表，并提供 moderation_notify
+require_once __DIR__ . '/../moderation_lib.php';
 
 require_backend();
 
@@ -44,9 +46,12 @@ function normalize_tags($input): string {
 if ($method === 'GET') {
     $id = (int)($_GET['id'] ?? 0);
 
-    // 单条查询（含 images）
+    // 单条查询（含 images 与作者归属）
     if ($id > 0) {
-        $stmt = $pdo->prepare('SELECT id, title, description, content, image_url, file_url, category, tags, status, sort_order, created_at FROM artworks WHERE id = ?');
+        $stmt = $pdo->prepare('SELECT a.id, a.title, a.description, a.content, a.image_url, a.file_url, a.category, a.tags, a.status, a.sort_order, a.created_at,
+                                      a.author_id, u.nickname AS author_name, u.username AS author_username
+                               FROM artworks a LEFT JOIN users u ON u.id = a.author_id
+                               WHERE a.id = ?');
         $stmt->execute([$id]);
         $artwork = $stmt->fetch();
         if (!$artwork) {
@@ -58,6 +63,8 @@ if ($method === 'GET') {
             if (is_array($decoded)) $tagList = $decoded;
         }
         $artwork['tags'] = $tagList;
+        // 归属标记：author_id 有值即为用户投稿，后台必须保留归属、不得改动
+        $artwork['is_user'] = !empty($artwork['author_id']);
 
         $stmt = $pdo->prepare('SELECT id, image_url, sort_order FROM artwork_images WHERE artwork_id = ? ORDER BY sort_order ASC');
         $stmt->execute([$id]);
@@ -84,16 +91,18 @@ if ($method === 'GET') {
     $search = $_GET['search'] ?? '';
     $status = $_GET['status'] ?? '';
 
-    $baseSql = 'SELECT id, title, description, content, image_url, file_url, category, tags, status, sort_order, created_at FROM artworks';
+    $baseSql = 'SELECT a.id, a.title, a.description, a.content, a.image_url, a.file_url, a.category, a.tags, a.status, a.sort_order, a.created_at,
+                       a.author_id, u.nickname AS author_name, u.username AS author_username
+                FROM artworks a LEFT JOIN users u ON u.id = a.author_id';
     $conditions = [];
     $params = [];
 
     if (!empty($status)) {
-        $conditions[] = "status = ?";
+        $conditions[] = "a.status = ?";
         $params[] = $status;
     }
     if (!empty($search)) {
-        $conditions[] = "(title LIKE ? OR description LIKE ?)";
+        $conditions[] = "(a.title LIKE ? OR a.description LIKE ?)";
         $params[] = "%$search%";
         $params[] = "%$search%";
     }
@@ -101,7 +110,7 @@ if ($method === 'GET') {
         $where = ' WHERE ' . implode(' AND ', $conditions);
         $baseSql .= $where;
     }
-    $baseSql .= ' ORDER BY sort_order ASC, created_at DESC';
+    $baseSql .= ' ORDER BY a.sort_order ASC, a.created_at DESC';
 
     $result = db_paginate($baseSql, $params, $page, 12);
     $artworks = $result['rows'];
@@ -113,6 +122,7 @@ if ($method === 'GET') {
             if (is_array($decoded)) $tagList = $decoded;
         }
         $row['tags'] = $tagList;
+        $row['is_user'] = !empty($row['author_id']);
     }
     unset($row);
 
@@ -197,23 +207,73 @@ elseif ($method === 'PUT') {
     $id = (int)($data['id'] ?? 0);
     if ($id <= 0) json_out(['ok' => false, 'msg' => 'ID无效'], 400);
 
-    $tagsJson = normalize_tags($data['tags'] ?? []);
+    // 先取原行：本次未提交的字段沿用原值（避免后台表单漏传时被重置为空/默认值），
+    // 同时取出 author_id —— 归属只读，任何后台编辑都不得改动。
+    $stmt = $pdo->prepare('SELECT id, title, description, content, image_url, file_url, category, tags, status, sort_order, author_id FROM artworks WHERE id = ?');
+    $stmt->execute([$id]);
+    $old = $stmt->fetch();
+    if (!$old) json_out(['ok' => false, 'msg' => '作品不存在'], 404);
 
+    $pick = function (string $key, string $fallback) use ($data): string {
+        return array_key_exists($key, $data) ? trim((string)$data[$key]) : $fallback;
+    };
+    $provided = function (string $key) use ($data): bool {
+        return array_key_exists($key, $data);
+    };
+
+    $title = $pick('title', (string)$old['title']);
+    if ($title === '') json_out(['ok' => false, 'msg' => '标题不能为空'], 400);
+    $description = $pick('description', (string)$old['description']);
+    $content     = $pick('content', (string)$old['content']);
+    $imageUrl    = $pick('image_url', (string)$old['image_url']);
+    $fileUrl     = $pick('file_url', (string)$old['file_url']);
+    $category    = $pick('category', (string)$old['category']);
+    if ($category === '') $category = '插画';
+
+    $tagsJson = $provided('tags') ? normalize_tags($data['tags']) : (string)$old['tags'];
+
+    // 状态只接受白名单值，缺省沿用原状态
+    $status = $provided('status') ? (string)$data['status'] : (string)$old['status'];
+    if (!in_array($status, ['draft', 'published', 'hidden'], true)) {
+        json_out(['ok' => false, 'msg' => '状态无效'], 400);
+    }
+
+    $sortOrder = $provided('sort_order') ? (int)$data['sort_order'] : (int)$old['sort_order'];
+
+    // 改动检测：只在内容真的变了时才通知作者，避免保存一次就发一条无意义消息
+    $changed = [];
+    if ($title !== (string)$old['title']) $changed[] = '标题';
+    if ($description !== (string)$old['description']) $changed[] = '简介';
+    if ($content !== (string)$old['content']) $changed[] = '内容';
+    if ($category !== (string)$old['category']) $changed[] = '分类';
+    if ($tagsJson !== (string)$old['tags']) $changed[] = '标签';
+    if ($status !== (string)$old['status']) $changed[] = '状态';
+    if ($imageUrl !== (string)$old['image_url']) $changed[] = '封面';
+    if ($fileUrl !== (string)$old['file_url']) $changed[] = '附件';
+
+    // author_id 不在 UPDATE 列表内：归属不随后台编辑变化
     $stmt = $pdo->prepare('UPDATE artworks SET title=?, description=?, content=?, image_url=?, file_url=?, category=?, tags=?, status=?, sort_order=? WHERE id=?');
-    $stmt->execute([
-        $data['title'] ?? '',
-        $data['description'] ?? '',
-        $data['content'] ?? '',
-        $data['image_url'] ?? '',
-        $data['file_url'] ?? '',
-        $data['category'] ?? '插画',
-        $tagsJson,
-        $data['status'] ?? 'published',
-        (int)($data['sort_order'] ?? 0),
-        $id
-    ]);
+    $stmt->execute([$title, $description, $content, $imageUrl, $fileUrl, $category, $tagsJson, $status, $sortOrder, $id]);
     cache_delete_prefix('artworks:');
-    admin_log('update_artwork', json_encode(['id' => $id, 'title' => $data['title'] ?? '']));
+    admin_log('update_artwork', json_encode(['id' => $id, 'title' => $title, 'author_id' => $old['author_id'] ?? null, 'changed' => $changed], JSON_UNESCAPED_UNICODE));
+
+    // 用户投稿被管理员编辑 → 通知作者（管理员自己的作品 author_id 为空，不发）
+    if ($changed !== [] && !empty($old['author_id'])) {
+        $statusLabel = ['published' => '已上架', 'hidden' => '已下架', 'draft' => '草稿'][$status] ?? $status;
+        $parts = $changed;
+        if (in_array('状态', $parts, true)) {
+            $parts = array_values(array_diff($parts, ['状态']));
+            $parts[] = '状态（现为' . $statusLabel . '）';
+        }
+        moderation_notify(
+            $pdo,
+            (int)$old['author_id'],
+            '你的作品已被管理员调整',
+            '作品「' . $title . '」的' . implode('、', $parts) . '已被管理员调整，作者归属仍为你本人。',
+            '/artwork/' . $id,
+            'submission'
+        );
+    }
     json_out(['ok' => true, 'msg' => '更新成功']);
 }
 
@@ -224,10 +284,30 @@ elseif ($method === 'PATCH') {
     $id = (int)($data['id'] ?? 0);
     $status = $data['status'] ?? '';
     if ($id <= 0) json_out(['ok' => false, 'msg' => 'ID无效'], 400);
-    if (!in_array($status, ['draft', 'published', 'hidden'])) json_out(['ok' => false, 'msg' => '状态无效'], 400);
+    if (!in_array($status, ['draft', 'published', 'hidden'], true)) json_out(['ok' => false, 'msg' => '状态无效'], 400);
+
+    $stmt = $pdo->prepare('SELECT title, status, author_id FROM artworks WHERE id = ?');
+    $stmt->execute([$id]);
+    $art = $stmt->fetch();
+    if (!$art) json_out(['ok' => false, 'msg' => '作品不存在'], 404);
 
     $stmt = $pdo->prepare('UPDATE artworks SET status=? WHERE id=?');
     $stmt->execute([$status, $id]);
+    cache_delete_prefix('artworks:');
+    admin_log('patch_artwork_status', json_encode(['id' => $id, 'status' => $status, 'author_id' => $art['author_id'] ?? null]));
+
+    // 上下架属于对用户作品的实质改动，同样要告知作者（归属不变）
+    if ($status !== (string)$art['status'] && !empty($art['author_id'])) {
+        $label = ['published' => '已重新上架', 'hidden' => '已下架', 'draft' => '已转为草稿'][$status] ?? $status;
+        moderation_notify(
+            $pdo,
+            (int)$art['author_id'],
+            '你的作品状态已变更',
+            '作品「' . $art['title'] . '」' . $label . '（由管理员操作），作者归属仍为你本人。',
+            '/artwork/' . $id,
+            'submission'
+        );
+    }
     json_out(['ok' => true, 'msg' => '状态已更新']);
 }
 
@@ -237,21 +317,50 @@ elseif ($method === 'DELETE') {
     $id = (int)($_GET['id'] ?? 0);
     if ($id <= 0) json_out(['ok' => false, 'msg' => 'ID无效'], 400);
 
-    try {
-        $pdo->beginTransaction();
+    $stmt = $pdo->prepare('SELECT id, title, author_id FROM artworks WHERE id = ?');
+    $stmt->execute([$id]);
+    $art = $stmt->fetch();
+    if (!$art) json_out(['ok' => false, 'msg' => '作品不存在'], 404);
 
+    try {
         // 先查出所有关联图片路径，用于删除物理文件
         $stmt = $pdo->prepare('SELECT image_url FROM artwork_images WHERE artwork_id = ?');
         $stmt->execute([$id]);
         $imageUrls = $stmt->fetchAll(PDO::FETCH_COLUMN);
 
-        // 删除 artwork_images 记录
-        $stmt = $pdo->prepare('DELETE FROM artwork_images WHERE artwork_id = ?');
-        $stmt->execute([$id]);
+        $pdo->beginTransaction();
 
-        // 删除作品
+        // 关联数据一并清理，避免留下指向已删作品的孤儿记录
+        $pdo->prepare('DELETE FROM artwork_images WHERE artwork_id = ?')->execute([$id]);
+        foreach ([
+            ['comments', 'artwork_id'],
+            ['artwork_views', 'artwork_id'],
+        ] as [$table, $col]) {
+            try {
+                $pdo->prepare("DELETE FROM `$table` WHERE `$col` = ?")->execute([$id]);
+            } catch (Throwable $e) {
+                error_log("[ARTWORK_DELETE] $table 清理失败: " . $e->getMessage());
+            }
+        }
+        // 点赞 / 收藏是多态引用（target_type + target_id）
+        foreach (['likes', 'favorites'] as $table) {
+            try {
+                $pdo->prepare("DELETE FROM `$table` WHERE target_type = 'artwork' AND target_id = ?")->execute([(string)$id]);
+            } catch (Throwable $e) {
+                error_log("[ARTWORK_DELETE] $table 清理失败: " . $e->getMessage());
+            }
+        }
+
         $stmt = $pdo->prepare('DELETE FROM artworks WHERE id = ?');
         $stmt->execute([$id]);
+
+        $pdo->commit();
+
+        // 注意：这里刻意不再做「id 重排」（原实现把 id > 被删 id 的行整体 -1）。
+        // 作品 ID 被 likes/favorites/comments/artwork_views/submissions.payload.result_id
+        // 多处引用，重排会让这些引用集体错位：用户的投稿会指向别人的作品，
+        // 重投时作者校验失败 → 再 INSERT 一份 → 线上出现两个一样的作品。
+        // 保留自增空洞没有任何副作用，引用稳定性优先。
 
         // 删除服务器上的图片文件
         foreach ($imageUrls as $url) {
@@ -261,24 +370,39 @@ elseif ($method === 'DELETE') {
             }
         }
 
-        // 重新编排 ID：将 id > 被删id 的记录 id 减 1（按 id 升序处理避免唯一键冲突）
-        $stmt = $pdo->prepare('UPDATE artworks SET id = id - 1 WHERE id > ? ORDER BY id ASC');
-        $stmt->execute([$id]);
+        // 投稿记录里指向该作品的 result_id / image_urls 必须同步清理：
+        // 否则用户「重新编辑并提交审核」会带着断链的 result_id 走一遍，
+        // 审核通过时 INSERT 出第二个作品（重复作品的另一半根因）。
+        $clearedSubs = 0;
+        try {
+            $stmt = $pdo->query("SELECT id, payload FROM submissions WHERE type = 'artwork' AND payload IS NOT NULL");
+            $upd = $pdo->prepare('UPDATE submissions SET payload = ? WHERE id = ?');
+            foreach ($stmt->fetchAll() as $sub) {
+                $pl = json_decode((string)$sub['payload'], true);
+                if (!is_array($pl) || (int)($pl['result_id'] ?? 0) !== $id) continue;
+                unset($pl['result_id'], $pl['result_ref']);
+                // 原作品图片已随作品删除，清空待复用的图片列表，避免重投后引用到不存在的文件
+                $pl['image_urls'] = [];
+                $upd->execute([json_encode($pl, JSON_UNESCAPED_UNICODE), $sub['id']]);
+                $clearedSubs++;
+            }
+        } catch (Throwable $e) {
+            error_log('[ARTWORK_DELETE] 投稿引用清理失败: ' . $e->getMessage());
+        }
 
-        // 同步更新 artwork_images 中的 artwork_id
-        $stmt = $pdo->prepare('UPDATE artwork_images SET artwork_id = artwork_id - 1 WHERE artwork_id > ? ORDER BY artwork_id ASC');
-        $stmt->execute([$id]);
+        cache_delete_prefix('artworks:');
+        admin_log('delete_artwork', json_encode(['id' => $id, 'author_id' => $art['author_id'] ?? null, 'cleared_subs' => $clearedSubs]));
 
-        // 先提交 DML 事务（删除 + ID 重排原子生效）
-        $pdo->commit();
-
-        // 重置 AUTO_INCREMENT —— DDL 会隐式提交事务，必须移到事务外执行
-        $stmt = $pdo->query('SELECT MAX(id) FROM artworks');
-        $maxId = (int)$stmt->fetchColumn();
-        $newAutoIncrement = $maxId + 1;
-        $pdo->exec("ALTER TABLE artworks AUTO_INCREMENT = $newAutoIncrement");
-
-        admin_log('delete_artwork', json_encode(['id' => $id]));
+        if (!empty($art['author_id'])) {
+            moderation_notify(
+                $pdo,
+                (int)$art['author_id'],
+                '你的作品已被管理员删除',
+                '作品「' . $art['title'] . '」已被管理员删除。如需重新发布，请在个人中心重新投稿并上传图片。',
+                '/profile',
+                'submission'
+            );
+        }
         json_out(['ok' => true, 'msg' => '已删除']);
     } catch (\Exception $e) {
         // 防止无活跃事务（如 DDL 隐式提交后）rollBack 再次触发 FATAL

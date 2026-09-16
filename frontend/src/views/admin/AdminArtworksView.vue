@@ -38,6 +38,16 @@
           </template>
         </el-table-column>
         <el-table-column prop="title" label="标题" min-width="160" show-overflow-tooltip />
+        <!-- 归属列：用户投稿必须能一眼看出属于谁，后台编辑不改变归属 -->
+        <el-table-column label="作者" width="150">
+          <template #default="{ row }">
+            <span v-if="row.author_id" class="author-cell">
+              <el-tag type="success" size="small" effect="plain">用户投稿</el-tag>
+              <span class="author-name">{{ row.author_name || row.author_username || ('用户 ' + row.author_id) }}</span>
+            </span>
+            <span v-else class="text-gray-500">官方作品</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="category" label="分类" width="100" />
         <el-table-column label="状态" width="100">
           <template #default="{ row }">
@@ -84,11 +94,13 @@
               <div class="mob-tags">
                 <span class="mob-tag">{{ row.category || '未分类' }}</span>
                 <el-tag :type="statusTagType(row.status)" size="small">{{ statusName(row.status) }}</el-tag>
+                <el-tag v-if="row.author_id" type="success" size="small" effect="plain">用户投稿</el-tag>
               </div>
             </div>
           </div>
           <div class="mob-fields">
             <div class="mob-field"><label>ID</label><span>{{ row.id }}</span></div>
+            <div class="mob-field"><label>作者</label><span>{{ row.author_id ? (row.author_name || row.author_username || ('用户 ' + row.author_id)) : '官方作品' }}</span></div>
             <div class="mob-field"><label>排序</label><span>{{ row.sort_order }}</span></div>
             <div class="mob-field"><label>创建时间</label><span>{{ row.created_at }}</span></div>
           </div>
@@ -132,6 +144,20 @@
       destroy-on-close
     >
       <el-form ref="formRef" :model="form" :rules="rules" label-width="80px">
+        <!-- 归属只读：管理员编辑内容不会改变作品归属，这里明确告知，避免误以为可改 -->
+        <el-form-item v-if="isEdit" label="归属">
+          <div class="owner-row">
+            <template v-if="form.author_id">
+              <el-tag type="success" size="small" effect="plain">用户投稿</el-tag>
+              <span class="owner-name">{{ form.author_name || form.author_username || ('用户 ' + form.author_id) }}</span>
+              <span class="owner-tip">归属固定为该作者，保存编辑不会改变归属；改动会通知作者。</span>
+            </template>
+            <template v-else>
+              <span class="owner-name">官方作品</span>
+              <span class="owner-tip">无作者归属（管理员创建）。</span>
+            </template>
+          </div>
+        </el-form-item>
         <el-form-item label="标题" prop="title">
           <el-input v-model="form.title" placeholder="请输入作品标题" />
         </el-form-item>
@@ -269,7 +295,11 @@ const form = reactive({
   category: '插画',
   tags: [],
   status: 'draft',
-  sort_order: 0
+  sort_order: 0,
+  // 归属信息只读展示用，绝不参与提交（后端也不接受修改）
+  author_id: null,
+  author_name: '',
+  author_username: ''
 })
 
 const categoryOptions = ref([])
@@ -416,6 +446,9 @@ function resetForm() {
   form.tags = []
   form.status = 'draft'
   form.sort_order = 0
+  form.author_id = null
+  form.author_name = ''
+  form.author_username = ''
   if (formRef.value) {
     formRef.value.resetFields()
   }
@@ -443,7 +476,10 @@ async function openEdit(row) {
         category: res.artwork.category || '插画',
         tags: Array.isArray(res.artwork.tags) ? res.artwork.tags : [],
         status: res.artwork.status || 'draft',
-        sort_order: res.artwork.sort_order || 0
+        sort_order: res.artwork.sort_order || 0,
+        author_id: res.artwork.author_id || null,
+        author_name: res.artwork.author_name || '',
+        author_username: res.artwork.author_username || ''
       })
       dialogVisible.value = true
     } else {
@@ -782,5 +818,38 @@ onMounted(() => {
   .page-info {
     font-size: 12px;
   }
+}
+
+/* 作者归属：列表里用「标签 + 名称」两段式，避免长昵称挤掉标题 */
+.author-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.author-cell .author-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 编辑弹窗内的只读归属提示 */
+.owner-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  line-height: 1.6;
+}
+
+.owner-row .owner-name {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.owner-row .owner-tip {
+  color: var(--text-dim);
+  font-size: 12px;
 }
 </style>

@@ -163,10 +163,11 @@
         <div class="field">
           <div class="field-head">
             <label class="field-label req" for="art-category">分类</label>
+            <span class="field-count">来自后台「分类管理」</span>
           </div>
           <select id="art-category" v-model="artForm.category" @change="markEdited">
             <option value="" disabled>请选择分类</option>
-            <option v-for="c in CATEGORIES" :key="c" :value="c">{{ c }}</option>
+            <option v-for="c in categoryOptions" :key="c" :value="c">{{ c }}</option>
           </select>
         </div>
 
@@ -203,6 +204,7 @@
         <div class="field">
           <div class="field-head">
             <label class="field-label" for="art-tags">标签</label>
+            <span class="field-count">{{ tagOptions.length ? '点选常用标签，或用逗号自行添加' : '用逗号分隔，如 赛博,机甲' }}</span>
           </div>
           <input
             id="art-tags"
@@ -211,6 +213,20 @@
             placeholder="标签用逗号分隔，如 赛博,机甲"
             @input="markEdited"
           />
+          <!-- 常用标签来自后台「标签管理」的规范池，与作品集筛选共用同一套词表 -->
+          <div v-if="tagOptions.length" class="tag-picks">
+            <button
+              v-for="t in tagOptions"
+              :key="t.name"
+              type="button"
+              class="tag-pick"
+              :class="{ 'is-on': pickedTags.includes(t.name) }"
+              @click="toggleTag(t.name)"
+            >
+              <span class="tag-pick__name">{{ t.name }}</span>
+              <span v-if="t.count" class="tag-pick__count">{{ t.count }}</span>
+            </button>
+          </div>
         </div>
 
         <button
@@ -324,11 +340,13 @@ import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
 import { useSubmissionsApi } from '@/api/submissions.js'
+import { useArtworkApi } from '@/api/artworks.js'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const api = useSubmissionsApi()
+const { getTaxonomy } = useArtworkApi()
 
 // 打开登录弹窗（与 NavBar 同机制）
 function goLogin() {
@@ -341,7 +359,10 @@ const TYPE_TABS = [
   { value: 'mini', label: '外链小页面' }
 ]
 
-const CATEGORIES = ['插画', 'CG 插画', '像素画', '摄影', '设计', 'AI 创作', '手绘', '其他']
+/* 分类与标签的可选项统一来自后台管理（artwork_categories.json / artwork_tags.json），
+   不再在前端写死一份，避免「后台加了、投稿页选不到」。下面两个常量只作接口不可用时的兜底。 */
+const DEFAULT_CATEGORIES = ['插画', 'CG 插画', '像素画', '摄影', '设计', 'AI 创作', '手绘', '其他']
+const MAX_TAG_PICKS = 24
 const EMOJI_ICONS = ['🎯', '🀄', '🎮', '🎨', '🌙', '🍀', '✨', '🔥', '📌', '💎']
 
 const IMAGE_MIME = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
@@ -359,6 +380,48 @@ const formError = ref('')
 
 const artForm = ref({ title: '', category: '', description: '', content: '', tags: '' })
 const miniForm = ref({ name: '', url: '', description: '', icon: '' })
+
+/* ---------- 分类 / 标签选项：与后台管理同一份数据源 ---------- */
+const categoryOptions = ref([...DEFAULT_CATEGORIES])
+const tagOptions = ref([])
+
+// 当前输入框里已选的标签（用于点亮常用标签按钮）
+const pickedTags = computed(() => parseTags(artForm.value.tags))
+
+/**
+ * 载入后台维护的分类与标签。
+ * 接口异常时保留兜底分类，保证投稿流程不被阻断。
+ */
+async function loadTaxonomy() {
+  try {
+    const res = await getTaxonomy()
+    if (!res?.success) return
+    const cats = res.data?.categories || []
+    const pickable = Array.isArray(cats) ? cats.filter((c) => String(c).trim() !== '') : []
+    if (pickable.length) {
+      // 编辑重投时原分类可能已被后台删除，补进列表避免下拉框显示为空
+      const current = artForm.value.category
+      if (current && !pickable.includes(current)) pickable.unshift(current)
+      categoryOptions.value = pickable
+    }
+    const tagList = res.data?.tags || []
+    tagOptions.value = (Array.isArray(tagList) ? tagList : [])
+      .filter((t) => t && String(t.name || '').trim() !== '')
+      .slice(0, MAX_TAG_PICKS)
+  } catch {
+    // 静默降级：沿用兜底分类，用户仍可用逗号手填标签
+  }
+}
+
+/** 点选常用标签：已选则取消，未选则追加到输入框 */
+function toggleTag(name) {
+  const list = parseTags(artForm.value.tags)
+  const idx = list.indexOf(name)
+  if (idx >= 0) list.splice(idx, 1)
+  else list.push(name)
+  artForm.value.tags = list.join(', ')
+  markEdited()
+}
 
 const pending = ref([]) // { uid, name, file, preview, state: 'wait'|'uploading'|'done'|'fail' }
 const images = ref([]) // 新上传成功的图片 URL
@@ -455,6 +518,8 @@ watch(
 
 onMounted(() => {
   applyPrefill()
+  // 预填之后再拉分类/标签，才能把「原分类已被后台删除」的情况补进下拉框
+  loadTaxonomy()
   if (!auth.user) auth.checkSession()
 })
 
@@ -984,6 +1049,60 @@ async function handleSubmit() {
   font-size: 0.75rem;
   color: var(--text-dim);
   white-space: nowrap;
+}
+
+/* ---------- 常用标签点选 ----------
+   标签词表与后台「标签管理」共用，点选即写入输入框；
+   窄屏允许横向滚动而不折成一堆碎块。 */
+.tag-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 0.5rem;
+}
+
+.tag-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.78rem;
+  font-family: inherit;
+  line-height: 1.5;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-base) var(--ease-soft),
+    color var(--dur-base) var(--ease-soft),
+    background-color var(--dur-base) var(--ease-soft);
+}
+
+.tag-pick__count {
+  font-size: 0.68rem;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 已选：用强调色描边 + 极淡底，和表单其他选中态一致 */
+.tag-pick.is-on {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.tag-pick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .tag-pick:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
 }
 
 .form-card input[type='text'],

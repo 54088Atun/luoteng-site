@@ -20,7 +20,17 @@
         :src="img.image_url"
         :class="{ active: i === currentIndex }"
         :alt="artwork.title"
+        role="button"
+        tabindex="0"
+        :aria-label="`放大查看第 ${i + 1} 张图片`"
+        @click="openLightbox(i)"
+        @keydown.enter.prevent="openLightbox(i)"
+        @keydown.space.prevent="openLightbox(i)"
       />
+      <!-- 放大提示：明确「图片可点」，避免用户不知道能放大 -->
+      <button type="button" class="carousel-zoom" @click="openLightbox(currentIndex)">
+        <span aria-hidden="true">⤢</span> 点击放大
+      </button>
       <template v-if="images.length > 1">
         <button class="carousel-btn prev" @click="prevSlide">&#10094;</button>
         <button class="carousel-btn next" @click="nextSlide">&#10095;</button>
@@ -34,6 +44,47 @@
         </div>
       </template>
     </div>
+
+    <!-- 图片放大查看：整屏遮罩 + 原图等比展示，支持左右切换 / Esc 关闭 -->
+    <Teleport to="body">
+      <Transition name="lightbox">
+        <div
+          v-if="lightboxOpen"
+          class="lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label="图片放大查看"
+          @click.self="closeLightbox"
+        >
+          <img
+            class="lightbox__img"
+            :src="images[lightboxIndex]?.image_url"
+            :alt="artwork?.title || '作品图片'"
+          />
+
+          <button ref="lightboxCloseRef" type="button" class="lightbox__close" aria-label="关闭（Esc）" @click="closeLightbox">✕</button>
+
+          <template v-if="images.length > 1">
+            <button type="button" class="lightbox__nav lightbox__nav--prev" aria-label="上一张（←）" @click.stop="lightboxPrev">&#10094;</button>
+            <button type="button" class="lightbox__nav lightbox__nav--next" aria-label="下一张（→）" @click.stop="lightboxNext">&#10095;</button>
+            <div class="lightbox__count">{{ lightboxIndex + 1 }} / {{ images.length }}</div>
+            <div class="lightbox__thumbs">
+              <button
+                v-for="(img, i) in images"
+                :key="i"
+                type="button"
+                class="lightbox__thumb"
+                :class="{ active: i === lightboxIndex }"
+                :aria-label="`查看第 ${i + 1} 张`"
+                @click.stop="lightboxIndex = i"
+              >
+                <img :src="img.image_url" :alt="`第 ${i + 1} 张缩略图`" />
+              </button>
+            </div>
+          </template>
+        </div>
+      </Transition>
+    </Teleport>
 
     <div class="artwork-info">
       <span class="tag">{{ artwork.category }}</span>
@@ -138,7 +189,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
 import { useArtworkApi } from '@/api/artworks.js'
@@ -158,6 +209,13 @@ const images = ref([])
 const currentIndex = ref(0)
 const interacting = ref(false)
 let carouselTimer = null
+
+/* ---------------- 图片放大查看 ---------------- */
+const lightboxOpen = ref(false)
+const lightboxIndex = ref(0)
+const lightboxCloseRef = ref(null)
+// 打开前的焦点位置，关闭后归还，避免键盘用户丢失上下文
+let lastFocused = null
 
 const comments = ref([])
 const commentsLoading = ref(false)
@@ -196,10 +254,13 @@ const replies = computed(() => {
 
 onMounted(() => {
   loadArtwork()
+  window.addEventListener('keydown', onGlobalKeydown)
 })
 
 onUnmounted(() => {
   stopCarousel()
+  window.removeEventListener('keydown', onGlobalKeydown)
+  unlockBodyScroll()
 })
 
 async function loadArtwork() {
@@ -261,6 +322,66 @@ function resumeCarousel() {
 
 function goTo(i) {
   currentIndex.value = i
+}
+
+/* ---------------- 图片放大查看 ---------------- */
+
+function openLightbox(i) {
+  if (!images.value.length) return
+  lightboxIndex.value = Math.min(Math.max(0, i), images.value.length - 1)
+  lightboxOpen.value = true
+  lastFocused = document.activeElement
+  // 放大查看期间停掉自动轮播，避免图片在查看时被切走
+  stopCarousel()
+  lockBodyScroll()
+  // 焦点移到关闭按钮：键盘与读屏用户能立刻操作
+  nextTick(() => lightboxCloseRef.value?.focus())
+}
+
+function closeLightbox() {
+  lightboxOpen.value = false
+  // 关闭后轮播停留在最后查看的那张，浏览位置不丢
+  currentIndex.value = lightboxIndex.value
+  unlockBodyScroll()
+  if (lastFocused && typeof lastFocused.focus === 'function') {
+    lastFocused.focus()
+  }
+  lastFocused = null
+}
+
+function lightboxPrev() {
+  if (images.value.length < 2) return
+  lightboxIndex.value = (lightboxIndex.value - 1 + images.value.length) % images.value.length
+}
+
+function lightboxNext() {
+  if (images.value.length < 2) return
+  lightboxIndex.value = (lightboxIndex.value + 1) % images.value.length
+}
+
+function onGlobalKeydown(e) {
+  if (!lightboxOpen.value) return
+  if (e.key === 'Escape') {
+    e.preventDefault()
+    closeLightbox()
+  } else if (e.key === 'ArrowLeft') {
+    e.preventDefault()
+    lightboxPrev()
+  } else if (e.key === 'ArrowRight') {
+    e.preventDefault()
+    lightboxNext()
+  }
+}
+
+// 遮罩打开时锁住页面滚动，关闭后恢复（记录原值，避免覆盖其他地方的设置）
+let savedOverflow = ''
+function lockBodyScroll() {
+  savedOverflow = document.body.style.overflow
+  document.body.style.overflow = 'hidden'
+}
+
+function unlockBodyScroll() {
+  document.body.style.overflow = savedOverflow || ''
 }
 
 function prevSlide() {
@@ -392,10 +513,242 @@ async function toggleFavorite() {
   object-fit: cover;
   opacity: 0;
   transition: opacity 0.5s;
+  /* 可点击放大：给出明确的指针语义 */
+  cursor: zoom-in;
 }
 
 .carousel img.active {
   opacity: 1;
+  /* 只有可见的那张参与交互，避免叠在下面的图抢走点击 */
+  pointer-events: auto;
+}
+
+.carousel img:not(.active) {
+  pointer-events: none;
+}
+
+.carousel img:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+/* 放大提示：默认轻描淡写，悬停时才实心，不打扰看图 */
+.carousel-zoom {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 0.78rem;
+  font-family: inherit;
+  line-height: 1.5;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  transition:
+    background-color var(--dur-base) var(--ease-soft),
+    border-color var(--dur-base) var(--ease-soft);
+}
+
+@media (hover: hover) {
+  .carousel-zoom:hover {
+    background: rgba(0, 0, 0, 0.7);
+    border-color: rgba(255, 255, 255, 0.5);
+  }
+}
+
+/* ---------- 放大查看遮罩 ---------- */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4vh 4vw 11vh;
+  background: rgba(0, 0, 0, 0.9);
+  cursor: zoom-out;
+}
+
+.lightbox__img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 4px;
+  /* 遮罩本身可点关闭，图片自身不拦截 */
+  cursor: default;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+.lightbox__close {
+  position: fixed;
+  top: 1.5rem;
+  right: 1.5rem;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-base) var(--ease-soft),
+    border-color var(--dur-base) var(--ease-soft);
+}
+
+.lightbox__nav {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 1.1rem;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-base) var(--ease-soft),
+    border-color var(--dur-base) var(--ease-soft);
+}
+
+.lightbox__nav--prev { left: 1.5rem; }
+.lightbox__nav--next { right: 1.5rem; }
+
+@media (hover: hover) {
+  .lightbox__close:hover,
+  .lightbox__nav:hover {
+    background-color: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.55);
+  }
+}
+
+.lightbox__count {
+  position: fixed;
+  top: 1.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+/* 底部缩略图条：多图时快速跳转 */
+.lightbox__thumbs {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.5rem;
+  max-width: 92vw;
+  padding: 0.4rem;
+  overflow-x: auto;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.lightbox__thumb {
+  flex: 0 0 auto;
+  width: 64px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  overflow: hidden;
+  background: none;
+  cursor: pointer;
+  opacity: 0.55;
+  transition:
+    opacity var(--dur-base) var(--ease-soft),
+    border-color var(--dur-base) var(--ease-soft);
+}
+
+.lightbox__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.lightbox__thumb.active {
+  opacity: 1;
+  border-color: var(--accent);
+}
+
+@media (hover: hover) {
+  .lightbox__thumb:hover { opacity: 1; }
+}
+
+/* 进出场：轻微缩放 + 淡入，和站内其他浮层一致 */
+.lightbox-enter-active,
+.lightbox-leave-active {
+  transition: opacity var(--dur-base) var(--ease-soft);
+}
+
+.lightbox-enter-from,
+.lightbox-leave-to {
+  opacity: 0;
+}
+
+.lightbox-enter-active .lightbox__img {
+  transition: transform var(--dur-base) var(--ease-soft);
+}
+
+.lightbox-enter-from .lightbox__img {
+  transform: scale(0.97);
+}
+
+/* 窄屏：把导航按钮收进两侧，缩略图条缩小 */
+@media (max-width: 720px) {
+  .lightbox {
+    padding: 3vh 2vw 13vh;
+  }
+
+  .lightbox__nav {
+    width: 40px;
+    height: 40px;
+  }
+
+  .lightbox__nav--prev { left: 0.5rem; }
+  .lightbox__nav--next { right: 0.5rem; }
+
+  .lightbox__close {
+    top: 0.75rem;
+    right: 0.75rem;
+    width: 36px;
+    height: 36px;
+  }
+
+  .lightbox__thumb {
+    width: 52px;
+    height: 36px;
+  }
+}
+
+/* 尊重系统「减少动态效果」偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .lightbox-enter-active,
+  .lightbox-leave-active,
+  .lightbox-enter-active .lightbox__img {
+    transition: none;
+  }
 }
 
 .carousel-btn {

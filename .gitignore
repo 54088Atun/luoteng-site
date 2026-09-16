@@ -71,6 +71,8 @@ tests/coverage/
 /site_closed.json
 /site_settings.json
 /artwork_categories.json
+# 规范标签池（后台「标签管理」写入，不入库）
+/artwork_tags.json
 # 轮播配置（后台写入，不入库；deploy.sh 的 --exclude 已保护，防止 git clean 误删）
 /banners.json
 
