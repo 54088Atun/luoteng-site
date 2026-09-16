@@ -674,6 +674,9 @@ const miniPages = [
    每列内含一条横向热度条做长度对比，让「谁更热」一眼可比，
    而不仅是靠数字大小判断。 */
 .hot {
+  /* 列内左右留白。用变量是因为它同时决定列表的负外边距，
+     两者必须严格相等，内容才能精确回到版心边界上。 */
+  --hot-pad: clamp(14px, 1.6vw, 22px);
   margin-bottom: clamp(24px, 2.6vw, 36px);
   padding-bottom: clamp(20px, 2.2vw, 28px);
   border-bottom: 1px solid var(--line);
@@ -727,8 +730,13 @@ const miniPages = [
 .hot__list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* 负外边距把列表扩到版心两侧，再由各列等量的内边距把内容推回版心：
+     这样三列的内容宽度完全相等，16:10 的缩略图高度也一致，热度条才能对齐。
+     若改用「首末列 padding 归零」的写法，首末列内容各宽 22px，
+     缩略图高度随之相差约 14px，三列的热度条就会错开（实测过）。 */
+  margin-inline: calc(var(--hot-pad) * -1);
+  margin-block: 0;
   list-style: none;
-  margin: 0;
   padding: 0;
 }
 
@@ -740,14 +748,10 @@ const miniPages = [
 .hot__link {
   display: block;
   height: 100%;
-  padding: 8px clamp(14px, 1.6vw, 22px);
+  padding: 8px var(--hot-pad);
   border-radius: 2px;
   transition: background-color var(--dur-base) var(--ease-out);
 }
-
-/* 首末列去掉外侧内边距，使排名与右侧热度值贴齐版心 */
-.hot__item:first-child .hot__link { padding-left: 0; }
-.hot__item:last-child  .hot__link { padding-right: 0; }
 
 .hot__link:focus-visible {
   outline: 2px solid var(--accent);
@@ -867,6 +871,9 @@ const miniPages = [
 @media (max-width: 900px) {
   .hot__list {
     grid-template-columns: minmax(0, 1fr);
+    /* 单列时不需要负外边距：栏宽本就等于版心宽，
+       保留负值会让排行行的左沿溢出版心 */
+    margin-inline: 0;
   }
 
   .hot__item + .hot__item {
