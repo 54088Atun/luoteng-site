@@ -74,9 +74,9 @@
           <span class="head__meta">共 {{ works.length }} 件 · 按时间倒序</span>
         </div>
 
-        <!-- 点击热度排行：作品集首端。口径为全站累计（浏览×1 赞×3 藏×4 评×2），
-             数据来自 /api/artwork_hot.php。无热度数据或接口异常时整块隐藏，
-             不影响下方作品目录。 -->
+        <!-- 点击热度排行：作品集首端。三张等宽作品卡片，整卡可点击直达作品详情。
+             口径为全站累计（浏览×1 赞×3 藏×4 评×2），数据来自 /api/artwork_hot.php。
+             无热度数据或接口异常时整块隐藏，不影响下方作品目录。 -->
         <section v-if="hotWorks.length" class="hot" aria-labelledby="hot-title">
           <div class="hot__head">
             <h3 id="hot-title" class="hot__label">点击热度</h3>
@@ -87,16 +87,14 @@
           <ol class="hot__list">
             <li v-for="item in hotWorks" :key="item.id" class="hot__item">
               <router-link class="hot__link" :to="'/artwork/' + item.id" data-mnt-key="artwork">
-                <span class="hot__top">
+                <!-- 封面：排名与热度两个角标压在其上，缩略图不再单独占一行 -->
+                <span class="hot__cover">
+                  <img v-if="item.image" :src="item.image" :alt="item.title" loading="lazy" />
                   <span class="hot__rank">{{ padNo(item.rank - 1) }}</span>
                   <span class="hot__score">
                     <span class="hot__score-num">{{ item.score }}</span>
                     <span class="hot__score-unit">热度</span>
                   </span>
-                </span>
-
-                <span class="hot__thumb">
-                  <img v-if="item.image" :src="item.image" :alt="item.title" loading="lazy" />
                 </span>
 
                 <span class="hot__body">
@@ -105,12 +103,17 @@
                     <span class="hot__bar-fill" :style="{ width: hotBarWidth(item.score) }"></span>
                   </span>
                   <span class="hot__meta">
-                    <!-- 热度值在桌面端由顶部呈现，此处仅窄屏显示，避免重复 -->
+                    <!-- 热度值在桌面端由封面角标呈现，此处仅窄屏补位，避免重复 -->
                     <span class="hot__stat hot__stat--inline">热度 {{ item.score }}</span>
                     <span class="hot__stat">浏览 {{ item.views }}</span>
                     <span v-if="item.likes" class="hot__stat">赞 {{ item.likes }}</span>
                     <span v-if="item.favorites" class="hot__stat">藏 {{ item.favorites }}</span>
                     <span v-if="item.comments" class="hot__stat">评 {{ item.comments }}</span>
+                  </span>
+                  <!-- 点击落点提示：整卡可点，页脚给出「会跳转」的确定感 -->
+                  <span class="hot__foot">
+                    <span class="hot__foot-label">查看作品</span>
+                    <span class="hot__foot-arrow" aria-hidden="true"><ArrowRight :size="15" /></span>
                   </span>
                 </span>
               </router-link>
@@ -670,18 +673,26 @@ const miniPages = [
 }
 
 /* ---------- 作品集首端：点击热度排行 ----------
-   三列并置，列间用 1px 分栏线（--rule-col）分隔，沿用整页结构线体系。
-   每列内含一条横向热度条做长度对比，让「谁更热」一眼可比，
-   而不仅是靠数字大小判断。 */
+   三张等宽作品卡片并置，整卡即链接，点击直达作品详情。
+   卡片沿用整页的 1px 结构线与暖纸/墨色语义 token，不做重投影：
+   浮起靠位移 + 边框加深 + 一层极淡投影，保持编辑式的克制。
+   排名与热度两个角标压在封面上，正文里用热度条做长度对比，
+   让「谁更热」一眼可比，而不只是靠数字大小判断。 */
 .hot {
-  /* 列内左右留白。用变量是因为它同时决定列表的负外边距，
-     两者必须严格相等，内容才能精确回到版心边界上。 */
-  --hot-pad: clamp(14px, 1.6vw, 22px);
+  /* 卡片浮起时的投影；深色主题见下方覆盖 */
+  --hot-lift: 0 16px 32px -20px rgba(28, 25, 23, 0.45);
   margin-bottom: clamp(24px, 2.6vw, 36px);
   padding-bottom: clamp(20px, 2.2vw, 28px);
   border-bottom: 1px solid var(--line);
   /* 数据异步到达后淡入，避免整块硬插入 */
   animation: hotIn var(--dur-slow) var(--ease-soft) both;
+}
+
+/* 深色底上墨色投影几乎不可见，换成更重的黑，浮起才有体积感。
+   选择器与站内其他组件保持一致用 html[data-theme='dark'] 前缀，
+   写 :global() 会被 scoped 编译吃掉后面的 .hot。 */
+html[data-theme='dark'] .hot {
+  --hot-lift: 0 16px 32px -20px rgba(0, 0, 0, 0.8);
 }
 
 @keyframes hotIn {
@@ -730,95 +741,111 @@ const miniPages = [
 .hot__list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  /* 负外边距把列表扩到版心两侧，再由各列等量的内边距把内容推回版心：
-     这样三列的内容宽度完全相等，16:10 的缩略图高度也一致，热度条才能对齐。
-     若改用「首末列 padding 归零」的写法，首末列内容各宽 22px，
-     缩略图高度随之相差约 14px，三列的热度条就会错开（实测过）。 */
-  margin-inline: calc(var(--hot-pad) * -1);
-  margin-block: 0;
+  /* 卡片之间留缝，分组交给卡片自身的边框，不再画分栏线 */
+  align-items: stretch;
+  gap: clamp(14px, 1.5vw, 20px);
   list-style: none;
   padding: 0;
 }
 
-/* 列间竖线：只在列与列之间画，首列左侧不画 */
-.hot__item + .hot__item {
-  border-left: 1px solid var(--rule-col);
-}
+/* li 撑满行高，卡片才能等高 */
+.hot__item { display: flex; }
 
+/* 卡片本体：整卡即链接，封面 / 正文 / 页脚三段纵向排布 */
 .hot__link {
-  display: block;
-  height: 100%;
-  padding: 8px var(--hot-pad);
-  border-radius: 2px;
-  transition: background-color var(--dur-base) var(--ease-out);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+  transition:
+    transform var(--dur-base) var(--ease-spring),
+    border-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
 }
 
 .hot__link:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 
-.hot__top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.hot__rank {
-  font-family: var(--font-mono);
-  font-size: clamp(20px, 2vw, 28px);
-  line-height: 1;
-  font-weight: 700;
-  letter-spacing: -.02em;
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
-}
-
-/* 榜首用全站唯一强调色做重音，其余保持灰阶，避免整块花掉 */
-.hot__item:first-child .hot__rank { color: var(--accent); }
-
-.hot__score {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-.hot__score-num {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.hot__score-unit {
-  font-size: var(--mono);
-  color: var(--text-3);
-}
-
-.hot__thumb {
+/* 封面：两个角标的定位参照，等比裁切 */
+.hot__cover {
+  position: relative;
   display: block;
   aspect-ratio: 16 / 10;
   overflow: hidden;
   background-color: var(--surface-hover);
-  border-radius: 2px;
+  border-bottom: 1px solid var(--line);
 }
 
-.hot__thumb img {
+.hot__cover img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   transition: transform var(--dur-slow) var(--ease-soft);
 }
 
-.hot__body {
-  display: block;
-  margin-top: 12px;
+/* 排名与热度角标共用同一套外观：底色从页面底色派生，明暗主题自动反向，
+   压在任意封面图上都能读清；不用纯色是为了避免亮图糊成一块。 */
+.hot__rank,
+.hot__score {
+  position: absolute;
+  top: 10px;
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding-inline: 8px;
+  border-radius: 4px;
+  background-color: color-mix(in srgb, var(--bg) 76%, transparent);
+  backdrop-filter: blur(6px);
+  font-family: var(--font-mono);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
-/* 固定两行高度：标题长短不一时，三列的热度条仍处于同一水平线 */
+.hot__rank {
+  left: 10px;
+  justify-content: center;
+  min-width: 30px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: var(--text);
+}
+
+/* 榜首角标填强调色做重音，其余保持中性，避免整块花掉 */
+.hot__item:first-child .hot__rank {
+  background-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.hot__score {
+  right: 10px;
+  gap: 3px;
+  font-size: 13px;
+}
+
+.hot__score-num {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.hot__score-unit {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.hot__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: clamp(12px, 1.2vw, 16px);
+}
+
+/* 固定两行高度：标题长短不一时，三张卡的热度条仍处于同一水平线 */
 .hot__title {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -851,6 +878,8 @@ const miniPages = [
   flex-wrap: wrap;
   gap: 6px 12px;
   margin-top: 10px;
+  /* 给页脚留出最小间距，页脚再用 margin-top:auto 吃掉剩余空间 */
+  margin-bottom: 12px;
   font-family: var(--font-mono);
   font-size: var(--mono);
   letter-spacing: .02em;
@@ -858,55 +887,91 @@ const miniPages = [
   font-variant-numeric: tabular-nums;
 }
 
-/* 热度值在桌面端已由顶部呈现，这里仅窄屏补位，避免重复 */
+/* 热度值在桌面端已由封面角标呈现，这里仅窄屏补位，避免重复 */
 .hot__stat--inline { display: none; }
 
-@media (hover: hover) {
-  .hot__link:hover { background-color: var(--surface-hover); }
-  .hot__link:hover .hot__thumb img { transform: scale(1.04); }
+/* 页脚：明确的点击落点提示（整卡可点，页脚给出「会跳转」的确定感）。
+   margin-top:auto 把它压到卡片底部，卡片高度有差时页脚仍对齐。 */
+.hot__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: var(--mono);
+  letter-spacing: .08em;
+  color: var(--text-3);
+  transition: color var(--dur-base) var(--ease-out);
 }
 
-/* 窄屏转纵向紧凑行：此时三列会把缩略图压得极小且标题必然换行，
-   纵向行式能同时保住可读性与纵向高度。 */
+.hot__foot-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: color-mix(in srgb, var(--text-3) 62%, transparent);
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    color var(--dur-base) var(--ease-out);
+}
+
+.hot__foot-arrow svg { display: block; }
+
+@media (hover: hover) {
+  .hot__link:hover {
+    transform: translateY(-3px);
+    border-color: var(--line-strong);
+    box-shadow: var(--hot-lift);
+  }
+  .hot__link:hover .hot__cover img { transform: scale(1.05); }
+  .hot__link:hover .hot__foot { color: var(--accent); }
+  .hot__link:hover .hot__foot-arrow {
+    color: var(--accent);
+    transform: translateX(4px);
+  }
+}
+
+/* 窄屏转横向卡片：三列会把封面压得极小且标题必然换行，
+   改成「封面在左、正文在右」的单列卡片，纵向更省、可读性更好。 */
 @media (max-width: 900px) {
   .hot__list {
     grid-template-columns: minmax(0, 1fr);
-    /* 单列时不需要负外边距：栏宽本就等于版心宽，
-       保留负值会让排行行的左沿溢出版心 */
-    margin-inline: 0;
+    gap: 10px;
   }
 
-  .hot__item + .hot__item {
-    border-left: none;
-    border-top: 1px solid var(--line);
+  /* 卡片由纵向改横向：封面固定宽度贴左，正文占满剩余宽度 */
+  .hot__link { flex-direction: row; }
+
+  .hot__cover {
+    flex: 0 0 104px;
+    width: 104px;
+    aspect-ratio: 1;
+    border-bottom: none;
+    border-right: 1px solid var(--line);
   }
 
-  /* 排名 / 缩略图 / 正文 同一行 */
-  .hot__link {
-    display: grid;
-    grid-template-columns: 28px 56px minmax(0, 1fr);
-    gap: 12px;
-    align-items: center;
-    height: auto;
-    padding: 12px 0;
+  /* 封面缩小，角标同步收一档 */
+  .hot__rank {
+    top: 8px;
+    left: 8px;
+    min-width: 26px;
+    height: 20px;
+    padding-inline: 6px;
+    font-size: 12px;
   }
 
-  /* 让排名与热度值直接参与父网格布局，省掉一层盒子 */
-  .hot__top { display: contents; }
-
-  .hot__rank { font-size: 18px; }
-
-  /* 顶部横向空间有限，热度值改由下方明细行呈现，避免挤压标题 */
+  /* 104px 宽的封面上放不下热度角标，热度改由下方明细行补位 */
   .hot__score { display: none; }
 
-  .hot__thumb {
-    width: 56px;
-    aspect-ratio: 1;
+  .hot__body {
+    padding: 12px;
+    /* 正文比封面矮时垂直居中，卡片不留出悬空的空白 */
+    justify-content: center;
   }
 
-  .hot__body { margin-top: 0; }
-
-  /* 窄屏标题限一行，保证每行等高 */
+  /* 窄屏标题限一行，保证每张卡等高 */
   .hot__title {
     min-height: 0;
     font-size: 15px;
@@ -917,10 +982,22 @@ const miniPages = [
 
   .hot__meta {
     margin-top: 6px;
-    gap: 4px 10px;
+    margin-bottom: 0;
+    /* 字号与列间距各收一档：这一行最多要放下「热度/浏览/赞/藏/评」5 项，
+       用桌面端的 12px + 10px 间距在 390px 屏上差 10px 放不下而折行；
+       一旦折行，该卡就比同伴高出一行，封面被跟着拉高，三张卡不再等高。 */
+    font-size: 11px;
+    gap: 4px 8px;
   }
 
   .hot__stat--inline { display: inline; }
+
+  /* 横向卡片里页脚不再需要上边框与顶距，跟着明细行贴底 */
+  .hot__foot {
+    margin-top: 8px;
+    padding-top: 0;
+    border-top: none;
+  }
 
   .hot__head {
     grid-template-columns: auto 1fr;
