@@ -74,6 +74,50 @@
           <span class="head__meta">共 {{ works.length }} 件 · 按时间倒序</span>
         </div>
 
+        <!-- 点击热度排行：作品集首端。口径为全站累计（浏览×1 赞×3 藏×4 评×2），
+             数据来自 /api/artwork_hot.php。无热度数据或接口异常时整块隐藏，
+             不影响下方作品目录。 -->
+        <section v-if="hotWorks.length" class="hot" aria-labelledby="hot-title">
+          <div class="hot__head">
+            <h3 id="hot-title" class="hot__label">点击热度</h3>
+            <span class="hot__note">浏览×1 · 赞×3 · 藏×4 · 评×2</span>
+            <span class="hot__unit">累计 TOP {{ hotWorks.length }}</span>
+          </div>
+
+          <ol class="hot__list">
+            <li v-for="item in hotWorks" :key="item.id" class="hot__item">
+              <router-link class="hot__link" :to="'/artwork/' + item.id" data-mnt-key="artwork">
+                <span class="hot__top">
+                  <span class="hot__rank">{{ padNo(item.rank - 1) }}</span>
+                  <span class="hot__score">
+                    <span class="hot__score-num">{{ item.score }}</span>
+                    <span class="hot__score-unit">热度</span>
+                  </span>
+                </span>
+
+                <span class="hot__thumb">
+                  <img v-if="item.image" :src="item.image" :alt="item.title" loading="lazy" />
+                </span>
+
+                <span class="hot__body">
+                  <span class="hot__title">{{ item.title }}</span>
+                  <span class="hot__bar" aria-hidden="true">
+                    <span class="hot__bar-fill" :style="{ width: hotBarWidth(item.score) }"></span>
+                  </span>
+                  <span class="hot__meta">
+                    <!-- 热度值在桌面端由顶部呈现，此处仅窄屏显示，避免重复 -->
+                    <span class="hot__stat hot__stat--inline">热度 {{ item.score }}</span>
+                    <span class="hot__stat">浏览 {{ item.views }}</span>
+                    <span v-if="item.likes" class="hot__stat">赞 {{ item.likes }}</span>
+                    <span v-if="item.favorites" class="hot__stat">藏 {{ item.favorites }}</span>
+                    <span v-if="item.comments" class="hot__stat">评 {{ item.comments }}</span>
+                  </span>
+                </span>
+              </router-link>
+            </li>
+          </ol>
+        </section>
+
         <div class="works__cols" aria-hidden="true">
           <span>编号</span>
           <span>作品</span>
@@ -171,7 +215,7 @@ import { useScrollRevealGroup } from '@/composables/useScrollReveal.js'
 import { useMaintenance } from '@/composables/useMaintenance.js'
 import BannerCarousel from '@/components/BannerCarousel.vue'
 
-const { getArtworks } = useArtworkApi()
+const { getArtworks, getHotArtworks } = useArtworkApi()
 
 /* ---------------- 维护管理联动（作品 / 小页面入口由全局点击拦截弹提示） ---------------- */
 const mnt = useMaintenance()
@@ -198,6 +242,30 @@ function firstImage(work) {
   return work.image_url || ''
 }
 
+/* ---------------- 点击热度排行：作品集首端 ----------------
+   后端已按热度倒序返回并带 rank。接口异常或无热度数据时返回空数组，
+   模板据此隐藏整块，不影响作品目录。 */
+const HOT_LIMIT = 3
+const hotWorks = ref([])
+
+// 热度条基准取榜首热度，其余按比例；用于横向对比各作品的热度差异
+const hotMax = computed(() =>
+  hotWorks.value.reduce((max, item) => Math.max(max, Number(item.score) || 0), 0)
+)
+
+async function loadHotWorks() {
+  const res = await getHotArtworks(HOT_LIMIT)
+  const list = res?.list || res?.data?.list || []
+  hotWorks.value = Array.isArray(list) ? list : []
+}
+
+// 热度条宽度：设 10% 下限，避免末位细到看不见而显得像没数据
+function hotBarWidth(score) {
+  if (!hotMax.value) return '0%'
+  const pct = Math.round((Number(score) / hotMax.value) * 100)
+  return `${Math.max(10, Math.min(100, pct))}%`
+}
+
 // 目录序号：01 … 06
 function padNo(i) {
   return String(i + 1).padStart(2, '0')
@@ -221,6 +289,7 @@ onMounted(() => {
   tickTime()
   timeTimer = window.setInterval(tickTime, 1000)
   loadWorks()
+  loadHotWorks()
 })
 
 onBeforeUnmount(() => {
@@ -598,6 +667,263 @@ const miniPages = [
 .plate-copy-leave-to {
   opacity: 0;
   transform: translateY(-6px);
+}
+
+/* ---------- 作品集首端：点击热度排行 ----------
+   三列并置，列间用 1px 分栏线（--rule-col）分隔，沿用整页结构线体系。
+   每列内含一条横向热度条做长度对比，让「谁更热」一眼可比，
+   而不仅是靠数字大小判断。 */
+.hot {
+  margin-bottom: clamp(24px, 2.6vw, 36px);
+  padding-bottom: clamp(20px, 2.2vw, 28px);
+  border-bottom: 1px solid var(--line);
+  /* 数据异步到达后淡入，避免整块硬插入 */
+  animation: hotIn var(--dur-slow) var(--ease-soft) both;
+}
+
+@keyframes hotIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* 尊重系统「减少动态效果」偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .hot { animation: none; }
+}
+
+.hot__head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding-bottom: 12px;
+}
+
+.hot__label {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  color: var(--text);
+}
+
+/* 口径说明：让读者知道「热度」怎么算出来的，避免数字来路不明 */
+.hot__note {
+  justify-self: start;
+  font-family: var(--font-mono);
+  font-size: var(--mono);
+  letter-spacing: .04em;
+  color: var(--text-3);
+}
+
+.hot__unit {
+  justify-self: end;
+  font-family: var(--font-mono);
+  font-size: var(--mono);
+  letter-spacing: .06em;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.hot__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* 列间竖线：只在列与列之间画，首列左侧不画 */
+.hot__item + .hot__item {
+  border-left: 1px solid var(--rule-col);
+}
+
+.hot__link {
+  display: block;
+  height: 100%;
+  padding: 8px clamp(14px, 1.6vw, 22px);
+  border-radius: 2px;
+  transition: background-color var(--dur-base) var(--ease-out);
+}
+
+/* 首末列去掉外侧内边距，使排名与右侧热度值贴齐版心 */
+.hot__item:first-child .hot__link { padding-left: 0; }
+.hot__item:last-child  .hot__link { padding-right: 0; }
+
+.hot__link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.hot__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.hot__rank {
+  font-family: var(--font-mono);
+  font-size: clamp(20px, 2vw, 28px);
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 榜首用全站唯一强调色做重音，其余保持灰阶，避免整块花掉 */
+.hot__item:first-child .hot__rank { color: var(--accent); }
+
+.hot__score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.hot__score-num {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.hot__score-unit {
+  font-size: var(--mono);
+  color: var(--text-3);
+}
+
+.hot__thumb {
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background-color: var(--surface-hover);
+  border-radius: 2px;
+}
+
+.hot__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--dur-slow) var(--ease-soft);
+}
+
+.hot__body {
+  display: block;
+  margin-top: 12px;
+}
+
+/* 固定两行高度：标题长短不一时，三列的热度条仍处于同一水平线 */
+.hot__title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2.8em;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.hot__bar {
+  display: block;
+  height: 2px;
+  margin-top: 12px;
+  background-color: var(--line);
+  overflow: hidden;
+}
+
+.hot__bar-fill {
+  display: block;
+  height: 100%;
+  background-color: var(--accent);
+  transition: width var(--dur-slow) var(--ease-soft);
+}
+
+.hot__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 10px;
+  font-family: var(--font-mono);
+  font-size: var(--mono);
+  letter-spacing: .02em;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 热度值在桌面端已由顶部呈现，这里仅窄屏补位，避免重复 */
+.hot__stat--inline { display: none; }
+
+@media (hover: hover) {
+  .hot__link:hover { background-color: var(--surface-hover); }
+  .hot__link:hover .hot__thumb img { transform: scale(1.04); }
+}
+
+/* 窄屏转纵向紧凑行：此时三列会把缩略图压得极小且标题必然换行，
+   纵向行式能同时保住可读性与纵向高度。 */
+@media (max-width: 900px) {
+  .hot__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hot__item + .hot__item {
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+
+  /* 排名 / 缩略图 / 正文 同一行 */
+  .hot__link {
+    display: grid;
+    grid-template-columns: 28px 56px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+    height: auto;
+    padding: 12px 0;
+  }
+
+  /* 让排名与热度值直接参与父网格布局，省掉一层盒子 */
+  .hot__top { display: contents; }
+
+  .hot__rank { font-size: 18px; }
+
+  /* 顶部横向空间有限，热度值改由下方明细行呈现，避免挤压标题 */
+  .hot__score { display: none; }
+
+  .hot__thumb {
+    width: 56px;
+    aspect-ratio: 1;
+  }
+
+  .hot__body { margin-top: 0; }
+
+  /* 窄屏标题限一行，保证每行等高 */
+  .hot__title {
+    min-height: 0;
+    font-size: 15px;
+    -webkit-line-clamp: 1;
+  }
+
+  .hot__bar { margin-top: 8px; }
+
+  .hot__meta {
+    margin-top: 6px;
+    gap: 4px 10px;
+  }
+
+  .hot__stat--inline { display: inline; }
+
+  .hot__head {
+    grid-template-columns: auto 1fr;
+  }
+
+  /* 口径说明在窄屏整行落到第二行，不挤压标题与计数 */
+  .hot__note {
+    grid-column: 1 / -1;
+    order: 3;
+  }
 }
 
 /* ---------- 3) 作品集目录 ---------- */

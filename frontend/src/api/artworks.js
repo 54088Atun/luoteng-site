@@ -19,6 +19,12 @@ export function useArtworkApi() {
       return get('/artwork_taxonomy.php')
     },
 
+    // 点击热度排行榜（主页作品集首端）
+    // 口径：浏览×1 + 点赞×3 + 收藏×4 + 评论×2，全站累计
+    getHotArtworks(limit = 3) {
+      return get(`/artwork_hot.php?limit=${limit}`)
+    },
+
     // 获取作品详情
     getArtwork(id) {
       return get(`/get_artwork.php?id=${id}`)
