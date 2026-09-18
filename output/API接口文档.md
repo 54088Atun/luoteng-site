@@ -1,6 +1,6 @@
 # luoteng.top API 接口文档
 
-> 自动生成于 2026/9/18 20:07:49，共 100 个接口、11 个内部工具库。
+> 自动生成于 2026/9/18 20:27:01，共 100 个接口、11 个内部工具库。
 > 基础路径：`/api`，响应格式逐步统一为 `{ success, data, message }`，旧格式保留 `ok/msg`。
 
 ## 目录
@@ -122,7 +122,7 @@
 | `/api/admin/upload` | POST | admin / CSRF | `artwork_id` | 统一上传响应（阶段 B） 同时返回 {success,data,message} 新格式与 {ok,msg,code} 旧格式，兼容老后台 JS。 |
 | `/api/admin/users` | GET, POST | super_admin / CSRF | `search`, `role`, `email_status`, `page`, `action`, `user_id`, `username`, `nickname`, `phone`, `email`, `perms` | admin/users.php |
 | `/api/admin/visit_logs` | GET, POST | super_admin / CSRF | `visitor_type`, `keyword`, `page_url`, `ip`, `date_from`, `date_to`, `page`, `per_page`, `export`, `stats`, `list_pages`, `action`, `keep_days` | 访问日志后台 API（访问日志管理） GET（登录后台用户均可查，require_backend） visitor_type 访客类型（user=登录用户 / guest=陌生人） keyword 关键词（对 page_name / page_url / ip 模糊） page_url 指定页面路径（精确） ip 指定 IP（精确） date_from 开始日期 YYYY-MM-DD（含当天 00 |
-| `/api/announcement` | GET, POST, PUT, DELETE | admin / CSRF / RateLimit | `action`, `id`, `type` | AI 生成内容后台追溯列（P0-5）：幂等补齐 ai_assisted。 语义为粘性标记：曾采纳过 AI 文案即保留为 1，仅内部可查、不在前台展示。 |
+| `/api/announcement` | GET, POST, PUT, DELETE | admin / CSRF / RateLimit | `action`, `id`, `type` | 将公告广播为所有注册用户的站内消息（幂等：msg_sent 已置 1 则跳过） |
 | `/api/changelog` | GET, POST, DELETE | admin / CSRF | `action` | changelog.php |
 | `/api/feedback` | GET, POST | admin / CSRF / RateLimit | `action` | feedback.php |
 
