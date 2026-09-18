@@ -69,10 +69,15 @@ const props = defineProps({
   context: { type: String, default: '' },
   disabled: { type: Boolean, default: false },
   // A-09：所属模块 key（announcements / artworks / ...），无权限时整条隐藏
-  perm: { type: String, default: '' }
+  perm: { type: String, default: '' },
+  // P0-5：该字段是否已采纳过 AI 建议（由父组件持有，用于随记录落库做合规追溯）
+  aiAssisted: { type: Boolean, default: false }
 })
 
-const emit = defineEmits(['update:modelValue'])
+// update:aiAssisted 在「采纳」时置 true；父组件据此在做保存时提交 ai_assisted 字段。
+// 采用 v-model:ai-assisted 绑定而非纯事件，是为了让「谁用了 AI」这件事在模板上显式可见，
+// 避免新增字段时忘记接线（这是本项最容易被漏掉的一环）。
+const emit = defineEmits(['update:modelValue', 'update:aiAssisted'])
 
 // 观察者/受限管理员不显示 AI 操作条（仅前端提示，后端另有门禁）
 const visibleByPerm = computed(() => {
@@ -122,6 +127,8 @@ async function run(action) {
 function apply() {
   if (suggestion.value) {
     emit('update:modelValue', suggestion.value)
+    // P0-5 合规追溯：采纳即置位，父组件随保存一起提交 ai_assisted
+    emit('update:aiAssisted', true)
     ElMessage.success('已采纳 AI 建议')
   }
   discard()

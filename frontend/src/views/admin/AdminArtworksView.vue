@@ -163,11 +163,21 @@
         </el-form-item>
         <el-form-item label="描述" prop="description">
           <el-input v-model="form.description" type="textarea" :rows="3" placeholder="请输入作品描述" />
-          <ai-writer-bar v-model="form.description" context="作品集卡片展示的一句话描述" perm="artworks" />
+          <ai-writer-bar
+            v-model="form.description"
+            v-model:ai-assisted="form.ai_assisted"
+            context="作品集卡片展示的一句话描述"
+            perm="artworks"
+          />
         </el-form-item>
         <el-form-item label="内容" prop="content">
           <el-input v-model="form.content" type="textarea" :rows="4" placeholder="请输入作品内容" />
-          <ai-writer-bar v-model="form.content" context="作品详情页的详细介绍" perm="artworks" />
+          <ai-writer-bar
+            v-model="form.content"
+            v-model:ai-assisted="form.ai_assisted"
+            context="作品详情页的详细介绍"
+            perm="artworks"
+          />
         </el-form-item>
         <el-form-item label="分类" prop="category">
           <el-select v-model="form.category" placeholder="请选择分类" allow-create filterable>
@@ -296,6 +306,8 @@ const form = reactive({
   tags: [],
   status: 'draft',
   sort_order: 0,
+  // P0-5：文本是否曾采纳 AI 文案（仅内部追溯，不参与前台展示）
+  ai_assisted: false,
   // 归属信息只读展示用，绝不参与提交（后端也不接受修改）
   author_id: null,
   author_name: '',
@@ -446,6 +458,7 @@ function resetForm() {
   form.tags = []
   form.status = 'draft'
   form.sort_order = 0
+  form.ai_assisted = false
   form.author_id = null
   form.author_name = ''
   form.author_username = ''
@@ -477,6 +490,7 @@ async function openEdit(row) {
         tags: Array.isArray(res.artwork.tags) ? res.artwork.tags : [],
         status: res.artwork.status || 'draft',
         sort_order: res.artwork.sort_order || 0,
+        ai_assisted: !!res.artwork.ai_assisted,
         author_id: res.artwork.author_id || null,
         author_name: res.artwork.author_name || '',
         author_username: res.artwork.author_username || ''
@@ -505,7 +519,9 @@ async function handleSave() {
       category: form.category,
       tags: form.tags,
       status: form.status,
-      sort_order: form.sort_order
+      sort_order: form.sort_order,
+      // P0-5：随记录提交 AI 参与痕迹；后端按「粘性」处理，只置 1 不清零
+      ai_assisted: form.ai_assisted
     }
     let res
     if (isEdit.value) {

@@ -25,6 +25,23 @@ $ensureTags = function (PDO $pdo) {
 };
 $ensureTags($pdo);
 
+// 幂等确保 artworks.ai_assisted 列存在（AI 生成内容后台追溯，P0-5）
+// 与 $ensureTags 同模式：老库自动补列，失败静默降级不阻断作品管理。
+$ensureAiAssisted = function (PDO $pdo) {
+    static $checked = false;
+    if ($checked) return;
+    $checked = true;
+    try {
+        $stmt = $pdo->query("SHOW COLUMNS FROM artworks LIKE 'ai_assisted'");
+        if ($stmt->fetch() === false) {
+            $pdo->exec("ALTER TABLE artworks ADD COLUMN ai_assisted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '文本是否曾采纳 AI 生成内容（1=是，粘性标记，不对外展示）' AFTER sort_order");
+        }
+    } catch (\Exception $e) {
+        // 静默降级
+    }
+};
+$ensureAiAssisted($pdo);
+
 /**
  * 将前端传入的 tags（数组或逗号分隔字符串）规范化为 JSON 数组字符串
  */
@@ -48,7 +65,7 @@ if ($method === 'GET') {
 
     // 单条查询（含 images 与作者归属）
     if ($id > 0) {
-        $stmt = $pdo->prepare('SELECT a.id, a.title, a.description, a.content, a.image_url, a.file_url, a.category, a.tags, a.status, a.sort_order, a.created_at,
+        $stmt = $pdo->prepare('SELECT a.id, a.title, a.description, a.content, a.image_url, a.file_url, a.category, a.tags, a.status, a.sort_order, a.ai_assisted, a.created_at,
                                       a.author_id, u.nickname AS author_name, u.username AS author_username
                                FROM artworks a LEFT JOIN users u ON u.id = a.author_id
                                WHERE a.id = ?');
@@ -65,6 +82,8 @@ if ($method === 'GET') {
         $artwork['tags'] = $tagList;
         // 归属标记：author_id 有值即为用户投稿，后台必须保留归属、不得改动
         $artwork['is_user'] = !empty($artwork['author_id']);
+        // AI 参与痕迹：统一为布尔，前端据此展示提示（仅后台可见）
+        $artwork['ai_assisted'] = !empty($artwork['ai_assisted']);
 
         $stmt = $pdo->prepare('SELECT id, image_url, sort_order FROM artwork_images WHERE artwork_id = ? ORDER BY sort_order ASC');
         $stmt->execute([$id]);
@@ -91,7 +110,7 @@ if ($method === 'GET') {
     $search = $_GET['search'] ?? '';
     $status = $_GET['status'] ?? '';
 
-    $baseSql = 'SELECT a.id, a.title, a.description, a.content, a.image_url, a.file_url, a.category, a.tags, a.status, a.sort_order, a.created_at,
+    $baseSql = 'SELECT a.id, a.title, a.description, a.content, a.image_url, a.file_url, a.category, a.tags, a.status, a.sort_order, a.ai_assisted, a.created_at,
                        a.author_id, u.nickname AS author_name, u.username AS author_username
                 FROM artworks a LEFT JOIN users u ON u.id = a.author_id';
     $conditions = [];
@@ -123,6 +142,7 @@ if ($method === 'GET') {
         }
         $row['tags'] = $tagList;
         $row['is_user'] = !empty($row['author_id']);
+        $row['ai_assisted'] = !empty($row['ai_assisted']);
     }
     unset($row);
 
@@ -182,7 +202,10 @@ elseif ($method === 'POST') {
 
     $tagsJson = normalize_tags($data['tags'] ?? []);
 
-    $stmt = $pdo->prepare('INSERT INTO artworks (title, description, content, image_url, file_url, category, tags, status, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    // AI 参与痕迹（P0-5）：由前端在「采纳 AI 建议」后置位，仅内部记录、不对外展示
+    $aiAssisted = !empty($data['ai_assisted']) ? 1 : 0;
+
+    $stmt = $pdo->prepare('INSERT INTO artworks (title, description, content, image_url, file_url, category, tags, status, sort_order, ai_assisted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     $stmt->execute([
         $title,
         $data['description'] ?? '',
@@ -192,7 +215,8 @@ elseif ($method === 'POST') {
         $data['category'] ?? '插画',
         $tagsJson,
         $data['status'] ?? 'published',
-        $sortOrder
+        $sortOrder,
+        $aiAssisted
     ]);
     $id = $pdo->lastInsertId();
     cache_delete_prefix('artworks:');
@@ -209,7 +233,7 @@ elseif ($method === 'PUT') {
 
     // 先取原行：本次未提交的字段沿用原值（避免后台表单漏传时被重置为空/默认值），
     // 同时取出 author_id —— 归属只读，任何后台编辑都不得改动。
-    $stmt = $pdo->prepare('SELECT id, title, description, content, image_url, file_url, category, tags, status, sort_order, author_id FROM artworks WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT id, title, description, content, image_url, file_url, category, tags, status, sort_order, ai_assisted, author_id FROM artworks WHERE id = ?');
     $stmt->execute([$id]);
     $old = $stmt->fetch();
     if (!$old) json_out(['ok' => false, 'msg' => '作品不存在'], 404);
@@ -251,11 +275,15 @@ elseif ($method === 'PUT') {
     if ($imageUrl !== (string)$old['image_url']) $changed[] = '封面';
     if ($fileUrl !== (string)$old['file_url']) $changed[] = '附件';
 
+    // AI 参与痕迹（P0-5）：粘性标记 —— 曾采纳过 AI 文本就保留为 1，不被后续人工编辑清除。
+    // 理由：AI 参与过的文本可能只被部分改写，保留痕迹比误清更安全；前端也不负责清除。
+    $aiAssisted = (!empty($old['ai_assisted']) || !empty($data['ai_assisted'])) ? 1 : 0;
+
     // author_id 不在 UPDATE 列表内：归属不随后台编辑变化
-    $stmt = $pdo->prepare('UPDATE artworks SET title=?, description=?, content=?, image_url=?, file_url=?, category=?, tags=?, status=?, sort_order=? WHERE id=?');
-    $stmt->execute([$title, $description, $content, $imageUrl, $fileUrl, $category, $tagsJson, $status, $sortOrder, $id]);
+    $stmt = $pdo->prepare('UPDATE artworks SET title=?, description=?, content=?, image_url=?, file_url=?, category=?, tags=?, status=?, sort_order=?, ai_assisted=? WHERE id=?');
+    $stmt->execute([$title, $description, $content, $imageUrl, $fileUrl, $category, $tagsJson, $status, $sortOrder, $aiAssisted, $id]);
     cache_delete_prefix('artworks:');
-    admin_log('update_artwork', json_encode(['id' => $id, 'title' => $title, 'author_id' => $old['author_id'] ?? null, 'changed' => $changed], JSON_UNESCAPED_UNICODE));
+    admin_log('update_artwork', json_encode(['id' => $id, 'title' => $title, 'author_id' => $old['author_id'] ?? null, 'changed' => $changed, 'ai_assisted' => $aiAssisted], JSON_UNESCAPED_UNICODE));
 
     // 用户投稿被管理员编辑 → 通知作者（管理员自己的作品 author_id 为空，不发）
     if ($changed !== [] && !empty($old['author_id'])) {

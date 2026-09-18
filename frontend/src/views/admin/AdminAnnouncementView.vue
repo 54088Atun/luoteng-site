@@ -123,11 +123,21 @@
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
         <el-form-item label="标题" prop="title">
           <el-input v-model="form.title" maxlength="255" placeholder="请输入公告标题" />
-          <ai-writer-bar v-model="form.title" context="公告标题" perm="announcements" />
+          <ai-writer-bar
+            v-model="form.title"
+            v-model:ai-assisted="form.ai_assisted"
+            context="公告标题"
+            perm="announcements"
+          />
         </el-form-item>
         <el-form-item label="内容" prop="content">
           <el-input v-model="form.content" type="textarea" :rows="5" placeholder="请输入公告内容（支持换行）" />
-          <ai-writer-bar v-model="form.content" context="网站公告内容，面向所有访客" perm="announcements" />
+          <ai-writer-bar
+            v-model="form.content"
+            v-model:ai-assisted="form.ai_assisted"
+            context="网站公告内容，面向所有访客"
+            perm="announcements"
+          />
         </el-form-item>
         <el-form-item label="发布位置">
           <el-radio-group v-model="form.publish">
@@ -166,7 +176,9 @@ const form = reactive({
   id: null,
   title: '',
   content: '',
-  publish: 'popup'
+  publish: 'popup',
+  // P0-5：文本是否曾采纳 AI 文案（仅内部追溯，不对外展示）
+  ai_assisted: false
 })
 
 const rules = {
@@ -213,6 +225,7 @@ function openCreate() {
   form.title = ''
   form.content = ''
   form.publish = 'popup'
+  form.ai_assisted = false
   dialogVisible.value = true
 }
 
@@ -221,6 +234,8 @@ function openEdit(row) {
   form.title = row.title
   form.content = row.content
   form.publish = publishOf(row)
+  // 已有痕迹保持为真，避免把历史 AI 参与记录误显示为「未使用」
+  form.ai_assisted = !!row.ai_assisted
   dialogVisible.value = true
 }
 
@@ -232,8 +247,21 @@ async function submit() {
   const isActive = form.publish === 'popup' || form.publish === 'both' ? 1 : 0
   const sendMsg = form.publish === 'both' || form.publish === 'message' ? 1 : 0
   const res = form.id
-    ? await updateAnnouncement({ id: form.id, title: form.title, content: form.content, is_active: isActive, send_msg: sendMsg })
-    : await createAnnouncement({ title: form.title, content: form.content, is_active: isActive, send_msg: sendMsg })
+    ? await updateAnnouncement({
+        id: form.id,
+        title: form.title,
+        content: form.content,
+        is_active: isActive,
+        send_msg: sendMsg,
+        ai_assisted: form.ai_assisted
+      })
+    : await createAnnouncement({
+        title: form.title,
+        content: form.content,
+        is_active: isActive,
+        send_msg: sendMsg,
+        ai_assisted: form.ai_assisted
+      })
   submitting.value = false
 
   if (res.success) {

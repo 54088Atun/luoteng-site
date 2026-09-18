@@ -1,6 +1,6 @@
 # luoteng.top API 接口文档
 
-> 自动生成于 2026/9/18 19:37:23，共 100 个接口、11 个内部工具库。
+> 自动生成于 2026/9/18 20:07:49，共 100 个接口、11 个内部工具库。
 > 基础路径：`/api`，响应格式逐步统一为 `{ success, data, message }`，旧格式保留 `ok/msg`。
 
 ## 目录
@@ -100,7 +100,7 @@
 | 接口 | 方法 | 权限 | 参数 | 说明 |
 | --- | --- | --- | --- | --- |
 | `/api/admin/ai_writer` | GET | admin / CSRF / RateLimit | `choices`, `candidates` | AI 文案助手（AI-02） POST /api/admin/ai_writer.php 参数: { action: 'polish'|'expand'|'simplify'|'translate_en'|'translate_ja'|'extract_tags', text: string, context?: string } 需管理员登录，结果由管理员确认后再发布（前端不自动替换，需点击采纳 |
-| `/api/admin/artworks` | GET, POST, PUT, DELETE | admin / CSRF | `id`, `page`, `search`, `status`, `action`, `direction`, `title`, `sort_order`, `tags`, `description`, `content`, `image_url`, `file_url`, `category` | 将前端传入的 tags（数组或逗号分隔字符串）规范化为 JSON 数组字符串 |
+| `/api/admin/artworks` | GET, POST, PUT, DELETE | admin / CSRF | `id`, `page`, `search`, `status`, `action`, `direction`, `title`, `sort_order`, `tags`, `ai_assisted`, `description`, `content`, `image_url`, `file_url`, `category` | 将前端传入的 tags（数组或逗号分隔字符串）规范化为 JSON 数组字符串 |
 | `/api/admin/backup` | GET | admin | `type`, `tables` | 数据备份 / 导出（A-08） GET /api/admin/backup.php?type=json|sql&tables=users,artworks,... 需管理员权限。备份核心业务表（用户/作品/评论/公告/告白/心情/反馈/访问/日志/更新日志）。 |
 | `/api/admin/banners` | GET, POST | admin / CSRF | - | 首页轮播管理（A-04） GET /api/admin/banners.php 全部轮播项（含禁用） POST /api/admin/banners.php 新增 / 更新 / 删除 / 排序 / 启停 action: add | update | delete | move | toggle |
 | `/api/admin/changelog` | GET, POST, PUT, DELETE | admin / CSRF | `id`, `page`, `q`, `status`, `version`, `title`, `content`, `is_active`, `created_at` | api/admin/changelog.php - 后台日志管理接口（changelog 表 CRUD） 权限： GET → require_backend() （超级管理员 / 管理员 / 观察者均可查看） POST → require_admin() + verify_csrf()（新增） PUT → require_admin() + verify_csrf()（修改） DELETE → r |
@@ -122,7 +122,7 @@
 | `/api/admin/upload` | POST | admin / CSRF | `artwork_id` | 统一上传响应（阶段 B） 同时返回 {success,data,message} 新格式与 {ok,msg,code} 旧格式，兼容老后台 JS。 |
 | `/api/admin/users` | GET, POST | super_admin / CSRF | `search`, `role`, `email_status`, `page`, `action`, `user_id`, `username`, `nickname`, `phone`, `email`, `perms` | admin/users.php |
 | `/api/admin/visit_logs` | GET, POST | super_admin / CSRF | `visitor_type`, `keyword`, `page_url`, `ip`, `date_from`, `date_to`, `page`, `per_page`, `export`, `stats`, `list_pages`, `action`, `keep_days` | 访问日志后台 API（访问日志管理） GET（登录后台用户均可查，require_backend） visitor_type 访客类型（user=登录用户 / guest=陌生人） keyword 关键词（对 page_name / page_url / ip 模糊） page_url 指定页面路径（精确） ip 指定 IP（精确） date_from 开始日期 YYYY-MM-DD（含当天 00 |
-| `/api/announcement` | GET, POST, PUT, DELETE | admin / CSRF / RateLimit | `action`, `id`, `type` | 将公告广播为所有注册用户的站内消息（幂等：msg_sent 已置 1 则跳过） |
+| `/api/announcement` | GET, POST, PUT, DELETE | admin / CSRF / RateLimit | `action`, `id`, `type` | AI 生成内容后台追溯列（P0-5）：幂等补齐 ai_assisted。 语义为粘性标记：曾采纳过 AI 文案即保留为 1，仅内部可查、不在前台展示。 |
 | `/api/changelog` | GET, POST, DELETE | admin / CSRF | `action` | changelog.php |
 | `/api/feedback` | GET, POST | admin / CSRF / RateLimit | `action` | feedback.php |
 

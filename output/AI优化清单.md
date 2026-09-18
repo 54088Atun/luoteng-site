@@ -72,7 +72,7 @@
 | LLM06 | Excessive Agency | ✅ AI 无写权限：文案助手需人工「采纳」，审核结果仅回写状态字段 | 已核实为安全 |
 | LLM07 | System Prompt Leakage | ⚠️ 未防护，客服 system prompt 可被诱导复述 | P0-6 |
 | LLM08 | Vector and Embedding Weaknesses | ➖ **不适用**：当前无向量库/嵌入（已全仓检索确认零命中） | 「不建议现在做」 |
-| LLM09 | Misinformation | ⬓ **部分**：前台显式标识已补齐（6 处展示位 + 客服，含「可能不准确」提示）；后台 `ai_assisted` 追溯未做 | P0-5 ⬓ |
+| LLM09 | Misinformation | ✅ **已处理**：前台显式标识 7 处展示位（含「可能不准确」提示）+ 后台 `ai_assisted` 追溯，覆盖作品与公告 | P0-5 ✅ |
 | LLM10 | Unbounded Consumption | ⚠️ `ai-proxy.php` 无限流；无用量记录、无预算告警 | P0-1、P0-2 |
 
 > LLM01 的官方缓解建议（结构性隔离、可信/不可信内容分离、将检索内容视为不可信输入）正是 P0-4 的依据。参考：[OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/)
@@ -165,7 +165,7 @@
 - [ ] 真正的边界是两条：**不把敏感信息放进提示词**（P2-1 隐私边界）+ **不让 AI 结论直接决定敏感操作**（本项的结论兜底）。
 - [ ] 弱化建议：若后续对注入有更高要求，可考虑在外链正文取用前先落一条人工确认，或直接取消外链正文辅助判定（收益/成本需再评估）。
 
-### P0-5 AI 生成内容标识（合规）⬓ 前台已实施 / 后台待做
+### P0-5 AI 生成内容标识（合规）✅ 已完成
 
 - [ ] **背景**：《人工智能生成合成内容标识办法》自 **2025-09-01 起施行**，要求生成合成内容具备**显式标识**（用户可明显感知，如文字/图形标注）与**隐式标识**（文件元数据）。参考：[公开报道](https://m.toutiao.com/group/7481589427802767924/)
 - [x] **原现实差距（实测）**：原先只有 `FortuneView.vue:50` 一处出现「今日签文已由 AI 现写」；解签、牌运、听雨、麻将倒计时、隐藏页的 AI 文本**无任何标识**；「AI 解签」等字样属功能按钮命名，不构成生成内容的标识。
@@ -189,8 +189,14 @@
 - [x] **无障碍**：图标 `aria-hidden="true"`，含义由可见文字承载；`title` 附「可能不准确」提示，兼顾误导风险（LLM09）。
 - [x] **改动文件**：`frontend/src/components/AiGeneratedBadge.vue`（新建）、`ChatBot.vue`、`FortuneView.vue`、`LuckMeterView.vue`、`MahjongCountdownView.vue`、`RainView.vue`、`SecretView.vue`、`frontend/dist`（构建产物）
 - [x] **验收**：构建通过；ESLint 0 error（2 个既有 warning 在未改动的 `FortuneView.vue:38`）；编译产物含全部 7 个 note 文案；对比度实测达标。
-- [ ] **后台 `ai_assisted` 标记（未做，待跟进）**：文案助手「采纳」的文本会写入作品描述等正式站内内容，对外无 AI 参与痕迹。方案为：`AiWriterBar.vue` 采纳时置标记 → `AdminArtworksView` 随保存提交 → `api/admin/artworks.php` 落库 → `artworks` 表加 `ai_assisted` 列（配 `sql/add_ai_assisted.sql`）。**本条独立于前台标识，需单独一批实施。**
-- [ ] **隐式标识（未做，视需要）**：若后续生成图片/音频等文件，需在文件元数据写入隐式标识；当前站点 AI 仅产出文本，暂不涉及。
+- [x] **后台 `ai_assisted` 追溯（已实施）**：文案助手「采纳」的文本会写入作品描述/内容、公告标题/内容，需在库中留痕。链路：
+  `AiWriterBar` 采纳时 `emit('update:aiAssisted', true)` → 父视图以 `v-model:ai-assisted` 绑定到 `form.ai_assisted` → 随保存提交 → `api/admin/artworks.php`、`api/announcement.php` 落库。
+  - **字段语义为「粘性标记」**：一旦置 1 不会被后续人工编辑清零（AI 参与过的文本可能只被部分改写，保留痕迹比误清更安全）。
+  - **不对外展示**：`ai_assisted` 仅在后台接口返回；公开接口（`get_artworks.php`、`get_artwork.php`、公告公开 GET）均为显式列名，已核验不含该字段。
+  - **建列方式**：`sql/add_ai_assisted.sql`（显式迁移留档）+ 代码幂等补列（`api/admin/artworks.php` 的 `$ensureAiAssisted`、`api/announcement.php` 的 `ensureAiAssistedColumn()`），老库首次请求自动补列。
+  - **改动文件**：`sql/add_ai_assisted.sql`（新建）、`api/admin/artworks.php`、`api/announcement.php`、`frontend/src/components/admin/AiWriterBar.vue`、`frontend/src/views/admin/AdminArtworksView.vue`、`frontend/src/views/admin/AdminAnnouncementView.vue`、`PRODUCTION_SETUP.md`
+  - **验收**：44 项自测断言全部通过——覆盖迁移文件、后端读写与粘性语义、公开接口不外泄、前端三处接线（AiWriterBar / 作品 / 公告）、粘性标记 6 种状态组合仿真、编译产物事件名计数。
+- [x] **隐式标识（不适用）**：当前站点 AI 仅产出文本，不涉及图片/音频文件元数据。若后续引入生成式图片/音频，需补文件元数据写入。
 - [ ] **比例说明**：本站为个人站点、非面向公众的生成式 AI 服务，合规义务轻于平台方；但显式标注成本极低且能避免误导访客，故已按下限落实。
 
 ### P0-6 系统提示词防泄漏（LLM07）
@@ -360,7 +366,7 @@ P0-1 限流 ─┬─ P0-2 用量表 ─┬─ P0-3 密钥复核
 第二批（注入与合规）
 P0-4 提示注入 ✅ 已完成（向量 A 审核外链 + 向量 B 摘要注入）
                 ↓
-P0-6 提示词防泄漏 → P0-5 生成内容标识（前台显式标识 ✅ 已完成 / 后台 ai_assisted 待做）
+P0-6 提示词防泄漏 → P0-5 生成内容标识 ✅ 已完成（前台显式标识 + 后台 ai_assisted 追溯）
                 ↓
 第三批（结构性重构，为后续所有项铺路）
 P1-1 抽取 ai_lib.php（在此层统一落 P0-2 埋点）→ P1-2 超时/降级 → P1-3 错误码 → P1-4 prompt 版本
@@ -389,7 +395,7 @@ P3 体验项
 
 **合规与质量**
 - [x] 5 个 L1 场景与客服回复旁均有可感知的「AI 生成」标识 —— 由 `AiGeneratedBadge.vue` 统一实现，7 处挂载，对比度实测 7.13/8.44；客服 FAQ 兜底回复不误标（依赖 `fallback` 字段判定）
-- [ ] 采纳 AI 文案的内容在库中有 `ai_assisted` 记录（P0-5 后台部分，未做）
+- [x] 采纳 AI 文案的内容在库中有 `ai_assisted` 记录 —— 作品与公告双覆盖，公开接口不外泄，粘性语义，44 项断言通过
 - [ ] `scripts/ai_eval.php` 可一条命令跑完金标集，含注入用例与红线用例
 
 **工程可维护性**
