@@ -37,6 +37,9 @@
           <span class="lvl" :class="`lvl-${drawn.level}`">{{ drawn.label }}</span>
           <p class="result-line" v-for="(line, i) in drawn.text.split('\n')" :key="i">{{ line }}</p>
 
+          <!-- AI 现写签文时才挂标识：signDone 为真代表这段文本由模型生成 -->
+          <AiGeneratedBadge v-if="signDone" variant="block" note="现写" />
+
           <div class="rewrite-row">
             <button
               v-if="!signWriting && !signDone"
@@ -75,6 +78,7 @@
               <div v-else key="ai-text" class="ai-reading">
                 <p class="ai-cap"><span aria-hidden="true">✨</span> AI 解签</p>
                 <p class="ai-text">{{ aiText }}</p>
+                <AiGeneratedBadge variant="block" note="解读" />
               </div>
             </Transition>
           </div>
@@ -112,6 +116,7 @@
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAi } from '@/composables/useAi.js'
+import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 
 const fortunes = [
   { level: 'mild', label: '平胡', emoji: '🀄', text: '今日平平，恰似一手平和，不多不少刚刚好。\n放慢半拍，喝杯热茶，别让小事乱了自己的阵脚。' },

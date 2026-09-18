@@ -15,7 +15,10 @@
 
         <div ref="bodyRef" class="chat-body">
           <div v-for="(m, i) in messages" :key="i" class="msg-row" :class="m.role">
-            <div class="msg-bubble">{{ m.content }}</div>
+            <div class="msg-bubble">
+              <span class="msg-text">{{ m.content }}</span>
+              <AiGeneratedBadge v-if="m.ai" variant="block" note="回复" />
+            </div>
           </div>
           <div v-if="thinking" class="msg-row assistant">
             <div class="msg-bubble typing">
@@ -59,6 +62,7 @@
 <script setup>
 import { ref, reactive, nextTick, onMounted } from 'vue'
 import { useApi } from '@/composables/useApi.js'
+import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 
 const { post } = useApi()
 
@@ -70,7 +74,8 @@ const bodyRef = ref(null)
 const WELCOME = '你好呀！我是小筒，陆筒工作室的智能客服。想了解作品、小游戏，还是怎么登录？随时问我～'
 
 const messages = reactive([
-  { role: 'assistant', content: WELCOME }
+  // ai 标记表示该条回复是否由模型生成；欢迎语与 FAQ 兜底均属人工撰写，不挂 AI 标识
+  { role: 'assistant', content: WELCOME, ai: false }
 ])
 
 const quickQuestions = [
@@ -106,10 +111,20 @@ async function send(text) {
 
   try {
     const res = await post('/chatbot.php', { message: text, history })
-    const reply = res.success ? (res.data?.reply || '抱歉，我好像走神了，再问一次试试？') : (res.message || '网络开小差了，稍后再试试吧～')
-    messages.push({ role: 'assistant', content: reply })
+    if (res.success) {
+      const data = res.data || {}
+      // 后端 fallback=true 表示走了关键词 FAQ 兜底（人工撰写文案），不是模型生成，
+      // 因此不挂 AI 标识——避免把固定问答误标成 AI 生成（合规标识必须真实）。
+      messages.push({
+        role: 'assistant',
+        content: data.reply || '抱歉，我好像走神了，再问一次试试？',
+        ai: !data.fallback
+      })
+    } else {
+      messages.push({ role: 'assistant', content: res.message || '网络开小差了，稍后再试试吧～', ai: false })
+    }
   } catch (e) {
-    messages.push({ role: 'assistant', content: '网络开小差了，稍后再试试吧～' })
+    messages.push({ role: 'assistant', content: '网络开小差了，稍后再试试吧～', ai: false })
   } finally {
     thinking.value = false
     scrollToBottom()
@@ -248,8 +263,13 @@ onMounted(() => {
   border-radius: 14px;
   font-size: 0.88rem;
   line-height: 1.55;
-  white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* 保留换行的范围收在文本节点内：气泡同时容纳 AI 标识块时，
+   若把 pre-wrap 放在气泡上，模板缩进会被渲染成可见空白 */
+.msg-text {
+  white-space: pre-wrap;
 }
 
 .msg-row.assistant .msg-bubble {

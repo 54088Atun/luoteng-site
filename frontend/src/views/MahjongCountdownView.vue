@@ -46,7 +46,10 @@
           <span class="ai-spark" aria-hidden="true">✨</span>
           {{ aiBusy ? '签文正在路上…' : '求个提醒签' }}
         </button>
-        <p v-if="aiText" class="ai-bless">{{ aiText }}</p>
+        <template v-if="aiText">
+          <p class="ai-bless">{{ aiText }}</p>
+          <AiGeneratedBadge variant="block" note="提醒签" />
+        </template>
         <p v-else-if="aiNeedLogin" class="ai-notice">登录后就能求一张 AI 提醒签。</p>
         <button v-if="aiNeedLogin" class="ai-login-btn" @click="goLogin">去登录</button>
         <p v-else-if="aiNotice" class="ai-notice">{{ aiNotice }}</p>
@@ -59,6 +62,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAi } from '@/composables/useAi.js'
+import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 
 const STORAGE_KEY = 'stomach_clock_target' // 沿用旧版页面 key,兼容历史数据
 

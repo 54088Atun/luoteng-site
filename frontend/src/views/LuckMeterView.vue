@@ -73,7 +73,10 @@
               点评中…
             </div>
 
-            <p v-else-if="aiText" class="ai-text">{{ aiText }}</p>
+            <template v-else-if="aiText">
+              <p class="ai-text">{{ aiText }}</p>
+              <AiGeneratedBadge variant="block" note="点评" />
+            </template>
 
             <template v-else-if="aiNeedLogin">
               <p class="ai-note">AI 牌运师要登录才肯开口，去登录一下就能解锁点评 ✨</p>
@@ -103,6 +106,7 @@
 import { ref, computed, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAi } from '@/composables/useAi.js'
+import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 
 const route = useRoute()
 const router = useRouter()

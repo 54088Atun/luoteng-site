@@ -63,6 +63,9 @@
         <p v-else-if="aiText" class="phrase phrase-ai">“{{ aiText }}”</p>
         <p v-else class="phrase phrase-local">{{ activeScene.message }}</p>
 
+        <!-- AI 生成标识：仅 aiText（模型生成）挂；phrase-local 是本地场景文案，不挂 -->
+        <AiGeneratedBadge v-if="aiText && !aiLoading" variant="block" note="氛围短句" />
+
         <p v-if="aiError && !aiNeedLogin && !aiLoading" class="phrase-error">
           {{ aiError }}
         </p>
@@ -80,6 +83,7 @@
 import { ref, computed, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAi } from '@/composables/useAi.js'
+import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 
 const route = useRoute()
 const router = useRouter()

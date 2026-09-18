@@ -139,6 +139,7 @@
         <blockquote v-if="aiLine" class="ai-line">
           <p>{{ aiLine }}</p>
           <footer>—— 藏在角落里的某个人</footer>
+          <AiGeneratedBadge variant="block" note="留言" />
         </blockquote>
       </section>
     </template>
@@ -150,6 +151,7 @@ import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
 import { useAi } from '@/composables/useAi.js'
+import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 
 const route = useRoute()
 const router = useRouter()
