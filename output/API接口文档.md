@@ -1,6 +1,6 @@
 # luoteng.top API 接口文档
 
-> 自动生成于 2026/9/2 10:12:32，共 74 个接口。
+> 自动生成于 2026/9/18 19:37:23，共 100 个接口、11 个内部工具库。
 > 基础路径：`/api`，响应格式逐步统一为 `{ success, data, message }`，旧格式保留 `ok/msg`。
 
 ## 目录
@@ -9,39 +9,44 @@
 - [需登录](#需登录)
 - [管理后台](#管理后台)
 - [麻将子系统](#麻将子系统)
+- [内部工具库（非 HTTP 接口）](#内部工具库非-http-接口)
 
 ## 公共接口
 
 | 接口 | 方法 | 参数 | 说明 |
 | --- | --- | --- | --- |
-| `/api/ai-keys.local` | GET | - | 测试环境 AI 密钥配置 —— 占位模板 使用方法： cp deploy/test-env/ai-keys.local.php.example api/ai-keys.local.php 测试环境 key 留空即可，接口不可用时前端会自动降级提示。 注意：api/ai-keys.local.php 已被 .gitignore 忽略，不会提交到仓库。 |
+| `/api/ai-keys.local` | GET | - | ai-keys.local.php |
 | `/api/ai-proxy` | POST | `choices`, `candidates` | AI 代理接口 前端不再直接调用 DeepSeek / Gemini，统一由后端代理 POST /api/ai-proxy.php 参数: prompt, provider(可选), temperature(可选) |
+| `/api/artwork_hot` | GET | `limit` | 主页作品集 - 点击热度排行榜 API GET /api/artwork_hot.php?limit=3 口径：热度 = 浏览×1 + 点赞×3 + 收藏×4 + 评论×2（全站累计，不限时间窗口） 为什么用「累计」而不是「本周」： 本站流量很小，实测近 7 天全站作品浏览仅个位数。若按周窗口统计， 榜单长期只有 1 条，页面看起来像坏了（这正是既有 artwork_stats.php 本周榜的真 |
 | `/api/artwork_stats` | GET | - | 画廊 - 热度榜 + 历史对比 API（创新模块2） GET /api/artwork_stats.php 返回： hotList 本周热度榜（浏览+点赞加权，含与上周对比 trend/diff） dailyViews 近7天全站作品浏览趋势（个人浏览趋势小图数据） week 统计区间 |
 | `/api/artwork_styles` | GET | - | 画廊 - AI 风格图谱聚合 API（创新模块3） GET /api/artwork_styles.php 返回： styles 风格分组列表（含作品数与代表性作品） aiCount AI 辅助/生成作品数 total 已发布作品总数 |
+| `/api/artwork_taxonomy` | GET | - | 作品分类/标签公开接口（A-03） GET /api/artwork_taxonomy.php 返回分类列表与标签列表，供前台筛选与投稿页使用。 数据来源与后台「分类 / 标签管理」完全一致： - 分类：artwork_categories.json（后台可增删改） - 标签：artwork_tags.json（规范池）∪ 作品上实际出现过的标签 这样投稿页的可选项与后台管理项不会再出现两套词表。 |
+| `/api/banners` | GET | - | 首页轮播公开接口（A-04） GET /api/banners.php 返回启用中的轮播，按 sort_order 排序。无配置返回空数组。 |
 | `/api/captcha` | GET | - | 图形验证码接口（防垃圾提交） 双模式： - GD 扩展可用：输出 PNG 图片（4 字符 + 干扰线 + 噪点），答案存 session - GD 不可用：返回 JSON 数学题（如 3 + 5 = ?），答案存 session 前端用法： const r = await api('/captcha.php'); if (r.type === 'image') <img src="/api/cap |
 | `/api/change_password` | POST | `old_password`, `new_password`, `confirm_password` | change_password.php |
 | `/api/check_closed` | GET | `format` | check_closed.php |
 | `/api/check_session` | GET | - | check_session.php |
-| `/api/config/site` | GET | - | 站点全局配置接口（阶段 B） GET /api/config/site |
-| `/api/db_config.example` | GET | - | db_config.example.php |
+| `/api/config/site` | GET | - | 站点全局配置接口（阶段 B + A-01） GET /api/config/site |
 | `/api/delete_confession` | POST | `id` | delete_confession.php |
 | `/api/delete_mood` | POST | `id` | delete_mood.php |
 | `/api/delete_records` | POST | `type` | delete_records.php |
 | `/api/deploy` | GET | - | Gitee Webhook 自动部署脚本 触发条件：Push 事件 执行内容：git pull + 解压 frontend/dist-deploy.zip 覆盖 dist 安全：验证 Gitee Webhook 签名（HMAC-SHA256） |
+| `/api/extra_pages` | GET | - | api/extra_pages.php - 前台小页面卡片列表（公开） |
 | `/api/get_artwork` | GET | `id` | get_artwork.php |
-| `/api/get_artworks` | GET | `search`, `status` | get_artworks.php |
+| `/api/get_artworks` | GET | `search`, `status`, `category`, `tag` | get_artworks.php |
 | `/api/get_confessions` | GET | `offset`, `limit` | get_confessions.php |
 | `/api/get_history` | GET | - | get_history.php |
 | `/api/get_moods` | GET | `offset`, `limit` | get_moods.php |
 | `/api/get_profile` | GET | - | get_profile.php |
 | `/api/leaderboard` | GET | `game`, `month` | leaderboard.php |
 | `/api/logout` | GET | - | logout.php |
+| `/api/mail_config.local` | GET | - | SMTP 发信配置 —— 测试环境实际值 本文件已被 .gitignore 忽略，不会提交到仓库。 部署到生产环境时需单独创建一份（MAIL_SITE_URL 改为 https://luoteng.top）。 发信渠道：阿里云邮件推送 DirectMail（华东1 杭州） 发信地址：no-reply@mail.luoteng.top（类型：触发邮件） |
+| `/api/mailer` | GET | - | api/mailer.php —— 统一邮件发送封装 设计要点： - 配置读取优先级：api/mail_config.local.php → 常量缺失则视为未配置，静默返回 false - 发信失败只写 error_log，绝不向调用方回显 SMTP 原始报错（防信息泄露） - 邮件正文 HTML 在本文件内渲染，不使用阿里云控制台模板 （控制台模板需 1-3 个工作日审核，且要求带退订链接，与事 |
 | `/api/maintenance` | GET | - | maintenance.php |
 | `/api/mj/addBot` | GET | - | 添加人机队友 POST /api/mj/addBot.php 参数: room_id, position(可选，默认自动找空位) |
 | `/api/mj/auth_jwt` | GET | - | JWT 签发端点 GET /api/mj/auth_jwt.php 要求：已通过 Session 登录 返回：{ok: true, token: "xxx.xxx.xxx", uid: 123} |
 | `/api/mj/botPlay` | GET | - | AI自动出牌 POST /api/mj/botPlay.php 参数: room_id 当轮到AI时，后端自动摸牌+出牌 |
 | `/api/mj/check_invite` | GET | - | 轮询检查邀请通知 GET /api/mj/check_invite.php 返回当前用户的 pending 邀请 + 已发送邀请的状态变化 |
-| `/api/mj/config` | GET | `uid`, `exp` | 麻将游戏 - 数据库配置与公共函数 /api/mj/ 复用全局 config.php 的 db()、json_out() 等基础函数， 仅保留麻将子系统独有的 auth()、json()、post()、randStr() 和 TABLE_* 常量。 |
 | `/api/mj/createRoom` | GET | - | 创建房间 POST /api/mj/createRoom.php 参数: game_type, room_type(默认private), settings(JSON) |
 | `/api/mj/friends` | GET | - | 好友系统 API GET /api/mj/friends.php — 好友列表 + 待处理请求 POST /api/mj/friends.php action=search&nickname=xxx — 搜索用户 POST /api/mj/friends.php action=request&target_uid=N — 发送好友申请 POST /api/mj/friends.php action |
 | `/api/mj/gameAction` | GET | - | 游戏操作（摸牌/出牌/碰/杠/胡/过/报听） POST /api/mj/gameAction.php 参数: room_id, action(draw/discard/peng/gang/hu/pass/ting), tile(可选), gang_type(可选) 后端计算所有牌面状态并写入 state_json |
@@ -55,49 +60,71 @@
 | `/api/mj/stats` | GET | `days` | 麻将 - 战绩统计 API（创新模块1：战绩周榜 + 变化趋势） GET /api/mj/stats.php?days=7 返回： ok 成功标记 week 统计区间 [start, end] topWinners 近7天胡牌次数榜（含周环比趋势 up/down/equal） streaks 连庄纪录（同一房间连续胡牌 TOP5） hottest 最热牌局（番数/特色牌 TOP5） daily 近 |
 | `/api/mj/stats2` | GET | `days` | 麻将 - 牌谱数据分析 API（创新模块4） GET /api/mj/stats2.php?days=30 返回： winTypes 和牌类型分布（自摸/点炮/荒庄等） fanTypeDist 番型分布 TOP selfDrawRate 自摸率 goldenRate 金鸡率 fullHouseRate 满堂红率 dailyWin 每日胡牌数（近 N 天） summary 汇总统计（总牌局数/胡牌数 |
 | `/api/mj/syncRoom` | GET | `room_id` | 房间轮询同步 GET /api/mj/syncRoom.php?room_id=XXXXXX 前端每 1.5s 轮询 |
-| `/api/nav` | GET | - | 导航菜单接口（阶段 B） GET /api/nav |
+| `/api/my_collections` | GET | - | api/my_collections.php - 个人中心「我的互动」聚合 返回当前登录用户的： liked_artworks 我赞过的作品（含最新状态） favorited_artworks 我收藏的作品 favorited_minis 我收藏的小页面 commented_artworks 我评论过的作品 GET（需登录） |
+| `/api/nav` | GET | - | 前台导航接口（阶段 B + A-02） GET /api/nav.php 读取后台可管理的导航配置；未配置时返回默认项。仅返回启用项。 |
 | `/api/reset_leaderboard` | GET | - | reset_leaderboard.php |
 | `/api/save_history` | POST | `page_name`, `page_url` | save_history.php |
 | `/api/site_closed` | GET | `closed` | site_closed.php |
 | `/api/site_status` | GET | - | 站点状态接口（阶段 B） 返回闭站状态、公告、当前会话管理员是否可 Bypass。 GET /api/site_status |
-| `/api/update_profile` | POST | `nickname`, `phone`, `email` | update_profile.php |
+| `/api/update_profile` | POST | `nickname`, `phone`, `email`, `bio` | update_profile.php |
 | `/api/upload_avatar` | GET | - | upload_avatar.php |
+| `/api/user_public` | GET | `id` | api/user_public.php - 作者公开页（浏览用户投稿的作者信息与其公开发布内容） GET ?id=<user_id> 返回公开信息：昵称、用户名、头像、注册时间、简介、已发布作品/小页面列表。 仅展示投稿人作者，管理员官方作品不产生作者页。 |
+| `/api/verify_email` | GET, POST | `selector`, `token` | api/verify_email.php —— 校验邮箱验证令牌并置为已验证 入参（GET 或 POST 均可）： selector 32 位十六进制 token 64 位十六进制（明文仅存在于邮件链接） 说明： - 邮件链接点击为 GET，故两种方法都接受 - 无需登录：用户可能在未登录状态点击邮件链接 - 令牌单次使用、1 小时过期；邮箱若已变更则旧链接立即失效 响应： ok=true 验证成 |
 
 ## 需登录
 
 | 接口 | 方法 | 权限 | 参数 | 说明 |
 | --- | --- | --- | --- | --- |
 | `/api/admin/artwork_images` | GET, POST, DELETE | CSRF | `id`, `artwork_id`, `image_url` | admin/artwork_images.php |
+| `/api/chatbot` | GET | RateLimit | `choices`, `candidates` | AI 智能客服（AI-01） POST /api/chatbot.php 参数: { message: string, history?: array } 公开接口（无需登录），带限流；密钥不暴露给前端。 站内知识来源（两级）： 1. 运行时汇总的「站点公开内容摘要」——作品/分类标签/小页面/轮播/公告/更新日志/小游戏， 由 api/site_digest_lib.php 构建（仅公开可见内容 |
 | `/api/comments` | GET | CSRF / RateLimit | `artwork_id`, `id`, `content`, `parent_id` | comments.php |
+| `/api/email_token_peek` | GET | RateLimit | `selector`, `token`, `purpose` | api/email_token_peek.php —— 邮件链接「只校验不消费」探针 + 点击埋点 用途：前端打开验证 / 重置页时，先探一次链接是否有效，用于即时提示 「链接过期 / 已被使用」等，而不消耗令牌（真正消费仍在 verify_email / reset_password）。 入参（GET，亦兼容 POST body）： selector 32 位十六进制 token 64 位十六进 |
+| `/api/forgot_password` | GET | CSRF | `email`, `captcha` | api/forgot_password.php —— 忘记密码：发送重置邮件 POST（无需登录，但需图形验证码 + CSRF） email 注册邮箱 captcha 图形验证码（大小写不敏感） 响应（防用户枚举：邮箱是否存在均返回同一文案）： ok=true "如果该邮箱已注册，我们已发送重置邮件" 限流：每 IP 每小时 3 次 |
 | `/api/log_error` | GET | RateLimit | - | 前端错误日志接收接口 接收 JS 运行时错误、未处理 Promise 异常、Vue 渲染错误，并落盘到 logs/client_errors/ |
 | `/api/login` | POST | RateLimit | `account`, `password` | login.php |
+| `/api/notifications` | GET, POST | CSRF | `action`, `kind`, `page`, `per_page`, `id` | api/notifications.php - 用户站内消息 GET ?action=list&page&per_page 我的消息（kind announcement/submission） GET ?action=unread 未读数 POST {action:read, id} 标记已读 POST {action:read_all} 全部已读 登录用户私有。 |
 | `/api/open/leaderboard` | GET | RateLimit | `key`, `days`, `type` | 陆筒工作室开放 API - 麻将战绩排行榜（创新模块5） GET /api/open/leaderboard.php 公开只读接口，无需登录即可调用；可选 API Key 提升配额与字段完整度。 参数： days 统计天数（1~90，默认 7） key 可选 API Key（通过管理后台申请；不传则走匿名低配额） type 榜单类型：winners(胡牌榜,默认) | hottest(最热牌局)  |
 | `/api/post_confession` | POST | RateLimit | `content`, `nickname` | post_confession.php |
 | `/api/post_mood` | POST | RateLimit | `content`, `mood_type` | post_mood.php |
-| `/api/register` | POST | RateLimit | `username`, `nickname`, `password`, `confirm_password`, `phone`, `email` | register.php |
+| `/api/register` | POST | RateLimit | `username`, `password`, `confirm_password`, `phone`, `email` | register.php |
+| `/api/reset_password` | GET | RateLimit | `selector`, `token`, `new_password`, `confirm_password` | api/reset_password.php —— 通过邮件链接重置密码 POST（无需登录） selector 32 位十六进制 token 64 位十六进制（明文仅存在于邮件链接） new_password 8-20 位不含空格 confirm_password 确认密码 响应： ok=true 重置成功，已自动登录 ok=false + code 失败原因：not_found | used  |
+| `/api/send_verify_email` | GET | CSRF / RateLimit | - | api/send_verify_email.php —— 发送邮箱验证邮件 POST（需登录 + CSRF） 无参；向当前登录用户的邮箱发送验证邮件 响应： ok=true 已发送 / 已验证 / 无需验证 need_email_bind=true 尚未绑定邮箱，前端引导到绑定页 ok=false (500) 发信失败 限流：每 IP 每小时 5 次；另有 60 秒内重复请求直接返回「已发送」，避 |
+| `/api/submission_upload` | POST | CSRF / RateLimit | `kind` | api/submission_upload.php - 用户投稿文件上传（登录用户） 用途：作品投稿图 / 作品附件 zip / 小页面图标。 - 图片：存 uploads/images/，sub_ 前缀待审；通过后去前缀 u_ 上架 - zip： 存 uploads/files/， 前缀 subz_ 待审；通过后去前缀 ufile_ 上架 驳回/删除时由 moderation_lib 清理 su |
+| `/api/submissions` | GET, POST, DELETE | CSRF / RateLimit | `id`, `type`, `status`, `page`, `per_page`, `action`, `title`, `description`, `content`, `category`, `tags`, `image_urls`, `reuse_urls`, `file_url`, `name`, `url`, `icon` | api/submissions.php - 用户投稿（作品 / 外链小页面） GET 我的投稿列表 / 单条详情（列表带 live/offline 展示态） POST(无 action) 提交新投稿 → 敏感词 + AI 审核 POST action=resubmit 编辑重投：复用原 submission，内容更新后重新进入审核， 审核通过时 UPDATE 原作品（不产生第二个作品/投稿记录）  |
 | `/api/toggle_like` | POST | RateLimit | `target_type`, `target_id` | api/toggle_like.php - 告白墙 / 心情板 点赞/取消点赞（toggle） 依赖 likes 表（多态点赞）： id, target_type('confession'|'mood'), target_id, user_id, created_at UNIQUE KEY (target_type, target_id, user_id) 保证同一用户对同一内容只赞一次 请求：P |
+| `/api/user_interactions` | GET, POST | CSRF / RateLimit | `target_type`, `target_id`, `action` | api/user_interactions.php - 作品/小页面 点赞 & 收藏（统一入口） 点赞沿用 likes 表（多态 target_type: artwork/mini），收藏使用 favorites 表。 兼容旧库：首次调用自动建 favorites 表并将 likes.target_type 扩展支持 mini。 请求： POST { action: 'like'|'favorit |
+| `/api/visit_log` | GET | RateLimit | `page_url`, `page_name`, `referer`, `visitor_key` | 访问日志埋点接口（前台调用，登录与未登录均可） POST JSON / 表单： page_url 页面路径（必填，须以 / 开头，如 /works） page_name 页面名称（可选，用于列表展示） referer 来源（可选，站内路径或站外完整 URL） visitor_key 匿名访客本地标识（可选，32 位十六进制） 用户身份不由前端传入，一律取服务端 session： 已登录 → use |
 
 ## 管理后台
 
 | 接口 | 方法 | 权限 | 参数 | 说明 |
 | --- | --- | --- | --- | --- |
-| `/api/admin/artworks` | GET, POST, PUT, DELETE | admin / CSRF | `id`, `page`, `search`, `status`, `action`, `direction`, `title`, `sort_order`, `description`, `content`, `image_url`, `file_url`, `category` | admin/artworks.php |
+| `/api/admin/ai_writer` | GET | admin / CSRF / RateLimit | `choices`, `candidates` | AI 文案助手（AI-02） POST /api/admin/ai_writer.php 参数: { action: 'polish'|'expand'|'simplify'|'translate_en'|'translate_ja'|'extract_tags', text: string, context?: string } 需管理员登录，结果由管理员确认后再发布（前端不自动替换，需点击采纳 |
+| `/api/admin/artworks` | GET, POST, PUT, DELETE | admin / CSRF | `id`, `page`, `search`, `status`, `action`, `direction`, `title`, `sort_order`, `tags`, `description`, `content`, `image_url`, `file_url`, `category` | 将前端传入的 tags（数组或逗号分隔字符串）规范化为 JSON 数组字符串 |
+| `/api/admin/backup` | GET | admin | `type`, `tables` | 数据备份 / 导出（A-08） GET /api/admin/backup.php?type=json|sql&tables=users,artworks,... 需管理员权限。备份核心业务表（用户/作品/评论/公告/告白/心情/反馈/访问/日志/更新日志）。 |
+| `/api/admin/banners` | GET, POST | admin / CSRF | - | 首页轮播管理（A-04） GET /api/admin/banners.php 全部轮播项（含禁用） POST /api/admin/banners.php 新增 / 更新 / 删除 / 排序 / 启停 action: add | update | delete | move | toggle |
 | `/api/admin/changelog` | GET, POST, PUT, DELETE | admin / CSRF | `id`, `page`, `q`, `status`, `version`, `title`, `content`, `is_active`, `created_at` | api/admin/changelog.php - 后台日志管理接口（changelog 表 CRUD） 权限： GET → require_backend() （超级管理员 / 管理员 / 观察者均可查看） POST → require_admin() + verify_csrf()（新增） PUT → require_admin() + verify_csrf()（修改） DELETE → r |
 | `/api/admin/check` | GET | backend(observer+) | - | admin/check.php |
 | `/api/admin/comments` | GET, DELETE | admin / CSRF | `page`, `search`, `artwork_id`, `status`, `id` | admin/comments.php |
 | `/api/admin/dashboard` | GET | backend(observer+) | - | admin/dashboard.php |
-| `/api/admin/logs` | GET | backend(observer+) | `action`, `page` | 操作日志查询 API 登录后台用户均可查 |
+| `/api/admin/extra_pages` | GET, POST, PUT, DELETE | admin / CSRF | `action`, `id`, `page`, `q`, `status`, `key`, `name`, `icon`, `description`, `url`, `link_type`, `is_active`, `sort_order` | api/admin/extra_pages.php - 小小众小页面卡片管理接口 权限： GET → require_backend() （超级管理员 / 管理员 / 观察者均可查看） POST → require_admin() + verify_csrf()（新增） PUT → require_admin() + verify_csrf()（修改） PATCH → require_admin( |
+| `/api/admin/logs` | POST | super_admin / CSRF | `list_actions`, `admin_name`, `action`, `keyword`, `date_from`, `date_to`, `page`, `export`, `keep_days` | 操作日志查询 / 导出 / 清理 API（A-05） GET（登录后台用户均可查；导出 export=1 返回 CSV 附件） admin_name 管理员名（模糊） action 操作类型（精确） keyword 关键词（对 detail / action 模糊） date_from 开始日期 YYYY-MM-DD（含当天 00:00:00） date_to 结束日期 YYYY-MM-DD（含当 |
 | `/api/admin/mahjong` | GET, POST | admin / CSRF | `action`, `page`, `status`, `type`, `room_id` | 麻将管理后台 API |
-| `/api/admin/maintenance` | GET, POST | super_admin / CSRF | `closed`, `closed_at`, `pages`, `gallery` | admin/maintenance.php |
+| `/api/admin/mail_logs` | GET, POST | super_admin / CSRF | `purpose`, `status`, `clicked`, `keyword`, `date_from`, `date_to`, `page`, `per_page`, `export`, `stats`, `list_purposes`, `action`, `id`, `keep_days` | 邮件去向追踪后台 API（邮件管理） GET（登录后台用户均可查，require_backend） purpose 邮件种类（verify/reset/test/notify/other） status 发送状态（pending/sent/failed） clicked 是否点击（1=有点击 / 0=无点击） keyword 关键词（对 email / subject 模糊） date_from  |
+| `/api/admin/maintenance` | GET, POST | super_admin / CSRF | `closed`, `closed_at`, `announcement`, `resume_at`, `pages`, `gallery` | admin/maintenance.php |
+| `/api/admin/media` | GET, DELETE | admin / CSRF | `type`, `url`, `urls` | 文件 / 媒体库（A-07） GET /api/admin/media.php?type=images|files 列出上传目录文件（含引用状态） DELETE /api/admin/media.php?url=... 删除单个文件（被引用时拒绝） DELETE /api/admin/media.php?urls=a,b,c 批量删除（被引用项自动跳过并提示） 说明：上传仍复用 /api/admi |
 | `/api/admin/mysql` | GET, POST | super_admin / CSRF | `action`, `table` | admin/mysql.php |
+| `/api/admin/nav_config` | GET, POST | admin / CSRF | - | 前台导航菜单管理（A-02） GET /api/admin/nav_config.php 读取全部导航项（含默认兜底） POST /api/admin/nav_config.php 新增 / 更新 / 删除 / 排序 action: add | update | delete | move |
+| `/api/admin/site_config` | GET, POST | admin / CSRF | - | 站点全局配置管理（A-01） GET /api/admin/site_config.php 读取当前配置（含默认值 + 自定义覆盖） POST /api/admin/site_config.php 保存自定义配置 |
 | `/api/admin/site_status` | GET, POST | super_admin / CSRF | `closed`, `closed_at` | admin/site_status.php |
+| `/api/admin/submissions` | GET, POST, DELETE | admin / CSRF | `id`, `type`, `status`, `q`, `page`, `per_page`, `action`, `verdict`, `reason` | api/admin/submissions.php - 后台投稿审核管理（作品 + 外链小页面） 权限： GET → require_backend() （观察者只读可见） POST/PATCH/DELETE → require_admin() + verify_csrf()（模块 review） 支持： GET 列表（type / status / q 筛选分页）+ 状态统计 + 单条详情 PA |
+| `/api/admin/taxonomy` | GET, POST | admin / CSRF | `type` | 作品分类管理（A-03） GET /api/admin/taxonomy.php?type=categories 分类列表（含使用计数） GET /api/admin/taxonomy.php?type=tags 标签列表（规范池 ∪ 作品实际使用） POST /api/admin/taxonomy.php 新增/重命名/删除分类 action: add | rename | delete POS |
 | `/api/admin/upload` | POST | admin / CSRF | `artwork_id` | 统一上传响应（阶段 B） 同时返回 {success,data,message} 新格式与 {ok,msg,code} 旧格式，兼容老后台 JS。 |
-| `/api/admin/users` | GET, POST | super_admin / CSRF | `search`, `role`, `page`, `action`, `user_id`, `username`, `nickname`, `phone`, `email` | admin/users.php |
-| `/api/announcement` | GET, POST, PUT, DELETE | admin / CSRF | `action` | announcement.php |
+| `/api/admin/users` | GET, POST | super_admin / CSRF | `search`, `role`, `email_status`, `page`, `action`, `user_id`, `username`, `nickname`, `phone`, `email`, `perms` | admin/users.php |
+| `/api/admin/visit_logs` | GET, POST | super_admin / CSRF | `visitor_type`, `keyword`, `page_url`, `ip`, `date_from`, `date_to`, `page`, `per_page`, `export`, `stats`, `list_pages`, `action`, `keep_days` | 访问日志后台 API（访问日志管理） GET（登录后台用户均可查，require_backend） visitor_type 访客类型（user=登录用户 / guest=陌生人） keyword 关键词（对 page_name / page_url / ip 模糊） page_url 指定页面路径（精确） ip 指定 IP（精确） date_from 开始日期 YYYY-MM-DD（含当天 00 |
+| `/api/announcement` | GET, POST, PUT, DELETE | admin / CSRF / RateLimit | `action`, `id`, `type` | 将公告广播为所有注册用户的站内消息（幂等：msg_sent 已置 1 则跳过） |
 | `/api/changelog` | GET, POST, DELETE | admin / CSRF | `action` | changelog.php |
-| `/api/config` | GET | super_admin | - | config.php |
 | `/api/feedback` | GET, POST | admin / CSRF / RateLimit | `action` | feedback.php |
-| `/api/helpers` | POST | super_admin | - | api/helpers.php - API 层统一入口与通用函数 统一加载链（所有 API 入口只需 require 本文件或 api/config.php）： api/helpers.php ├─ require 根 config.php（提供 db()/json_out()/get_post()/h()/safe_error()/csrf 等） └─ 定义权限校验函数 require_admi |
 
 ## 麻将子系统
 
@@ -107,7 +134,6 @@
 | `/api/mj/auth_jwt` | GET | public | - | JWT 签发端点 GET /api/mj/auth_jwt.php 要求：已通过 Session 登录 返回：{ok: true, token: "xxx.xxx.xxx", uid: 123} |
 | `/api/mj/botPlay` | GET | public | - | AI自动出牌 POST /api/mj/botPlay.php 参数: room_id 当轮到AI时，后端自动摸牌+出牌 |
 | `/api/mj/check_invite` | GET | public | - | 轮询检查邀请通知 GET /api/mj/check_invite.php 返回当前用户的 pending 邀请 + 已发送邀请的状态变化 |
-| `/api/mj/config` | GET | public | `uid`, `exp` | 麻将游戏 - 数据库配置与公共函数 /api/mj/ 复用全局 config.php 的 db()、json_out() 等基础函数， 仅保留麻将子系统独有的 auth()、json()、post()、randStr() 和 TABLE_* 常量。 |
 | `/api/mj/createRoom` | GET | public | - | 创建房间 POST /api/mj/createRoom.php 参数: game_type, room_type(默认private), settings(JSON) |
 | `/api/mj/friends` | GET | public | - | 好友系统 API GET /api/mj/friends.php — 好友列表 + 待处理请求 POST /api/mj/friends.php action=search&nickname=xxx — 搜索用户 POST /api/mj/friends.php action=request&target_uid=N — 发送好友申请 POST /api/mj/friends.php action |
 | `/api/mj/gameAction` | GET | public | - | 游戏操作（摸牌/出牌/碰/杠/胡/过/报听） POST /api/mj/gameAction.php 参数: room_id, action(draw/discard/peng/gang/hu/pass/ting), tile(可选), gang_type(可选) 后端计算所有牌面状态并写入 state_json |
@@ -121,6 +147,24 @@
 | `/api/mj/stats` | GET | public | `days` | 麻将 - 战绩统计 API（创新模块1：战绩周榜 + 变化趋势） GET /api/mj/stats.php?days=7 返回： ok 成功标记 week 统计区间 [start, end] topWinners 近7天胡牌次数榜（含周环比趋势 up/down/equal） streaks 连庄纪录（同一房间连续胡牌 TOP5） hottest 最热牌局（番数/特色牌 TOP5） daily 近 |
 | `/api/mj/stats2` | GET | public | `days` | 麻将 - 牌谱数据分析 API（创新模块4） GET /api/mj/stats2.php?days=30 返回： winTypes 和牌类型分布（自摸/点炮/荒庄等） fanTypeDist 番型分布 TOP selfDrawRate 自摸率 goldenRate 金鸡率 fullHouseRate 满堂红率 dailyWin 每日胡牌数（近 N 天） summary 汇总统计（总牌局数/胡牌数 |
 | `/api/mj/syncRoom` | GET | public | `room_id` | 房间轮询同步 GET /api/mj/syncRoom.php?room_id=XXXXXX 前端每 1.5s 轮询 |
+
+## 内部工具库（非 HTTP 接口）
+
+以下文件只定义函数供接口 `require`，不直接对外提供 HTTP 响应，故不列入上方接口表。
+
+| 文件 | 说明 |
+| --- | --- |
+| `/api/ai_guard_lib.php` | api/ai_guard_lib.php - AI 提示注入防护公共库（对应 OWASP LLM01: Prompt Injection） 背景：本站有两处「不可信内容进入提示词」的路径—— 1. 客服：站点内容摘要含用户投稿的作品标题/标签/作者昵称、小页面名称等； 2. 投稿审核：会抓取投稿人指定的外部网页正文，并把投稿正文一并送审。 这两类文本都由站外/用户可控，若不隔离，攻击者可在其中写入 |
+| `/api/config.php` | 脚本名 → 模块映射（供 require_admin 自动做模块级写门禁；null = 不限制）。 注意：读操作走 require_backend，不受此处影响。 |
+| `/api/db_config.example.php` | db_config.example.php |
+| `/api/email_flow_lib.php` | api/email_flow_lib.php —— 邮件业务流程（邮箱验证 / 重置密码 公共发送逻辑） 依赖：api/mailer.php（发信）、api/email_token_lib.php（令牌）、api/mail_log_lib.php（去向埋点） |
+| `/api/email_token_lib.php` | api/email_token_lib.php —— 邮箱令牌库（邮箱验证 / 重置密码 共用） 安全设计（对齐业界通行做法）： - 双段式：selector 明文存库用于索引查找，token 只存 SHA-256 哈希 - 明文 token 仅出现在邮件链接中，即便数据库泄露也无法直接利用 - 单次使用：消费后立即标记 used_at，不可重放 - 有效期 1 小时，过期即失效 - 同用途旧令牌 |
+| `/api/helpers.php` | api/helpers.php - API 层统一入口与通用函数 统一加载链（所有 API 入口只需 require 本文件或 api/config.php）： api/helpers.php ├─ require 根 config.php（提供 db()/json_out()/get_post()/h()/safe_error()/csrf 等） └─ 定义权限校验函数 require_admi |
+| `/api/mail_log_lib.php` | api/mail_log_lib.php —— 邮件去向追踪库（发送结果 + 链接点击埋点） 设计要点： - 平滑降级：mail_logs 表尚未迁移时，所有函数静默跳过，绝不抛异常、绝不影响主流程 - 所有数据库操作内部 try/catch，异常仅写 error_log - selector 与 email_token_lib 对齐，形成「发出 → 点击」闭环追踪 - 写入字段一律按列长截断，避 |
+| `/api/mj/config.php` | 麻将游戏 - 数据库配置与公共函数 /api/mj/ 复用全局 config.php 的 db()、json_out() 等基础函数， 仅保留麻将子系统独有的 auth()、json()、post()、randStr() 和 TABLE_* 常量。 |
+| `/api/moderation_lib.php` | api/moderation_lib.php - 用户投稿内容安全审核公共库 职责（无鉴权逻辑，供前台投稿与后台审核接口共用）： 1. moderation_auto_review()：敏感词预检 → AI 审核（黄赌毒等）→ 写回状态 2. moderation_approve()：审核通过后落库（作品 → artworks、卡片 → extra_pages） 3. moderation_rem |
+| `/api/site_digest_lib.php` | api/site_digest_lib.php - 站点公开内容摘要库（供 AI 客服「小筒」等消费） 目的：把站点「已公开」的内容汇总成一段紧凑文本，供 AI 客服回答 「最近有什么作品」「XX 分类下有什么」「有什么小游戏」这类动态问题， 而不必把站内知识写死在 prompt 里（内容更新后无需改代码）。 安全约定（与 ai_guard_lib.php 配合，OWASP LLM01）： - 渲 |
+| `/api/visit_log_lib.php` | api/visit_log_lib.php —— 访问日志库（页面浏览埋点） 设计要点： - 平滑降级：visit_logs 表尚未迁移时，所有函数静默跳过，绝不抛异常、绝不影响主流程 - 所有数据库操作内部 try/catch，异常仅写 error_log - 写入字段一律按列长截断，避免超长导致 SQL 报错 - 同页短时间去重：同一访客在 N 秒内重复访问同一页面只记一条， 既抑制 F5 连 |
 
 ## 通用约定
 

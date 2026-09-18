@@ -73,8 +73,27 @@ function extractParams(content) {
   return Array.from(params).slice(0, 20);
 }
 
-const files = walk(API_DIR);
-const rows = files.map(({ full, route }) => {
+/**
+ * 判断是否为「内部工具库」（非 HTTP 接口）。
+ *
+ * 这类文件只定义函数供其他接口 require，直接访问不会返回业务响应；
+ * 早期版本把它们一并列入接口表，导致文档出现 `GET /api/moderation_lib`
+ * 这类并不存在的接口（方法、参数均是从函数体里误提取的）。
+ * 命名约定：*_lib.php、helpers.php、config.php、db_config*.php。
+ */
+function isLibrary(route) {
+  const base = path.posix.basename(route);
+  return /_lib\.php$/.test(base)
+    || base === 'helpers.php'
+    || base === 'config.php'
+    || /^db_config.*\.php$/.test(base);
+}
+
+const allFiles = walk(API_DIR);
+const libFiles = allFiles.filter(f => isLibrary(f.route));
+const endpointFiles = allFiles.filter(f => !isLibrary(f.route));
+
+const rows = endpointFiles.map(({ full, route }) => {
   const content = fs.readFileSync(full, 'utf-8');
   return {
     route: '/api/' + route.replace(/\.php$/, ''),
@@ -89,7 +108,8 @@ const rows = files.map(({ full, route }) => {
 const lines = [
   '# luoteng.top API 接口文档',
   '',
-  '> 自动生成于 ' + new Date().toLocaleString('zh-CN') + '，共 ' + rows.length + ' 个接口。',
+  '> 自动生成于 ' + new Date().toLocaleString('zh-CN') + '，共 ' + rows.length + ' 个接口'
+    + (libFiles.length ? '、' + libFiles.length + ' 个内部工具库' : '') + '。',
   '> 基础路径：`/api`，响应格式逐步统一为 `{ success, data, message }`，旧格式保留 `ok/msg`。',
   '',
   '## 目录',
@@ -98,6 +118,7 @@ const lines = [
   '- [需登录](#需登录)',
   '- [管理后台](#管理后台)',
   '- [麻将子系统](#麻将子系统)',
+  '- [内部工具库（非 HTTP 接口）](#内部工具库非-http-接口)',
   '',
   '## 公共接口',
   '',
@@ -150,6 +171,20 @@ for (const r of mj) {
   lines.push(`| \`${r.route}\` | ${r.methods.join(', ')} | ${r.auth} | ${params} | ${r.desc} |`);
 }
 if (mj.length === 0) lines.push('| - | - | - | - | 暂无 |');
+
+lines.push('');
+lines.push('## 内部工具库（非 HTTP 接口）');
+lines.push('');
+lines.push('以下文件只定义函数供接口 `require`，不直接对外提供 HTTP 响应，故不列入上方接口表。');
+lines.push('');
+lines.push('| 文件 | 说明 |');
+lines.push('| --- | --- |');
+for (const lf of libFiles) {
+  const content = fs.readFileSync(lf.full, 'utf-8');
+  const desc = extractTopComment(content) || lf.route;
+  lines.push(`| \`/api/${lf.route}\` | ${desc} |`);
+}
+if (libFiles.length === 0) lines.push('| - | 暂无 |');
 
 lines.push('');
 lines.push('## 通用约定');

@@ -6,13 +6,16 @@
 
 ## 功能亮点
 
-- **作品展示**：画廊、作品详情、创意小页面（时钟、听雨、星座运势、辣度测试、每日一筒等）
-- **互动社区**：留言板、告白墙、心情板、每日签到、排行榜
+- **作品展示**：画廊（分类 / 标签筛选）、作品详情（多图轮播 + 点击整屏放大）、创意小页面（时钟、听雨、星座运势、辣度测试、每日一筒等）
+- **点击热度排行榜**：主页作品集首端，按「浏览×1 + 点赞×3 + 收藏×4 + 评论×2」全站累计加权取 TOP N，整卡可点击直达作品
+- **用户投稿**：图片 / zip 上传 → 敏感词 + AI 自动审核 → 人工复核 → 上架；作品归属固定为作者本人，管理员编辑不改归属并发送站内通知；配备作者公开页、个人中心（投稿管理 / 我的互动 / 站内消息）
+- **分类与标签体系**：后台统一维护分类与标签规范池，投稿页与画廊筛选共用同一份词表，不再出现「后台改了、前台选不到」
+- **互动社区**：留言板、告白墙、心情板、每日签到、排行榜、点赞 / 收藏
 - **在线小游戏**：贪吃蛇、俄罗斯方块、井字棋、2048、泡泡龙（2048/泡泡龙为 MIT 开源静态游戏）
 - **在线麻将**：基于 Workerman WebSocket 的实时多人对战，房间制、邀请好友、AI 补齐、对局状态可恢复
-- **管理后台**：作品 / 评论 / 用户 / 公告 / 反馈 / 日志 / 麻将 / 维护 / 站点配置，支持一键闭站
-- **AI 能力**：智能客服、文案助手（润色/扩写/精简/译英/译日/标签摘要）、AI 写签解签（后端代理，不暴露密钥）
-- **安全加固**：CSRF Token、Session 加固、登录限流与 IP 锁定、敏感词过滤、强制 HTTPS
+- **管理后台**：仪表盘 / 作品 / 分类标签 / 投稿审核 / 评论 / 用户 / 公告 / 轮播 / 小页面 / 媒体 / 导航 / 反馈 / 日志 / 邮件日志 / 访问日志 / 麻将 / 备份 / 维护 / 站点配置，支持一键闭站
+- **AI 能力**：智能客服（基于运行时汇总的站点公开内容摘要作答，仅取公开数据、不含用户隐私，摘要不可用时退化为关键词 FAQ）、文案助手（润色/扩写/精简/译英/译日/标签摘要）、AI 写签解签（后端代理，不暴露密钥）、投稿自动审核
+- **安全加固**：CSRF Token、Session 加固、登录限流与 IP 锁定、敏感词过滤、邮箱验证门禁、强制 HTTPS
 
 ## 技术栈
 
@@ -39,10 +42,16 @@ luoteng.top/
 │   ├── admin/                # 后台管理接口（权限校验）
 │   ├── mj/                   # 麻将接口 + GameEngine（房间、对局逻辑）
 │   ├── ai-proxy.php          # AI 代理（密钥不入库）
+│   ├── ai_guard_lib.php      # AI 提示注入防护（数据块隔离 / 输入中和 / 结论兜底）
+│   ├── site_digest_lib.php   # 站点公开内容摘要（供 AI 客服注入提示词，仅取公开数据）
 │   └── ...
 ├── ws/                       # Workerman WebSocket 服务（麻将实时对战）
-├── scripts/                  # 运维脚本（WS 管理、备份、健康检查、站点扫描）
+├── scripts/                  # 运维脚本（WS 管理、备份、健康检查、站点扫描、API 文档生成、CSS 动画 lint）
 ├── lib/  sql/  uploads/  vendor/
+├── output/                   # 项目文档（API 接口文档、动画优化清单）
+├── artwork_categories.json   # 分类词表（后台「分类标签」写入，不入库）
+├── artwork_tags.json         # 标签规范池（后台写入，不入库）
+├── banners.json              # 主页轮播配置（后台写入，不入库）
 ├── site_closed.php           # 闭站公共函数（api/check_closed.php、api/site_status.php 依赖）
 ├── deploy/                   # Gitee Webhook 自动部署（见 deploy/README.md）
 ├── *.nginx.conf              # Nginx 配置参考（生产/测试）
@@ -98,7 +107,21 @@ bash scripts/mj_ws.sh restart    # 重启（会中断进行中的牌局，重启
 # 健康检查 / 全站扫描
 /www/server/php/82/bin/php scripts/health_check.php
 /www/server/php/82/bin/php scripts/site_scan.php   # SITE_URL=https://test.luoteng.top 扫测试环境
+
+# 重新生成 API 接口文档（扫描 api/**/*.php → output/API接口文档.md）
+node scripts/gen_api_doc.js
 ```
+
+## 文档
+
+| 文档 | 内容 |
+| --- | --- |
+| [README.md](README.md) | 项目总览、技术栈、部署与常用命令 |
+| [output/API接口文档.md](output/API接口文档.md) | 全量 API 接口清单（由 `scripts/gen_api_doc.js` 生成） |
+| [deploy/README.md](deploy/README.md) | Webhook 自动部署链路与服务器端准备 |
+| [PRODUCTION_SETUP.md](PRODUCTION_SETUP.md) | 生产环境上线落位清单与验证步骤 |
+| [EMAIL_AUTH_CHECKLIST.md](EMAIL_AUTH_CHECKLIST.md) | 邮箱验证 + 忘记密码实施清单与里程碑 |
+| [output/luoteng_animation_optimization_checklist.md](output/luoteng_animation_optimization_checklist.md) | 动画与样式提升清单（Vue 化前的历史记录） |
 
 ## 环境变量与忽略项
 
@@ -111,7 +134,10 @@ bash scripts/mj_ws.sh restart    # 重启（会中断进行中的牌局，重启
 | `redis_config.php` | Redis 密码 |
 | `uploads/` | 用户上传文件 |
 | `vendor/` | Composer 依赖（`composer install` 生成） |
-| `maintenance.json` / `site_closed.json` / `*.json` 运行态 | 闭站开关、分类、轮播等后台数据 |
+| `maintenance.json` / `site_closed.json` | 闭站开关状态 |
+| `artwork_categories.json` | 作品分类词表（后台「分类标签」维护） |
+| `artwork_tags.json` | 作品标签规范池（后台「分类标签」维护） |
+| `banners.json` | 主页轮播配置 |
 | `*.log` / `logs/` | 日志 |
 
 ## License

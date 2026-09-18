@@ -386,6 +386,27 @@ function cache_delete(string $key): void {
 }
 
 function cache_delete_prefix(string $prefix): void {
+    // 内容变更时同步失效 AI 客服的「站点内容摘要」缓存。
+    // 语义一致：cache_delete_prefix 是本项目「内容已变更」的统一信号，
+    // 摘要正是作品内容派生出的缓存，因此挂在这里可覆盖全部 16 个调用点
+    // （后台作品增删改 / 分类标签变更 / 投稿审核落库 / 评论增删）。
+    //
+    // 必须放在 Redis 判断之前：无 Redis 环境下摘要用的是文件缓存，
+    // 同样需要失效（早前的 return 会让摘要一直陈旧到 TTL 到期）。
+    // 摘要路径规则只在 site_digest_flush() 内定义一处，此处懒加载避免重复实现。
+    if (str_starts_with($prefix, 'artworks:')) {
+        if (!function_exists('site_digest_flush')) {
+            // 懒加载：避免基础配置层在加载期就依赖业务库（首次后不再 stat）
+            $digestLib = __DIR__ . '/api/site_digest_lib.php';
+            if (is_file($digestLib)) {
+                require_once $digestLib;
+            }
+        }
+        if (function_exists('site_digest_flush')) {
+            site_digest_flush();
+        }
+    }
+
     if (!class_exists('RedisCache')) return;
     $redis = RedisCache::instance();
     if ($redis->isAvailable()) {
