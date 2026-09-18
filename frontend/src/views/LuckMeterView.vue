@@ -197,7 +197,8 @@ async function askAi() {
 
   const res = await ask(
     '你是幽默又温柔的AI牌运师，80字内，直接输出点评',
-    `我的牌运得分是 ${totalScore.value}/15，档位「${currentResult.value.name}」。结合麻将趣味写一句鼓励`
+    `我的牌运得分是 ${totalScore.value}/15，档位「${currentResult.value.name}」。结合麻将趣味写一句鼓励`,
+    { scene: 'luck' }
   )
 
   aiLoading.value = false

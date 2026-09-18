@@ -1,0 +1,209 @@
+<?php
+/**
+ * api/ai_usage_lib.php - AI 调用用量记录库（P0-2）
+ *
+ * 目的：为全站 AI 调用建立可观测性 —— 记调用次数、耗时、字符量与上游 token 消耗，
+ *       使成本可度量、异常可排查（此前只能靠 error_log 捞异常，成本完全不可见）。
+ *
+ * ================== 隐私约束（硬性，改动前必读） ==================
+ * 本库**只记录度量指标，绝不落库对话正文**：
+ *   [记录] scene / user_id / provider / model / 字符数 / token 数 / 耗时 / 成败 / 错误码
+ *   [禁止] prompt 文本、回复文本、用户输入内容、任何可还原对话正文的字段
+ * 原因：ai_usage 会长期留存，一旦落库正文即等同于建立「用户对话内容库」，
+ *       与 site_digest_lib.php 的隐私边界、以及合规要求自相矛盾。
+ * 新增字段前请自问：这个字段能否反推出用户说了什么？能，就不要加。
+ * ==================================================================
+ *
+ * 容错约定：所有函数**绝不抛异常**。记录失败只写 error_log，
+ * 因为记录是旁路功能，不能因它失败而影响 AI 回复返回给用户。
+ */
+
+require_once __DIR__ . '/config.php';
+
+/**
+ * 允许的调用场景白名单。
+ *
+ * 由前端传入的 scene 必须落在此表内，否则归一为 'generic' ——
+ * 避免客户端传任意值把统计口径打散（scene 会进 GROUP BY 做报表）。
+ */
+function ai_usage_scenes(): array {
+    return [
+        // 客服（公开接口）
+        'chatbot',
+        // 前台小页面（L1 短文案，经 ai-proxy.php）
+        'sign', 'unlock', 'luck', 'countdown', 'rain', 'secret',
+        // 后台文案助手（ai_writer.php 的各 action）
+        'polish', 'expand', 'simplify', 'translate_en', 'translate_ja', 'extract_tags',
+        // 投稿自动审核
+        'moderation',
+        // 未识别场景的兜底
+        'generic',
+    ];
+}
+
+/** 归一化场景名（白名单外的值一律归为 generic） */
+function ai_usage_normalize_scene(?string $scene): string {
+    $s = strtolower(trim((string)$scene));
+    return in_array($s, ai_usage_scenes(), true) ? $s : 'generic';
+}
+
+/**
+ * 幂等建表（惰性执行）。
+ *
+ * 不在文件加载时建表：避免「未调用 AI 的请求」也承担一次 information_schema 查询。
+ * 首次真正记录用量时才检查并创建，之后由 static 标记短路。
+ */
+function ai_usage_ensure_schema(PDO $pdo): void {
+    static $checked = false;
+    if ($checked) return;
+    $checked = true;
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS ai_usage (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            scene VARCHAR(32) NOT NULL DEFAULT 'generic' COMMENT '调用场景',
+            user_id INT UNSIGNED DEFAULT NULL COMMENT '触发用户；未登录为 NULL',
+            provider VARCHAR(16) NOT NULL DEFAULT 'deepseek' COMMENT '服务商',
+            model VARCHAR(48) NOT NULL DEFAULT '' COMMENT '模型名',
+            prompt_chars INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '提示词字符数（非正文）',
+            reply_chars INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '回复字符数（非正文）',
+            prompt_tokens INT UNSIGNED DEFAULT NULL COMMENT '取自上游 usage，缺失为 NULL',
+            reply_tokens INT UNSIGNED DEFAULT NULL COMMENT '取自上游 usage，缺失为 NULL',
+            latency_ms INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '上游耗时（毫秒）',
+            ok TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1=成功 0=失败',
+            err_code VARCHAR(64) NOT NULL DEFAULT '' COMMENT '失败归类，如 http_429 / timeout',
+            prompt_version VARCHAR(24) NOT NULL DEFAULT '' COMMENT '预留：配合 prompt 版本管理做效果对比',
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (id),
+            KEY idx_scene_time (scene, created_at),
+            KEY idx_user_time (user_id, created_at),
+            KEY idx_time (created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 调用用量（不含对话正文）'");
+    } catch (Throwable $e) {
+        error_log('[AI_USAGE_SCHEMA] ' . $e->getMessage());
+    }
+}
+
+/**
+ * 记录一次 AI 调用。
+ *
+ * @param array $data {
+ *   scene        string   调用场景（白名单外归一为 generic）
+ *   provider     string   服务商
+ *   model        string   模型名
+ *   prompt_chars int      提示词字符数（**不是提示词本身**）
+ *   reply_chars  int      回复字符数（**不是回复本身**）
+ *   prompt_tokens/reply_tokens int|null  上游返回的 token，取不到传 null
+ *   latency_ms   int      耗时
+ *   ok           bool     成败
+ *   err_code     string   失败归类
+ *   user_id      int|null 触发用户；不传则取当前会话登录用户（无则 NULL）
+ * }
+ */
+function ai_usage_record(array $data): void {
+    try {
+        $pdo = db();
+        ai_usage_ensure_schema($pdo);
+
+        $scene = ai_usage_normalize_scene($data['scene'] ?? null);
+
+        // user_id 显式优先；未提供时取会话登录用户（公开接口如客服可能已登录）
+        if (array_key_exists('user_id', $data)) {
+            $userId = $data['user_id'];
+            $userId = ($userId === null || (int)$userId <= 0) ? null : (int)$userId;
+        } else {
+            $uid = $_SESSION['user_id'] ?? null;
+            $userId = ($uid === null || (int)$uid <= 0) ? null : (int)$uid;
+        }
+
+        $intOrNull = static function ($v): ?int {
+            return ($v === null || $v === '') ? null : max(0, (int)$v);
+        };
+
+        $stmt = $pdo->prepare(
+            'INSERT INTO ai_usage
+               (scene, user_id, provider, model, prompt_chars, reply_chars,
+                prompt_tokens, reply_tokens, latency_ms, ok, err_code, prompt_version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        $stmt->execute([
+            $scene,
+            $userId,
+            mb_substr((string)($data['provider'] ?? 'deepseek'), 0, 16),
+            mb_substr((string)($data['model'] ?? ''), 0, 48),
+            max(0, (int)($data['prompt_chars'] ?? 0)),
+            max(0, (int)($data['reply_chars'] ?? 0)),
+            $intOrNull($data['prompt_tokens'] ?? null),
+            $intOrNull($data['reply_tokens'] ?? null),
+            max(0, (int)($data['latency_ms'] ?? 0)),
+            !empty($data['ok']) ? 1 : 0,
+            mb_substr((string)($data['err_code'] ?? ''), 0, 64),
+            mb_substr((string)($data['prompt_version'] ?? ''), 0, 24),
+        ]);
+    } catch (Throwable $e) {
+        // 旁路功能：记录失败绝不影响主流程
+        error_log('[AI_USAGE] ' . $e->getMessage());
+    }
+}
+
+/**
+ * 估算消息数组的提示词字符数（只返回数字，不返回内容）。
+ * @param array $messages OpenAI 格式的消息数组
+ */
+function ai_usage_prompt_chars(array $messages): int {
+    $n = 0;
+    foreach ($messages as $m) {
+        $n += mb_strlen((string)($m['content'] ?? ''), 'UTF-8');
+    }
+    return $n;
+}
+
+/**
+ * 从上游响应提取 token 用量。
+ *
+ * DeepSeek/OpenAI 格式：usage.prompt_tokens / usage.completion_tokens
+ * Gemini 格式：usageMetadata.promptTokenCount / candidatesTokenCount
+ * 取不到一律返回 null —— **不伪造估算值**，否则报表会失真。
+ *
+ * @return array{0:?int,1:?int} [prompt_tokens, reply_tokens]
+ */
+function ai_usage_extract_tokens(?array $payload): array {
+    if (!is_array($payload)) return [null, null];
+
+    $u = $payload['usage'] ?? null;
+    if (is_array($u)) {
+        return [
+            isset($u['prompt_tokens']) ? (int)$u['prompt_tokens'] : null,
+            isset($u['completion_tokens']) ? (int)$u['completion_tokens'] : null,
+        ];
+    }
+
+    $g = $payload['usageMetadata'] ?? null;
+    if (is_array($g)) {
+        return [
+            isset($g['promptTokenCount']) ? (int)$g['promptTokenCount'] : null,
+            isset($g['candidatesTokenCount']) ? (int)$g['candidatesTokenCount'] : null,
+        ];
+    }
+
+    return [null, null];
+}
+
+/**
+ * 把异常信息归类为稳定的错误码（便于统计与告警，避免把原始报错写进库）。
+ */
+function ai_usage_err_code(string $msg): string {
+    $m = strtolower($msg);
+    if (str_contains($m, 'timeout') || str_contains($m, 'timed out')) return 'timeout';
+    if (preg_match('/http\s+(\d{3})/', $m, $mm)) return 'http_' . $mm[1];
+    if (str_contains($m, '密钥未配置')) return 'not_configured';
+    if (str_contains($m, '请求失败')) return 'network';
+    if (str_contains($m, '返回异常') || str_contains($m, '返回为空')) return 'bad_response';
+    return 'unknown';
+}
+
+/**
+ * 计时辅助：返回毫秒时间戳，用于计算 latency_ms。
+ */
+function ai_usage_now_ms(): float {
+    return microtime(true) * 1000;
+}

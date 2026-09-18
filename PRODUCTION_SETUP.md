@@ -59,10 +59,13 @@ ls -l /www/wwwroot/luoteng.top/config/db_config.php \
    `systemctl restart mj-websocket`（勿用 `scripts/mj_ws.sh`，systemd 托管下会双进程冲突）。
    重启后自动预载进行中的对局，新恢复/中止保护逻辑生效。
 4. 验证 `/ws` 握手：curl 应返回 `101 Switching Protocols`。
-5. **数据库结构变更**：本项目多数新列由代码幂等补齐（首次请求自动 `ALTER`），无需手工执行。
-   下列迁移已提供显式 SQL 供留档 / 手动执行（重复执行报 1060 可忽略）：
-   `sql/add_ai_assisted.sql` —— 为 `artworks`、`announcements` 增加 AI 生成内容追溯列 `ai_assisted`。
-   核验：`SHOW COLUMNS FROM artworks LIKE 'ai_assisted';`
+5. **数据库结构变更**：本项目多数新表/新列由代码幂等补齐（首次请求自动 `CREATE`/`ALTER`），无需手工执行。
+   下列迁移已提供显式 SQL 供留档 / 手动执行：
+   - `sql/add_ai_assisted.sql` —— 为 `artworks`、`announcements` 增加 AI 生成内容追溯列 `ai_assisted`；
+     重复执行报 `#1060 Duplicate column name` 属正常（列已存在）。
+   - `sql/add_ai_usage.sql` —— 建 `ai_usage` 表（AI 调用用量，**不含对话正文**）；
+     用 `CREATE TABLE IF NOT EXISTS`，可安全重复执行。
+   核验：`SHOW COLUMNS FROM artworks LIKE 'ai_assisted';` / `SHOW TABLES LIKE 'ai_usage';`
 
 ## 五、上线后验证清单
 

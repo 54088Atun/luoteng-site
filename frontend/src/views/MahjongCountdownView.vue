@@ -227,7 +227,8 @@ async function askBless() {
 
   const res = await ask(
     '你是麻将局老友，40字内自然俏皮一句话',
-    `${scene}，给玩家一句开牌前的提醒/祝福`
+    `${scene}，给玩家一句开牌前的提醒/祝福`,
+    { scene: 'countdown' }
   )
   aiBusy.value = false
 

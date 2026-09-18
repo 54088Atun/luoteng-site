@@ -6,6 +6,7 @@
  * 需管理员登录，结果由管理员确认后再发布（前端不自动替换，需点击采纳）。
  */
 require __DIR__ . '/../config.php';
+require_once __DIR__ . '/../ai_usage_lib.php'; // P0-2 用量记录（仅度量指标，不含文案正文）
 
 require_admin();
 verify_csrf();
@@ -73,18 +74,63 @@ try {
         ['role' => 'user', 'content' => $prompt],
     ];
 
-    $reply = null;
-    if ($defaultProvider === 'gemini' && isset($keys['gemini'])) {
-        $reply = callGeminiWrite($messages, $keys['gemini'], $timeout);
-    } elseif (isset($keys['deepseek'])) {
-        $reply = callDeepSeekWrite($messages, $keys['deepseek'], $timeout);
-    } elseif (isset($keys['gemini'])) {
-        $reply = callGeminiWrite($messages, $keys['gemini'], $timeout);
+    // P0-2：记录用量（scene 直接用 action，便于区分润色/扩写/翻译等各功能的消耗）
+    $promptChars = ai_usage_prompt_chars($messages);
+    $t0 = ai_usage_now_ms();
+    $prov = '';
+    $meta = null;
+
+    try {
+        if ($defaultProvider === 'gemini' && isset($keys['gemini'])) {
+            $prov = 'gemini';
+            $reply = callGeminiWrite($messages, $keys['gemini'], $timeout, $meta);
+        } elseif (isset($keys['deepseek'])) {
+            $prov = 'deepseek';
+            $reply = callDeepSeekWrite($messages, $keys['deepseek'], $timeout, $meta);
+        } elseif (isset($keys['gemini'])) {
+            $prov = 'gemini';
+            $reply = callGeminiWrite($messages, $keys['gemini'], $timeout, $meta);
+        } else {
+            $reply = null;
+        }
+    } catch (Throwable $e) {
+        ai_usage_record([
+            'scene'        => $action,
+            'provider'     => $prov !== '' ? $prov : 'unknown',
+            'model'        => (string)($meta['model'] ?? ''),
+            'prompt_chars' => $promptChars,
+            'latency_ms'   => (int)round(ai_usage_now_ms() - $t0),
+            'ok'           => false,
+            'err_code'     => ai_usage_err_code($e->getMessage()),
+        ]);
+        throw $e;
     }
 
     if ($reply === null || trim($reply) === '') {
+        ai_usage_record([
+            'scene'        => $action,
+            'provider'     => $prov !== '' ? $prov : 'unknown',
+            'model'        => (string)($meta['model'] ?? ''),
+            'prompt_chars' => $promptChars,
+            'latency_ms'   => (int)round(ai_usage_now_ms() - $t0),
+            'ok'           => false,
+            'err_code'     => 'bad_response',
+        ]);
         json_error('AI 返回为空，请稍后重试');
     }
+
+    [$pt, $rt] = ai_usage_extract_tokens($meta['payload'] ?? null);
+    ai_usage_record([
+        'scene'         => $action,
+        'provider'      => $prov,
+        'model'         => (string)($meta['model'] ?? ''),
+        'prompt_chars'  => $promptChars,
+        'reply_chars'   => mb_strlen($reply, 'UTF-8'),
+        'prompt_tokens' => $pt,
+        'reply_tokens'  => $rt,
+        'latency_ms'    => (int)round(ai_usage_now_ms() - $t0),
+        'ok'            => true,
+    ]);
 
     admin_log('ai_writer', 'AI 文案助手：' . $action);
     json_success(['text' => trim($reply)]);
@@ -93,13 +139,15 @@ try {
     json_error('AI 服务暂时不可用，请稍后重试');
 }
 
-function callDeepSeekWrite(array $messages, array $cfg, int $timeout): string {
+function callDeepSeekWrite(array $messages, array $cfg, int $timeout, ?array &$meta = null): string {
+    $model = $cfg['model'] ?? 'deepseek-chat';
     $payload = json_encode([
-        'model'       => $cfg['model'] ?? 'deepseek-chat',
+        'model'       => $model,
         'messages'    => $messages,
         'temperature' => 0.6,
         'max_tokens'  => 1200,
     ], JSON_UNESCAPED_UNICODE);
+    $meta = ['model' => $model];
 
     $ch = curl_init($cfg['endpoint']);
     curl_setopt_array($ch, [
@@ -123,10 +171,11 @@ function callDeepSeekWrite(array $messages, array $cfg, int $timeout): string {
     if ($httpCode !== 200) throw new Exception('DeepSeek HTTP ' . $httpCode);
 
     $data = json_decode($response, true);
+    $meta['payload'] = is_array($data) ? $data : null;
     return trim($data['choices'][0]['message']['content'] ?? '');
 }
 
-function callGeminiWrite(array $messages, array $cfg, int $timeout): string {
+function callGeminiWrite(array $messages, array $cfg, int $timeout, ?array &$meta = null): string {
     $contents = [];
     foreach ($messages as $m) {
         $role = $m['role'] === 'assistant' ? 'model' : 'user';
@@ -138,6 +187,7 @@ function callGeminiWrite(array $messages, array $cfg, int $timeout): string {
     ], JSON_UNESCAPED_UNICODE);
 
     $url = $cfg['endpoint'] . '?key=' . urlencode($cfg['apiKey']);
+    $meta = ['model' => $cfg['model'] ?? 'gemini'];
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_POST           => true,
@@ -157,5 +207,6 @@ function callGeminiWrite(array $messages, array $cfg, int $timeout): string {
     if ($httpCode !== 200) throw new Exception('Gemini HTTP ' . $httpCode);
 
     $data = json_decode($response, true);
+    $meta['payload'] = is_array($data) ? $data : null;
     return trim($data['candidates'][0]['content']['parts'][0]['text'] ?? '');
 }

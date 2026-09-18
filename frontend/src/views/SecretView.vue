@@ -273,7 +273,8 @@ async function writeBlessing() {
   aiError.value = ''
   const res = await ask(
     '你是低调又浪漫的隐藏页面写手，30字内中文，不要套话',
-    '为这个只给 Konami 有缘人的隐藏角落写一句留言'
+    '为这个只给 Konami 有缘人的隐藏角落写一句留言',
+    { scene: 'secret' }
   )
   aiLoading.value = false
   if (res.ok) {

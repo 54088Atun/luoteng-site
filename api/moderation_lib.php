@@ -10,6 +10,7 @@
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/ai_guard_lib.php'; // 提示注入防护（OWASP LLM01）：不可信内容中和 + 结构化隔离
+require_once __DIR__ . '/ai_usage_lib.php'; // P0-2 用量记录（仅度量指标，不含投稿正文）
 
 /* ---------- 配置 ---------- */
 // 投稿待审图与正式作品图同存 uploads/images/（本文件位于 api/ 根，uploads 在上一级 ../uploads）。
@@ -179,9 +180,14 @@ function moderation_load_keys(): ?array {
 
 /**
  * 调用 DeepSeek（低温度、限长，适合结构化判定）
+ *
+ * P0-2：内部记录用量（scene=moderation）。user_id 传投稿人而非审核管理员 ——
+ * 该调用由投稿行为触发，记投稿人才能回答「谁的内容在消耗审核额度」。
+ *
+ * @param int $triggerUserId 触发本次调用的投稿人用户 ID（0 表示未知，记 NULL）
  * @throws Exception
  */
-function moderation_deepseek(array $keys, string $system, string $user): string {
+function moderation_deepseek(array $keys, string $system, string $user, int $triggerUserId = 0): string {
     if (empty($keys['deepseek']['apiKey'])) {
         throw new Exception('DeepSeek 密钥未配置');
     }
@@ -189,8 +195,9 @@ function moderation_deepseek(array $keys, string $system, string $user): string 
     $timeout = (int)($keys['timeout'] ?? 10);
     // 生产默认严格校验证书；仅本地联调（如公司代理自签）通过密钥配置 sslVerify=false
     $sslVerify = !isset($cfg['sslVerify']) || !empty($cfg['sslVerify']);
+    $model = $cfg['model'] ?? 'deepseek-chat';
     $payload = json_encode([
-        'model'       => $cfg['model'] ?? 'deepseek-chat',
+        'model'       => $model,
         'messages'    => [
             ['role' => 'system', 'content' => $system],
             ['role' => 'user', 'content' => $user],
@@ -198,6 +205,9 @@ function moderation_deepseek(array $keys, string $system, string $user): string 
         'temperature' => 0.1,
         'max_tokens'  => 300,
     ], JSON_UNESCAPED_UNICODE);
+
+    $promptChars = mb_strlen($system, 'UTF-8') + mb_strlen($user, 'UTF-8');
+    $t0 = ai_usage_now_ms();
 
     $ch = curl_init($cfg['endpoint'] ?? 'https://api.deepseek.com/chat/completions');
     curl_setopt_array($ch, [
@@ -217,18 +227,41 @@ function moderation_deepseek(array $keys, string $system, string $user): string 
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
 
+    /** 落一条审核用量记录 */
+    $record = static function (bool $ok, int $replyChars, ?array $payloadData, string $errMsg) use ($model, $promptChars, $t0, $triggerUserId): void {
+        [$pt, $rt] = ai_usage_extract_tokens($payloadData);
+        ai_usage_record([
+            'scene'         => 'moderation',
+            'user_id'       => $triggerUserId > 0 ? $triggerUserId : null,
+            'provider'      => 'deepseek',
+            'model'         => $model,
+            'prompt_chars'  => $promptChars,
+            'reply_chars'   => $replyChars,
+            'prompt_tokens' => $pt,
+            'reply_tokens'  => $rt,
+            'latency_ms'    => (int)round(ai_usage_now_ms() - $t0),
+            'ok'            => $ok,
+            'err_code'      => $ok ? '' : ai_usage_err_code($errMsg),
+        ]);
+    };
+
     if ($err) {
+        $record(false, 0, null, '请求失败');
         throw new Exception('AI 请求失败: ' . $err);
     }
     if ($httpCode !== 200) {
+        $record(false, 0, null, 'HTTP ' . $httpCode);
         throw new Exception('AI HTTP ' . $httpCode . ': ' . mb_strimwidth((string)$response, 0, 200));
     }
     $data = json_decode((string)$response, true);
     $content = $data['choices'][0]['message']['content'] ?? '';
     if (!is_string($content) || trim($content) === '') {
+        $record(false, 0, is_array($data) ? $data : null, '返回异常');
         throw new Exception('AI 返回异常');
     }
-    return trim($content);
+    $content = trim($content);
+    $record(true, mb_strlen($content, 'UTF-8'), is_array($data) ? $data : null, '');
+    return $content;
 }
 
 /**
@@ -528,7 +561,8 @@ function moderation_auto_review(PDO $pdo, int $id): array {
     }
 
     try {
-        $raw = moderation_deepseek($keys, $system, $userPrompt);
+        // 传入投稿人 ID：用量记在投稿人身上（本次调用因其投稿而触发）
+        $raw = moderation_deepseek($keys, $system, $userPrompt, (int)$row['user_id']);
         $verdict = moderation_parse_verdict($raw);
     } catch (Throwable $e) {
         error_log('[MODERATION_AI] ' . $e->getMessage());

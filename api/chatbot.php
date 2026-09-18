@@ -19,6 +19,7 @@
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/site_digest_lib.php';
 require_once __DIR__ . '/ai_guard_lib.php'; // 提示注入防护：不可信内容包裹标记
+require_once __DIR__ . '/ai_usage_lib.php'; // P0-2 用量记录（仅度量指标，不含对话正文）
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -205,25 +206,62 @@ function chatCompletion(string $system, array $history, string $userMsg, array $
     }
     $messages[] = ['role' => 'user', 'content' => $userMsg];
 
-    if ($provider === 'gemini' && isset($keys['gemini'])) {
-        return callGeminiChat($messages, $keys['gemini'], $timeout);
+    // P0-2：记录本次上游调用的用量（只记字符数/token/耗时，不记对话正文）。
+    // 失败也记一行，便于统计上游可用性与失败成本。
+    $promptChars = ai_usage_prompt_chars($messages);
+    $t0 = ai_usage_now_ms();
+    $prov = '';
+    $meta = null;
+
+    try {
+        if ($provider === 'gemini' && isset($keys['gemini'])) {
+            $prov = 'gemini';
+            $reply = callGeminiChat($messages, $keys['gemini'], $timeout, $meta);
+        } elseif (isset($keys['deepseek'])) {
+            $prov = 'deepseek';
+            $reply = callDeepSeekChat($messages, $keys['deepseek'], $timeout, $meta);
+        } elseif (isset($keys['gemini'])) {
+            $prov = 'gemini';
+            $reply = callGeminiChat($messages, $keys['gemini'], $timeout, $meta);
+        } else {
+            throw new Exception('未配置可用的 AI 提供商');
+        }
+    } catch (Throwable $e) {
+        ai_usage_record([
+            'scene'        => 'chatbot',
+            'provider'     => $prov !== '' ? $prov : 'unknown',
+            'model'        => (string)($meta['model'] ?? ''),
+            'prompt_chars' => $promptChars,
+            'latency_ms'   => (int)round(ai_usage_now_ms() - $t0),
+            'ok'           => false,
+            'err_code'     => ai_usage_err_code($e->getMessage()),
+        ]);
+        throw $e;
     }
-    if (isset($keys['deepseek'])) {
-        return callDeepSeekChat($messages, $keys['deepseek'], $timeout);
-    }
-    if (isset($keys['gemini'])) {
-        return callGeminiChat($messages, $keys['gemini'], $timeout);
-    }
-    throw new Exception('未配置可用的 AI 提供商');
+
+    ai_usage_record([
+        'scene'         => 'chatbot',
+        'provider'      => $prov,
+        'model'         => (string)($meta['model'] ?? ''),
+        'prompt_chars'  => $promptChars,
+        'reply_chars'   => mb_strlen($reply, 'UTF-8'),
+        'prompt_tokens' => ai_usage_extract_tokens($meta['payload'] ?? null)[0],
+        'reply_tokens'  => ai_usage_extract_tokens($meta['payload'] ?? null)[1],
+        'latency_ms'    => (int)round(ai_usage_now_ms() - $t0),
+        'ok'            => true,
+    ]);
+    return $reply;
 }
 
-function callDeepSeekChat(array $messages, array $cfg, int $timeout): string {
+function callDeepSeekChat(array $messages, array $cfg, int $timeout, ?array &$meta = null): string {
+    $model = $cfg['model'] ?? 'deepseek-chat';
     $payload = json_encode([
-        'model'       => $cfg['model'] ?? 'deepseek-chat',
+        'model'       => $model,
         'messages'    => $messages,
         'temperature' => 0.5,
         'max_tokens'  => 400,
     ], JSON_UNESCAPED_UNICODE);
+    $meta = ['model' => $model];
 
     $ch = curl_init($cfg['endpoint']);
     curl_setopt_array($ch, [
@@ -247,12 +285,14 @@ function callDeepSeekChat(array $messages, array $cfg, int $timeout): string {
     if ($httpCode !== 200) throw new Exception('DeepSeek HTTP ' . $httpCode);
 
     $data = json_decode($response, true);
+    // 上游 usage 是 token 计费的唯一可信来源
+    $meta['payload'] = is_array($data) ? $data : null;
     $reply = $data['choices'][0]['message']['content'] ?? '';
     if ($reply === '') throw new Exception('DeepSeek 返回异常');
     return trim($reply);
 }
 
-function callGeminiChat(array $messages, array $cfg, int $timeout): string {
+function callGeminiChat(array $messages, array $cfg, int $timeout, ?array &$meta = null): string {
     // 转换 OpenAI 消息格式为 Gemini contents
     $contents = [];
     $systemInstruction = null;
@@ -276,6 +316,7 @@ function callGeminiChat(array $messages, array $cfg, int $timeout): string {
     }
 
     $url = $cfg['endpoint'] . '?key=' . urlencode($cfg['apiKey']);
+    $meta = ['model' => $cfg['model'] ?? 'gemini'];
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_POST           => true,
@@ -295,6 +336,7 @@ function callGeminiChat(array $messages, array $cfg, int $timeout): string {
     if ($httpCode !== 200) throw new Exception('Gemini HTTP ' . $httpCode);
 
     $data = json_decode($response, true);
+    $meta['payload'] = is_array($data) ? $data : null;
     $reply = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
     if ($reply === '') throw new Exception('Gemini 返回异常');
     return trim($reply);

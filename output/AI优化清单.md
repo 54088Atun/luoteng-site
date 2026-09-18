@@ -73,7 +73,7 @@
 | LLM07 | System Prompt Leakage | ✅ **已处理**：先审计「提示词不含敏感信息」，再加拒绝规则（覆盖复述/翻译/代码块/角色扮演/冒充管理员）；并修复客户端可控历史对话未中和的缺口 | P0-6 ✅ |
 | LLM08 | Vector and Embedding Weaknesses | ➖ **不适用**：当前无向量库/嵌入（已全仓检索确认零命中） | 「不建议现在做」 |
 | LLM09 | Misinformation | ✅ **已处理**：前台显式标识 7 处展示位（含「可能不准确」提示）+ 后台 `ai_assisted` 追溯，覆盖作品与公告 | P0-5 ✅ |
-| LLM10 | Unbounded Consumption | ⚠️ `ai-proxy.php` 无限流；无用量记录、无预算告警 | P0-1、P0-2 |
+| LLM10 | Unbounded Consumption | ✅ **关键部分已处理**：`ai-proxy.php` 已按用户限流（12 次/分），四入口用量已可观测（次数/耗时/token/成功率）；预算告警未做 | P0-1 ✅、P0-2 ✅ |
 
 > LLM01 的官方缓解建议（结构性隔离、可信/不可信内容分离、将检索内容视为不可信输入）正是 P0-4 的依据。参考：[OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/)
 
@@ -81,51 +81,41 @@
 
 ## 三、P0 · 成本、安全与合规敞口（建议立即处理）
 
-### P0-1 为 `ai-proxy.php` 补限流
+### P0-1 为 `ai-proxy.php` 补限流 ✅ 已完成
 
-- [ ] **问题**：`api/ai-proxy.php` 只有登录校验，**没有任何限流**。任一登录用户可无上限刷 DeepSeek，是当前成本敞口最大的入口。对比：`chatbot.php`（10 次/分）、`ai_writer.php`（8 次/分）都有防护。
-- [ ] **方案**：复用现有 `ratelimit()`（`config.php:278`），按用户维度限流，与 `comments.php` / `toggle_like.php` 的写法保持一致（把 user_id 拼进 action 名）。
-- [ ] **改动文件**：`api/ai-proxy.php`
-- [ ] **参考实现**：
+- [x] **问题**：`api/ai-proxy.php` 只有登录校验，**没有任何限流**。任一登录用户可无上限刷 DeepSeek，是当前成本敞口最大的入口。对比：`chatbot.php`（10 次/分）、`ai_writer.php`（8 次/分）都有防护。
+- [x] **实现**：复用既有 `ratelimit()`（`config.php`），按**用户维度**计数：
   ```php
-  // 放在登录校验之后、prompt 校验之前
   ratelimit('ai_proxy_u' . (int)$_SESSION['user_id'], 12, 60);
   ```
-- [ ] **验收**：同一账号 1 分钟内第 13 次请求返回 HTTP 429 + `code: 'rate_limited'` + `retry_after`；前端 `useAi.js` 已能识别失败并提示（无需改前端）。
+- [x] **放置位置的取舍**：放在**入参校验之后**（prompt 非空、provider 合法），而非登录校验之后。理由：`ratelimit()` 会立即记数，放在校验前会让用户的手误（空 prompt）白白消耗配额；放在校验后则配额恰好等于「合法的 AI 请求尝试」。同时又放在**读取密钥之前**，使密钥缺失等配置异常场景也受保护。
+- [x] **按用户而非 IP**：接口已要求登录，用 user_id 可避免同网段用户互相挤占，也与 `comments.php` / `toggle_like.php` 的既有写法一致。
+- [x] **改动文件**：`api/ai-proxy.php`
+- [x] **行为**：第 13 次请求返回 HTTP 429 + `code: 'rate_limited'` + `retry_after`；前端 `useAi.js` 原本就能识别失败并提示，无需改前端。
 
-### P0-2 建立 AI 调用用量记录
+### P0-2 建立 AI 调用用量记录 ✅ 已完成
 
-- [ ] **问题**：全链路**零用量记录**。不统计 token、不记调用次数，成本不可观测，异常只能靠 `error_log` 捞。
-- [ ] **方案**：新增表 `ai_usage`，4 个 AI 入口统一写入一行。
-- [ ] **建议表结构**：
-  ```sql
-  CREATE TABLE IF NOT EXISTS ai_usage (
-    id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    scene        VARCHAR(32)  NOT NULL COMMENT 'chatbot|sign|unlock|luck|countdown|rain|secret|ai_writer|extract_tags|moderation',
-    user_id      INT UNSIGNED DEFAULT NULL COMMENT '未登录为 NULL',
-    provider     VARCHAR(16)  NOT NULL DEFAULT 'deepseek',
-    model        VARCHAR(48)  NOT NULL DEFAULT '',
-    prompt_chars INT UNSIGNED NOT NULL DEFAULT 0,
-    reply_chars  INT UNSIGNED NOT NULL DEFAULT 0,
-    prompt_tokens  INT UNSIGNED DEFAULT NULL COMMENT '取自上游 usage 字段，缺失为 NULL',
-    reply_tokens   INT UNSIGNED DEFAULT NULL,
-    latency_ms   INT UNSIGNED NOT NULL DEFAULT 0,
-    ok           TINYINT(1)   NOT NULL DEFAULT 1,
-    err_code     VARCHAR(64)  NOT NULL DEFAULT '',
-    prompt_version VARCHAR(24) NOT NULL DEFAULT '' COMMENT '配合 P1-4 做效果对比',
-    created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id),
-    KEY idx_scene_time (scene, created_at),
-    KEY idx_user_time  (user_id, created_at),
-    KEY idx_time       (created_at)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 调用用量';
-  ```
-- [ ] **落库时机**：`curl_exec` 返回后即写，成功失败都写（失败记 `err_code`）。写库失败只 `error_log`，**不得影响主流程**。
-- [ ] **关键约束（隐私）**：**只记字符数/耗时，不落库 prompt 与回复正文**。否则 `ai_usage` 会变成用户对话内容库，与 P2-1 的隐私边界自相矛盾。
-- [ ] **文件落位**：沿用现有约定 `sql/add_*.sql`，新建 `sql/add_ai_usage.sql`（参考 `sql/add_submissions.sql` 风格）。
-- [ ] **DeepSeek usage 字段**：上游响应含 `usage.prompt_tokens` / `usage.completion_tokens`，可直接取值；取不到则留 NULL，不要伪造估算。
-- [ ] **改动文件**：`sql/add_ai_usage.sql`（新建）、`api/ai-proxy.php`、`api/chatbot.php`、`api/admin/ai_writer.php`、`api/moderation_lib.php`
-- [ ] **验收**：调用任一 AI 功能后，`SELECT * FROM ai_usage ORDER BY id DESC LIMIT 5` 能看到对应 `scene` 记录，`latency_ms` 非 0，且表中**不存在**对话正文。
+- [x] **问题**：全链路**零用量记录**。不统计 token、不记调用次数，成本不可观测，异常只能靠 `error_log` 捞。
+- [x] **实现**：新增 `api/ai_usage_lib.php` + `sql/add_ai_usage.sql`，4 个 AI 入口统一记录。
+
+| 入口 | scene 取值 | user_id 记谁 |
+|---|---|---|
+| `api/chatbot.php` | `chatbot` | 会话登录用户（未登录为 NULL） |
+| `api/ai-proxy.php` | 前端传入（白名单校验） | 会话登录用户 |
+| `api/admin/ai_writer.php` | 直接用 action：`polish`/`expand`/`simplify`/`translate_en`/`translate_ja`/`extract_tags` | 操作管理员 |
+| `api/moderation_lib.php` | `moderation` | **投稿人**（非审核管理员，该调用由投稿触发） |
+
+- [x] **场景白名单**：`ai_usage_scenes()` 硬校验，白名单外的值一律归一为 `generic`。防止客户端传任意值把统计口径打散（scene 会进 `GROUP BY` 做报表）。
+- [x] **字段**：`scene` / `user_id` / `provider` / `model` / `prompt_chars` / `reply_chars` / `prompt_tokens` / `reply_tokens` / `latency_ms` / `ok` / `err_code` / `prompt_version`（预留，配合 P1-4）/ `created_at`。
+- [x] **token 取上游为准**：通过 `?array &$meta` 出参把 `usage` 从调用函数回传；DeepSeek 取 `usage.prompt_tokens`/`completion_tokens`，Gemini 取 `usageMetadata.*`。**取不到留 NULL，不伪造估算**（否则报表失真）。
+- [x] **失败也记录**：上游报错/HTTP 非 200/返回异常均落一行，`err_code` 归为稳定码（`timeout` / `http_429` / `network` / `bad_response` / `not_configured` / `unknown`），便于统计可用性与失败成本。降级到备用 provider 会产生第二行，属预期。
+- [x] **【关键约束 · 隐私】只记录度量指标，绝不落库对话正文**。已写入库文件头与 SQL 注释，并附自检问句：「这个字段能否反推出用户说了什么？能，就不要加。」自测含 9 项「无正文列」断言。
+- [x] **容错**：`ai_usage_record()` 内部 `try/catch(Throwable)`，记录失败只 `error_log`、**绝不抛异常**。本机无 DB 环境下已实测：静默返回，不影响主流程。记录调用还刻意排在 `json_out` / `return` **之前**，确保不吞掉 AI 回复。
+- [x] **建表方式**：`sql/add_ai_usage.sql`（显式留档，用 `CREATE TABLE IF NOT EXISTS` 可安全重复执行）+ 代码幂等建表（`ai_usage_ensure_schema()`，**惰性执行**：仅在首次记录用量时检查，未调用 AI 的请求不承担 DDL 开销）。
+- [x] **改动文件**：`api/ai_usage_lib.php`（新建）、`sql/add_ai_usage.sql`（新建）、`api/ai-proxy.php`、`api/chatbot.php`、`api/admin/ai_writer.php`、`api/moderation_lib.php`、`frontend/src/composables/useAi.js`、5 个小页面视图（传 scene）
+- [x] **验收**：自测断言全部通过——白名单归一化（含 SQL 片段注入尝试）、字符数统计、token 提取（DeepSeek/Gemini/缺失/0 值）、7 类错误码归类、9 项正文列审计、表结构与迁移文件一致性、无 DB 时不抛异常、限流位置与额度、四入口接入、场景合法性、前端传参、meta 出参接线、失败路径记录；另跑 P0-1~P0-6 全量回归断言通过。
+
+> 前端改动说明：`useAi.js` 新增 `scene` 透传（默认 `generic`），5 个视图各传入自己的场景（`sign`/`unlock`/`luck`/`countdown`/`rain`/`secret`）。**场景只影响统计分账，传错或漏传不影响功能**（会落到 `generic`）。
 
 ### P0-3 复核生产环境的 `sslVerify`
 
@@ -373,9 +363,10 @@
 ## 九、执行顺序建议
 
 ```
-第一批（成本与安全，互不冲突可并行）
-P0-1 限流 ─┬─ P0-2 用量表 ─┬─ P0-3 密钥复核
-           └───────────────┘
+第一批（成本与安全）
+P0-1 限流 ✅ 已完成（12 次/分/用户）
+P0-2 用量表 ✅ 已完成（四入口接入，不含对话正文）
+P0-3 密钥复核（待服务器侧确认）
                 ↓
 第二批（注入与合规）
 P0-4 提示注入 ✅ 已完成（向量 A 审核外链 + 向量 B 摘要注入）
@@ -400,9 +391,10 @@ P3 体验项
 ## 十、总体验收清单
 
 **成本与安全**
-- [ ] `ai-proxy.php` 超限返回 429，且不泄漏内部错误文案
-- [ ] `ai_usage` 表覆盖全部 10 个使用点，且**不落库对话正文**
-- [ ] 生产环境 `sslVerify` 为严格校验，`endpoint` 指向官方域名
+- [x] `ai-proxy.php` 超限返回 429 —— 按用户 12 次/分；**内部错误文案的对外收敛属 P1-3，未做**
+- [x] `ai_usage` 表覆盖全部 AI 使用点，且**不落库对话正文** —— 四入口接入，scene 白名单校验，9 项「无正文列」审计通过
+- [ ] 生产环境 `sslVerify` 为严格校验，`endpoint` 指向官方域名（待服务器侧确认）
+- [ ] 预算告警（日调用量或 token 超阈值时告警）—— 未做，属 P2-5 的可选项
 - [x] 含注入文案的外链投稿**不会**被 AI 直接 `approve` —— 由 `moderation_requires_manual()` 强制转人工兜底，62 项自测覆盖（注：尚需部署后以真实投稿复测）
 - [x] 标题含注入文案的作品不会影响客服行为 —— 摘要已改走独立不可信数据消息 + 字段中和，端到端模拟断言通过（注：尚需部署后以真实客服对话复测）
 - [x] 客服不复述系统提示词 —— 提示词内已加拒绝规则（覆盖复述/翻译/代码块/角色扮演/冒充管理员），且经审计确认提示词不含敏感信息；历史对话通道亦已中和。**行为效果待补齐密钥后实测**

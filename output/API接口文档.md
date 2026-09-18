@@ -1,6 +1,6 @@
 # luoteng.top API 接口文档
 
-> 自动生成于 2026/9/18 20:27:01，共 100 个接口、11 个内部工具库。
+> 自动生成于 2026/9/18 20:38:22，共 100 个接口、12 个内部工具库。
 > 基础路径：`/api`，响应格式逐步统一为 `{ success, data, message }`，旧格式保留 `ok/msg`。
 
 ## 目录
@@ -16,7 +16,6 @@
 | 接口 | 方法 | 参数 | 说明 |
 | --- | --- | --- | --- |
 | `/api/ai-keys.local` | GET | - | ai-keys.local.php |
-| `/api/ai-proxy` | POST | `choices`, `candidates` | AI 代理接口 前端不再直接调用 DeepSeek / Gemini，统一由后端代理 POST /api/ai-proxy.php 参数: prompt, provider(可选), temperature(可选) |
 | `/api/artwork_hot` | GET | `limit` | 主页作品集 - 点击热度排行榜 API GET /api/artwork_hot.php?limit=3 口径：热度 = 浏览×1 + 点赞×3 + 收藏×4 + 评论×2（全站累计，不限时间窗口） 为什么用「累计」而不是「本周」： 本站流量很小，实测近 7 天全站作品浏览仅个位数。若按周窗口统计， 榜单长期只有 1 条，页面看起来像坏了（这正是既有 artwork_stats.php 本周榜的真 |
 | `/api/artwork_stats` | GET | - | 画廊 - 热度榜 + 历史对比 API（创新模块2） GET /api/artwork_stats.php 返回： hotList 本周热度榜（浏览+点赞加权，含与上周对比 trend/diff） dailyViews 近7天全站作品浏览趋势（个人浏览趋势小图数据） week 统计区间 |
 | `/api/artwork_styles` | GET | - | 画廊 - AI 风格图谱聚合 API（创新模块3） GET /api/artwork_styles.php 返回： styles 风格分组列表（含作品数与代表性作品） aiCount AI 辅助/生成作品数 total 已发布作品总数 |
@@ -76,6 +75,7 @@
 | 接口 | 方法 | 权限 | 参数 | 说明 |
 | --- | --- | --- | --- | --- |
 | `/api/admin/artwork_images` | GET, POST, DELETE | CSRF | `id`, `artwork_id`, `image_url` | admin/artwork_images.php |
+| `/api/ai-proxy` | POST | RateLimit | `choices`, `candidates` | AI 代理接口 前端不再直接调用 DeepSeek / Gemini，统一由后端代理 POST /api/ai-proxy.php 参数: prompt, provider(可选), temperature(可选), scene(可选) 防护与可观测性： - 需登录；按用户维度限流（P0-1），防止单账号无上限刷上游； - 每次上游调用记录用量到 ai_usage（P0-2，仅度量指标，不含对话正 |
 | `/api/chatbot` | GET | RateLimit | `choices`, `candidates` | AI 智能客服（AI-01） POST /api/chatbot.php 参数: { message: string, history?: array } 公开接口（无需登录），带限流；密钥不暴露给前端。 站内知识来源（两级）： 1. 运行时汇总的「站点公开内容摘要」——作品/分类标签/小页面/轮播/公告/更新日志/小游戏， 由 api/site_digest_lib.php 构建（仅公开可见内容 |
 | `/api/comments` | GET | CSRF / RateLimit | `artwork_id`, `id`, `content`, `parent_id` | comments.php |
 | `/api/email_token_peek` | GET | RateLimit | `selector`, `token`, `purpose` | api/email_token_peek.php —— 邮件链接「只校验不消费」探针 + 点击埋点 用途：前端打开验证 / 重置页时，先探一次链接是否有效，用于即时提示 「链接过期 / 已被使用」等，而不消耗令牌（真正消费仍在 verify_email / reset_password）。 入参（GET，亦兼容 POST body）： selector 32 位十六进制 token 64 位十六进 |
@@ -155,6 +155,7 @@
 | 文件 | 说明 |
 | --- | --- |
 | `/api/ai_guard_lib.php` | api/ai_guard_lib.php - AI 提示注入防护公共库（对应 OWASP LLM01: Prompt Injection） 背景：本站有两处「不可信内容进入提示词」的路径—— 1. 客服：站点内容摘要含用户投稿的作品标题/标签/作者昵称、小页面名称等； 2. 投稿审核：会抓取投稿人指定的外部网页正文，并把投稿正文一并送审。 这两类文本都由站外/用户可控，若不隔离，攻击者可在其中写入 |
+| `/api/ai_usage_lib.php` | api/ai_usage_lib.php - AI 调用用量记录库（P0-2） 目的：为全站 AI 调用建立可观测性 —— 记调用次数、耗时、字符量与上游 token 消耗， 使成本可度量、异常可排查（此前只能靠 error_log 捞异常，成本完全不可见）。 ================== 隐私约束（硬性，改动前必读） ================== 本库**只记录度量指标，绝不落库 |
 | `/api/config.php` | 脚本名 → 模块映射（供 require_admin 自动做模块级写门禁；null = 不限制）。 注意：读操作走 require_backend，不受此处影响。 |
 | `/api/db_config.example.php` | db_config.example.php |
 | `/api/email_flow_lib.php` | api/email_flow_lib.php —— 邮件业务流程（邮箱验证 / 重置密码 公共发送逻辑） 依赖：api/mailer.php（发信）、api/email_token_lib.php（令牌）、api/mail_log_lib.php（去向埋点） |

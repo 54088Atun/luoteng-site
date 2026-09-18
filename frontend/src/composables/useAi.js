@@ -8,7 +8,9 @@ export function useAi() {
    * 发起一次 AI 生成请求
    * @param {string} system  系统指令（角色设定 / 输出约束）
    * @param {string} user    用户内容
-   * @param {object} [opts]  { provider, temperature }
+   * @param {object} [opts]  { provider, temperature, scene }
+   *                         scene 用于后端用量统计分账（P0-2），需为后端白名单值；
+   *                         未传则归为 generic，不影响功能。
    * @returns {Promise<{ok:boolean, text?:string, message?:string, needLogin?:boolean}>}
    */
   async function ask(system, user, opts = {}) {
@@ -18,7 +20,8 @@ export function useAi() {
       res = await post('/ai-proxy.php', {
         prompt,
         provider: opts.provider || 'deepseek',
-        temperature: typeof opts.temperature === 'number' ? opts.temperature : 0.7
+        temperature: typeof opts.temperature === 'number' ? opts.temperature : 0.7,
+        scene: opts.scene || 'generic'
       })
     } catch (e) {
       return { ok: false, message: '网络异常，请稍后再试' }

@@ -3,9 +3,14 @@
  * AI 代理接口
  * 前端不再直接调用 DeepSeek / Gemini，统一由后端代理
  * POST /api/ai-proxy.php
- * 参数: prompt, provider(可选), temperature(可选)
+ * 参数: prompt, provider(可选), temperature(可选), scene(可选)
+ *
+ * 防护与可观测性：
+ *   - 需登录；按用户维度限流（P0-1），防止单账号无上限刷上游；
+ *   - 每次上游调用记录用量到 ai_usage（P0-2，仅度量指标，不含对话正文）。
  */
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/ai_usage_lib.php';
 
 // 可选：要求登录，防止接口被滥用
 if (empty($_SESSION['user_id'])) {
@@ -16,6 +21,8 @@ $body = get_post();
 $prompt = trim($body['prompt'] ?? '');
 $provider = strtolower($body['provider'] ?? 'deepseek');
 $temperature = (float)($body['temperature'] ?? 0.3);
+// 调用场景：用于用量统计分账（前台哪个小页面在消耗额度）。白名单外归一为 generic。
+$scene = ai_usage_normalize_scene($body['scene'] ?? null);
 
 if (empty($prompt)) {
     json_out(['ok' => false, 'msg' => '缺少 prompt'], 400);
@@ -24,6 +31,14 @@ if (empty($prompt)) {
 if (!in_array($provider, ['deepseek', 'gemini', 'auto'], true)) {
     json_out(['ok' => false, 'msg' => '不支持的 provider'], 400);
 }
+
+// P0-1 限流：放在**入参校验之后**，使配额只统计「合法的 AI 请求尝试」，
+// 而不是把用户的无效请求（缺 prompt / provider 非法）也算进去。
+//
+// 按用户维度计数（而非 IP）：接口已要求登录，用 user_id 可避免同网段用户互相挤占，
+// 也与 comments.php / toggle_like.php 的既有写法保持一致。
+// 说明：ratelimit() 会立即记数并直接 json_out(429)，因此调用它即代表本次请求已计数。
+ratelimit('ai_proxy_u' . (int)$_SESSION['user_id'], 12, 60);
 
 // 读取本地密钥配置
 $keysFile = __DIR__ . '/ai-keys.local.php';
@@ -44,18 +59,57 @@ if (!isset($keys[$provider]['apiKey']) || $keys[$provider]['apiKey'] === '') {
     json_out(['ok' => false, 'msg' => "未配置 {$provider} 密钥，请检查 api/ai-keys.local.php"], 500);
 }
 
-try {
-    if ($provider === 'deepseek') {
-        $reply = callDeepSeek($prompt, $temperature, $keys['deepseek'], $timeout);
-    } else {
-        $reply = callGemini($prompt, $temperature, $keys['gemini'], $timeout);
+$promptChars = mb_strlen($prompt, 'UTF-8');
+
+/**
+ * 统一的上游调用 + 用量记录。
+ *
+ * 每次**上游尝试**记一行（失败也记），这样失败重试的成本也能被看到；
+ * 若走备用 provider 降级，会产生第二行，属预期行为。
+ *
+ * @param array|null $meta 出参：由调用函数回填 model 与上游 usage
+ */
+function ai_proxy_invoke(string $prov, array $cfg, string $prompt, float $temperature, int $timeout, int $promptChars, string $scene, ?array &$meta): string {
+    $t0 = ai_usage_now_ms();
+    try {
+        $reply = $prov === 'deepseek'
+            ? callDeepSeek($prompt, $temperature, $cfg, $timeout, $meta)
+            : callGemini($prompt, $temperature, $cfg, $timeout, $meta);
+    } catch (Throwable $e) {
+        ai_proxy_record($scene, $prov, $meta, $promptChars, 0, (int)round(ai_usage_now_ms() - $t0), false, $e->getMessage());
+        throw $e;
     }
+    ai_proxy_record($scene, $prov, $meta, $promptChars, mb_strlen($reply, 'UTF-8'), (int)round(ai_usage_now_ms() - $t0), true, '');
+    return $reply;
+}
+
+/** 落一条用量记录（度量为辅、异常不外泄，见 ai_usage_lib.php 的隐私约束） */
+function ai_proxy_record(string $scene, string $prov, ?array $meta, int $promptChars, int $replyChars, int $latencyMs, bool $ok, string $errMsg): void {
+    [$pt, $rt] = ai_usage_extract_tokens($meta['payload'] ?? null);
+    ai_usage_record([
+        'scene'         => $scene,
+        'provider'      => $prov,
+        'model'         => (string)($meta['model'] ?? ''),
+        'prompt_chars'  => $promptChars,
+        'reply_chars'   => $replyChars,
+        'prompt_tokens' => $pt,
+        'reply_tokens'  => $rt,
+        'latency_ms'    => $latencyMs,
+        'ok'            => $ok,
+        'err_code'      => $ok ? '' : ai_usage_err_code($errMsg),
+    ]);
+}
+
+$meta = null;
+try {
+    $reply = ai_proxy_invoke($provider, $keys[$provider], $prompt, $temperature, $timeout, $promptChars, $scene, $meta);
     json_out(['ok' => true, 'reply' => $reply]);
 } catch (Exception $e) {
     // 如果 DeepSeek 失败且默认不是 gemini，尝试降级
     if ($provider === 'deepseek' && $defaultProvider !== 'deepseek' && isset($keys['gemini'])) {
         try {
-            $reply = callGemini($prompt, $temperature, $keys['gemini'], $timeout);
+            $meta2 = null;
+            $reply = ai_proxy_invoke('gemini', $keys['gemini'], $prompt, $temperature, $timeout, $promptChars, $scene, $meta2);
             json_out(['ok' => true, 'reply' => $reply, 'fallback' => true]);
         } catch (Exception $e2) {
             json_out(['ok' => false, 'msg' => $e2->getMessage()], 502);
@@ -64,13 +118,19 @@ try {
     json_out(['ok' => false, 'msg' => $e->getMessage()], 502);
 }
 
-function callDeepSeek(string $prompt, float $temperature, array $cfg, int $timeout): string {
+/**
+ * 调用 DeepSeek。
+ * @param array|null $meta 出参：回填 model 与原始响应（供提取 usage token）
+ */
+function callDeepSeek(string $prompt, float $temperature, array $cfg, int $timeout, ?array &$meta = null): string {
+    $model = $cfg['model'] ?? 'deepseek-chat';
     $payload = json_encode([
-        'model'       => $cfg['model'] ?? 'deepseek-chat',
+        'model'       => $model,
         'messages'    => [['role' => 'user', 'content' => $prompt]],
         'temperature' => $temperature,
         'max_tokens'  => 500,
     ], JSON_UNESCAPED_UNICODE);
+    $meta = ['model' => $model];
 
     $ch = curl_init($cfg['endpoint']);
     curl_setopt_array($ch, [
@@ -94,17 +154,24 @@ function callDeepSeek(string $prompt, float $temperature, array $cfg, int $timeo
         throw new Exception('DeepSeek 请求失败: ' . $err);
     }
     if ($httpCode !== 200) {
-        throw new Exception('DeepSeek HTTP ' . $httpCode . ': ' . mb_strimwidth($response, 0, 200));
+        throw new Exception('DeepSeek HTTP ' . $httpCode . ': ' . mb_strimwidth((string)$response, 0, 200));
     }
 
-    $data = json_decode($response, true);
+    $data = json_decode((string)$response, true);
+    // 上游 usage 是 token 计费的唯一可信来源（不自行估算）
+    $meta['payload'] = is_array($data) ? $data : null;
     if (empty($data['choices'][0]['message']['content'])) {
         throw new Exception('DeepSeek 返回异常');
     }
     return trim($data['choices'][0]['message']['content']);
 }
 
-function callGemini(string $prompt, float $temperature, array $cfg, int $timeout): string {
+/**
+ * 调用 Gemini。
+ * @param array|null $meta 出参：回填 model 与原始响应（供提取 usage token）
+ */
+function callGemini(string $prompt, float $temperature, array $cfg, int $timeout, ?array &$meta = null): string {
+    $model = $cfg['model'] ?? 'gemini';
     $url = $cfg['endpoint'] . '?key=' . urlencode($cfg['apiKey']);
     $payload = json_encode([
         'contents' => [['parts' => [['text' => $prompt]]]],
@@ -113,6 +180,7 @@ function callGemini(string $prompt, float $temperature, array $cfg, int $timeout
             'maxOutputTokens' => 500,
         ],
     ], JSON_UNESCAPED_UNICODE);
+    $meta = ['model' => $model];
 
     $ch = curl_init($url);
     curl_setopt_array($ch, [
@@ -133,10 +201,11 @@ function callGemini(string $prompt, float $temperature, array $cfg, int $timeout
         throw new Exception('Gemini 请求失败: ' . $err);
     }
     if ($httpCode !== 200) {
-        throw new Exception('Gemini HTTP ' . $httpCode . ': ' . mb_strimwidth($response, 0, 200));
+        throw new Exception('Gemini HTTP ' . $httpCode . ': ' . mb_strimwidth((string)$response, 0, 200));
     }
 
-    $data = json_decode($response, true);
+    $data = json_decode((string)$response, true);
+    $meta['payload'] = is_array($data) ? $data : null;
     if (empty($data['candidates'][0]['content']['parts'][0]['text'])) {
         throw new Exception('Gemini 返回异常');
     }

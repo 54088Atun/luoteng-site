@@ -118,7 +118,7 @@ async function writeLine() {
   aiText.value = ''
   aiError.value = ''
   aiNeedLogin.value = false
-  const res = await ask('你是擅长写氛围短句的文案，30字内中文', `我正听着${scene.label}放松，给我一句安静治愈的话`)
+  const res = await ask('你是擅长写氛围短句的文案，30字内中文', `我正听着${scene.label}放松，给我一句安静治愈的话`, { scene: 'rain' })
   if (seq !== aiSeq) return
   aiLoading.value = false
   if (res.ok) {
