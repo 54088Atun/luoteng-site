@@ -193,9 +193,10 @@
   `AiWriterBar` 采纳时 `emit('update:aiAssisted', true)` → 父视图以 `v-model:ai-assisted` 绑定到 `form.ai_assisted` → 随保存提交 → `api/admin/artworks.php`、`api/announcement.php` 落库。
   - **字段语义为「粘性标记」**：一旦置 1 不会被后续人工编辑清零（AI 参与过的文本可能只被部分改写，保留痕迹比误清更安全）。
   - **不对外展示**：`ai_assisted` 仅在后台接口返回；公开接口（`get_artworks.php`、`get_artwork.php`、公告公开 GET）均为显式列名，已核验不含该字段。
-  - **建列方式**：`sql/add_ai_assisted.sql`（显式迁移留档）+ 代码幂等补列。作品的 `ai_assisted` 统一放在 `api/moderation_lib.php` 的 `ensure_moderation_schema()`（与 `author_id` 同处，且被公开接口经 require 触发，补列时机早于任何 SELECT）；公告的放在 `api/announcement.php` 的 `ensureAiAssistedColumn()`（该文件内自洽：补列先于 `SELECT *` 执行）。
+  - **建列方式**：`sql/add_ai_assisted.sql`（显式迁移留档）+ 代码幂等补列。**两列统一放在 `api/moderation_lib.php` 的 `ensure_moderation_schema()`** —— 该函数是项目统一的结构自愈入口，被公开接口（`get_artworks.php`、`announcement.php` 等）经 require 触发，因此任何一次站点请求即可补齐两列，不必等后台页面被访问。
+    > 踩坑记录：初版把 `announcements` 的补列放在 `api/announcement.php` 局部函数中，导致该列只在后台公告列表/新建/更新时才创建，而 `artworks` 的列在公开流量时即创建 —— 两张表行为不一致，用 SQL 核验时会误以为迁移失败。已统一到同一入口。
   - **改动文件**：`sql/add_ai_assisted.sql`（新建）、`api/moderation_lib.php`、`api/admin/artworks.php`、`api/announcement.php`、`frontend/src/components/admin/AiWriterBar.vue`、`frontend/src/views/admin/AdminArtworksView.vue`、`frontend/src/views/admin/AdminAnnouncementView.vue`、`PRODUCTION_SETUP.md`
-  - **验收**：46 项自测断言全部通过——覆盖迁移文件、后端读写与粘性语义、补列位置与去重、公开接口不外泄、前端三处接线（AiWriterBar / 作品 / 公告）、粘性标记 6 种状态组合仿真、编译产物事件名计数。
+  - **验收**：自测断言全部通过——覆盖迁移文件、后端读写与粘性语义、补列位置与去重、公开接口不外泄、前端三处接线（AiWriterBar / 作品 / 公告）、粘性标记 6 种状态组合仿真、编译产物事件名计数；线上核验 `artworks.ai_assisted` 列已自动创建。
 - [x] **隐式标识（不适用）**：当前站点 AI 仅产出文本，不涉及图片/音频文件元数据。若后续引入生成式图片/音频，需补文件元数据写入。
 - [ ] **比例说明**：本站为个人站点、非面向公众的生成式 AI 服务，合规义务轻于平台方；但显式标注成本极低且能避免误导访客，故已按下限落实。
 

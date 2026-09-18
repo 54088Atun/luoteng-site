@@ -57,25 +57,6 @@ function ensureMsgColumns(): void {
 }
 
 /**
- * AI 生成内容后台追溯列（P0-5）：幂等补齐 ai_assisted。
- * 语义为粘性标记：曾采纳过 AI 文案即保留为 1，仅内部可查、不在前台展示。
- */
-function ensureAiAssistedColumn(): void {
-    static $checked = false;
-    if ($checked) return;
-    $checked = true;
-    try {
-        $pdo = db();
-        $stmt = $pdo->query("SHOW COLUMNS FROM announcements LIKE 'ai_assisted'");
-        if ($stmt->fetch() === false) {
-            $pdo->exec("ALTER TABLE announcements ADD COLUMN ai_assisted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '文本是否曾采纳 AI 生成内容（1=是，粘性标记，不对外展示）'");
-        }
-    } catch (Exception $e) {
-        // 静默降级，不影响公告主流程
-    }
-}
-
-/**
  * 将公告广播为所有注册用户的站内消息（幂等：msg_sent 已置 1 则跳过）
  */
 function announce_broadcast_msg(int $announceId): void {
@@ -139,7 +120,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'all') {
     require_backend();
     ensureStatsColumns();
     ensureMsgColumns();
-    ensureAiAssistedColumn();
     $db = db();
     $stmt = $db->query("SELECT * FROM announcements ORDER BY created_at DESC");
     $data = $stmt->fetchAll();
@@ -157,7 +137,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         json_out(['success' => false, 'message' => '标题和内容不能为空'], 400);
     }
     ensureMsgColumns();
-    ensureAiAssistedColumn();
     // 发布位置：send_msg=1 表示同步推送到用户站内消息；is_active 仍由用户/开关控制弹窗
     $sendMsg = !empty($input['send_msg']) ? 1 : 0;
     // AI 参与痕迹（P0-5）：前端在「采纳 AI 建议」后置位，仅内部记录、不对外展示
@@ -203,7 +182,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'PUT') {
         $params[] = !empty($input['send_msg']) ? 1 : 0;
     }
     // AI 参与痕迹（P0-5）：粘性标记 —— 曾采纳过 AI 文案即保留为 1，不被后续人工编辑清除。
-    ensureAiAssistedColumn();
+    // （ai_assisted 列由 moderation_lib.php 的 ensure_moderation_schema() 统一幂等补齐）
     if (!empty($input['ai_assisted'])) {
         $fields[] = "ai_assisted = 1";
     }

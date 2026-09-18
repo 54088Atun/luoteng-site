@@ -81,13 +81,15 @@ function ensure_moderation_schema(): void {
     if (!$hasCol('artworks', 'author_id')) {
         $step("ALTER TABLE artworks ADD COLUMN author_id INT UNSIGNED DEFAULT NULL COMMENT '投稿用户ID（管理员作品为NULL）' AFTER sort_order, ADD KEY idx_author_status (author_id, status)");
     }
-    // AI 生成内容后台追溯列（P0-5）。放在本函数而非 admin/artworks.php，原因有二：
-    //   1. 本函数被公开接口（get_artworks.php 等）经 require 触发，补列时机更早，
-    //      避免后台首次访问时 SELECT 因缺列而失败；
-    //   2. 与 author_id 同属 artworks 结构演进，集中在此处保持单一来源。
+    // AI 生成内容后台追溯列（P0-5）。放在本函数（而非各业务文件内局部补列）的原因：
+    // 本函数是项目统一的「结构自愈」入口，被公开接口（get_artworks.php、announcement.php 等）
+    // 经 require 触发，因此任何一次站点请求即可补齐，不必等后台页面被访问。
     // 语义为粘性标记：曾采纳过 AI 文案即保留为 1，仅后台可查、不对外展示。
     if (!$hasCol('artworks', 'ai_assisted')) {
         $step("ALTER TABLE artworks ADD COLUMN ai_assisted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '文本是否曾采纳 AI 生成内容（1=是，粘性标记，不对外展示）' AFTER sort_order");
+    }
+    if (!$hasCol('announcements', 'ai_assisted')) {
+        $step("ALTER TABLE announcements ADD COLUMN ai_assisted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '文本是否曾采纳 AI 生成内容（1=是，粘性标记，不对外展示）'");
     }
     if (!$hasCol('extra_pages', 'author_id')) {
         $step("ALTER TABLE extra_pages ADD COLUMN author_id INT UNSIGNED DEFAULT NULL COMMENT '投稿用户ID（官方卡片为NULL）' AFTER sort_order");
