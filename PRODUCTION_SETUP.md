@@ -35,6 +35,9 @@
 | `redis_config.php` | Redis（可选） | 密码按实际；不存在则自动降级 |
 | `deploy/deploy.config.php` | 生产 webhook | `target_dir=/www/wwwroot/luoteng.top`、`safe_pull=true`（禁止 reset/clean）、独立强随机 `secret` |
 | `site_settings.json` 等运行态 | 后台站点配置 | 后台设置自动生成；不随 git |
+| `artwork_categories.json` | 作品分类词表 | 后台「分类标签」写入；不随 git，`deploy.sh` 的 `git clean` 已 `--exclude` 保护 |
+| `artwork_tags.json` | 作品标签规范池 | 同上；投稿页与画廊筛选共用该词表 |
+| `banners.json` | 主页轮播配置 | 后台写入；不随 git |
 
 检查命令：
 
@@ -64,9 +67,11 @@ curl -s -o /dev/null -w '%{http_code}\n' https://luoteng.top/                   
 curl -s -o /dev/null -w '%{http_code}\n' https://luoteng.top/gallery             # 200（SPA 路由）
 curl -s -o /dev/null -w '%{http_code}\n' https://luoteng.top/admin/login         # 200（后台 SPA）
 curl -s -o /dev/null -w '%{http_code}\n' https://luoteng.top/api/check_session.php  # 200
+curl -s https://luoteng.top/api/artwork_taxonomy.php                             # success:true，分类非空
+curl -s 'https://luoteng.top/api/artwork_hot.php?limit=3'                        # ok:true（无热度数据时 list 为空属正常）
 ```
 
-浏览器逐项：首页动效与烟花 / 画廊 / 小页面 / 游戏中心 / 后台登录与 AI 文案 / 麻将建房与对局 / 听雨播放。
+浏览器逐项：首页（含作品集首端点击热度榜）/ 画廊筛选 / 作品详情（多图轮播 + 点击放大）/ 投稿流程 / 小页面 / 游戏中心 / 后台登录（作品管理作者列、分类标签管理）/ AI 文案 / 麻将建房与对局 / 听雨播放。
 
 ## 六、已知环境差异提示
 

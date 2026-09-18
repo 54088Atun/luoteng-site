@@ -12,24 +12,32 @@
 
 * Vite 5
 
-* 原生 CSS 变量（继承原站配色）
+* 前台样式：原生 CSS 变量（明暗主题 + 强调色切换，见 `src/styles/main.css`）
+
+* 后台：Element Plus；图表：ECharts（vue-echarts）；图标：lucide-vue-next
+
+* Tailwind / PostCSS / Sass 已配置（`tailwind.config.js`、`postcss.config.js`）
 
 ## 目录结构
 
 ```
 frontend/
 ├── public/              # 不参与构建的静态资源
-│   └── images/          # logo、备案图标等
+│   ├── images/          # logo、备案图标等
+│   └── pages/           # 独立静态页（听雨音频、开源小游戏）
 ├── src/
-│   ├── api/             # API 模块（待扩展）
-│   ├── assets/          # 构建处理的资源（待扩展）
+│   ├── api/             # API 模块（artworks / submissions / admin / auth 等）
 │   ├── components/      # 公共组件
-│   ├── composables/     # 组合式函数
-│   ├── layouts/         # 页面布局
-│   ├── router/          # 路由配置
+│   ├── composables/     # 组合式函数（useApi、useMaintenance、useScrollReveal 等）
+│   ├── constants/       # 常量
+│   ├── directives/      # 自定义指令
+│   ├── layouts/         # 页面布局（前台 / 后台）
+│   ├── plugins/         # 插件注册
+│   ├── router/          # 路由配置（含后台路由与登录守卫）
 │   ├── stores/          # Pinia 状态
 │   ├── styles/          # 全局样式
-│   └── views/           # 页面视图
+│   ├── utils/           # 工具函数
+│   └── views/           # 页面视图（admin/ 为后台页面）
 ├── index.html
 ├── package.json
 └── vite.config.js
@@ -42,20 +50,20 @@ frontend/
 cd frontend
 
 # 安装依赖（首次）
-npm install --cache ./.npm-cache
+npm install
 
 # 启动开发服务器
-npx vite --host 127.0.0.1
+npm run dev
 ```
 
-开发服务器默认运行在 <http://127.0.0.1:5173/。>
+开发服务器默认运行在 <http://localhost:5173/>。
 
-`vite.config.js` 中已配置 `/api` 代理到 `http://localhost`，因此开发时前端请求 `/api/xxx` 会自动转发到本地 PHP 后端。
+`vite.config.js` 中 `/api` 与 `/uploads` 按 `.env.development` 的 `VITE_API_PROXY_TARGET` 转发（当前指向 `https://test.luoteng.top`，未设置时回退 `http://127.0.0.1:8080`），因此开发时无需本地跑 PHP 即可联调测试站接口。`/pages` 不代理：`public/pages` 下的静态页（小游戏、小页面）由本地直接服务，与线上行为一致。
 
 ## 构建
 
 ```bash
-npx vite build
+npm run build          # 等价于 vite build
 ```
 
 构建产物输出到 `frontend/dist/` 目录。部署时：
@@ -63,6 +71,15 @@ npx vite build
 1. 将 `dist/` 内的文件放到站点根目录
 2. Nginx 配置所有非文件/非 API 请求回退到 `index.html`
 3. `/api/*` 继续由 php-fpm 处理
+
+产物需随 git 提交入库（Webhook 自动部署依赖该产物，服务器不在线上构建），详见仓库根 `deploy/README.md`。
+
+## 代码检查
+
+```bash
+npm run lint           # eslint --fix
+npm run format         # prettier --write
+```
 
 ## 当前进度
 
@@ -72,15 +89,19 @@ npx vite build
 
 * [x] `useApi` 统一请求封装（兼容 CSRF / JWT）
 
-* [x] 首页占位视图
+* [x] 首页（轮播、作品集目录、点击热度排行榜）
 
-* [x] 联系我们页迁移（含反馈表单 + 验证码）
+* [x] 作品集 / 画廊（分类与标签筛选，词表来自后台）
 
-* [x] 作品集 / 画廊
+* [x] 作品详情（多图轮播 + 点击整屏放大、点赞 / 收藏 / 评论）
 
-* [x] 登录 / 注册（通过 `AuthModal.vue` 弹窗实现）
+* [x] 用户投稿（图片 / zip 上传、编辑重投、提交审核、个人中心投稿管理）
 
-* [x] 后台管理（含登录、仪表盘、用户、作品、评论、公告、维护、日志等模块）
+* [x] 站内消息、作者公开页、我的互动（赞过 / 收藏 / 评论过）
+
+* [x] 登录 / 注册 / 邮箱验证 / 忘记密码（`AuthModal.vue` 弹窗 + 独立页面）
+
+* [x] 后台管理（仪表盘、作品、分类标签、投稿审核、评论、用户、公告、轮播、小页面、媒体、导航、反馈、日志、邮件日志、访问日志、麻将、备份、维护、站点配置）
 
 * [x] 游戏中心与麻将（游戏大厅、游戏播放器、麻将大厅 / 房间 / 对局）
 
@@ -88,5 +109,4 @@ npx vite build
 
 * 由于沙箱权限限制，首次安装依赖时请使用 `npm install --cache ./.npm-cache`
 
-* 构建验证请使用 `npx vite build`，避免 npm 日志写入受限目录导致退出码异常
-
+* 构建验证建议用 `npm run build`；若 npm 日志写入受限目录导致退出码异常，可改用 `npx vite build`

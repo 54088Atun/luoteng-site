@@ -141,6 +141,7 @@ tail -n 30 /www/wwwroot/deploy-logs/webhook.log
 | 测试环境权限 | `deploy.sh` 强同步模式会 `git reset --hard`，**切勿在生产目录执行** |
 | 生产环境隔离 | 生产站点不部署 `deploy/webhook.php`，或部署后立即删除入口 |
 | 敏感文件 | `deploy/deploy.config.php`、`config/db_config.php` 等已被 `.gitignore` 忽略，且 `deploy.sh` 的 `git clean` 用 `--exclude` 保护 |
+| 运行态文件 | `artwork_categories.json`（分类词表）、`artwork_tags.json`（标签规范池）、`banners.json`（轮播）、`site_settings.json` 等由后台写入、不入库；`deploy.sh` 的 `git clean` 已 `--exclude` 保护，新增此类文件时必须同步补 `--exclude`，否则部署会被清掉 |
 | 构建产物 | `frontend/dist` 提交入库；`frontend/dist-deploy.zip` 为历史遗留（当前脚本已不使用），可删除减仓 |
 | WebSocket | `ws/` 代码变更后把 `restart_ws` 设为 `true`，部署结束自动重启（对局自动恢复） |
 
@@ -153,5 +154,6 @@ tail -n 30 /www/wwwroot/deploy-logs/webhook.log
 | 返回 429 | 上一次部署未完成 | 等待完成或检查 worker 计划任务 |
 | git pull 失败（权限） | 目录属主不是 www | `chown -R www:www /www/wwwroot/luoteng.top.test` |
 | 前端改动线上没生效 | 忘记本地 `npm run build` 并提交 `frontend/dist` | 重新构建后提交推送；或配置 `run_frontend_build` |
+| 后台改了分类/标签，前台看不到 | 根目录 `artwork_categories.json` / `artwork_tags.json` 不存在或不可写 | 确认站点根目录该文件存在且属主可写（`chown www:www`）；接口写入失败会返回「写入标签文件失败，请检查权限」 |
 | 麻将 WS 连不上 / 房间不存在 | 站点缺 `/ws` 反代，或 WS 服务连的库与 API 不一致 | 按第 6 步补 `location /ws`；确认 WS 与 API 同库同服 |
 | 部署后页面 500 | 敏感配置缺失 | 检查 `config/db_config.php` 等是否就位 |
