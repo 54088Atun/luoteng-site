@@ -25,22 +25,9 @@ $ensureTags = function (PDO $pdo) {
 };
 $ensureTags($pdo);
 
-// 幂等确保 artworks.ai_assisted 列存在（AI 生成内容后台追溯，P0-5）
-// 与 $ensureTags 同模式：老库自动补列，失败静默降级不阻断作品管理。
-$ensureAiAssisted = function (PDO $pdo) {
-    static $checked = false;
-    if ($checked) return;
-    $checked = true;
-    try {
-        $stmt = $pdo->query("SHOW COLUMNS FROM artworks LIKE 'ai_assisted'");
-        if ($stmt->fetch() === false) {
-            $pdo->exec("ALTER TABLE artworks ADD COLUMN ai_assisted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '文本是否曾采纳 AI 生成内容（1=是，粘性标记，不对外展示）' AFTER sort_order");
-        }
-    } catch (\Exception $e) {
-        // 静默降级
-    }
-};
-$ensureAiAssisted($pdo);
+// artworks.ai_assisted（AI 生成内容后台追溯，P0-5）由 moderation_lib.php 的
+// ensure_moderation_schema() 幂等补齐 —— 该函数在本文件第 4 行 require 时即执行，
+// 早于下方所有 SELECT，因此此处无需重复补列。
 
 /**
  * 将前端传入的 tags（数组或逗号分隔字符串）规范化为 JSON 数组字符串
