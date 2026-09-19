@@ -178,7 +178,11 @@ php deploy/security/inline-ai-key.php /www/wwwroot/<站点>/api/ai-keys.local.ph
 php deploy/security/inline-ai-key.php /www/wwwroot/<站点>/api/ai-keys.local.php --apply   # 执行
 # 确认 AI 仍可用后再删：rm -f /www/wwwroot/<站点>/api/deepseek.key
 
-# 3) 巡检（已含 .key 与 ACME 探针）
+# 3) 密钥轮换（两站拆分为独立密钥、或密钥疑似泄露时）
+php deploy/security/rotate-ai-key.php /www/wwwroot/<站点>/api/ai-keys.local.php           # 预览
+php deploy/security/rotate-ai-key.php /www/wwwroot/<站点>/api/ai-keys.local.php --apply   # 交互式粘贴新密钥
+
+# 4) 巡检（已含 .key 与 ACME 探针）
 SITE_URL=https://<站点> php scripts/site_scan.php
 ```
 
@@ -198,7 +202,9 @@ include /www/server/panel/vhost/nginx/extension/test.luoteng.top/*.conf;
 2. **`include` 缺失时，HTTP 状态码无法暴露问题**。测试站的 `/api/deepseek.key` 在 include 缺失时仍返回 403，那是因为它主配置里另有一条旧规则在起作用 —— 看起来「通过」，实际新规则完全没生效。所以脚本把 include 检查列为「校验 0/3」，`--verify` 会显式报这一项。
 3. **规则生效 ≠ ACME 就能续期**。还要确认 `location root` 与宝塔实际写入校验文件的目录一致，用 `--check-acme-dir` 实测（会在 `.well-known/acme-challenge/` 放一个临时探针文件并立即删除，回读到探针内容才算通过）。
 
-两个脚本的安全设计：`harden-nginx.sh` 只写 extension 目录、不碰站点主配置，改动前备份到 `/root/nginx-hardening-backup-<时间戳>/`，`nginx -t` 不通过则自动撤销本次新增文件且不 reload；`inline-ai-key.php` 默认只预检不写盘，`--apply` 时先备份（`/root/ai-keys-backup-<时间戳>/`，目录 0700、文件 0600）再写，写后回读比对密钥指纹，不一致自动还原，全程只输出指纹不输出明文。
+三个脚本的安全设计：`harden-nginx.sh` 只写 extension 目录、不碰站点主配置，改动前备份到 `/root/nginx-hardening-backup-<时间戳>/`，`nginx -t` 不通过则自动撤销本次新增文件且不 reload；`inline-ai-key.php` 默认只预检不写盘，`--apply` 时先备份（`/root/ai-keys-backup-<时间戳>/`，目录 0700、文件 0600）再写，写后回读比对密钥指纹，不一致自动还原，全程只输出指纹不输出明文；`rotate-ai-key.php` 同理，且额外做三重防呆（新旧密钥相同则拒绝、长度不足则拒绝、含非预期字符则拒绝），并支持隐藏输入使密钥不进入 shell 历史与进程参数。
+
+关于 `rotate-ai-key.php`：交互模式下运行后会提示粘贴新密钥，输入不回显。若走 `--from-file` 方式，脚本结束时会提醒删除该文件。轮换完成后**必须立即验证 AI 可用**，再去服务商控制台作废旧密钥 —— 顺序反了会导致线上 AI 中断。
 
 为什么「密钥内联」是关键：`location /api/` 的 `try_files` 会把该目录下的非 `.php` 文件当静态文件原样输出，所以 `api/deepseek.key` 能否被下载**完全取决于 Nginx 规则是否完好**（连 include 那一行都不能少）。内联后密钥只存在于 `.php` 内（由 PHP-FPM 执行，源码永不输出），即使拦截规则全部失效也不泄露。
 
