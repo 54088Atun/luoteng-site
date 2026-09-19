@@ -88,6 +88,121 @@
         </div>
       </template>
 
+      <!-- ================= AI 调用用量 =================
+           依赖 ai_usage 表；未迁移时整块隐藏（ai_ready=false），不显示空壳图表。
+           prompt_cached_tokens / cache_hit 两列（P2-3 / P2-4）若尚未补列，
+           对应指标显示为 0 并给出说明，不影响其余指标。 -->
+      <template v-if="data.ai_ready">
+        <h2 class="section-title">
+          AI 调用用量
+          <span v-if="aiSectionNote" class="section-note">{{ aiSectionNote }}</span>
+        </h2>
+
+        <div v-loading="loading" class="stat-cards">
+          <div v-for="item in aiStatList" :key="item.key" class="stat-card">
+            <el-icon class="stat-icon" :size="28"><component :is="item.icon" /></el-icon>
+            <div class="stat-num" :class="{ 'is-danger': item.tone === 'danger' }">{{ item.value }}</div>
+            <div class="stat-label">{{ item.label }}</div>
+            <div class="stat-delta">{{ item.delta }}</div>
+          </div>
+        </div>
+
+        <div v-if="aiHasData" class="charts-row">
+          <el-card class="chart-card" shadow="never">
+            <template #header>
+              <span class="chart-title-line">场景调用分布</span>
+            </template>
+            <v-chart class="chart-box" :option="aiSceneOption" autoresize />
+          </el-card>
+          <el-card class="chart-card" shadow="never">
+            <template #header>
+              <span class="chart-title-line">近 30 日 token 趋势</span>
+            </template>
+            <v-chart class="chart-box" :option="aiTrendOption" autoresize />
+          </el-card>
+        </div>
+        <el-empty v-else description="暂无 AI 调用记录" />
+
+        <!-- 场景明细：饼图只能看占比，这里补上「哪个场景在花钱」的绝对量 -->
+        <el-card v-if="aiHasData" class="panel-card" shadow="never">
+          <template #header>
+            <span>场景明细</span>
+            <span class="section-note">按输入 token 倒序（即主要开销优先级）</span>
+          </template>
+
+          <el-table :data="data.ai_scene_dist" size="small" stripe class="desk-table">
+            <el-table-column label="场景" width="120">
+              <template #default="{ row }">
+                <el-tag size="small" :type="aiSceneTagType(row.scene)">{{ aiSceneLabel(row.scene) }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="cnt" label="调用" width="80" />
+            <el-table-column label="本地缓存命中" width="120">
+              <template #default="{ row }">
+                <span :class="Number(row.hits) > 0 ? 'click-yes' : 'click-no'">
+                  {{ Number(row.hits) > 0 ? `${row.hits} 次` : '—' }}
+                </span>
+              </template>
+            </el-table-column>
+            <el-table-column label="输入 token" width="150">
+              <template #default="{ row }">
+                <span>{{ fmtTokens(realInputOf(row)) }}</span>
+                <span v-if="Number(row.ctx_cached) > 0" class="mob-inline-note">
+                  （含缓存 {{ fmtTokens(row.ctx_cached) }}）
+                </span>
+              </template>
+            </el-table-column>
+            <el-table-column label="输出 token" width="120">
+              <template #default="{ row }">{{ fmtTokens(row.reply_tokens) }}</template>
+            </el-table-column>
+            <el-table-column label="失败" width="80">
+              <template #default="{ row }">
+                <span :class="Number(row.failed) > 0 ? 'click-no' : 'click-yes'">
+                  {{ Number(row.failed) > 0 ? row.failed : '—' }}
+                </span>
+              </template>
+            </el-table-column>
+          </el-table>
+
+          <div class="mob-cards">
+            <article v-for="row in data.ai_scene_dist" :key="row.scene" class="mob-card">
+              <div class="mob-head">
+                <div class="mob-avatar"><el-icon><Histogram /></el-icon></div>
+                <div class="mob-main">
+                  <p class="mob-name mob-name--single">{{ aiSceneLabel(row.scene) }}</p>
+                  <div class="mob-tags">
+                    <el-tag size="small" :type="aiSceneTagType(row.scene)">{{ row.scene }}</el-tag>
+                    <el-tag size="small" type="info">{{ row.cnt }} 次调用</el-tag>
+                    <el-tag v-if="Number(row.hits) > 0" size="small" type="success">
+                      缓存命中 {{ row.hits }} 次
+                    </el-tag>
+                    <el-tag v-if="Number(row.failed) > 0" size="small" type="danger">
+                      失败 {{ row.failed }} 次
+                    </el-tag>
+                  </div>
+                </div>
+              </div>
+              <div class="mob-fields">
+                <div class="mob-field">
+                  <label>输入 token</label>
+                  <span>{{ fmtTokens(realInputOf(row)) }}</span>
+                </div>
+                <div class="mob-field">
+                  <label>输出 token</label>
+                  <span>{{ fmtTokens(row.reply_tokens) }}</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </el-card>
+
+        <p class="data-tip">
+          token 口径：输入含「按全价计费」与「命中上下文缓存」两部分，后者约按 1/10 计价，
+          故真实计费输入 = 输入总量 − 上下文缓存命中量。本地响应缓存命中的请求未调用上游，
+          其 token 不计入，平均耗时也已排除这些请求。统计不含对话正文。
+        </p>
+      </template>
+
       <!-- ================= 明细列表 =================
            桌面端渲染 el-table（.desk-table），≤768px 由全局
            admin-mobile.css 隐藏表格并显示 .mob-cards 卡片列表。 -->
@@ -249,7 +364,8 @@ import { reactive, ref, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   User, UserFilled, View, Timer, Picture, ChatDotRound,
-  Message, Promotion, CircleClose, Pointer, TrendCharts, CircleCheck
+  Message, Promotion, CircleClose, Pointer, TrendCharts, CircleCheck,
+  DataLine, Odometer, Histogram, Lightning
 } from '@element-plus/icons-vue'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -267,6 +383,7 @@ import {
   mailStatusTagType,
   mailClickResultLabel
 } from '@/constants/mailLogs.js'
+import { aiSceneLabel, aiSceneTagType, fmtTokens } from '@/constants/aiUsage.js'
 
 use([
   CanvasRenderer,
@@ -301,7 +418,20 @@ const data = reactive({
   recent_mails: [],
   verify_stats: { need: 0, verified: 0, exempt: 0, rate: 0 },
   mail_ready: false,
-  email_verified_ready: false
+  email_verified_ready: false,
+  // AI 调用用量（P2-5，后端表/列未迁移时保持默认值，整块隐藏）
+  ai_stats: {
+    total: 0, today: 0, failed: 0, ok_rate: 0,
+    cache_hits: 0, cache_hit_rate: 0,
+    upstream_calls: 0, avg_upstream_ms: 0,
+    prompt_tokens: 0, prompt_cached_tokens: 0, real_input_tokens: 0,
+    ctx_cache_hit_rate: 0, reply_tokens: 0
+  },
+  ai_scene_dist: [],
+  ai_daily_30: [],
+  ai_ready: false,
+  ai_ctx_cache_ready: false,
+  ai_cache_hit_ready: false
 })
 
 const animated = reactive({
@@ -414,6 +544,165 @@ const mailStatList = computed(() => {
       tone: v.need > 0 && v.rate < 50 ? 'danger' : ''
     }
   ]
+})
+
+// ===== AI 调用用量（P2-5）=====
+const aiHasData = computed(() => Number(data.ai_stats?.total) > 0)
+
+// 老库尚未补列时，明确告知哪些指标暂不可用，而不是让用户对着 0 猜
+const aiSectionNote = computed(() => {
+  const missing = []
+  if (!data.ai_ctx_cache_ready) missing.push('上下文缓存命中额（prompt_cached_tokens）')
+  if (!data.ai_cache_hit_ready) missing.push('本地缓存命中（cache_hit）')
+  if (!missing.length) return ''
+  return `${missing.join('、')} 列尚未迁移，相关指标暂显示为 0`
+})
+
+/** 单场景的「按全价计费输入」= 输入总量 − 上下文缓存命中量 */
+function realInputOf(row) {
+  return Math.max(0, Number(row?.prompt_tokens || 0) - Number(row?.ctx_cached || 0))
+}
+
+const aiStatList = computed(() => {
+  const s = data.ai_stats || {}
+  const replyTok = Number(s.reply_tokens || 0)
+  const realIn = Number(s.real_input_tokens || 0)
+  return [
+    {
+      key: 'ai_total',
+      label: '累计调用',
+      icon: DataLine,
+      value: fmtInt(s.total),
+      delta: Number(s.today) > 0 ? `今日 +${s.today}` : '',
+      tone: ''
+    },
+    {
+      key: 'ai_cache_hit_rate',
+      label: '本地缓存命中率',
+      icon: Odometer,
+      value: fmtPct(s.cache_hit_rate),
+      delta: Number(s.cache_hits) > 0 ? `${s.cache_hits}/${s.total} 次未调用上游` : '暂无命中',
+      tone: ''
+    },
+    {
+      key: 'ai_ok_rate',
+      label: '调用成功率',
+      icon: CircleCheck,
+      value: fmtPct(s.ok_rate),
+      delta: Number(s.failed) > 0 ? `${s.failed} 次失败` : '',
+      // 失败率偏高需排查上游；上限 100 时无告警
+      tone: Number(s.total) > 0 && Number(s.ok_rate) < 95 ? 'danger' : ''
+    },
+    {
+      key: 'ai_latency',
+      label: '平均上游耗时',
+      icon: Timer,
+      value: `${fmtInt(s.avg_upstream_ms)} ms`,
+      delta: Number(s.cache_hits) > 0 ? `已排除 ${s.cache_hits} 次缓存命中` : '',
+      tone: ''
+    },
+    {
+      key: 'ai_real_input',
+      label: '计费输入 token',
+      icon: Lightning,
+      value: fmtTokens(realIn),
+      delta: Number(s.ctx_cache_hit_rate) > 0
+        ? `上下文缓存命中 ${fmtPct(s.ctx_cache_hit_rate)}`
+        : '',
+      tone: ''
+    },
+    {
+      key: 'ai_reply',
+      label: '输出 token',
+      icon: Histogram,
+      value: fmtTokens(replyTok),
+      // 输入输出比是判断成本结构的直观指标（本项目输入侧占绝对多数）
+      delta: replyTok > 0 ? `输入输出比 ${Math.round(realIn / replyTok)}:1` : '',
+      tone: ''
+    }
+  ]
+})
+
+const aiSceneOption = computed(() => {
+  const list = data.ai_scene_dist || []
+  return {
+    tooltip: {
+      trigger: 'item',
+      // 饼图只看占比不够，tooltip 里补上 token 与缓存命中，便于判断开销来源
+      formatter: (p) => {
+        const row = list[p.dataIndex] || {}
+        const real = Math.max(0, Number(row.prompt_tokens || 0) - Number(row.ctx_cached || 0))
+        return `${p.name}<br/>调用 ${row.cnt || 0} 次<br/>` +
+          `计费输入 ${fmtTokens(real)} token<br/>` +
+          `输出 ${fmtTokens(row.reply_tokens)} token`
+      }
+    },
+    legend: { bottom: 0, textStyle: { color: '#aaa', fontSize: narrow.value ? 11 : 12 } },
+    color: ['#3498db', '#8CB4C5', '#27ae60', '#f39c12', '#9b59b6', '#C9A96E'],
+    series: [{
+      type: 'pie',
+      radius: ['45%', '72%'],
+      center: ['50%', '44%'],
+      avoidLabelOverlap: false,
+      itemStyle: { borderRadius: 4, borderColor: 'transparent', borderWidth: 3 },
+      label: { color: '#ccc', fontSize: narrow.value ? 11 : 13 },
+      data: list.map(r => ({ name: aiSceneLabel(r.scene), value: Number(r.cnt) || 0 }))
+    }]
+  }
+})
+
+// 近 30 日 token 趋势：把「输入」拆成全价与缓存命中两段，
+// 使图表本身就能体现 P2-3 的省钱效果（缓存段约按 1/10 计价）。
+const aiTrendOption = computed(() => {
+  const filled = fillLastNDaysMulti(data.ai_daily_30, 30,
+    ['calls', 'prompt_tokens', 'ctx_cached', 'reply_tokens'])
+  const dates = filled.map(v => v.date.substring(5))
+  const fullPrice = filled.map(v => Math.max(0, v.prompt_tokens - v.ctx_cached))
+  const ctxCached = filled.map(v => v.ctx_cached)
+  const reply = filled.map(v => v.reply_tokens)
+  return {
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    legend: { top: 0, textStyle: { color: '#aaa', fontSize: narrow.value ? 10 : 12 }, itemWidth: 12, itemHeight: 8 },
+    grid: { left: '3%', right: '4%', bottom: '10%', top: '18%', containLabel: true },
+    xAxis: {
+      type: 'category',
+      data: dates,
+      axisLine: { lineStyle: { color: '#444' } },
+      axisLabel: { color: '#999', fontSize: narrow.value ? 10 : 12, interval: narrow.value ? 6 : 'auto' }
+    },
+    yAxis: {
+      type: 'value',
+      minInterval: 1,
+      axisLabel: { color: '#999', fontSize: narrow.value ? 10 : 12 },
+      splitLine: { lineStyle: { color: '#2a2a2a' } }
+    },
+    series: [
+      {
+        name: '输入·全价',
+        type: 'bar',
+        stack: 'tok',
+        barWidth: narrow.value ? '50%' : '40%',
+        data: fullPrice,
+        itemStyle: { color: '#3498db' }
+      },
+      {
+        name: '输入·上下文缓存',
+        type: 'bar',
+        stack: 'tok',
+        barWidth: narrow.value ? '50%' : '40%',
+        data: ctxCached,
+        itemStyle: { color: '#8CB4C5' }
+      },
+      {
+        name: '输出',
+        type: 'bar',
+        stack: 'tok',
+        barWidth: narrow.value ? '50%' : '40%',
+        data: reply,
+        itemStyle: { color: '#27ae60', borderRadius: [3, 3, 0, 0] }
+      }
+    ]
+  }
 })
 
 function fmtInt(n) {

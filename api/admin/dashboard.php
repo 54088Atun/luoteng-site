@@ -133,6 +133,112 @@ if ($mailReady) {
     )->fetchAll();
 }
 
+// ===== AI 调用用量（P2-5）=====
+// 降级原则与上方邮件区块一致：ai_usage 表或相关列尚未迁移时，返回零值 + 就绪标记，
+// 前端据此隐藏/降级该区块，**绝不 500**。
+//
+// 口径说明（重要，避免误读面板）：
+//   - `prompt_tokens` 是上游返回的**总输入**，其中 `prompt_cached_tokens` 命中上下文缓存
+//     （P2-3，按约 1/10 计价）。因此「真实计费输入」= prompt_tokens - prompt_cached_tokens。
+//     只看 prompt_tokens 会明显高估成本。
+//   - `cache_hit = 1` 的行表示**本地响应缓存命中**（P2-4），根本没调用上游：
+//     其 token 为 NULL、latency 为本地读取耗时（通常 <1ms）。
+//     故统计平均上游耗时与平均 token 时必须排除这些行，否则会被拉低而失真。
+$aiReady        = false;
+$aiHasCtxCache  = false;   // 是否已有 prompt_cached_tokens 列（P2-3）
+$aiHasCacheHit  = false;   // 是否已有 cache_hit 列（P2-4）
+$aiStats = [
+    'total' => 0, 'today' => 0, 'failed' => 0, 'ok_rate' => 0,
+    'cache_hits' => 0, 'cache_hit_rate' => 0,
+    'upstream_calls' => 0, 'avg_upstream_ms' => 0,
+    'prompt_tokens' => 0, 'prompt_cached_tokens' => 0, 'real_input_tokens' => 0,
+    'ctx_cache_hit_rate' => 0, 'reply_tokens' => 0,
+];
+$aiSceneDist = [];
+$aiDaily30   = [];
+
+try {
+    $hasAiTable = (int)$pdo->query(
+        "SELECT COUNT(*) FROM information_schema.TABLES
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ai_usage'"
+    )->fetchColumn();
+
+    if ($hasAiTable) {
+        $aiReady = true;
+        $aiCols  = $pdo->query('SHOW COLUMNS FROM ai_usage')->fetchAll(PDO::FETCH_COLUMN);
+        $aiHasCtxCache = in_array('prompt_cached_tokens', $aiCols, true);
+        $aiHasCacheHit = in_array('cache_hit', $aiCols, true);
+
+        // 列缺失时用常量 0 兜底，使查询在老库上依然可跑（而不是抛错）
+        $ctxSum  = $aiHasCtxCache ? 'COALESCE(SUM(prompt_cached_tokens), 0)' : '0';
+        $hitSum  = $aiHasCacheHit ? 'COALESCE(SUM(cache_hit), 0)' : '0';
+        $hitCond = $aiHasCacheHit ? 'cache_hit = 0' : '1 = 1';
+
+        $row = $pdo->query(
+            "SELECT COUNT(*)                                        AS total,
+                    SUM(DATE(created_at) = CURDATE())                AS today,
+                    SUM(ok = 0)                                      AS failed,
+                    {$hitSum}                                        AS cache_hits,
+                    SUM({$hitCond})                                  AS upstream_calls,
+                    ROUND(AVG(CASE WHEN {$hitCond} THEN latency_ms END)) AS avg_upstream_ms,
+                    COALESCE(SUM(prompt_tokens), 0)                  AS prompt_tokens,
+                    {$ctxSum}                                        AS prompt_cached_tokens,
+                    COALESCE(SUM(reply_tokens), 0)                   AS reply_tokens
+             FROM ai_usage"
+        )->fetch() ?: [];
+
+        foreach (['total', 'today', 'failed', 'cache_hits', 'upstream_calls',
+                  'prompt_tokens', 'prompt_cached_tokens', 'reply_tokens'] as $k) {
+            $aiStats[$k] = (int)($row[$k] ?? 0);
+        }
+        $aiStats['avg_upstream_ms'] = (int)($row['avg_upstream_ms'] ?? 0);
+
+        $total = $aiStats['total'];
+        $aiStats['ok_rate']            = $total > 0 ? round(($total - $aiStats['failed']) * 100 / $total, 1) : 0.0;
+        $aiStats['cache_hit_rate']     = $total > 0 ? round($aiStats['cache_hits'] * 100 / $total, 1) : 0.0;
+        $aiStats['real_input_tokens']  = max(0, $aiStats['prompt_tokens'] - $aiStats['prompt_cached_tokens']);
+        $aiStats['ctx_cache_hit_rate'] = $aiStats['prompt_tokens'] > 0
+            ? round($aiStats['prompt_cached_tokens'] * 100 / $aiStats['prompt_tokens'], 1)
+            : 0.0;
+
+        // 场景分布：除调用次数外一并返回 token，使面板能回答「哪个场景在花钱」，
+        // 而不只是「调用了几次」。token 缺失（老记录/上游未返回）按 0 计。
+        $aiSceneDist = $pdo->query(
+            "SELECT scene,
+                    COUNT(*)                       AS cnt,
+                    SUM(ok = 0)                    AS failed,
+                    " . ($aiHasCacheHit ? 'COALESCE(SUM(cache_hit), 0)' : '0') . " AS hits,
+                    COALESCE(SUM(prompt_tokens), 0)  AS prompt_tokens,
+                    {$ctxSum}                        AS ctx_cached,
+                    COALESCE(SUM(reply_tokens), 0)   AS reply_tokens
+             FROM ai_usage
+             GROUP BY scene
+             ORDER BY prompt_tokens DESC, cnt DESC"
+        )->fetchAll();
+
+        // 近 30 日趋势：把输入拆成「按全价计费」与「命中上下文缓存」两段，
+        // 这样图表能直接体现 P2-3 的省钱效果，而不是只看到总量。
+        $aiDaily30 = $pdo->query(
+            "SELECT DATE(created_at) AS date,
+                    COUNT(*)                                       AS calls,
+                    COALESCE(SUM(prompt_tokens), 0)                AS prompt_tokens,
+                    {$ctxSum}                                      AS ctx_cached,
+                    COALESCE(SUM(reply_tokens), 0)                 AS reply_tokens
+             FROM ai_usage
+             WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 29 DAY)
+             GROUP BY DATE(created_at)
+             ORDER BY date"
+        )->fetchAll();
+    }
+} catch (Throwable $e) {
+    error_log('[DASHBOARD_AI] ' . $e->getMessage());
+    // 出错时退回未就绪状态：整块隐藏，不影响仪表盘其余部分
+    $aiReady = false;
+    $aiStats = array_map(static fn() => 0, $aiStats);
+    $aiSceneDist = [];
+    $aiDaily30 = [];
+}
+
 json_out(['ok' => true, 'data' => [
     'stats' => [
         'total_users' => (int)$totalUsers,
@@ -158,5 +264,14 @@ json_out(['ok' => true, 'data' => [
     'verify_stats' => $verifyStats,
     // 就绪标记：前端据此决定是否渲染「邮件与邮箱验证」区块
     'mail_ready' => $mailReady,
-    'email_verified_ready' => $hasVerifiedCol
+    'email_verified_ready' => $hasVerifiedCol,
+    // AI 调用用量（P2-5）
+    'ai_stats' => $aiStats,
+    'ai_scene_dist' => $aiSceneDist,
+    'ai_daily_30' => $aiDaily30,
+    // 就绪标记：ai_usage 表不存在时整块隐藏；
+    // 两个列标记用于前端提示「哪些指标暂不可用」（老库尚未补列时）
+    'ai_ready' => $aiReady,
+    'ai_ctx_cache_ready' => $aiHasCtxCache,
+    'ai_cache_hit_ready' => $aiHasCacheHit
 ]]);
