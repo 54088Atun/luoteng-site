@@ -71,7 +71,12 @@ ls -l /www/wwwroot/luoteng.top/api/deepseek.key 2>&1
      重复执行报 `#1060 Duplicate column name` 属正常（列已存在）。
    - `sql/add_ai_usage.sql` —— 建 `ai_usage` 表（AI 调用用量，**不含对话正文**）；
      用 `CREATE TABLE IF NOT EXISTS`，可安全重复执行。
-   核验：`SHOW COLUMNS FROM artworks LIKE 'ai_assisted';` / `SHOW TABLES LIKE 'ai_usage';`
+     **P2-3 起新增 `prompt_cached_tokens` 列**（记录输入 token 中命中上下文缓存的部分，命中价约为未命中的 1/10）。
+     已存在的旧表由代码经 `information_schema` 判断后幂等补列，通常无需手工执行；
+     若需手工补，见该 SQL 文件内注释掉的 `ALTER TABLE`（重复执行报 `#1060` 属正常）。
+   核验：`SHOW COLUMNS FROM artworks LIKE 'ai_assisted';` / `SHOW TABLES LIKE 'ai_usage';` /
+        `SHOW COLUMNS FROM ai_usage LIKE 'prompt_cached_tokens';`（期望有该列）
+
 
 ## 五、上线后验证清单
 
