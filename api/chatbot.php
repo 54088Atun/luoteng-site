@@ -51,6 +51,10 @@ $history = array_slice($history, -12);
 // 数据边界（仅公开可见内容、不含用户隐私）见 api/site_digest_lib.php 文件头注释。
 // 构建失败不影响客服可用性：退化为仅用静态站点信息 + 关键词 FAQ。
 // 放在密钥校验之前构建，使无密钥/故障时的 FAQ 兜底也能引用真实内容量。
+// 注意：$digest 必须先初始化为数组。它在 try 内赋值，若 site_digest() 抛异常则保持初始值；
+// 而下方 FAQ 兜底会把它传给 faqFallback(string $msg, array $digest = []) ——
+// 默认值仅在**省略参数**时生效，显式传 null 会抛 TypeError（致命 → HTTP 500）。
+// 即：摘要构建失败若只记日志而不回填，客服会在最需要兜底时反而 500。
 $digest = [];
 $digestText = '';
 try {
