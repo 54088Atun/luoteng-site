@@ -18,6 +18,7 @@
 - **AI 成本可观测**：四个 AI 入口统一记录用量（场景 / 用户 / 模型 / 字符数 / token / 耗时 / 成败 / 错误码）到 `ai_usage` 表；**只记度量指标，不落库对话正文**。`ai-proxy.php` 按用户限流 12 次/分（`chatbot` 10 次/分/IP，`ai_writer` 8 次/分）
 - **AI 上下文缓存优化**：客服消息顺序固定为「system → 站点内容摘要 → 历史对话 → 提问」，把两份稳定内容放在同一缓存前缀内，使 DeepSeek 上下文缓存（命中价约 1/10）能同时覆盖二者。实测换历史时命中率由 22% 提升到 85~88%，等效计费输入下降约 80%。缓存命中额记入 `ai_usage.prompt_cached_tokens`（配合 `prompt_tokens` 可算真实成本；仅看 `prompt_tokens` 会高估）
 - **AI 重复请求缓存**：`rain`/`luck`/`countdown`/`secret` 四类弱个性化短文案走精确匹配缓存（键含 scene/provider/温度/prompt），相同输入 5 分钟内**零上游消耗**；`sign`/`unlock` 及客服、审核、文案助手按设计不缓存。命中记入 `ai_usage.cache_hit`。缓存为文件实现（`sys_get_temp_dir()`，按 `md5(DB_NAME)` 命名空间隔离），不依赖 Redis
+- **AI 用量面板**：后台「数据概览」含 AI 调用区块——累计/今日调用、本地缓存命中率、成功率、平均上游耗时、计费输入 token、输出 token，外加场景分布饼图、近 30 日 token 趋势（输入拆为「全价」与「命中上下文缓存」两段）与场景明细表（按输入 token 倒序）。口径上排除本地缓存命中的请求再算平均耗时，避免拉低失真
 - **AI 生成内容标识**：所有 AI 生成的文本展示位统一挂「由 AI 生成」显式标识（`components/AiGeneratedBadge.vue`）；关键词 FAQ 兜底与欢迎语属人工撰写，不挂标识，避免误标。后台另有合规追溯列 `ai_assisted`（作品 / 公告），记录文本曾采纳过 AI 文案，为粘性标记且不在前台展示
 - **安全加固**：CSRF Token、Session 加固、登录限流与 IP 锁定、敏感词过滤、邮箱验证门禁、强制 HTTPS
 
