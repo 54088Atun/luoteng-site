@@ -19,6 +19,14 @@ declare(strict_types=1);
  *   # 非交互：从文件读取（读取后请立即删除该文件）
  *   php deploy/security/rotate-ai-key.php <目标文件> --from-file=/tmp/new.key
  *
+ * 写盘前的密钥有效性预检（默认执行，可 --skip-preflight 关闭）：
+ *   轮换最大的隐患不是「写错文件」，而是「换上一把无效密钥」——此时接口不会报错，
+ *   而是静默降级到 FAQ 兜底（configured 仍为 true），表现为客服「还能答但答得不准」，
+ *   很难察觉。因此脚本在写盘前用 GET /models 做一次纯认证检查（零 token 消耗），
+ *   被服务商拒绝（401/403）即中止，不会动到现有配置。
+ *   该检查需要 curl 扩展：若用系统自带 PHP（可能无 curl）请改用站点同款解释器，
+ *   宝塔通常为 /www/server/php/82/bin/php。
+ *
  * 安全设计：
  *   - 默认只做校验与预览；必须加 --apply 才写盘
  *   - 写盘前备份到 /root/ai-keys-backup-<时间戳>/（目录 0700、文件 0600）
@@ -36,10 +44,13 @@ $target  = '';
 $fromFile = '';
 $apply   = false;
 $expectedPrefix = '';
+$preflight = true;
 
 foreach (array_slice($argv, 1) as $arg) {
     if ($arg === '--apply') {
         $apply = true;
+    } elseif ($arg === '--skip-preflight') {
+        $preflight = false;
     } elseif (str_starts_with($arg, '--from-file=')) {
         $fromFile = substr($arg, strlen('--from-file='));
     } elseif (str_starts_with($arg, '--expect-prefix=')) {
@@ -48,6 +59,7 @@ foreach (array_slice($argv, 1) as $arg) {
         echo "用法：php rotate-ai-key.php <ai-keys.local.php 路径> [--from-file=<文件>] [--apply]\n";
         echo "  --from-file=<文件>   从文件读取新密钥（默认交互式隐藏输入）\n";
         echo "  --expect-prefix=<p>  新密钥必须以该前缀开头（可选，用于防呆）\n";
+        echo "  --skip-preflight     跳过写盘前的密钥有效性预检（默认执行预检）\n";
         echo "  --apply              实际写盘（不加则只预览）\n";
         exit(0);
     } elseif ($arg[0] !== '-') {
@@ -150,8 +162,57 @@ foreach ($dropped as $d) {
 
 if (!$apply) {
     echo "\n（预览模式，未写盘。确认无误后加 --apply 执行）\n";
-    echo "注意：执行后仍需验证 AI 可用、再在服务商控制台作废旧密钥。\n";
+    echo "注意：--apply 时会先向服务商预检密钥有效性，再写盘；\n";
+    echo "      写盘后仍需验证 AI 可用，最后才在服务商控制台作废旧密钥。\n";
     exit(0);
+}
+
+// ---------- 4.5 预检：写盘前向服务商验证新密钥 ----------
+// 为什么必须做这一步：换上一把无效密钥后，chatbot / ai-proxy 不会把错误暴露给访客，
+// 而是静默降级到 FAQ 兜底（configured 仍为 true），表现为「客服还能回答但答得不准」，
+// 很难第一时间察觉。此处在写盘前拦住，避免线上 AI 悄悄失效。
+// 采用 GET /models：纯认证检查，不消耗任何 token（已实测：有效=200，无效=401）。
+if ($preflight) {
+    echo "\n预检：向服务商校验新密钥（GET /models，不消耗 token）…\n";
+    $endpoint = $new['deepseek']['endpoint'];
+
+    if (!function_exists('curl_init')) {
+        echo "  ⚠️  当前 PHP 无 curl 扩展，无法预检。\n";
+        echo "     建议改用与站点一致的解释器重跑（宝塔通常为 /www/server/php/82/bin/php），\n";
+        echo "     或轮换后立即手工验证 AI 是否可用。\n";
+    } else {
+        $probeUrl = (string) preg_replace('#/chat/completions/?$#', '/models', $endpoint);
+        if ($probeUrl === $endpoint) {
+            echo "  ⚠️  endpoint 非标准 chat/completions，无法推导校验地址，跳过预检\n";
+        } else {
+            $ch = curl_init($probeUrl);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT        => 20,
+                CURLOPT_CONNECTTIMEOUT => 10,
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $newKey],
+            ]);
+            curl_exec($ch);
+            $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $err  = curl_error($ch);
+            curl_close($ch);
+
+            if ($code === 200) {
+                echo "  ✓ 新密钥有效（HTTP 200）\n";
+            } elseif ($code === 401 || $code === 403) {
+                fwrite(STDERR, "  ✗ 新密钥被服务商拒绝（HTTP {$code}），已中止，未修改任何文件\n");
+                fwrite(STDERR, "    常见原因：密钥复制不完整、已被停用或删除、不属于当前账号。\n");
+                exit(1);
+            } else {
+                fwrite(STDERR, "  ✗ 预检未通过（HTTP {$code}" . ($err !== '' ? "，{$err}" : '') . "）\n");
+                fwrite(STDERR, "    这通常说明网络或服务商侧异常，无法据此判定密钥无效。\n");
+                fwrite(STDERR, "    确认网络正常后可加 --skip-preflight 跳过预检。\n");
+                exit(1);
+            }
+        }
+    }
 }
 
 // ---------- 5. 备份 ----------
