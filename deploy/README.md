@@ -219,5 +219,11 @@ include /www/server/panel/vhost/nginx/extension/test.luoteng.top/*.conf;
 - 测试站 `api/ai-keys.local.php` 若采用 `file_get_contents('deepseek.key')` 形式读取，该文件属主必须是 PHP-FPM 运行用户（宝塔为 `www`）且不可被 web 直接访问，否则会分别导致「读不到密钥」与「密钥可下载」。
 - `deploy.sh` 结尾的 `chmod -R u+rwX,go+rX` 会把敏感文件从 640 放宽回 644，脚本已在同一处对 `api/deepseek.key`、`api/ai-keys.local.php`、`config/db_config.php` 单独收紧回 640。但**不要依赖权限位阻挡下载**：Nginx worker 以 `www` 运行，属主可读即可被读出，真正的边界是拦截规则与密钥内联。
 - 拦截规则务必放在宝塔 `extension/<域名>/` 目录而非站点主配置：面板重存站点配置会覆盖手改内容，extension 目录不受影响。
-- ACME 放行规则缺失时的典型症状：证书到期前自动续期失败，且 `/.well-known/acme-challenge/probe` 返回 200 HTML（SPA 回退页）而非 404。
+- **ACME 续期有两个独立故障点，排查时别混淆**：
+  1. **规则未被 include**：`extension` 目录未被主配置 include 时，放行规则不生效，`/.well-known/acme-challenge/<任意名>` 返回 200 HTML（SPA 回退页）而非 404。
+  2. **宝塔 Lua 的 root 依赖**：宝塔的 ACME 校验走 `well-known/<域名>.conf` 里的 Lua，它读取 `ngx.var.document_root`。若站点 server 级 `root` 指向 `frontend/dist`（本项目的常见做法），而 ACME 校验文件落在**项目根**，Lua 就找不到文件 —— 此时即使 include 齐全，续期仍会失败。生产站 server 级 root 就是项目根，所以一直正常；测试站不是，这是两站差异的根源。
+  判断依据：在项目根 `.well-known/acme-challenge/` 放一个探针文件并回读，**能读到内容**才算 `location` 的 root 指对了。可执行 `bash deploy/security/harden-nginx.sh --check-acme-dir` 自动完成该检查。
+  本项目的可靠做法是 `extension` 里那条 `location ^~ /.well-known/acme-challenge/ { root <项目根>; try_files $uri =404; }`：root 显式指回项目根，不依赖 server 级 root 与 Lua 的组合，行为确定。
+- **两站主配置的 include 必须按域名分别写**：`include /www/server/panel/vhost/nginx/extension/<本站域名>/*.conf;`。写成 `extension/*/*.conf` 会把另一站点的规则（含指向另一站点的 ACME location root）拉进本 server 块，导致 duplicate location 或校验目录取错。
+- **reload 后勿立即校验**：`nginx -s reload` 是平滑重启，存量连接仍由旧 worker 处理。改完配置立刻发起探测可能拿到旧结果（本项目实测出现过「首次 200、重测 404」）。判断配置是否生效需用新连接复测。
 

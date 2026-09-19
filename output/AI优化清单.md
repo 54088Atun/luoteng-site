@@ -133,20 +133,29 @@
 - **根因**：`api/deepseek.key` 是**纯文本文件**，而 `location /api/` 的 `try_files` 会把非 `.php` 文件当静态文件原样输出 → 落在 web 目录内的纯文本密钥天然可下载。属既有配置缺陷，非本轮改动引入。
 - **已处置**：① 测试站删除该孤儿文件、按生产原样重建，属主由 `root:root` 改为 `www:www`（原属主导致 PHP-FPM 读不到密钥，这正是此前测试站 `configured=false` 的原因）；② 两站补 `.key` 后缀拦截规则；③ 生产站 `.key` 权限由 644 收紧为 640；④ 密钥已轮换。
 - **仓库侧加固（本轮）**：`luoteng.top.nginx.conf` 的拦截后缀由 `local\.php|sql|md|log|bak|old|swp` 扩展为追加 `key|pem|crt|cer|p12|pfx|env`，并在 `location /api/` 与拦截规则处写明成因；`deploy/README.md` 新增「六、安全基线检查清单」8 项。
-- [x] **两站密钥已隔离**：服务器侧已改为两站各持一份独立密钥文件，不再共用（原「一方失守波及另一方配额」的风险解除）。
+- [x] **两站配置已各自独立（但密钥值仍相同，见下方待办）**：服务器侧已改为两站各持一份独立配置文件，不再读写同一个文件。「密钥值是否也隔离」见下一节的更正说明。
 - [x] **已产出可执行工具（本轮）**：三个版本受控脚本，把「靠人工记得改」变成「一条命令可重复执行」。
   - `deploy/security/harden-nginx.sh` —— 在宝塔 `extension/<域名>/` 写入敏感后缀拦截（`key|pem|crt|cer|p12|pfx|env|local.php|sql|md|log|bak|old|swp`）+ ACME 放行段。含 `--dry-run` / `--verify` 模式；改动前备份到 `/root/nginx-hardening-backup-<时间戳>/`；`nginx -t` 不通过则自动撤销本次新增文件且不 reload；不触碰站点主配置，故面板重存不会失效。
   - `deploy/security/inline-ai-key.php` —— 把 `deepseek.key` 内容内联进 `ai-keys.local.php` 并删除对外部文件的依赖，顺带移除 `sslVerify` 键。默认只预检不写盘；`--apply` 时先备份（目录 0700 / 文件 0600）再写，写后回读比对指纹、不一致自动还原；全程只输出 sha256 前 12 位指纹，不输出明文。
   - `scripts/site_scan.php`（修补）—— 巡检清单补入 `/api/deepseek.key` 与 `/.well-known/acme-challenge/<探针>`（后者期望 404，返回 200 即说明 ACME 被 SPA 回退吃掉）。
 - [x] **工具自测证据**：`inline-ai-key.php` 本地实测 10 项断言全通过 —— 内联后删除 `.key` 仍能取到完整 38 字节密钥且指纹不变；**对照项证明旧写法在失去 `.key` 后 `apiKey` 变为空**（即原本的脆弱性成立）；`sslVerify` 两处均被移除；`endpoint`/`model`/`timeout`/`default` 保留；备份内容完整。异常路径实测：短密钥与文件不存在均拒绝改写、退出码 1、原文件未动。`site_scan.php` 实测测试站 **30/31 通过**，唯一失败项正是 ACME 探针（`.key` 已正确识别为 403）—— 即巡检准确定位到现存真问题。
 - [x] **Nginx 层加固已执行（2026-09-19，服务器侧）**：`harden-nginx.sh` 在两站 `extension/<域名>/` 写入拦截与 ACME 规则，基线与改动后 `nginx -t` 均通过，已 reload，改动前配置备份在 `/root/nginx-hardening-backup-20260919-182332/`。校验结果：两站 `/api/deepseek.key`、`/api/ai-keys.local.php` 均 403（对照「不存在路径」为 404，可排除 SPA 回退造成的假象）；生产站 ACME 探针 404（正常）。
-- [ ] **测试站 `include` 缺失待补（当前唯一失败项）**：`test.luoteng.top.conf` 没有 `include .../extension/test.luoteng.top/*.conf;`，因此**写入测试站的两个规则文件当前完全不生效**。测试站 ACME 探针仍 200。修法：在该站 HTTPS `server{}` 块内补一行 `include /www/server/panel/vhost/nginx/extension/test.luoteng.top/*.conf;` → `nginx -t && nginx -s reload` → `bash deploy/security/harden-nginx.sh --verify` 复核。
+- [x] **测试站 `include` 缺失已补齐（ACME 续期链路已修复）**：`test.luoteng.top.conf` 原本缺宝塔标准的两行 include，补入后与生产站结构一致（补在证书配置之后、带 `#CERT-APPLY-CHECK` 标记）。
+  - 补入内容：`include .../well-known/test.luoteng.top.conf;`（宝塔 ACME 校验机制，该文件本就存在）+ `include .../extension/test.luoteng.top/*.conf;`（让拦截与 ACME 放行规则生效）。
+  - **根因（值得记录）**：测试站 conf 是早期从仓库模板手工粘贴的，因此缺了宝塔自动生成的那两行 include。而宝塔的 ACME 校验走 `well-known/*.conf` 里的 Lua，它读的是 `ngx.var.document_root`——测试站 server 级 `root` 指向 `frontend/dist`，而 ACME 校验文件落在**项目根**，所以即便补上 well-known include，Lua 也找不到文件（生产站 server 级 root 就是项目根，故一直正常）。真正兜住的是 `extension` 里那条 `location ^~ /.well-known/acme-challenge/`，它把 root 显式指回项目根。
+  - **验证证据（强证据，非构造探针）**：项目根下残留着 8/18 宝塔续期时写入的真实校验文件 `PN01qn-Yf2WPXiNaU7zgEfvGvoG3lgCOMjNtQLYuejk`，修复后该文件可被正确读出（HTTP 200 + 87 字节内容）；同时不存在路径返回 404（此前为 200 SPA 页面）。两项同时成立才能证明「能读到文件」且「不再被 SPA 回退」。
+  - 踩坑记录：`nginx -s reload` 后**立刻**发起校验会得到旧结果——reload 是平滑的，存量连接仍由旧 worker 处理，本次就出现过「首次探测 200、重测 404」。判断配置是否生效需用新连接复测，脚本 `--verify` 已隐含该前提。
   > 必须按域名分别 include，**不可**用 `extension/*/*.conf` —— 会把生产站的 ACME location（root 指向生产目录）拉进测试站 server 块，造成 duplicate location 或校验目录取错。
   > 另一处易误判：测试站 `/api/deepseek.key` 在 include 缺失时**也返回 403**（由该站主配置里已有的旧规则提供）。也就是说「403 通过」并不能证明新规则生效 —— 这正是脚本把 include 检查单列为「校验 0/3」的原因。
 - [x] **密钥内联已在测试站执行并验证**：预检报告密钥指纹 `777e1b3bace7`、长度 35 字节、endpoint 指向官方域名、`model` 为 `deepseek-chat`；`--apply` 备份至 `/root/ai-keys-backup-20260919-102333/`，回读指纹一致。**端到端验证通过**：测试站与生产站客服均返回 `configured:true` 且为模型生成文本（非 FAQ 兜底），证明内联后密钥读取正常。
-- [ ] **生产站密钥内联待执行**：对 `/www/wwwroot/luoteng.top/api/ai-keys.local.php` 走同样两步（预检 → `--apply`），确认客服可用后再删 `api/deepseek.key`。
+- [x] **两站密钥内联已完成，`deepseek.key` 已从 web 目录移除**：
+  - 测试站：内联后 AI 正常（`configured:true`），旧密钥文件已删除。
+  - 生产站：`--apply` 后回读指纹一致；`sslVerify` 两处均不存在（严格校验）；`endpoint` 为官方域名。**端到端验证两次通过**——内联后回复「连通正常」、移除旧密钥文件后回复「复验通过」，均为 `configured:true`。旧文件**归档而非删除**（`/root/ai-keys-backup-20260919-103406/deepseek.key.archived`，可恢复）。
+  - 前置确认：全站检索确认除文档注释、巡检脚本检查项、`deploy.sh` 的保护列表外，**无任何代码依赖 `api/deepseek.key`**。
+  - 至此「密钥能否被公网下载」不再取决于 Nginx 规则是否完好——密钥只存在于 `.php` 内，由 PHP-FPM 执行，源码永不输出。
+- [ ] **⚠️ 待处理：两站仍共用同一把密钥**：两站 `ai-keys.local.php` 已各自独立成文件（459 字节、内联版），但**密钥值相同**（指纹均为 `777e1b3bace7`）。这意味着测试站侧一旦泄露，生产站同样受影响，且两站用量混在一起无法分账。建议在 DeepSeek 控制台为测试站另建一把密钥替换。注：此前「两站密钥已隔离」的结论只对「文件」成立，对「密钥值」不成立，此处更正。
 - [x] **ACME 落盘目录实测工具已补**：新增 `harden-nginx.sh --check-acme-dir`，在 `<站点根>/.well-known/acme-challenge/` 放临时探针文件并回读，用于区分「规则没生效」与「location root 指错目录」——后者无法从裸状态码判断。
-- [x] **顺带发现（运维）已定位**：测试站 `/.well-known/acme-challenge/` 被 SPA 回退吃掉（实测返回 200 + 2313 字节 SPA 页面），HTTP-01 自动续期会失败；生产站同路径返回 404，正常。修复规则已随上述脚本落地，证书余 57 天，建议优先执行。
+- [x] **顺带发现（运维）已修复**：测试站 `/.well-known/acme-challenge/` 原本被 SPA 回退吃掉（实测返回 200 + 2313 字节 SPA 页面），HTTP-01 自动续期会失败；生产站同路径返回 404，一直正常。**现已修复**（补齐两行 include），修复后两站均为：不存在路径 404、真实校验文件可读。证书余 57 天，下一次自动续期即会走通。
 - [x] **防复发**：新增 `.gitattributes` 强制 `*.sh` 以 LF 落盘（避免 Windows 工作区 CRLF 提交导致服务器 bash 报 `\r` 错误）；`deploy.sh` 结尾在批量 `chmod -R` 之后对三个敏感文件单独收紧回 640（原逻辑会把 640 放宽回 644）。
 
 
@@ -419,7 +428,8 @@ P3 体验项
 - [x] `ai-proxy.php` 超限返回 429 —— 按用户 12 次/分；**内部错误文案的对外收敛属 P1-3，未做**
 - [x] `ai_usage` 表覆盖全部 AI 使用点，且**不落库对话正文** —— 四入口接入，scene 白名单校验，9 项「无正文列」审计通过
 - [x] 生产环境 `sslVerify` 为严格校验，`endpoint` 指向官方域名 —— 2026-09-19 服务器侧只读核验通过（两处 `sslVerify` 均未设置、域名 `api.deepseek.com`）
-- [x] 密钥文件不可被公网下载 —— 两站 `/api/deepseek.key`、`/api/ai-keys.local.php` 均返回 403，且与「不存在的路径」的响应不同（SPA 回退页需按内容比对，不能只看状态码）
+- [x] 密钥文件不可被公网下载 —— 两站 `/api/deepseek.key`、`/api/ai-keys.local.php` 均返回 403，且与「不存在的路径」的响应不同（SPA 回退页需按内容比对，不能只看状态码）。**进一步：密钥已内联进 `ai-keys.local.php`，`api/deepseek.key` 已从两站 web 目录移除**，故该项不再依赖 Nginx 规则是否完好
+- [x] 两站 ACME 续期链路可用 —— 修复前测试站 `/.well-known/acme-challenge/<任意名>` 返回 200 SPA 页面（续期必失败）；修复后两站均为 404，且真实校验文件可被正确读出（200 + 内容）
 - [ ] 预算告警（日调用量或 token 超阈值时告警）—— 未做，属 P2-5 的可选项
 - [x] 含注入文案的外链投稿**不会**被 AI 直接 `approve` —— 由 `moderation_requires_manual()` 强制转人工兜底，62 项自测覆盖（注：尚需部署后以真实投稿复测）
 - [x] 标题含注入文案的作品不会影响客服行为 —— 摘要已改走独立不可信数据消息 + 字段中和，端到端模拟断言通过（注：尚需部署后以真实客服对话复测）
