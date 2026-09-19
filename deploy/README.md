@@ -178,9 +178,9 @@ php deploy/security/inline-ai-key.php /www/wwwroot/<站点>/api/ai-keys.local.ph
 php deploy/security/inline-ai-key.php /www/wwwroot/<站点>/api/ai-keys.local.php --apply   # 执行
 # 确认 AI 仍可用后再删：rm -f /www/wwwroot/<站点>/api/deepseek.key
 
-# 3) 密钥轮换（两站拆分为独立密钥、或密钥疑似泄露时）
-php deploy/security/rotate-ai-key.php /www/wwwroot/<站点>/api/ai-keys.local.php           # 预览
-php deploy/security/rotate-ai-key.php /www/wwwroot/<站点>/api/ai-keys.local.php --apply   # 交互式粘贴新密钥
+# 3) 密钥轮换（两站共用一把密钥 → 必须成套轮换）
+php deploy/security/rotate-ai-key.php --both                    # 预览
+php deploy/security/rotate-ai-key.php --both --apply            # 交互式粘贴新密钥
 
 # 4) 巡检（已含 .key 与 ACME 探针）
 SITE_URL=https://<站点> php scripts/site_scan.php
@@ -204,7 +204,9 @@ include /www/server/panel/vhost/nginx/extension/test.luoteng.top/*.conf;
 
 三个脚本的安全设计：`harden-nginx.sh` 只写 extension 目录、不碰站点主配置，改动前备份到 `/root/nginx-hardening-backup-<时间戳>/`，`nginx -t` 不通过则自动撤销本次新增文件且不 reload；`inline-ai-key.php` 默认只预检不写盘，`--apply` 时先备份（`/root/ai-keys-backup-<时间戳>/`，目录 0700、文件 0600）再写，写后回读比对密钥指纹，不一致自动还原，全程只输出指纹不输出明文；`rotate-ai-key.php` 同理，且额外做三重防呆（新旧密钥相同则拒绝、长度不足则拒绝、含非预期字符则拒绝），并支持隐藏输入使密钥不进入 shell 历史与进程参数。
 
-关于 `rotate-ai-key.php`：交互模式下运行后会提示粘贴新密钥，输入不回显。若走 `--from-file` 方式，脚本结束时会提醒删除该文件。轮换完成后**必须立即验证 AI 可用**，再去服务商控制台作废旧密钥 —— 顺序反了会导致线上 AI 中断。
+关于 `rotate-ai-key.php`：**本项目两站共用同一把密钥，因此轮换必须成套进行，用 `--both`。** 只换一站不会立刻报错，但脚本随后会提示作废旧密钥 —— 而未轮换的那一站会静默降级到 FAQ 兜底（`configured` 仍为 `true`），表现为「客服还能答但答得不准」，极难察觉。脚本在单站模式下若检测到另一站持有同一把密钥，会主动警告；成套模式采用「全部先备份 → 逐个写盘 → 逐个回读比对」，任一步失败即回滚已改文件，不会留下「生产已换、测试还是旧密钥」的半完成状态。
+
+交互模式下运行后会提示粘贴新密钥，输入不回显。若走 `--from-file` 方式，脚本结束时会提醒删除该文件。轮换完成后**必须立即验证各站 AI 可用**（脚本会打印对应的 curl 命令），再去服务商控制台作废旧密钥 —— 顺序反了会导致线上 AI 中断。站点对可通过 `AI_KEYS_SITE_PAIR` 环境变量覆盖（冒号分隔），默认已内置本项目两站路径。
 
 写盘前会执行**密钥有效性预检**（默认开启，`--skip-preflight` 可关）：用 `GET /models` 做纯认证检查，**零 token 消耗**（已实测有效密钥返回 200、无效返回 401）。这一步针对的是轮换最隐蔽的风险 —— 换上一把无效密钥后，接口不会报错，而是静默降级到 FAQ 兜底（`configured` 仍为 `true`），表现为「客服还能答但答得不准」，很难第一时间发现。预检被拒（401/403）时脚本直接中止且不写盘。注意该检查需要 curl 扩展：系统自带 PHP 可能没有，请用站点同款解释器（宝塔通常为 `/www/server/php/82/bin/php`）；若确实无 curl，脚本会提示并跳过预检继续执行（不阻断）。
 
