@@ -182,6 +182,15 @@ echo "==> [6/6] 修复目录权限（属主 www）"
 chown -R www:www "$TARGET_DIR" 2>/dev/null || true
 chmod -R u+rwX,go+rX "$TARGET_DIR" 2>/dev/null || true
 
+# 上面 chmod -R 的 go+rX 会把敏感文件从 640 放宽回 644，这里单独收紧。
+# 说明：640 不是安全边界（Nginx worker 以 www 运行，属主可读即可被下载），
+#       真正的边界是 Nginx 拦截规则与「密钥内联」，这里只是少一份暴露面。
+for f in api/deepseek.key api/ai-keys.local.php config/db_config.php; do
+    if [ -f "$TARGET_DIR/$f" ]; then
+        chmod 640 "$TARGET_DIR/$f" 2>/dev/null || true
+    fi
+done
+
 echo ""
 echo "✅ 部署完成：$(date '+%Y-%m-%d %H:%M:%S')"
 echo "   当前版本：$(git log -1 --oneline)"

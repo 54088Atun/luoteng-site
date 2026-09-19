@@ -133,8 +133,16 @@
 - **根因**：`api/deepseek.key` 是**纯文本文件**，而 `location /api/` 的 `try_files` 会把非 `.php` 文件当静态文件原样输出 → 落在 web 目录内的纯文本密钥天然可下载。属既有配置缺陷，非本轮改动引入。
 - **已处置**：① 测试站删除该孤儿文件、按生产原样重建，属主由 `root:root` 改为 `www:www`（原属主导致 PHP-FPM 读不到密钥，这正是此前测试站 `configured=false` 的原因）；② 两站补 `.key` 后缀拦截规则；③ 生产站 `.key` 权限由 644 收紧为 640；④ 密钥已轮换。
 - **仓库侧加固（本轮）**：`luoteng.top.nginx.conf` 的拦截后缀由 `local\.php|sql|md|log|bak|old|swp` 扩展为追加 `key|pem|crt|cer|p12|pfx|env`，并在 `location /api/` 与拦截规则处写明成因；`deploy/README.md` 新增「六、安全基线检查清单」8 项。
-- ⚠️ **仍待处理（3 项）**：对话中曾出现过的明文密钥建议再轮换一次；两站是否共用同一把密钥需用 `md5sum` 对比（推荐测试站换独立密钥，否则一方失守会波及另一方配额）；测试站的拦截规则写在站点主配置中，面板重存可能被覆盖，建议迁至 `extension/<域名>/` 目录。
-- ⚠️ **顺带发现（运维）**：测试站 `/.well-known/acme-challenge/` 会被 SPA 回退吃掉且缺少放行规则，HTTP-01 自动续期可能失败（当前证书余 57 天）。规则已写入 `luoteng.top.nginx.conf`，待应用到测试站。
+- [x] **两站密钥已隔离**：服务器侧已改为两站各持一份独立密钥文件，不再共用（原「一方失守波及另一方配额」的风险解除）。
+- [x] **已产出可执行工具（本轮）**：三个版本受控脚本，把「靠人工记得改」变成「一条命令可重复执行」。
+  - `deploy/security/harden-nginx.sh` —— 在宝塔 `extension/<域名>/` 写入敏感后缀拦截（`key|pem|crt|cer|p12|pfx|env|local.php|sql|md|log|bak|old|swp`）+ ACME 放行段。含 `--dry-run` / `--verify` 模式；改动前备份到 `/root/nginx-hardening-backup-<时间戳>/`；`nginx -t` 不通过则自动撤销本次新增文件且不 reload；不触碰站点主配置，故面板重存不会失效。
+  - `deploy/security/inline-ai-key.php` —— 把 `deepseek.key` 内容内联进 `ai-keys.local.php` 并删除对外部文件的依赖，顺带移除 `sslVerify` 键。默认只预检不写盘；`--apply` 时先备份（目录 0700 / 文件 0600）再写，写后回读比对指纹、不一致自动还原；全程只输出 sha256 前 12 位指纹，不输出明文。
+  - `scripts/site_scan.php`（修补）—— 巡检清单补入 `/api/deepseek.key` 与 `/.well-known/acme-challenge/<探针>`（后者期望 404，返回 200 即说明 ACME 被 SPA 回退吃掉）。
+- [x] **工具自测证据**：`inline-ai-key.php` 本地实测 10 项断言全通过 —— 内联后删除 `.key` 仍能取到完整 38 字节密钥且指纹不变；**对照项证明旧写法在失去 `.key` 后 `apiKey` 变为空**（即原本的脆弱性成立）；`sslVerify` 两处均被移除；`endpoint`/`model`/`timeout`/`default` 保留；备份内容完整。异常路径实测：短密钥与文件不存在均拒绝改写、退出码 1、原文件未动。`site_scan.php` 实测测试站 **30/31 通过**，唯一失败项正是 ACME 探针（`.key` 已正确识别为 403）—— 即巡检准确定位到现存真问题。
+- [ ] **待你在服务器执行（Nginx 层）**：`bash deploy/security/harden-nginx.sh --dry-run` 确认内容 → 去掉 `--dry-run` 执行。执行后测试站 ACME 探针应从 200 变为 404、续期链路恢复。
+- [ ] **待你在服务器执行（密钥内联，建议）**：对两站分别跑 `php deploy/security/inline-ai-key.php <站点>/api/ai-keys.local.php`（预检）→ 加 `--apply` 执行 → 确认客服可用后再 `rm -f <站点>/api/deepseek.key`。完成后「密钥能否被下载」不再依赖 Nginx 规则是否完好。
+- [x] **顺带发现（运维）已定位**：测试站 `/.well-known/acme-challenge/` 被 SPA 回退吃掉（实测返回 200 + 2313 字节 SPA 页面），HTTP-01 自动续期会失败；生产站同路径返回 404，正常。修复规则已随上述脚本落地，证书余 57 天，建议优先执行。
+- [x] **防复发**：新增 `.gitattributes` 强制 `*.sh` 以 LF 落盘（避免 Windows 工作区 CRLF 提交导致服务器 bash 报 `\r` 错误）；`deploy.sh` 结尾在批量 `chmod -R` 之后对三个敏感文件单独收紧回 640（原逻辑会把 640 放宽回 644）。
 
 
 ### P0-4 提示注入防护 ✅ 已实施

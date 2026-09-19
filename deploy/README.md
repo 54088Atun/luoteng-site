@@ -164,6 +164,27 @@ tail -n 30 /www/wwwroot/deploy-logs/webhook.log
 > 背景：2026-09-19 发现测试站 `api/deepseek.key` 可被公网直接下载（纯文本文件，Nginx 原样输出）。
 > 以下各项属「配置一漂移就失守」的点，建议每次新建站点或改动 Nginx 后逐条核验。
 
+### 一键执行
+
+```bash
+# 1) Nginx 层加固（敏感后缀拦截 + ACME 放行）
+bash deploy/security/harden-nginx.sh --dry-run   # 先看将要写入什么
+bash deploy/security/harden-nginx.sh             # 执行（备份 → 写入 → nginx -t → reload → 校验）
+bash deploy/security/harden-nginx.sh --verify    # 只校验，不改动
+
+# 2) 密钥内联（强烈建议）：把 deepseek.key 内容内联进 ai-keys.local.php
+php deploy/security/inline-ai-key.php /www/wwwroot/<站点>/api/ai-keys.local.php           # 预检（不写盘）
+php deploy/security/inline-ai-key.php /www/wwwroot/<站点>/api/ai-keys.local.php --apply   # 执行
+# 确认 AI 仍可用后再删：rm -f /www/wwwroot/<站点>/api/deepseek.key
+
+# 3) 巡检（已含 .key 与 ACME 探针）
+SITE_URL=https://<站点> php scripts/site_scan.php
+```
+
+两个脚本的安全设计：`harden-nginx.sh` 只写 extension 目录、不碰站点主配置，改动前备份到 `/root/nginx-hardening-backup-<时间戳>/`，`nginx -t` 不通过则自动撤销本次新增文件且不 reload；`inline-ai-key.php` 默认只预检不写盘，`--apply` 时先备份（`/root/ai-keys-backup-<时间戳>/`，目录 0700、文件 0600）再写，写后回读比对密钥指纹，不一致自动还原，全程只输出指纹不输出明文。
+
+为什么「密钥内联」是关键：`location /api/` 的 `try_files` 会把该目录下的非 `.php` 文件当静态文件原样输出，所以 `api/deepseek.key` 能否被下载**完全取决于 Nginx 规则是否完好**。内联后密钥只存在于 `.php` 内（由 PHP-FPM 执行，源码永不输出），即使拦截规则全部失效也不泄露。
+
 | # | 检查项 | 合格标准 | 核验命令 |
 | --- | --- | --- | --- |
 | 1 | 凭据文件不可达 | `/api/deepseek.key`、`/api/ai-keys.local.php` 均返回 403，且响应与「不存在的路径」不同 | `curl -sI https://站点/api/deepseek.key \| head -1` |
@@ -179,5 +200,7 @@ tail -n 30 /www/wwwroot/deploy-logs/webhook.log
 
 - 第 5、6 项命令只打印布尔值与域名，**不输出密钥内容**；第 7 项用哈希对比即可判断是否共用密钥，同样不泄露内容。
 - 测试站 `api/ai-keys.local.php` 若采用 `file_get_contents('deepseek.key')` 形式读取，该文件属主必须是 PHP-FPM 运行用户（宝塔为 `www`）且不可被 web 直接访问，否则会分别导致「读不到密钥」与「密钥可下载」。
+- `deploy.sh` 结尾的 `chmod -R u+rwX,go+rX` 会把敏感文件从 640 放宽回 644，脚本已在同一处对 `api/deepseek.key`、`api/ai-keys.local.php`、`config/db_config.php` 单独收紧回 640。但**不要依赖权限位阻挡下载**：Nginx worker 以 `www` 运行，属主可读即可被读出，真正的边界是拦截规则与密钥内联。
+- 拦截规则务必放在宝塔 `extension/<域名>/` 目录而非站点主配置：面板重存站点配置会覆盖手改内容，extension 目录不受影响。
 - ACME 放行规则缺失时的典型症状：证书到期前自动续期失败，且 `/.well-known/acme-challenge/probe` 返回 200 HTML（SPA 回退页）而非 404。
 

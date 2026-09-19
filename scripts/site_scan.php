@@ -63,10 +63,14 @@ $sensitivePaths = [
     '/.gitignore',
     '/config/db_config.php',
     '/api/ai-keys.local.php',
+    '/api/deepseek.key',   // AI 运行时密钥（纯文本，落在 web 目录内；2026-09-19 曾可被下载）
     '/sql/add_legacy_6digit.sql',
     '/vendor/autoload.php',
+    // ACME 校验探针：该路径必须由独立 location 处理并返回 404。
+    // 若返回 200，说明请求被 SPA fallback 当成前端路由吃掉，
+    // ACME 服务端取不到校验串 → 证书 HTTP-01 自动续期会失败。
+    '/.well-known/acme-challenge/luoteng-probe',
 ];
-$sensitiveOk = true;
 foreach ($sensitivePaths as $p) {
     $urls[] = $siteRoot . $p;
 }

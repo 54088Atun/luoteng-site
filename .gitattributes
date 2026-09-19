@@ -1,0 +1,6 @@
+# 行尾约定：shell 脚本强制 LF
+#
+# 理由：Windows 工作区里的编辑器常以 CRLF 保存，若把 CRLF 提进仓库，
+# 服务器 bash 执行时会报 "$'\r': command not found" 一类错误且难以定位。
+# 现有 sh 文件索引内已是 LF，本条只用于防止后续提交被污染。
+*.sh text eol=lf

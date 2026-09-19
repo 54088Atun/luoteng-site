@@ -31,7 +31,8 @@
 | 文件 | 作用 | 生产取值要点 |
 | --- | --- | --- |
 | `config/db_config.php` | 数据库连接 | 库 `luoteng`、账号为生产专用、`DB_HOST/CHARSET` 按实际 |
-| `api/deepseek.key` | AI 运行时密钥 | 仅文件内容为 API Key（无 PHP 包裹）：`echo -n 'sk-真实Key' > api/deepseek.key`；`api/ai-keys.local.php` 为入库空模板从该文件读取，无需手改 |
+| `api/ai-keys.local.php` | AI 密钥（**推荐把 apiKey 直接内联在本文件**） | 本文件已被 `.gitignore` 忽略，需手工放置：`cp deploy/test-env/ai-keys.local.php.example api/ai-keys.local.php` 后填入真实 Key。**不要**添加 `sslVerify` 键（不设置即严格证书校验）；`endpoint` 域名必须是官方 `api.deepseek.com`；测试站与生产站各用一把独立密钥 |
+| `api/deepseek.key` | 旧版：外部纯文本密钥（**建议弃用**） | 仅在沿用旧写法（`ai-keys.local.php` 内 `file_get_contents(__DIR__ . '/deepseek.key')`）时才需要。该文件是纯文本且落在 web 目录内，Nginx 拦截规则一旦漂移即可被公网下载（2026-09-19 已实际发生）。用 `php deploy/security/inline-ai-key.php <路径> --apply` 内联后即可删除 |
 | `redis_config.php` | Redis（可选） | 密码按实际；不存在则自动降级 |
 | `deploy/deploy.config.php` | 生产 webhook | `target_dir=/www/wwwroot/luoteng.top`、`safe_pull=true`（禁止 reset/clean）、独立强随机 `secret` |
 | `site_settings.json` 等运行态 | 后台站点配置 | 后台设置自动生成；不随 git |
@@ -43,9 +44,14 @@
 
 ```bash
 ls -l /www/wwwroot/luoteng.top/config/db_config.php \
-      /www/wwwroot/luoteng.top/api/deepseek.key \
+      /www/wwwroot/luoteng.top/api/ai-keys.local.php \
       /www/wwwroot/luoteng.top/deploy/deploy.config.php 2>&1
+
+# deepseek.key 仅在沿用旧写法时存在；完成密钥内联后应查无此文件（正常）
+ls -l /www/wwwroot/luoteng.top/api/deepseek.key 2>&1
 ```
+
+> Nginx 层加固（敏感后缀拦截 + ACME 放行）与密钥内联建议走脚本执行，见 `deploy/README.md` 第六节「安全基线检查清单」。
 
 ## 四、生产配套改动（推送落地后执行）
 
