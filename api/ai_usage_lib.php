@@ -67,6 +67,7 @@ function ai_usage_ensure_schema(PDO $pdo): void {
             prompt_chars INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '提示词字符数（非正文）',
             reply_chars INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '回复字符数（非正文）',
             prompt_tokens INT UNSIGNED DEFAULT NULL COMMENT '取自上游 usage，缺失为 NULL',
+            prompt_cached_tokens INT UNSIGNED DEFAULT NULL COMMENT '其中命中上下文缓存的部分（P2-3）',
             reply_tokens INT UNSIGNED DEFAULT NULL COMMENT '取自上游 usage，缺失为 NULL',
             latency_ms INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '上游耗时（毫秒）',
             ok TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1=成功 0=失败',
@@ -78,6 +79,19 @@ function ai_usage_ensure_schema(PDO $pdo): void {
             KEY idx_user_time (user_id, created_at),
             KEY idx_time (created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 调用用量（不含对话正文）'");
+
+        // 老表补列（P2-3 新增的缓存命中字段）。
+        // 用「查 information_schema 再决定」而不是「直接 ALTER 吞异常」，
+        // 这样既能幂等，也不会掩盖其它真实的结构错误。
+        $col = $pdo->prepare("SELECT COUNT(*) FROM information_schema.COLUMNS
+                              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ai_usage'
+                                AND COLUMN_NAME = 'prompt_cached_tokens'");
+        $col->execute();
+        if ((int)$col->fetchColumn() === 0) {
+            $pdo->exec("ALTER TABLE ai_usage
+                        ADD COLUMN prompt_cached_tokens INT UNSIGNED DEFAULT NULL
+                        COMMENT '其中命中上下文缓存的部分（P2-3）' AFTER prompt_tokens");
+        }
     } catch (Throwable $e) {
         error_log('[AI_USAGE_SCHEMA] ' . $e->getMessage());
     }
@@ -93,6 +107,7 @@ function ai_usage_ensure_schema(PDO $pdo): void {
  *   prompt_chars int      提示词字符数（**不是提示词本身**）
  *   reply_chars  int      回复字符数（**不是回复本身**）
  *   prompt_tokens/reply_tokens int|null  上游返回的 token，取不到传 null
+ *   prompt_cached_tokens int|null        prompt_tokens 中命中上下文缓存的部分（P2-3），取不到传 null
  *   latency_ms   int      耗时
  *   ok           bool     成败
  *   err_code     string   失败归类
@@ -122,8 +137,8 @@ function ai_usage_record(array $data): void {
         $stmt = $pdo->prepare(
             'INSERT INTO ai_usage
                (scene, user_id, provider, model, prompt_chars, reply_chars,
-                prompt_tokens, reply_tokens, latency_ms, ok, err_code, prompt_version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                prompt_tokens, prompt_cached_tokens, reply_tokens, latency_ms, ok, err_code, prompt_version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute([
             $scene,
@@ -133,6 +148,7 @@ function ai_usage_record(array $data): void {
             max(0, (int)($data['prompt_chars'] ?? 0)),
             max(0, (int)($data['reply_chars'] ?? 0)),
             $intOrNull($data['prompt_tokens'] ?? null),
+            $intOrNull($data['prompt_cached_tokens'] ?? null),
             $intOrNull($data['reply_tokens'] ?? null),
             max(0, (int)($data['latency_ms'] ?? 0)),
             !empty($data['ok']) ? 1 : 0,
@@ -161,19 +177,32 @@ function ai_usage_prompt_chars(array $messages): int {
  * 从上游响应提取 token 用量。
  *
  * DeepSeek/OpenAI 格式：usage.prompt_tokens / usage.completion_tokens
+ *   —— 缓存命中额依次尝试 prompt_cache_hit_tokens、prompt_tokens_details.cached_tokens
  * Gemini 格式：usageMetadata.promptTokenCount / candidatesTokenCount
  * 取不到一律返回 null —— **不伪造估算值**，否则报表会失真。
  *
- * @return array{0:?int,1:?int} [prompt_tokens, reply_tokens]
+ * 关于 cached 的意义（P2-3）：DeepSeek 缓存命中价约为未命中的 1/10，
+ * 因此「花了多少」要看 prompt_tokens - cached_tokens 这部分；
+ * 只有 prompt_tokens 无法判断成本结构（命中率高时账单远低于字数推测值）。
+ *
+ * @return array{0:?int,1:?int,2:?int} [prompt_tokens, reply_tokens, cached_tokens]
+ *         第 3 项为后加字段；沿用 [$pt, $rt] 解构的旧调用点不受影响。
  */
 function ai_usage_extract_tokens(?array $payload): array {
-    if (!is_array($payload)) return [null, null];
+    if (!is_array($payload)) return [null, null, null];
 
     $u = $payload['usage'] ?? null;
     if (is_array($u)) {
+        $cached = null;
+        if (isset($u['prompt_cache_hit_tokens'])) {
+            $cached = (int)$u['prompt_cache_hit_tokens'];
+        } elseif (isset($u['prompt_tokens_details']['cached_tokens'])) {
+            $cached = (int)$u['prompt_tokens_details']['cached_tokens'];
+        }
         return [
             isset($u['prompt_tokens']) ? (int)$u['prompt_tokens'] : null,
             isset($u['completion_tokens']) ? (int)$u['completion_tokens'] : null,
+            $cached,
         ];
     }
 
@@ -182,10 +211,11 @@ function ai_usage_extract_tokens(?array $payload): array {
         return [
             isset($g['promptTokenCount']) ? (int)$g['promptTokenCount'] : null,
             isset($g['candidatesTokenCount']) ? (int)$g['candidatesTokenCount'] : null,
+            null, // Gemini 无对应字段
         ];
     }
 
-    return [null, null];
+    return [null, null, null];
 }
 
 /**

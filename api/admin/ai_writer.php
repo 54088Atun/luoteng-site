@@ -119,17 +119,18 @@ try {
         json_error('AI 返回为空，请稍后重试');
     }
 
-    [$pt, $rt] = ai_usage_extract_tokens($meta['payload'] ?? null);
+    [$pt, $rt, $cached] = ai_usage_extract_tokens($meta['payload'] ?? null);
     ai_usage_record([
-        'scene'         => $action,
-        'provider'      => $prov,
-        'model'         => (string)($meta['model'] ?? ''),
-        'prompt_chars'  => $promptChars,
-        'reply_chars'   => mb_strlen($reply, 'UTF-8'),
-        'prompt_tokens' => $pt,
-        'reply_tokens'  => $rt,
-        'latency_ms'    => (int)round(ai_usage_now_ms() - $t0),
-        'ok'            => true,
+        'scene'                => $action,
+        'provider'             => $prov,
+        'model'                => (string)($meta['model'] ?? ''),
+        'prompt_chars'         => $promptChars,
+        'reply_chars'          => mb_strlen($reply, 'UTF-8'),
+        'prompt_tokens'        => $pt,
+        'prompt_cached_tokens' => $cached,
+        'reply_tokens'         => $rt,
+        'latency_ms'           => (int)round(ai_usage_now_ms() - $t0),
+        'ok'                   => true,
     ]);
 
     admin_log('ai_writer', 'AI 文案助手：' . $action);

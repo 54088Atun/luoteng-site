@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS ai_usage (
   prompt_chars   INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '提示词字符数（仅计数，不存正文）',
   reply_chars    INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '回复字符数（仅计数，不存正文）',
   prompt_tokens  INT UNSIGNED DEFAULT NULL COMMENT '取自上游 usage 字段；取不到为 NULL，不伪造估算',
+  prompt_cached_tokens INT UNSIGNED DEFAULT NULL COMMENT 'prompt_tokens 中命中上下文缓存的部分（P2-3）；命中部分约为未命中的 1/10 计价',
   reply_tokens   INT UNSIGNED DEFAULT NULL COMMENT '同上',
   latency_ms     INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '上游耗时（毫秒）',
   ok             TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '1=成功 0=失败',
@@ -42,8 +43,20 @@ CREATE TABLE IF NOT EXISTS ai_usage (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 调用用量（不含对话正文）';
 
 
+-- ---------- 增量升级：为已存在的旧表补列 ----------
+-- 场景：表在 P2-3 之前就已建好（本项目两站均属此情况）。
+-- CREATE TABLE IF NOT EXISTS 对已存在的表不做任何改动，因此必须显式补列。
+-- 下面这条**重复执行会报 #1060 Duplicate column name，属正常**（列已存在）；
+-- 代码侧 ai_usage_ensure_schema() 会先查 information_schema 再决定是否 ALTER，故通常无需手工执行。
+--
+-- ALTER TABLE ai_usage
+--   ADD COLUMN prompt_cached_tokens INT UNSIGNED DEFAULT NULL
+--   COMMENT 'prompt_tokens 中命中上下文缓存的部分（P2-3）；命中部分约为未命中的 1/10 计价'
+--   AFTER prompt_tokens;
+
+
 -- ---------- 核验 ----------
--- SHOW COLUMNS FROM ai_usage;                                   -- 期望 14 列
+-- SHOW COLUMNS FROM ai_usage;                                   -- 期望 15 列（P2-3 起含 prompt_cached_tokens）
 -- SELECT COUNT(*) FROM ai_usage;                                -- 首次部署应为 0
 -- 触发几次 AI 调用后，按场景看用量与成功率：
 -- SELECT scene,
@@ -52,11 +65,17 @@ CREATE TABLE IF NOT EXISTS ai_usage (
 --        ROUND(AVG(ok) * 100, 1)                    AS ok_rate_pct,
 --        ROUND(AVG(latency_ms))                     AS avg_latency_ms,
 --        SUM(COALESCE(prompt_tokens, 0))            AS prompt_tokens,
+--        SUM(COALESCE(prompt_cached_tokens, 0))     AS cached_tokens,
+--        ROUND(SUM(COALESCE(prompt_cached_tokens, 0)) * 100.0
+--              / NULLIF(SUM(COALESCE(prompt_tokens, 0)), 0), 1) AS cache_hit_pct,
 --        SUM(COALESCE(reply_tokens, 0))             AS reply_tokens
 --   FROM ai_usage
 --  WHERE created_at >= CURDATE()
 --  GROUP BY scene
 --  ORDER BY calls DESC;
+--
+-- 说明（P2-3）：缓存命中部分按约 1/10 计价，只看 prompt_tokens 会高估成本；
+-- 想比较真实的输入侧成本趋势，请用 (prompt_tokens - prompt_cached_tokens) 这部分。
 --
 -- 排查近期失败：
 -- SELECT created_at, scene, provider, model, err_code, latency_ms

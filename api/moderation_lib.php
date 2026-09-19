@@ -229,19 +229,20 @@ function moderation_deepseek(array $keys, string $system, string $user, int $tri
 
     /** 落一条审核用量记录 */
     $record = static function (bool $ok, int $replyChars, ?array $payloadData, string $errMsg) use ($model, $promptChars, $t0, $triggerUserId): void {
-        [$pt, $rt] = ai_usage_extract_tokens($payloadData);
+        [$pt, $rt, $cached] = ai_usage_extract_tokens($payloadData);
         ai_usage_record([
-            'scene'         => 'moderation',
-            'user_id'       => $triggerUserId > 0 ? $triggerUserId : null,
-            'provider'      => 'deepseek',
-            'model'         => $model,
-            'prompt_chars'  => $promptChars,
-            'reply_chars'   => $replyChars,
-            'prompt_tokens' => $pt,
-            'reply_tokens'  => $rt,
-            'latency_ms'    => (int)round(ai_usage_now_ms() - $t0),
-            'ok'            => $ok,
-            'err_code'      => $ok ? '' : ai_usage_err_code($errMsg),
+            'scene'                => 'moderation',
+            'user_id'              => $triggerUserId > 0 ? $triggerUserId : null,
+            'provider'             => 'deepseek',
+            'model'                => $model,
+            'prompt_chars'         => $promptChars,
+            'reply_chars'          => $replyChars,
+            'prompt_tokens'        => $pt,
+            'prompt_cached_tokens' => $cached,
+            'reply_tokens'         => $rt,
+            'latency_ms'           => (int)round(ai_usage_now_ms() - $t0),
+            'ok'                   => $ok,
+            'err_code'             => $ok ? '' : ai_usage_err_code($errMsg),
         ]);
     };
 

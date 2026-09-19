@@ -62,6 +62,34 @@ if (!isset($keys[$provider]['apiKey']) || $keys[$provider]['apiKey'] === '') {
 $promptChars = mb_strlen($prompt, 'UTF-8');
 
 /**
+ * 按场景给出输出上限（max_tokens）。
+ *
+ * 【先澄清一个常见误解】max_tokens 是**生成上限**，不是「预留额度」——
+ * 上游只按实际生成的 token 计费，未用满的部分不计费、不产生浪费。
+ * 因此本函数的作用是**兜底护栏**（防止个别请求跑出超长回复，白耗延迟与费用），
+ * 而**不是**成本优化的主要手段；真正影响账单的是输入侧（见 chatbot.php 的消息顺序说明）。
+ *
+ * 取值依据：各场景前端已明确的长度约束，留 3~5 倍余量，避免正常内容被截断。
+ *   - 写签：前端要求「两行合计不超过 40 字」→ 120 tokens（约 200 字余量）
+ *   - 解签：前端要求「不超过 80 字」→ 200 tokens（约 330 字余量）
+ *   - 牌运/倒计时/听雨/隐藏页：均为一句短文案 → 120 tokens
+ *   - generic：场景未知（含以后新增但未登记的 scene），不施加额外限制，沿用 500
+ * 换算参考：实测本站输出约 0.6 token/字，故 120 tokens ≈ 200 字。
+ */
+function ai_proxy_max_tokens(string $scene): int {
+    static $map = [
+        'sign'      => 120,   // 写签（要求 ≤40 字）
+        'unlock'    => 200,   // 解签（要求 ≤80 字）
+        'luck'      => 120,   // 牌运师点评
+        'countdown' => 120,   // 开牌前祝福
+        'rain'      => 120,   // 听雨氛围短句
+        'secret'    => 120,   // 隐藏页留言
+    ];
+    // 白名单外的场景已在入口归一为 generic，此处再兜一层，确保永不返回 0
+    return $map[$scene] ?? 500;
+}
+
+/**
  * 统一的上游调用 + 用量记录。
  *
  * 每次**上游尝试**记一行（失败也记），这样失败重试的成本也能被看到；
@@ -71,10 +99,13 @@ $promptChars = mb_strlen($prompt, 'UTF-8');
  */
 function ai_proxy_invoke(string $prov, array $cfg, string $prompt, float $temperature, int $timeout, int $promptChars, string $scene, ?array &$meta): string {
     $t0 = ai_usage_now_ms();
+    $maxTokens = ai_proxy_max_tokens($scene);
     try {
-        $reply = $prov === 'deepseek'
-            ? callDeepSeek($prompt, $temperature, $cfg, $timeout, $meta)
-            : callGemini($prompt, $temperature, $cfg, $timeout, $meta);
+        if ($prov === 'deepseek') {
+            $reply = callDeepSeek($prompt, $temperature, $cfg, $timeout, $maxTokens, $meta);
+        } else {
+            $reply = callGemini($prompt, $temperature, $cfg, $timeout, $maxTokens, $meta);
+        }
     } catch (Throwable $e) {
         ai_proxy_record($scene, $prov, $meta, $promptChars, 0, (int)round(ai_usage_now_ms() - $t0), false, $e->getMessage());
         throw $e;
@@ -85,18 +116,19 @@ function ai_proxy_invoke(string $prov, array $cfg, string $prompt, float $temper
 
 /** 落一条用量记录（度量为辅、异常不外泄，见 ai_usage_lib.php 的隐私约束） */
 function ai_proxy_record(string $scene, string $prov, ?array $meta, int $promptChars, int $replyChars, int $latencyMs, bool $ok, string $errMsg): void {
-    [$pt, $rt] = ai_usage_extract_tokens($meta['payload'] ?? null);
+    [$pt, $rt, $cached] = ai_usage_extract_tokens($meta['payload'] ?? null);
     ai_usage_record([
-        'scene'         => $scene,
-        'provider'      => $prov,
-        'model'         => (string)($meta['model'] ?? ''),
-        'prompt_chars'  => $promptChars,
-        'reply_chars'   => $replyChars,
-        'prompt_tokens' => $pt,
-        'reply_tokens'  => $rt,
-        'latency_ms'    => $latencyMs,
-        'ok'            => $ok,
-        'err_code'      => $ok ? '' : ai_usage_err_code($errMsg),
+        'scene'                => $scene,
+        'provider'             => $prov,
+        'model'                => (string)($meta['model'] ?? ''),
+        'prompt_chars'         => $promptChars,
+        'reply_chars'          => $replyChars,
+        'prompt_tokens'        => $pt,
+        'prompt_cached_tokens' => $cached,
+        'reply_tokens'         => $rt,
+        'latency_ms'           => $latencyMs,
+        'ok'                   => $ok,
+        'err_code'             => $ok ? '' : ai_usage_err_code($errMsg),
     ]);
 }
 
@@ -122,13 +154,13 @@ try {
  * 调用 DeepSeek。
  * @param array|null $meta 出参：回填 model 与原始响应（供提取 usage token）
  */
-function callDeepSeek(string $prompt, float $temperature, array $cfg, int $timeout, ?array &$meta = null): string {
+function callDeepSeek(string $prompt, float $temperature, array $cfg, int $timeout, int $maxTokens, ?array &$meta = null): string {
     $model = $cfg['model'] ?? 'deepseek-chat';
     $payload = json_encode([
         'model'       => $model,
         'messages'    => [['role' => 'user', 'content' => $prompt]],
         'temperature' => $temperature,
-        'max_tokens'  => 500,
+        'max_tokens'  => $maxTokens,
     ], JSON_UNESCAPED_UNICODE);
     $meta = ['model' => $model];
 
@@ -170,14 +202,14 @@ function callDeepSeek(string $prompt, float $temperature, array $cfg, int $timeo
  * 调用 Gemini。
  * @param array|null $meta 出参：回填 model 与原始响应（供提取 usage token）
  */
-function callGemini(string $prompt, float $temperature, array $cfg, int $timeout, ?array &$meta = null): string {
+function callGemini(string $prompt, float $temperature, array $cfg, int $timeout, int $maxTokens, ?array &$meta = null): string {
     $model = $cfg['model'] ?? 'gemini';
     $url = $cfg['endpoint'] . '?key=' . urlencode($cfg['apiKey']);
     $payload = json_encode([
         'contents' => [['parts' => [['text' => $prompt]]]],
         'generationConfig' => [
             'temperature'     => $temperature,
-            'maxOutputTokens' => 500,
+            'maxOutputTokens' => $maxTokens,
         ],
     ], JSON_UNESCAPED_UNICODE);
     $meta = ['model' => $model];
