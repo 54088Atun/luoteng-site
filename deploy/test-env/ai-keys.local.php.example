@@ -8,12 +8,23 @@
  *   留空时 AI 接口会提示未配置，客服窗口自动使用 FAQ 兜底。
  *
  * 注意：api/ai-keys.local.php 已被 .gitignore 忽略，不会提交到仓库。
+ *
+ * 【安全约束 · 请勿删改】
+ * 1. 不要添加 sslVerify 键。不设置即为严格校验（CURLOPT_SSL_VERIFYPEER=true、
+ *    VERIFYHOST=2）；只有本地联调遇到自签证书代理时才临时设为 false，
+ *    且该键绝不可带到服务器（会关闭 HTTPS 证书校验，等于允许中间人）。
+ * 2. apiKey 直接内联在本文件中。本文件是 .php，源码永远不会被 Nginx 输出；
+ *    不要另建 api/deepseek.key 之类的纯文本密钥文件——纯文本落在 web 目录内
+ *    可被直接下载（2026-09-19 已实际发生过一次）。
+ * 3. endpoint 的域名必须指向官方 api.deepseek.com，路径带不带 /v1/ 均可；
+ *    一旦被改成第三方中转地址，等于把密钥与全部对话内容交给中间人。
+ * 4. 测试站与生产站应各用一把独立密钥，避免一方失守波及另一方的用量与配额。
  */
 
 return [
     'deepseek' => [
         'apiKey'   => '',
-        'endpoint' => 'https://api.deepseek.com/v1/chat/completions',
+        'endpoint' => 'https://api.deepseek.com/chat/completions',
         'model'    => 'deepseek-chat',
     ],
     'default' => 'deepseek',

@@ -83,7 +83,8 @@ mysql -u<用户名> -p <测试库名> < sql/optimize_indexes_final.sql
 - **PHP 版本**：8.2（与生产一致；`/api/` 与 `.php` 走 PHP-FPM）。
 - **SPA fallback**：非文件路由回退 `frontend/dist/index.html`（Vue history 路由必需）。
 - **WebSocket 反代**：`location /ws → 127.0.0.1:8282`（麻将对局必需，附 Upgrade 头）。
-- 完整参考见仓库内 `test.luoteng.top.nginx.conf` / `luoteng.top.nginx.conf`。
+- 完整参考见仓库内 `luoteng.top.nginx.conf`（测试站按同一结构复制，替换域名与绝对路径；仓库内无独立的测试站 conf 文件）。
+- 配置里必须包含**敏感文件后缀拦截**与 **ACME 放行**两段（见「六、安全基线检查清单」），否则会分别导致密钥可被下载、证书自动续期失败。
 - **Webhook 入口**：`https://test.luoteng.top/deploy/webhook.php` 必须可访问。若担心暴露，可限制仅 POST：
 
 ```nginx
@@ -157,3 +158,26 @@ tail -n 30 /www/wwwroot/deploy-logs/webhook.log
 | 后台改了分类/标签，前台看不到 | 根目录 `artwork_categories.json` / `artwork_tags.json` 不存在或不可写 | 确认站点根目录该文件存在且属主可写（`chown www:www`）；接口写入失败会返回「写入标签文件失败，请检查权限」 |
 | 麻将 WS 连不上 / 房间不存在 | 站点缺 `/ws` 反代，或 WS 服务连的库与 API 不一致 | 按第 6 步补 `location /ws`；确认 WS 与 API 同库同服 |
 | 部署后页面 500 | 敏感配置缺失 | 检查 `config/db_config.php` 等是否就位 |
+
+## 六、安全基线检查清单（部署后必查）
+
+> 背景：2026-09-19 发现测试站 `api/deepseek.key` 可被公网直接下载（纯文本文件，Nginx 原样输出）。
+> 以下各项属「配置一漂移就失守」的点，建议每次新建站点或改动 Nginx 后逐条核验。
+
+| # | 检查项 | 合格标准 | 核验命令 |
+| --- | --- | --- | --- |
+| 1 | 凭据文件不可达 | `/api/deepseek.key`、`/api/ai-keys.local.php` 均返回 403，且响应与「不存在的路径」不同 | `curl -sI https://站点/api/deepseek.key \| head -1` |
+| 2 | 拦截规则位置 | 规则写在宝塔 `extension/<域名>/` 目录，而非站点主配置（主配置会被面板重存覆盖） | `ls /www/server/panel/vhost/nginx/extension/<域名>/` |
+| 3 | 密钥不在 web 目录 | 优先「密钥内联进 `api/ai-keys.local.php`」；`api/` 下无 `*.key` 纯文本文件 | `find /www/wwwroot/<站点>/api -name '*.key'` |
+| 4 | 密钥文件权限 | 若确需保留独立密钥文件：属主 `www:www`、权限 `640` | `ls -l /www/wwwroot/<站点>/api/*.key` |
+| 5 | `sslVerify` 不存在 | `ai-keys.local.php` 中**无** `sslVerify` 键（不设置即严格校验） | `cd /www/wwwroot/<站点> && php -r '$c=require "api/ai-keys.local.php"; var_dump(isset($c["sslVerify"]),isset($c["deepseek"]["sslVerify"]));'` |
+| 6 | `endpoint` 为官方域名 | `deepseek.endpoint` 的域名是 `api.deepseek.com` | `cd /www/wwwroot/<站点> && php -r '$c=require "api/ai-keys.local.php"; echo parse_url($c["deepseek"]["endpoint"],PHP_URL_HOST);'` |
+| 7 | 两站密钥隔离 | 测试站与生产站密钥哈希不同 | `md5sum /www/wwwroot/luoteng.top/api/deepseek.key /www/wwwroot/luoteng.top.test/api/deepseek.key` |
+| 8 | ACME 续期可达 | 校验地址返回 404 或校验文件内容，**不得**返回 SPA 的 200 HTML | `curl -sI https://站点/.well-known/acme-challenge/probe \| head -1` |
+
+补充说明：
+
+- 第 5、6 项命令只打印布尔值与域名，**不输出密钥内容**；第 7 项用哈希对比即可判断是否共用密钥，同样不泄露内容。
+- 测试站 `api/ai-keys.local.php` 若采用 `file_get_contents('deepseek.key')` 形式读取，该文件属主必须是 PHP-FPM 运行用户（宝塔为 `www`）且不可被 web 直接访问，否则会分别导致「读不到密钥」与「密钥可下载」。
+- ACME 放行规则缺失时的典型症状：证书到期前自动续期失败，且 `/.well-known/acme-challenge/probe` 返回 200 HTML（SPA 回退页）而非 404。
+
