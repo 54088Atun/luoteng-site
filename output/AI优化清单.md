@@ -139,8 +139,13 @@
   - `deploy/security/inline-ai-key.php` —— 把 `deepseek.key` 内容内联进 `ai-keys.local.php` 并删除对外部文件的依赖，顺带移除 `sslVerify` 键。默认只预检不写盘；`--apply` 时先备份（目录 0700 / 文件 0600）再写，写后回读比对指纹、不一致自动还原；全程只输出 sha256 前 12 位指纹，不输出明文。
   - `scripts/site_scan.php`（修补）—— 巡检清单补入 `/api/deepseek.key` 与 `/.well-known/acme-challenge/<探针>`（后者期望 404，返回 200 即说明 ACME 被 SPA 回退吃掉）。
 - [x] **工具自测证据**：`inline-ai-key.php` 本地实测 10 项断言全通过 —— 内联后删除 `.key` 仍能取到完整 38 字节密钥且指纹不变；**对照项证明旧写法在失去 `.key` 后 `apiKey` 变为空**（即原本的脆弱性成立）；`sslVerify` 两处均被移除；`endpoint`/`model`/`timeout`/`default` 保留；备份内容完整。异常路径实测：短密钥与文件不存在均拒绝改写、退出码 1、原文件未动。`site_scan.php` 实测测试站 **30/31 通过**，唯一失败项正是 ACME 探针（`.key` 已正确识别为 403）—— 即巡检准确定位到现存真问题。
-- [ ] **待你在服务器执行（Nginx 层）**：`bash deploy/security/harden-nginx.sh --dry-run` 确认内容 → 去掉 `--dry-run` 执行。执行后测试站 ACME 探针应从 200 变为 404、续期链路恢复。
-- [ ] **待你在服务器执行（密钥内联，建议）**：对两站分别跑 `php deploy/security/inline-ai-key.php <站点>/api/ai-keys.local.php`（预检）→ 加 `--apply` 执行 → 确认客服可用后再 `rm -f <站点>/api/deepseek.key`。完成后「密钥能否被下载」不再依赖 Nginx 规则是否完好。
+- [x] **Nginx 层加固已执行（2026-09-19，服务器侧）**：`harden-nginx.sh` 在两站 `extension/<域名>/` 写入拦截与 ACME 规则，基线与改动后 `nginx -t` 均通过，已 reload，改动前配置备份在 `/root/nginx-hardening-backup-20260919-182332/`。校验结果：两站 `/api/deepseek.key`、`/api/ai-keys.local.php` 均 403（对照「不存在路径」为 404，可排除 SPA 回退造成的假象）；生产站 ACME 探针 404（正常）。
+- [ ] **测试站 `include` 缺失待补（当前唯一失败项）**：`test.luoteng.top.conf` 没有 `include .../extension/test.luoteng.top/*.conf;`，因此**写入测试站的两个规则文件当前完全不生效**。测试站 ACME 探针仍 200。修法：在该站 HTTPS `server{}` 块内补一行 `include /www/server/panel/vhost/nginx/extension/test.luoteng.top/*.conf;` → `nginx -t && nginx -s reload` → `bash deploy/security/harden-nginx.sh --verify` 复核。
+  > 必须按域名分别 include，**不可**用 `extension/*/*.conf` —— 会把生产站的 ACME location（root 指向生产目录）拉进测试站 server 块，造成 duplicate location 或校验目录取错。
+  > 另一处易误判：测试站 `/api/deepseek.key` 在 include 缺失时**也返回 403**（由该站主配置里已有的旧规则提供）。也就是说「403 通过」并不能证明新规则生效 —— 这正是脚本把 include 检查单列为「校验 0/3」的原因。
+- [x] **密钥内联已在测试站执行并验证**：预检报告密钥指纹 `777e1b3bace7`、长度 35 字节、endpoint 指向官方域名、`model` 为 `deepseek-chat`；`--apply` 备份至 `/root/ai-keys-backup-20260919-102333/`，回读指纹一致。**端到端验证通过**：测试站与生产站客服均返回 `configured:true` 且为模型生成文本（非 FAQ 兜底），证明内联后密钥读取正常。
+- [ ] **生产站密钥内联待执行**：对 `/www/wwwroot/luoteng.top/api/ai-keys.local.php` 走同样两步（预检 → `--apply`），确认客服可用后再删 `api/deepseek.key`。
+- [x] **ACME 落盘目录实测工具已补**：新增 `harden-nginx.sh --check-acme-dir`，在 `<站点根>/.well-known/acme-challenge/` 放临时探针文件并回读，用于区分「规则没生效」与「location root 指错目录」——后者无法从裸状态码判断。
 - [x] **顺带发现（运维）已定位**：测试站 `/.well-known/acme-challenge/` 被 SPA 回退吃掉（实测返回 200 + 2313 字节 SPA 页面），HTTP-01 自动续期会失败；生产站同路径返回 404，正常。修复规则已随上述脚本落地，证书余 57 天，建议优先执行。
 - [x] **防复发**：新增 `.gitattributes` 强制 `*.sh` 以 LF 落盘（避免 Windows 工作区 CRLF 提交导致服务器 bash 报 `\r` 错误）；`deploy.sh` 结尾在批量 `chmod -R` 之后对三个敏感文件单独收紧回 640（原逻辑会把 640 放宽回 644）。
 

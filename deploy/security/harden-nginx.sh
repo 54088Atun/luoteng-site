@@ -15,14 +15,24 @@
 #   - 改动前备份 → nginx -t 通过才 reload；失败自动撤销本次新增文件
 #
 # 用法：
-#   bash deploy/security/harden-nginx.sh            # 执行加固 + 校验
-#   bash deploy/security/harden-nginx.sh --verify   # 只校验，不改动
-#   bash deploy/security/harden-nginx.sh --dry-run  # 只打印将写入的内容
+#   bash deploy/security/harden-nginx.sh                     # 执行加固 + 校验
+#   bash deploy/security/harden-nginx.sh --dry-run           # 只打印将写入的内容
+#   bash deploy/security/harden-nginx.sh --verify            # 只校验，不改动
+#   bash deploy/security/harden-nginx.sh --check-acme-dir    # 实测 ACME 校验文件的落盘目录
+#                                                            # （会在 <站点根>/.well-known/acme-challenge/
+#                                                            #   放置临时探针文件并立即删除）
+#
+# 前置条件：站点主配置必须 include 自己那份 extension 目录，例如
+#   include /www/server/panel/vhost/nginx/extension/test.luoteng.top/*.conf;
+#   缺这一行时本脚本写入的规则不生效，且 HTTP 状态码会与「规则已生效」无法区分。
+#   注意必须按域名分别 include；写成 extension/*/*.conf 会把另一站点的规则
+#   （其中 ACME location 的 root 指向另一站点）拉进本 server 块，导致 duplicate location。
 #
 # 设计约束：
-#   - 本脚本不修改任何站点主配置，因此「宝塔重存站点配置」不会影响加固结果。
+#   - 本脚本不修改任何站点主配置（include 那一行需手工补，脚本会检测并给出确切内容），
+#     因此「宝塔重存站点配置」不会影响加固结果。
 #   - 幂等：重复执行只覆盖自己写入的两个文件，不产生重复 location。
-#   - 不进 extension 目录的站点会被明确warning（规则将不生效）。
+#   - 站点主配置未 include 对应 extension 目录时，会明确提示且校验判为失败（规则实际不生效）。
 # ============================================================
 set -euo pipefail
 
@@ -43,10 +53,11 @@ ACME_FILE="zz-acme-challenge.conf"
 MODE="apply"
 for arg in "$@"; do
     case "$arg" in
-        --verify)  MODE="verify" ;;
-        --dry-run) MODE="dry-run" ;;
-        -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
-        *) echo "未知参数：$arg（可用：--verify / --dry-run）" >&2; exit 2 ;;
+        --verify)         MODE="verify" ;;
+        --dry-run)        MODE="dry-run" ;;
+        --check-acme-dir) MODE="check-acme-dir" ;;
+        -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
+        *) echo "未知参数：$arg（可用：--verify / --dry-run / --check-acme-dir）" >&2; exit 2 ;;
     esac
 done
 
@@ -102,7 +113,27 @@ http_code() {
 verify_all() {
     local fail=0 domain site_root site_conf code
 
-    step "校验 1/2：密钥类文件不可下载（期望 403）"
+    # 前置：规则文件写对了但没被 include 时，一切「403/404」都来自旧规则，会给出误导性的通过结论。
+    # 所以先确认 include 是否存在——这是最容易漏、也最难从 HTTP 状态码反推的一环。
+    step "校验 0/3：站点主配置已 include 自己的 extension 目录"
+    for entry in "${SITES[@]}"; do
+        IFS='|' read -r domain site_root site_conf <<< "$entry"
+        if [ ! -f "$NGX_DIR/$site_conf" ]; then
+            info "  WARN 未找到 $NGX_DIR/$site_conf，跳过该项"
+            continue
+        fi
+        if grep -qs "include[[:space:]]*$EXT_DIR/$domain/" "$NGX_DIR/$site_conf"; then
+            info "  OK   $site_conf 已 include extension/$domain"
+        else
+            info "  FAIL $site_conf 未 include extension/$domain —— 本目录下的规则不会生效"
+            info "       修法：在 $site_conf 的 HTTPS server{} 块内加一行"
+            info "         include $EXT_DIR/$domain/*.conf;"
+            info "       注意不要写成 $EXT_DIR/*/*.conf（会把另一站点的规则与 ACME root 拉进本块）"
+            fail=1
+        fi
+    done
+
+    step "校验 1/3：密钥类文件不可下载（期望 403）"
     for entry in "${SITES[@]}"; do
         IFS='|' read -r domain site_root site_conf <<< "$entry"
         for path in "/api/deepseek.key" "/api/ai-keys.local.php"; do
@@ -124,7 +155,7 @@ verify_all() {
         fi
     done
 
-    step "校验 2/2：ACME 校验路径不得被 SPA 回退（期望 404，200 即续期会失败）"
+    step "校验 2/3：ACME 校验路径不得被 SPA 回退（期望 404，200 即续期会失败）"
     for entry in "${SITES[@]}"; do
         IFS='|' read -r domain site_root site_conf <<< "$entry"
         code="$(http_code "https://$domain/.well-known/acme-challenge/luoteng-probe")"
@@ -132,6 +163,8 @@ verify_all() {
             info "  OK   https://$domain/.well-known/acme-challenge/… → 404"
         else
             info "  FAIL https://$domain/.well-known/acme-challenge/… → $code（期望 404）"
+            info "       200 通常有两种成因：① extension 未被 include（见校验 0/3）；"
+            info "       ② 已 include 但 $site_root 与 ACME 校验文件的实际落盘目录不一致"
             fail=1
         fi
     done
@@ -142,6 +175,39 @@ verify_all() {
     else
         info "校验结果：存在失败项，需按上面的 FAIL 行处理"
     fi
+    return "$fail"
+}
+
+# ---------- ACME 落盘目录实测（需要写权限，故仅在显式指定时执行） ----------
+
+check_acme_dir() {
+    local fail=0 domain site_root site_conf rel body
+    step "校验 3/3：ACME 校验文件的落盘目录是否与 location root 一致"
+    info "  做法：在 <站点根>/.well-known/acme-challenge/ 放一个探针文件并回读，"
+    info "        回读到探针内容才算 root 正确；这能区分「规则没生效」与「root 指错了」。"
+    for entry in "${SITES[@]}"; do
+        IFS='|' read -r domain site_root site_conf <<< "$entry"
+        rel="/.well-known/acme-challenge/zz-probe-$$"
+        if ! mkdir -p "$site_root/.well-known/acme-challenge" 2>/dev/null; then
+            info "  WARN 无法写入 $site_root/.well-known/acme-challenge，跳过 $domain"
+            continue
+        fi
+        printf 'luoteng-acme-probe\n' > "$site_root$rel" 2>/dev/null
+        body="$(curl -s --max-time 20 "https://$domain$rel" 2>/dev/null)"
+        rm -f "$site_root$rel" 2>/dev/null
+
+        if [ "$body" = "luoteng-acme-probe" ]; then
+            info "  OK   https://$domain$rel → 探针内容正确（root $site_root 可用）"
+        elif printf '%s' "$body" | grep -qi '<div id="app"'; then
+            info "  FAIL https://$domain$rel → 返回 SPA 页面：extension 未被 include（见校验 0/3）"
+            fail=1
+        else
+            info "  FAIL https://$domain$rel → 未回读到探针内容：校验文件实际不在 $site_root"
+            info "       请确认宝塔把 ACME 校验文件写到哪个目录（常见为 frontend/dist/.well-known/），"
+            info "       再相应修改 $EXT_DIR/$domain/$ACME_FILE 里的 root"
+            fail=1
+        fi
+    done
     return "$fail"
 }
 
@@ -163,6 +229,12 @@ fi
 
 if [ "$MODE" = "verify" ]; then
     if verify_all; then exit 0; else exit 1; fi
+fi
+
+# ---------- ACME 落盘目录实测 ----------
+
+if [ "$MODE" = "check-acme-dir" ]; then
+    if check_acme_dir; then exit 0; else exit 1; fi
 fi
 
 # ---------- 执行加固 ----------
@@ -201,6 +273,7 @@ done
 
 # 2) 写入规则
 CREATED=()
+INCLUDE_MISSING=()
 step "写入敏感文件拦截与 ACME 放行规则"
 for entry in "${SITES[@]}"; do
     IFS='|' read -r domain site_root site_conf <<< "$entry"
@@ -223,10 +296,13 @@ for entry in "${SITES[@]}"; do
         info "  已写入 $acme_path"
     fi
 
-    # 规则要生效，extension 目录必须被站点主配置 include
-    if ! grep -qs "extension" "$NGX_DIR/$site_conf" 2>/dev/null; then
-        info "  ⚠️  $site_conf 未见 extension include，规则可能不生效；"
-        info "      请在 server{} 内补：include $NGX_DIR/extension/*/*.conf;"
+    # 规则要生效，站点主配置必须 include「自己那份」extension 目录。
+    # 必须按域名分别 include，绝不能用 extension/*/*.conf：那会把另一个站点的规则
+    # 一起拉进本 server 块，其中 ACME location 的 root 指向另一个站点，
+    # 轻则校验目录取错，重则同块内出现重复 location 使 nginx -t 失败。
+    if ! grep -qs "extension/$domain" "$NGX_DIR/$site_conf" 2>/dev/null; then
+        info "  ⚠️  $site_conf 未 include extension/$domain，本次写入的规则不会生效"
+        INCLUDE_MISSING+=("$domain|$site_conf")
     fi
 done
 
@@ -262,6 +338,24 @@ if [ "$VERIFY_OK" = "1" ]; then
 else
     info "已 reload，但校验存在失败项（见上方 FAIL 行），请先处理再视为完成。"
 fi
+
+# 规则文件写对了但没被 include 时，规则完全不生效。这是最容易漏的一步，单独提示。
+if [ "${#INCLUDE_MISSING[@]}" -gt 0 ]; then
+    printf '\n'
+    info "❗ 需要手工补 include（否则上面的规则全部不生效）："
+    for item in "${INCLUDE_MISSING[@]}"; do
+        IFS='|' read -r domain site_conf <<< "$item"
+        info "  文件：$site_conf"
+        info "  在其中的 HTTPS server{} 块内加一行："
+        info "      include $EXT_DIR/$domain/*.conf;"
+        info "  加完执行：$NGINX_BIN -t && $NGINX_BIN -s reload"
+        info "  再复核：bash $0 --verify"
+        info ""
+    done
+    info "  提示：不要写成 $EXT_DIR/*/*.conf —— 那会把另一站点的规则（含指向另一站点的"
+    info "        ACME location root）拉进本 server 块，造成 duplicate location 或校验目录取错。"
+fi
+
 info "备份目录：$BACKUP_DIR"
 info "如需回滚："
 for entry in "${SITES[@]}"; do

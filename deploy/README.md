@@ -171,6 +171,7 @@ tail -n 30 /www/wwwroot/deploy-logs/webhook.log
 bash deploy/security/harden-nginx.sh --dry-run   # 先看将要写入什么
 bash deploy/security/harden-nginx.sh             # 执行（备份 → 写入 → nginx -t → reload → 校验）
 bash deploy/security/harden-nginx.sh --verify    # 只校验，不改动
+bash deploy/security/harden-nginx.sh --check-acme-dir  # 实测 ACME 落盘目录与 location root 是否一致
 
 # 2) 密钥内联（强烈建议）：把 deepseek.key 内容内联进 ai-keys.local.php
 php deploy/security/inline-ai-key.php /www/wwwroot/<站点>/api/ai-keys.local.php           # 预检（不写盘）
@@ -181,9 +182,25 @@ php deploy/security/inline-ai-key.php /www/wwwroot/<站点>/api/ai-keys.local.ph
 SITE_URL=https://<站点> php scripts/site_scan.php
 ```
 
+#### 必须先满足的前置条件：站点主配置要 include 自己的 extension 目录
+
+`harden-nginx.sh` 把规则写进 `/www/server/panel/vhost/nginx/extension/<域名>/`，但 nginx 只会加载被 `include` 的文件。站点主配置里必须有这一行（宝塔通常在创建站点时自动写入，但并非所有站点都有）：
+
+```nginx
+include /www/server/panel/vhost/nginx/extension/test.luoteng.top/*.conf;
+```
+
+放在该站点 **HTTPS（`listen 443 ssl`）那个 `server {}`** 块内。加完执行 `nginx -t && nginx -s reload`，再跑 `harden-nginx.sh --verify` 复核。
+
+三个注意点：
+
+1. **绝不写成 `extension/*/*.conf`**。那会把另一个站点的规则也拉进本 server 块，其中 ACME location 的 `root` 指向另一个站点，轻则校验目录取错，重则同块内出现重复 `location` 使 `nginx -t` 直接失败。
+2. **`include` 缺失时，HTTP 状态码无法暴露问题**。测试站的 `/api/deepseek.key` 在 include 缺失时仍返回 403，那是因为它主配置里另有一条旧规则在起作用 —— 看起来「通过」，实际新规则完全没生效。所以脚本把 include 检查列为「校验 0/3」，`--verify` 会显式报这一项。
+3. **规则生效 ≠ ACME 就能续期**。还要确认 `location root` 与宝塔实际写入校验文件的目录一致，用 `--check-acme-dir` 实测（会在 `.well-known/acme-challenge/` 放一个临时探针文件并立即删除，回读到探针内容才算通过）。
+
 两个脚本的安全设计：`harden-nginx.sh` 只写 extension 目录、不碰站点主配置，改动前备份到 `/root/nginx-hardening-backup-<时间戳>/`，`nginx -t` 不通过则自动撤销本次新增文件且不 reload；`inline-ai-key.php` 默认只预检不写盘，`--apply` 时先备份（`/root/ai-keys-backup-<时间戳>/`，目录 0700、文件 0600）再写，写后回读比对密钥指纹，不一致自动还原，全程只输出指纹不输出明文。
 
-为什么「密钥内联」是关键：`location /api/` 的 `try_files` 会把该目录下的非 `.php` 文件当静态文件原样输出，所以 `api/deepseek.key` 能否被下载**完全取决于 Nginx 规则是否完好**。内联后密钥只存在于 `.php` 内（由 PHP-FPM 执行，源码永不输出），即使拦截规则全部失效也不泄露。
+为什么「密钥内联」是关键：`location /api/` 的 `try_files` 会把该目录下的非 `.php` 文件当静态文件原样输出，所以 `api/deepseek.key` 能否被下载**完全取决于 Nginx 规则是否完好**（连 include 那一行都不能少）。内联后密钥只存在于 `.php` 内（由 PHP-FPM 执行，源码永不输出），即使拦截规则全部失效也不泄露。
 
 | # | 检查项 | 合格标准 | 核验命令 |
 | --- | --- | --- | --- |
