@@ -69,10 +69,11 @@ function ai_usage_ensure_schema(PDO $pdo): void {
             prompt_tokens INT UNSIGNED DEFAULT NULL COMMENT '取自上游 usage，缺失为 NULL',
             prompt_cached_tokens INT UNSIGNED DEFAULT NULL COMMENT '其中命中上下文缓存的部分（P2-3）',
             reply_tokens INT UNSIGNED DEFAULT NULL COMMENT '取自上游 usage，缺失为 NULL',
-            latency_ms INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '上游耗时（毫秒）',
+            latency_ms INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '上游耗时（毫秒）；cache_hit=1 时为本地读取耗时',
             ok TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1=成功 0=失败',
             err_code VARCHAR(64) NOT NULL DEFAULT '' COMMENT '失败归类，如 http_429 / timeout',
             prompt_version VARCHAR(24) NOT NULL DEFAULT '' COMMENT '预留：配合 prompt 版本管理做效果对比',
+            cache_hit TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1=本地 L1 缓存命中，未调用上游（P2-4）；token 记 0',
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (id),
             KEY idx_scene_time (scene, created_at),
@@ -80,18 +81,30 @@ function ai_usage_ensure_schema(PDO $pdo): void {
             KEY idx_time (created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 调用用量（不含对话正文）'");
 
-        // 老表补列（P2-3 新增的缓存命中字段）。
+        // 老表补列。
         // 用「查 information_schema 再决定」而不是「直接 ALTER 吞异常」，
         // 这样既能幂等，也不会掩盖其它真实的结构错误。
-        $col = $pdo->prepare("SELECT COUNT(*) FROM information_schema.COLUMNS
-                              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ai_usage'
-                                AND COLUMN_NAME = 'prompt_cached_tokens'");
-        $col->execute();
-        if ((int)$col->fetchColumn() === 0) {
-            $pdo->exec("ALTER TABLE ai_usage
-                        ADD COLUMN prompt_cached_tokens INT UNSIGNED DEFAULT NULL
-                        COMMENT '其中命中上下文缓存的部分（P2-3）' AFTER prompt_tokens");
-        }
+        $addColumn = static function (PDO $pdo, string $col, string $ddl): void {
+            $stmt = $pdo->prepare("SELECT COUNT(*) FROM information_schema.COLUMNS
+                                   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ai_usage'
+                                     AND COLUMN_NAME = ?");
+            $stmt->execute([$col]);
+            if ((int)$stmt->fetchColumn() === 0) {
+                $pdo->exec($ddl);
+            }
+        };
+
+        // P2-3：上下文缓存命中额
+        $addColumn($pdo, 'prompt_cached_tokens',
+            "ALTER TABLE ai_usage
+             ADD COLUMN prompt_cached_tokens INT UNSIGNED DEFAULT NULL
+             COMMENT '其中命中上下文缓存的部分（P2-3）' AFTER prompt_tokens");
+
+        // P2-4：本地 L1 缓存命中标记
+        $addColumn($pdo, 'cache_hit',
+            "ALTER TABLE ai_usage
+             ADD COLUMN cache_hit TINYINT(1) NOT NULL DEFAULT 0
+             COMMENT '1=本地 L1 缓存命中，未调用上游（P2-4）；token 记 0' AFTER prompt_version");
     } catch (Throwable $e) {
         error_log('[AI_USAGE_SCHEMA] ' . $e->getMessage());
     }
@@ -108,6 +121,8 @@ function ai_usage_ensure_schema(PDO $pdo): void {
  *   reply_chars  int      回复字符数（**不是回复本身**）
  *   prompt_tokens/reply_tokens int|null  上游返回的 token，取不到传 null
  *   prompt_cached_tokens int|null        prompt_tokens 中命中上下文缓存的部分（P2-3），取不到传 null
+ *   cache_hit    bool     true 表示本地 L1 缓存命中、**未调用上游**（P2-4）；
+ *                         此时 prompt_tokens/reply_tokens 应传 null 或 0，避免虚增上游用量
  *   latency_ms   int      耗时
  *   ok           bool     成败
  *   err_code     string   失败归类
@@ -137,8 +152,8 @@ function ai_usage_record(array $data): void {
         $stmt = $pdo->prepare(
             'INSERT INTO ai_usage
                (scene, user_id, provider, model, prompt_chars, reply_chars,
-                prompt_tokens, prompt_cached_tokens, reply_tokens, latency_ms, ok, err_code, prompt_version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                prompt_tokens, prompt_cached_tokens, reply_tokens, latency_ms, ok, err_code, prompt_version, cache_hit)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute([
             $scene,
@@ -154,6 +169,7 @@ function ai_usage_record(array $data): void {
             !empty($data['ok']) ? 1 : 0,
             mb_substr((string)($data['err_code'] ?? ''), 0, 64),
             mb_substr((string)($data['prompt_version'] ?? ''), 0, 24),
+            !empty($data['cache_hit']) ? 1 : 0,
         ]);
     } catch (Throwable $e) {
         // 旁路功能：记录失败绝不影响主流程

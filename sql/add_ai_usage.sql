@@ -31,10 +31,11 @@ CREATE TABLE IF NOT EXISTS ai_usage (
   prompt_tokens  INT UNSIGNED DEFAULT NULL COMMENT '取自上游 usage 字段；取不到为 NULL，不伪造估算',
   prompt_cached_tokens INT UNSIGNED DEFAULT NULL COMMENT 'prompt_tokens 中命中上下文缓存的部分（P2-3）；命中部分约为未命中的 1/10 计价',
   reply_tokens   INT UNSIGNED DEFAULT NULL COMMENT '同上',
-  latency_ms     INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '上游耗时（毫秒）',
+  latency_ms     INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '上游耗时（毫秒）；cache_hit=1 时为本地读取耗时',
   ok             TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '1=成功 0=失败',
   err_code       VARCHAR(64)  NOT NULL DEFAULT '' COMMENT '失败归类，如 http_429 / timeout / network',
   prompt_version VARCHAR(24)  NOT NULL DEFAULT '' COMMENT '预留：配合 prompt 版本管理做效果对比',
+  cache_hit      TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '1=本地 L1 缓存命中，未调用上游（P2-4）；token 记 0',
   created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_scene_time (scene, created_at),
@@ -44,38 +45,49 @@ CREATE TABLE IF NOT EXISTS ai_usage (
 
 
 -- ---------- 增量升级：为已存在的旧表补列 ----------
--- 场景：表在 P2-3 之前就已建好（本项目两站均属此情况）。
+-- 场景：表在 P2-3/P2-4 之前就已建好（本项目两站均属此情况）。
 -- CREATE TABLE IF NOT EXISTS 对已存在的表不做任何改动，因此必须显式补列。
--- 下面这条**重复执行会报 #1060 Duplicate column name，属正常**（列已存在）；
+-- 下面两条**重复执行会报 #1060 Duplicate column name，属正常**（列已存在）；
 -- 代码侧 ai_usage_ensure_schema() 会先查 information_schema 再决定是否 ALTER，故通常无需手工执行。
 --
 -- ALTER TABLE ai_usage
 --   ADD COLUMN prompt_cached_tokens INT UNSIGNED DEFAULT NULL
 --   COMMENT 'prompt_tokens 中命中上下文缓存的部分（P2-3）；命中部分约为未命中的 1/10 计价'
 --   AFTER prompt_tokens;
+--
+-- ALTER TABLE ai_usage
+--   ADD COLUMN cache_hit TINYINT(1) NOT NULL DEFAULT 0
+--   COMMENT '1=本地 L1 缓存命中，未调用上游（P2-4）；token 记 0'
+--   AFTER prompt_version;
 
 
 -- ---------- 核验 ----------
--- SHOW COLUMNS FROM ai_usage;                                   -- 期望 15 列（P2-3 起含 prompt_cached_tokens）
+-- SHOW COLUMNS FROM ai_usage;                                   -- 期望 16 列（P2-3/P2-4 起含 prompt_cached_tokens 与 cache_hit）
 -- SELECT COUNT(*) FROM ai_usage;                                -- 首次部署应为 0
 -- 触发几次 AI 调用后，按场景看用量与成功率：
 -- SELECT scene,
 --        COUNT(*)                                   AS calls,
 --        SUM(ok)                                    AS ok_calls,
 --        ROUND(AVG(ok) * 100, 1)                    AS ok_rate_pct,
---        ROUND(AVG(latency_ms))                     AS avg_latency_ms,
+--        SUM(cache_hit)                             AS cache_hits,
+--        ROUND(SUM(cache_hit) * 100.0 / COUNT(*), 1) AS cache_hit_pct,
+--        ROUND(AVG(CASE WHEN cache_hit = 0 THEN latency_ms END)) AS avg_upstream_ms,
 --        SUM(COALESCE(prompt_tokens, 0))            AS prompt_tokens,
---        SUM(COALESCE(prompt_cached_tokens, 0))     AS cached_tokens,
---        ROUND(SUM(COALESCE(prompt_cached_tokens, 0)) * 100.0
---              / NULLIF(SUM(COALESCE(prompt_tokens, 0)), 0), 1) AS cache_hit_pct,
+--        SUM(COALESCE(prompt_cached_tokens, 0))     AS ctx_cached_tokens,
 --        SUM(COALESCE(reply_tokens, 0))             AS reply_tokens
 --   FROM ai_usage
 --  WHERE created_at >= CURDATE()
 --  GROUP BY scene
 --  ORDER BY calls DESC;
 --
--- 说明（P2-3）：缓存命中部分按约 1/10 计价，只看 prompt_tokens 会高估成本；
--- 想比较真实的输入侧成本趋势，请用 (prompt_tokens - prompt_cached_tokens) 这部分。
+-- 说明（P2-3 / P2-4）：
+--   - P2-3 上下文缓存命中部分按约 1/10 计价，只看 prompt_tokens 会高估成本；
+--     真实输入成本看 (prompt_tokens - prompt_cached_tokens)。
+--   - P2-4 本地缓存命中的行 token 记 NULL、不产生任何上游费用，
+--     故 SUM(prompt_tokens) 仍等于真实上游用量；但算「平均输入 token」时
+--     务必加 WHERE cache_hit = 0，否则会被命中行拉低而失真。
+--   - latency_ms 在 cache_hit=1 时为本地读取耗时（通常 <1ms），
+--     不要把它和上游耗时混在一起统计（上面用 CASE WHEN 已排除）。
 --
 -- 排查近期失败：
 -- SELECT created_at, scene, provider, model, err_code, latency_ms

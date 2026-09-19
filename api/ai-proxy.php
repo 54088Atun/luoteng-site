@@ -11,6 +11,7 @@
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/ai_usage_lib.php';
+require_once __DIR__ . '/ai_cache_lib.php';   // P2-4：L1 短文案精确匹配缓存
 
 // 可选：要求登录，防止接口被滥用
 if (empty($_SESSION['user_id'])) {
@@ -115,7 +116,7 @@ function ai_proxy_invoke(string $prov, array $cfg, string $prompt, float $temper
 }
 
 /** 落一条用量记录（度量为辅、异常不外泄，见 ai_usage_lib.php 的隐私约束） */
-function ai_proxy_record(string $scene, string $prov, ?array $meta, int $promptChars, int $replyChars, int $latencyMs, bool $ok, string $errMsg): void {
+function ai_proxy_record(string $scene, string $prov, ?array $meta, int $promptChars, int $replyChars, int $latencyMs, bool $ok, string $errMsg, bool $cacheHit = false): void {
     [$pt, $rt, $cached] = ai_usage_extract_tokens($meta['payload'] ?? null);
     ai_usage_record([
         'scene'                => $scene,
@@ -129,12 +130,43 @@ function ai_proxy_record(string $scene, string $prov, ?array $meta, int $promptC
         'latency_ms'           => $latencyMs,
         'ok'                   => $ok,
         'err_code'             => $ok ? '' : ai_usage_err_code($errMsg),
+        'cache_hit'            => $cacheHit,
     ]);
+}
+
+// ============ P2-4：L1 短文案的精确匹配缓存 ============
+//
+// 命中条件：scene 在 ai_cache_lib.php 的白名单内，且 scene+provider+temperature+prompt
+// 完全相同（精确匹配，不做语义近似）。命中时**直接返回本地缓存、完全不调用上游**，
+// 这是本项目里唯一能让「一次重复请求」成本归零的机制。
+//
+// 位置说明：放在限流与密钥校验**之后**。
+//   - 限流仍在缓存之前：缓存命中虽然不花钱，但它同样是「一次请求」，
+//     保留计数可避免接口被高频轮询（命中缓存的请求若完全不计限，等于开了个无限刷的口子）。
+//   - 放在密钥校验之后：密钥缺失时本就不该产生回复，无需查缓存；也让「未配置密钥」的
+//     报错行为不因缓存而改变。
+$cacheKey = ai_cache_make_key($scene, $provider, $temperature, $prompt);
+if ($cacheKey !== null) {
+    $cached = ai_cache_get($cacheKey);
+    if ($cached !== null) {
+        $ct0 = ai_usage_now_ms();
+        // 缓存命中也要记录：否则无法回答「缓存到底省了多少」。
+        // token 一律记 null（未调用上游），故 SUM(prompt_tokens) 仍等于真实上游用量。
+        ai_proxy_record($scene, $provider, null, $promptChars, mb_strlen($cached, 'UTF-8'),
+            (int)round(ai_usage_now_ms() - $ct0), true, '', true);
+        json_out(['ok' => true, 'reply' => $cached, 'cached' => true]);
+    }
 }
 
 $meta = null;
 try {
     $reply = ai_proxy_invoke($provider, $keys[$provider], $prompt, $temperature, $timeout, $promptChars, $scene, $meta);
+    // 仅缓存**成功且非降级**的结果：失败或降级结果若写入缓存，
+    // 会把一次偶发故障固化成接下来数分钟的稳定回应。
+    if ($cacheKey !== null) {
+        ai_cache_set($cacheKey, $reply);
+        ai_cache_purge_expired();
+    }
     json_out(['ok' => true, 'reply' => $reply]);
 } catch (Exception $e) {
     // 如果 DeepSeek 失败且默认不是 gemini，尝试降级
