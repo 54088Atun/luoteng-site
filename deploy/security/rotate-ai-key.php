@@ -375,11 +375,36 @@ foreach ($hosts as $h) {
     echo "       -d '{\"message\":\"密钥轮换后连通性自检\"}' https://{$h}/api/chatbot.php\n";
 }
 echo "     期望每条都看到 \"configured\":true 且回复为模型生成文本。\n";
+
+// 判断「旧密钥」是否仍被其它站点使用。
+// 这一步至关重要：若旧密钥还在别处生效，却让管理员去作废它，
+// 那些站点会静默降级到 FAQ 兜底（configured 仍为 true），极难察觉。
+// 因此这里必须按实际读取结果判断，而不是按「轮换了几个文件」推测。
+$oldStillUsedBy = [];
 if (count($written) === 1) {
-    echo "     ⚠️  本次只轮换了 1 个文件。若两站共用同一把密钥，请确认另一站是否也需同步轮换，\n";
-    echo "        否则作废旧密钥会让未轮换的那一站静默失效（建议下次用 --both）。\n";
+    $onlyOldFp = (string) array_values($oldFps)[0];
+    foreach ($sitePair as $p) {
+        if (in_array($p, $written, true) || !is_file($p)) continue;
+        $sc = require $p;
+        if (is_array($sc)
+            && substr(hash('sha256', (string) ($sc['deepseek']['apiKey'] ?? '')), 0, 12) === $onlyOldFp) {
+            $oldStillUsedBy[] = $p;
+        }
+    }
 }
-echo "  2) 确认各站都正常后，再去服务商控制台作废旧密钥（指纹 {$oldFp}）。\n";
+
+if ($oldStillUsedBy !== []) {
+    echo "\n  2) ⚠️  不要作废旧密钥（指纹 {$oldFp}）！以下站点仍在使用它：\n";
+    foreach ($oldStillUsedBy as $p) {
+        echo "       {$p}\n";
+    }
+    echo "     作废它会让这些站点静默降级到 FAQ 兜底（configured 仍为 true，几乎看不出异常）。\n";
+    echo "     若确实想让各站都换用新密钥，请改用成套模式：\n";
+    echo "       php {$argv[0]} --both --apply\n";
+    echo "     届时两站一起换新，旧密钥才可安全作废。\n";
+} else {
+    echo "  2) 确认各站都正常后，再去服务商控制台作废旧密钥（指纹 {$oldFp}）。\n";
+}
 echo "  3) 若任一站异常，用备份还原：\n";
 foreach ($backups as $t => $bk) {
     echo "     cp -p {$bk} {$t}\n";
