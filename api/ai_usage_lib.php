@@ -192,10 +192,10 @@ function ai_usage_prompt_chars(array $messages): int {
 /**
  * 从上游响应提取 token 用量。
  *
- * DeepSeek/OpenAI 格式：usage.prompt_tokens / usage.completion_tokens
+ * 上游为 DeepSeek/OpenAI 格式：usage.prompt_tokens / usage.completion_tokens
  *   —— 缓存命中额依次尝试 prompt_cache_hit_tokens、prompt_tokens_details.cached_tokens
- * Gemini 格式：usageMetadata.promptTokenCount / candidatesTokenCount
  * 取不到一律返回 null —— **不伪造估算值**，否则报表会失真。
+ * （原 Gemini 分支的 usageMetadata 解析随 Gemini 下线一并移除。）
  *
  * 关于 cached 的意义（P2-3）：DeepSeek 缓存命中价约为未命中的 1/10，
  * 因此「花了多少」要看 prompt_tokens - cached_tokens 这部分；
@@ -219,15 +219,6 @@ function ai_usage_extract_tokens(?array $payload): array {
             isset($u['prompt_tokens']) ? (int)$u['prompt_tokens'] : null,
             isset($u['completion_tokens']) ? (int)$u['completion_tokens'] : null,
             $cached,
-        ];
-    }
-
-    $g = $payload['usageMetadata'] ?? null;
-    if (is_array($g)) {
-        return [
-            isset($g['promptTokenCount']) ? (int)$g['promptTokenCount'] : null,
-            isset($g['candidatesTokenCount']) ? (int)$g['candidatesTokenCount'] : null,
-            null, // Gemini 无对应字段
         ];
     }
 

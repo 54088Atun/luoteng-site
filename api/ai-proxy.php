@@ -1,7 +1,7 @@
 <?php
 /**
  * AI 代理接口
- * 前端不再直接调用 DeepSeek / Gemini，统一由后端代理
+ * 前端不再直接调用上游模型（DeepSeek），统一由后端代理
  * POST /api/ai-proxy.php
  * 参数: prompt, provider(可选), temperature(可选), scene(可选)
  *
@@ -29,7 +29,8 @@ if (empty($prompt)) {
     json_out(['ok' => false, 'msg' => '缺少 prompt'], 400);
 }
 
-if (!in_array($provider, ['deepseek', 'gemini', 'auto'], true)) {
+// 上游只有 DeepSeek（Gemini 已下线）；auto = 使用 ai-keys.local.php 的 default
+if (!in_array($provider, ['deepseek', 'auto'], true)) {
     json_out(['ok' => false, 'msg' => '不支持的 provider'], 400);
 }
 
@@ -55,7 +56,12 @@ if ($provider === 'auto') {
     $provider = $defaultProvider;
 }
 
-// 当前仅配置 DeepSeek：其它 provider 直接拒绝
+// 上游只有 DeepSeek：即便 ai-keys.local.php 的 default 被误改成别的值，也只认 deepseek，
+// 否则会把 DeepSeek 的调用误记成其它 provider，污染用量统计。
+if ($provider !== 'deepseek') {
+    json_out(['ok' => false, 'msg' => "不支持的 provider：{$provider}"], 400);
+}
+
 if (!isset($keys[$provider]['apiKey']) || $keys[$provider]['apiKey'] === '') {
     json_out(['ok' => false, 'msg' => "未配置 {$provider} 密钥，请检查 api/ai-keys.local.php"], 500);
 }
@@ -93,8 +99,7 @@ function ai_proxy_max_tokens(string $scene): int {
 /**
  * 统一的上游调用 + 用量记录。
  *
- * 每次**上游尝试**记一行（失败也记），这样失败重试的成本也能被看到；
- * 若走备用 provider 降级，会产生第二行，属预期行为。
+ * 每次**上游尝试**记一行（失败也记），这样失败重试的成本也能被看到。
  *
  * @param array|null $meta 出参：由调用函数回填 model 与上游 usage
  */
@@ -102,11 +107,9 @@ function ai_proxy_invoke(string $prov, array $cfg, string $prompt, float $temper
     $t0 = ai_usage_now_ms();
     $maxTokens = ai_proxy_max_tokens($scene);
     try {
-        if ($prov === 'deepseek') {
-            $reply = callDeepSeek($prompt, $temperature, $cfg, $timeout, $maxTokens, $meta);
-        } else {
-            $reply = callGemini($prompt, $temperature, $cfg, $timeout, $maxTokens, $meta);
-        }
+        // 上游只此一家：$prov 目前恒为 deepseek。
+        // 保留该形参是为了让用量记录的 provider 维度仍可区分来源。
+        $reply = callDeepSeek($prompt, $temperature, $cfg, $timeout, $maxTokens, $meta);
     } catch (Throwable $e) {
         ai_proxy_record($scene, $prov, $meta, $promptChars, 0, (int)round(ai_usage_now_ms() - $t0), false, $e->getMessage());
         throw $e;
@@ -169,16 +172,9 @@ try {
     }
     json_out(['ok' => true, 'reply' => $reply]);
 } catch (Exception $e) {
-    // 如果 DeepSeek 失败且默认不是 gemini，尝试降级
-    if ($provider === 'deepseek' && $defaultProvider !== 'deepseek' && isset($keys['gemini'])) {
-        try {
-            $meta2 = null;
-            $reply = ai_proxy_invoke('gemini', $keys['gemini'], $prompt, $temperature, $timeout, $promptChars, $scene, $meta2);
-            json_out(['ok' => true, 'reply' => $reply, 'fallback' => true]);
-        } catch (Exception $e2) {
-            json_out(['ok' => false, 'msg' => $e2->getMessage()], 502);
-        }
-    }
+    // 上游只有 DeepSeek：失败即失败，无备用 provider 可降级。
+    // （此处原有一段「降级到 Gemini」的分支，触发条件 $defaultProvider !== 'deepseek'
+    //   与实际配置 default = deepseek 互斥，永不成立，属死代码，随 Gemini 一并移除。）
     json_out(['ok' => false, 'msg' => $e->getMessage()], 502);
 }
 
@@ -230,48 +226,3 @@ function callDeepSeek(string $prompt, float $temperature, array $cfg, int $timeo
     return trim($data['choices'][0]['message']['content']);
 }
 
-/**
- * 调用 Gemini。
- * @param array|null $meta 出参：回填 model 与原始响应（供提取 usage token）
- */
-function callGemini(string $prompt, float $temperature, array $cfg, int $timeout, int $maxTokens, ?array &$meta = null): string {
-    $model = $cfg['model'] ?? 'gemini';
-    $url = $cfg['endpoint'] . '?key=' . urlencode($cfg['apiKey']);
-    $payload = json_encode([
-        'contents' => [['parts' => [['text' => $prompt]]]],
-        'generationConfig' => [
-            'temperature'     => $temperature,
-            'maxOutputTokens' => $maxTokens,
-        ],
-    ], JSON_UNESCAPED_UNICODE);
-    $meta = ['model' => $model];
-
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => $payload,
-        CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => $timeout,
-        CURLOPT_SSL_VERIFYPEER => true,
-        CURLOPT_SSL_VERIFYHOST => 2,
-    ]);
-    $response = curl_exec($ch);
-    $err = curl_error($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-
-    if ($err) {
-        throw new Exception('Gemini 请求失败: ' . $err);
-    }
-    if ($httpCode !== 200) {
-        throw new Exception('Gemini HTTP ' . $httpCode . ': ' . mb_strimwidth((string)$response, 0, 200));
-    }
-
-    $data = json_decode((string)$response, true);
-    $meta['payload'] = is_array($data) ? $data : null;
-    if (empty($data['candidates'][0]['content']['parts'][0]['text'])) {
-        throw new Exception('Gemini 返回异常');
-    }
-    return trim($data['candidates'][0]['content']['parts'][0]['text']);
-}

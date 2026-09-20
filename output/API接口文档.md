@@ -1,6 +1,6 @@
 # luoteng.top API 接口文档
 
-> 自动生成于 2026/9/19 19:12:17，共 100 个接口、13 个内部工具库。
+> 自动生成于 2026/9/20 17:37:27，共 100 个接口、14 个内部工具库。
 > 基础路径：`/api`，响应格式逐步统一为 `{ success, data, message }`，旧格式保留 `ok/msg`。
 
 ## 目录
@@ -75,8 +75,8 @@
 | 接口 | 方法 | 权限 | 参数 | 说明 |
 | --- | --- | --- | --- | --- |
 | `/api/admin/artwork_images` | GET, POST, DELETE | CSRF | `id`, `artwork_id`, `image_url` | admin/artwork_images.php |
-| `/api/ai-proxy` | POST | RateLimit | `choices`, `candidates` | AI 代理接口 前端不再直接调用 DeepSeek / Gemini，统一由后端代理 POST /api/ai-proxy.php 参数: prompt, provider(可选), temperature(可选), scene(可选) 防护与可观测性： - 需登录；按用户维度限流（P0-1），防止单账号无上限刷上游； - 每次上游调用记录用量到 ai_usage（P0-2，仅度量指标，不含对话正 |
-| `/api/chatbot` | GET | RateLimit | `choices`, `candidates` | AI 智能客服（AI-01） POST /api/chatbot.php 参数: { message: string, history?: array } 公开接口（无需登录），带限流；密钥不暴露给前端。 站内知识来源（两级）： 1. 运行时汇总的「站点公开内容摘要」——作品/分类标签/小页面/轮播/公告/更新日志/小游戏， 由 api/site_digest_lib.php 构建（仅公开可见内容 |
+| `/api/ai-proxy` | POST | RateLimit | `choices` | AI 代理接口 前端不再直接调用上游模型（DeepSeek），统一由后端代理 POST /api/ai-proxy.php 参数: prompt, provider(可选), temperature(可选), scene(可选) 防护与可观测性： - 需登录；按用户维度限流（P0-1），防止单账号无上限刷上游； - 每次上游调用记录用量到 ai_usage（P0-2，仅度量指标，不含对话正文）。 |
+| `/api/chatbot` | GET | RateLimit | `choices` | AI 智能客服（AI-01） POST /api/chatbot.php 参数: { message: string, history?: array } 公开接口（无需登录），带限流；密钥不暴露给前端。 站内知识来源（两级）： 1. 运行时汇总的「站点公开内容摘要」——作品/分类标签/小页面/轮播/公告/更新日志/小游戏， 由 api/site_digest_lib.php 构建（仅公开可见内容 |
 | `/api/comments` | GET | CSRF / RateLimit | `artwork_id`, `id`, `content`, `parent_id` | comments.php |
 | `/api/email_token_peek` | GET | RateLimit | `selector`, `token`, `purpose` | api/email_token_peek.php —— 邮件链接「只校验不消费」探针 + 点击埋点 用途：前端打开验证 / 重置页时，先探一次链接是否有效，用于即时提示 「链接过期 / 已被使用」等，而不消耗令牌（真正消费仍在 verify_email / reset_password）。 入参（GET，亦兼容 POST body）： selector 32 位十六进制 token 64 位十六进 |
 | `/api/forgot_password` | GET | CSRF | `email`, `captcha` | api/forgot_password.php —— 忘记密码：发送重置邮件 POST（无需登录，但需图形验证码 + CSRF） email 注册邮箱 captcha 图形验证码（大小写不敏感） 响应（防用户枚举：邮箱是否存在均返回同一文案）： ok=true "如果该邮箱已注册，我们已发送重置邮件" 限流：每 IP 每小时 3 次 |
@@ -99,7 +99,7 @@
 
 | 接口 | 方法 | 权限 | 参数 | 说明 |
 | --- | --- | --- | --- | --- |
-| `/api/admin/ai_writer` | GET | admin / CSRF / RateLimit | `choices`, `candidates` | AI 文案助手（AI-02） POST /api/admin/ai_writer.php 参数: { action: 'polish'|'expand'|'simplify'|'translate_en'|'translate_ja'|'extract_tags', text: string, context?: string } 需管理员登录，结果由管理员确认后再发布（前端不自动替换，需点击采纳 |
+| `/api/admin/ai_writer` | GET | admin / CSRF / RateLimit | `choices` | AI 文案助手（AI-02） POST /api/admin/ai_writer.php 参数: { action: 'polish'|'expand'|'simplify'|'translate_en'|'translate_ja'|'extract_tags', text: string, context?: string } 需管理员登录，结果由管理员确认后再发布（前端不自动替换，需点击采纳 |
 | `/api/admin/artworks` | GET, POST, PUT, DELETE | admin / CSRF | `id`, `page`, `search`, `status`, `action`, `direction`, `title`, `sort_order`, `tags`, `ai_assisted`, `description`, `content`, `image_url`, `file_url`, `category` | 将前端传入的 tags（数组或逗号分隔字符串）规范化为 JSON 数组字符串 |
 | `/api/admin/backup` | GET | admin | `type`, `tables` | 数据备份 / 导出（A-08） GET /api/admin/backup.php?type=json|sql&tables=users,artworks,... 需管理员权限。备份核心业务表（用户/作品/评论/公告/告白/心情/反馈/访问/日志/更新日志）。 |
 | `/api/admin/banners` | GET, POST | admin / CSRF | - | 首页轮播管理（A-04） GET /api/admin/banners.php 全部轮播项（含禁用） POST /api/admin/banners.php 新增 / 更新 / 删除 / 排序 / 启停 action: add | update | delete | move | toggle |
@@ -162,6 +162,7 @@
 | `/api/email_flow_lib.php` | api/email_flow_lib.php —— 邮件业务流程（邮箱验证 / 重置密码 公共发送逻辑） 依赖：api/mailer.php（发信）、api/email_token_lib.php（令牌）、api/mail_log_lib.php（去向埋点） |
 | `/api/email_token_lib.php` | api/email_token_lib.php —— 邮箱令牌库（邮箱验证 / 重置密码 共用） 安全设计（对齐业界通行做法）： - 双段式：selector 明文存库用于索引查找，token 只存 SHA-256 哈希 - 明文 token 仅出现在邮件链接中，即便数据库泄露也无法直接利用 - 单次使用：消费后立即标记 used_at，不可重放 - 有效期 1 小时，过期即失效 - 同用途旧令牌 |
 | `/api/helpers.php` | api/helpers.php - API 层统一入口与通用函数 统一加载链（所有 API 入口只需 require 本文件或 api/config.php）： api/helpers.php ├─ require 根 config.php（提供 db()/json_out()/get_post()/h()/safe_error()/csrf 等） └─ 定义权限校验函数 require_admi |
+| `/api/image_prescreen_lib.php` | api/image_prescreen_lib.php - 投稿图片预筛（AI 优化清单 P2-2） 要解决的问题 投稿审核链路对**文本**是完整闭环（敏感词 + AI 判定），但图片一直是盲区： 带图片的投稿被「一律强制转人工」（moderation_requires_manual）， 审核员只能看到缩略图，没有任何机器给出的线索。 本库做什么 在强制转人工的既有硬保障之上，**只增加参考标记 |
 | `/api/mail_log_lib.php` | api/mail_log_lib.php —— 邮件去向追踪库（发送结果 + 链接点击埋点） 设计要点： - 平滑降级：mail_logs 表尚未迁移时，所有函数静默跳过，绝不抛异常、绝不影响主流程 - 所有数据库操作内部 try/catch，异常仅写 error_log - selector 与 email_token_lib 对齐，形成「发出 → 点击」闭环追踪 - 写入字段一律按列长截断，避 |
 | `/api/mj/config.php` | 麻将游戏 - 数据库配置与公共函数 /api/mj/ 复用全局 config.php 的 db()、json_out() 等基础函数， 仅保留麻将子系统独有的 auth()、json()、post()、randStr() 和 TABLE_* 常量。 |
 | `/api/moderation_lib.php` | api/moderation_lib.php - 用户投稿内容安全审核公共库 职责（无鉴权逻辑，供前台投稿与后台审核接口共用）： 1. moderation_auto_review()：敏感词预检 → AI 审核（黄赌毒等）→ 写回状态 2. moderation_approve()：审核通过后落库（作品 → artworks、卡片 → extra_pages） 3. moderation_rem |

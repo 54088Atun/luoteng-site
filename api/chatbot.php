@@ -83,7 +83,6 @@ if (empty($keys['deepseek']['apiKey'])) {
         'configured' => false,
     ]);
 }
-$defaultProvider = $keys['default'] ?? 'deepseek';
 $timeout = (int)($keys['timeout'] ?? 12);
 
 // 加载站点配置，构建系统提示词
@@ -105,7 +104,7 @@ $systemPrompt = buildSystemPrompt($studioName, $domain, $contactQq, $contactEmai
 
 try {
     // 站点内容摘要作为独立的「不可信数据」消息传入，不拼进 system prompt（见 chatCompletion）
-    $reply = chatCompletion($systemPrompt, $history, $message, $keys, $defaultProvider, $timeout, $digestText);
+    $reply = chatCompletion($systemPrompt, $history, $message, $keys, $timeout, $digestText);
     json_success(['reply' => $reply, 'configured' => true]);
 } catch (Exception $e) {
     // 模型失败时兜底 FAQ，保证客服窗口始终可用
@@ -183,7 +182,7 @@ function buildSystemPrompt(string $studio, string $domain, string $qq, string $e
 PROMPT;
 }
 
-function chatCompletion(string $system, array $history, string $userMsg, array $keys, string $provider, int $timeout, string $context = ''): string {
+function chatCompletion(string $system, array $history, string $userMsg, array $keys, int $timeout, string $context = ''): string {
     $messages = [['role' => 'system', 'content' => $system]];
 
     // ---- 消息顺序与上下文缓存（P2-3，成本关键）----
@@ -239,15 +238,11 @@ function chatCompletion(string $system, array $history, string $userMsg, array $
     $meta = null;
 
     try {
-        if ($provider === 'gemini' && isset($keys['gemini'])) {
-            $prov = 'gemini';
-            $reply = callGeminiChat($messages, $keys['gemini'], $timeout, $meta);
-        } elseif (isset($keys['deepseek'])) {
+        // 只有 DeepSeek 一家上游（Gemini 已下线）。
+        // 入口处已确认 deepseek.apiKey 非空，这里的 else 分支是防御性兜底。
+        if (isset($keys['deepseek'])) {
             $prov = 'deepseek';
             $reply = callDeepSeekChat($messages, $keys['deepseek'], $timeout, $meta);
-        } elseif (isset($keys['gemini'])) {
-            $prov = 'gemini';
-            $reply = callGeminiChat($messages, $keys['gemini'], $timeout, $meta);
         } else {
             throw new Exception('未配置可用的 AI 提供商');
         }
@@ -317,56 +312,6 @@ function callDeepSeekChat(array $messages, array $cfg, int $timeout, ?array &$me
     $meta['payload'] = is_array($data) ? $data : null;
     $reply = $data['choices'][0]['message']['content'] ?? '';
     if ($reply === '') throw new Exception('DeepSeek 返回异常');
-    return trim($reply);
-}
-
-function callGeminiChat(array $messages, array $cfg, int $timeout, ?array &$meta = null): string {
-    // 转换 OpenAI 消息格式为 Gemini contents
-    $contents = [];
-    $systemInstruction = null;
-    foreach ($messages as $m) {
-        if ($m['role'] === 'system') {
-            $systemInstruction = ['parts' => [['text' => $m['content']]]];
-        } else {
-            $role = $m['role'] === 'assistant' ? 'model' : 'user';
-            $contents[] = ['role' => $role, 'parts' => [['text' => $m['content']]]];
-        }
-    }
-    $payloadArr = [
-        'contents'         => $contents,
-        'generationConfig' => [
-            'temperature'     => 0.5,
-            'maxOutputTokens' => 400,
-        ],
-    ];
-    if ($systemInstruction) {
-        $payloadArr['systemInstruction'] = $systemInstruction;
-    }
-
-    $url = $cfg['endpoint'] . '?key=' . urlencode($cfg['apiKey']);
-    $meta = ['model' => $cfg['model'] ?? 'gemini'];
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => json_encode($payloadArr, JSON_UNESCAPED_UNICODE),
-        CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => $timeout,
-        CURLOPT_SSL_VERIFYPEER => true,
-        CURLOPT_SSL_VERIFYHOST => 2,
-    ]);
-    $response = curl_exec($ch);
-    $err = curl_error($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-
-    if ($err) throw new Exception('Gemini 请求失败: ' . $err);
-    if ($httpCode !== 200) throw new Exception('Gemini HTTP ' . $httpCode);
-
-    $data = json_decode($response, true);
-    $meta['payload'] = is_array($data) ? $data : null;
-    $reply = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
-    if ($reply === '') throw new Exception('Gemini 返回异常');
     return trim($reply);
 }
 

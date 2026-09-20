@@ -37,7 +37,7 @@
 | 层 | 机制 | 位置 |
 |---|---|---|
 | 密钥隔离 | `api/ai-keys.local.php` + `api/deepseek.key` 均不入库，前端只调代理 | `api/ai-keys.local.php` |
-| 统一收口 | `ai-proxy.php` 收口前台全部 L1 调用；`provider` 白名单 `deepseek\|gemini\|auto` | `api/ai-proxy.php` |
+| 统一收口 | `ai-proxy.php` 收口前台全部 L1 调用；`provider` 白名单 `deepseek\|auto` | `api/ai-proxy.php` |
 | 集中配置 | `default` / `timeout` / `sslVerify` / `model` 单文件维护 | `api/ai-keys.local.php` |
 | 权限位 | 后台 AI 模块独立权限 `ai`，观察者角色整条隐藏 | `api/config.php:50`、`AiWriterBar.vue` |
 
@@ -108,13 +108,13 @@
 
 - [x] **场景白名单**：`ai_usage_scenes()` 硬校验，白名单外的值一律归一为 `generic`。防止客户端传任意值把统计口径打散（scene 会进 `GROUP BY` 做报表）。
 - [x] **字段**：`scene` / `user_id` / `provider` / `model` / `prompt_chars` / `reply_chars` / `prompt_tokens` / `reply_tokens` / `latency_ms` / `ok` / `err_code` / `prompt_version`（预留，配合 P1-4）/ `created_at`。
-- [x] **token 取上游为准**：通过 `?array &$meta` 出参把 `usage` 从调用函数回传；DeepSeek 取 `usage.prompt_tokens`/`completion_tokens`，Gemini 取 `usageMetadata.*`。**取不到留 NULL，不伪造估算**（否则报表失真）。
+- [x] **token 取上游为准**：通过 `?array &$meta` 出参把 `usage` 从调用函数回传；取 `usage.prompt_tokens`/`completion_tokens`（含缓存命中额）。**取不到留 NULL，不伪造估算**（否则报表失真）。
 - [x] **失败也记录**：上游报错/HTTP 非 200/返回异常均落一行，`err_code` 归为稳定码（`timeout` / `http_429` / `network` / `bad_response` / `not_configured` / `unknown`），便于统计可用性与失败成本。降级到备用 provider 会产生第二行，属预期。
 - [x] **【关键约束 · 隐私】只记录度量指标，绝不落库对话正文**。已写入库文件头与 SQL 注释，并附自检问句：「这个字段能否反推出用户说了什么？能，就不要加。」自测含 9 项「无正文列」断言。
 - [x] **容错**：`ai_usage_record()` 内部 `try/catch(Throwable)`，记录失败只 `error_log`、**绝不抛异常**。本机无 DB 环境下已实测：静默返回，不影响主流程。记录调用还刻意排在 `json_out` / `return` **之前**，确保不吞掉 AI 回复。
 - [x] **建表方式**：`sql/add_ai_usage.sql`（显式留档，用 `CREATE TABLE IF NOT EXISTS` 可安全重复执行）+ 代码幂等建表（`ai_usage_ensure_schema()`，**惰性执行**：仅在首次记录用量时检查，未调用 AI 的请求不承担 DDL 开销）。
 - [x] **改动文件**：`api/ai_usage_lib.php`（新建）、`sql/add_ai_usage.sql`（新建）、`api/ai-proxy.php`、`api/chatbot.php`、`api/admin/ai_writer.php`、`api/moderation_lib.php`、`frontend/src/composables/useAi.js`、5 个小页面视图（传 scene）
-- [x] **验收**：自测断言全部通过——白名单归一化（含 SQL 片段注入尝试）、字符数统计、token 提取（DeepSeek/Gemini/缺失/0 值）、7 类错误码归类、9 项正文列审计、表结构与迁移文件一致性、无 DB 时不抛异常、限流位置与额度、四入口接入、场景合法性、前端传参、meta 出参接线、失败路径记录；另跑 P0-1~P0-6 全量回归断言通过。
+- [x] **验收**：自测断言全部通过——白名单归一化（含 SQL 片段注入尝试）、字符数统计、token 提取（有值/缺失/0 值）、7 类错误码归类、9 项正文列审计、表结构与迁移文件一致性、无 DB 时不抛异常、限流位置与额度、四入口接入、场景合法性、前端传参、meta 出参接线、失败路径记录；另跑 P0-1~P0-6 全量回归断言通过。
 
 > 前端改动说明：`useAi.js` 新增 `scene` 透传（默认 `generic`），5 个视图各传入自己的场景（`sign`/`unlock`/`luck`/`countdown`/`rain`/`secret`）。**场景只影响统计分账，传错或漏传不影响功能**（会落到 `generic`）。
 
@@ -279,7 +279,8 @@
 
 ### P1-1 抽取统一 AI 调用库
 
-- [ ] **问题**：DeepSeek 的 cURL 调用逻辑被复制了 **4 份**，参数与容错各不相同（`ai-proxy.php:67`、`chatbot.php:139`、`ai_writer.php:96`、`moderation_lib.php:173`），且 Gemini 版本另有 3 份。改一处超时/头信息需改 7 处。
+- [ ] **问题**：DeepSeek 的 cURL 调用逻辑被复制了 **4 份**，参数与容错各不相同（`ai-proxy.php:67`、`chatbot.php:139`、`ai_writer.php:96`、`moderation_lib.php:173`）。改一处超时/头信息需改 4 处。
+- [x] **已先行清理 Gemini 冗余（本轮完成）**：原另有 3 份 Gemini 调用实现（`callGemini`/`callGeminiChat`/`callGeminiWrite`）+ `ai-proxy.php` 的一处 Gemini 降级分支。经核实**两站 `ai-keys.local.php` 均未配置 gemini（`default = deepseek`），三者全为死代码**，已一并移除：provider 白名单收窄为 `deepseek|auto`、三处 provider 选择分支精简、`ai_usage_extract_tokens()` 的 `usageMetadata` 解析删除。**此为清理死代码与消除重复，非功能回退**（上游实际只有 DeepSeek 一家）。
 - [ ] **方案**：新建 `api/ai_lib.php`，导出 `ai_load_keys()` / `ai_chat(array $messages, array $opts): string` / `ai_chat_json(...)`；各接口只保留自己的 system prompt 与业务分支。**P0-2 的用量记录应在此层统一落库**，避免在 4 处重复埋点。
 - [ ] **改动文件**：`api/ai_lib.php`（新建）、上述 4 个文件改为调用
 - [ ] **验收**：全站 `curl_init` 在 `api/` 下仅存在于 `ai_lib.php` 与 `moderation_safe_fetch()`（外链抓取，属独立职责）。
@@ -287,8 +288,8 @@
 
 ### P1-2 统一超时、重试与降级策略
 
-- [ ] **问题**：超时值不统一（10s / 12s / 20s），且 `Gemini` 降级只在 `ai-proxy.php:56` 一处实现，条件为 `defaultProvider !== 'deepseek'`，实际永不触发（当前 `default = deepseek`）。
-- [ ] **方案**：在 `ai_lib.php` 中统一「主 provider 失败 → 备用 provider → 抛出」，并把超时集中到 `ai-keys.local.php` 的 `timeout` / `timeout_writer` / `timeout_moderation`。对应 LLM03 供应链的可用性一侧。
+- [ ] **问题**：超时值不统一（10s / 12s / 20s）。原有一处 `Gemini` 降级仅实现在 `ai-proxy.php`，条件为 `defaultProvider !== 'deepseek'`，与两站实际配置互斥、永不触发，已随 Gemini 冗余清理一并移除（详见 P1-1）。
+- [ ] **方案**：在 `ai_lib.php` 中统一超时配置，并把超时集中到 `ai-keys.local.php` 的 `timeout` / `timeout_writer` / `timeout_moderation`。上游只有 DeepSeek 一家，「备用 provider 降级」在本站无对应实体，故不做多 provider 降级，只做「失败 → 友好提示」。
 - [ ] **改动文件**：`api/ai_lib.php`、`api/ai-keys.local.php.example`
 - [ ] **验收**：手动把 `deepseek.endpoint` 改成不可达地址，前台小页面走通降级或返回友好提示，不出现 500 白屏。
 
@@ -435,7 +436,7 @@ P2-3 解决的是「每次调用更便宜」，P2-4 解决的是「有些调用�
 
 - [x] **精确匹配**：键 = `scene + provider + temperature + md5(prompt)`。四者任一变化即不命中——provider/temperature 也入键，避免「换了模型或温度却命中旧内容」。不做语义近似（P2-4 原条目已论证语义缓存需引嵌入模型与向量存储，与本站体量不匹配）。
 - [x] **白名单显式声明**，未知/新增场景默认不缓存（安全默认，不是「默认开启」）。
-- [x] **仅缓存成功且非降级的结果**。失败结果绝不写入——否则会把一次偶发故障固化成接下来 5 分钟的稳定回应。降级分支（gemini）也刻意不写缓存。
+- [x] **仅缓存成功的结果**。失败结果绝不写入——否则会把一次偶发故障固化成接下来 5 分钟的稳定回应。（上游只有 DeepSeek，无降级分支。）
 - [x] **后端选型：文件缓存，而非 Redis**。这是本轮一个必须说明的取舍：本项目 Redis 属可选组件，而**当前服务器 Redis 服务并未运行**（6379 未监听，日志持续报 `Connection refused`），测试站更是没有 `redis_config.php`。若按「Redis 优先」实现，`cache_get/cache_set` 会直接空转，本功能在两站都会**静默失效**。故改用与 `site_digest_lib.php` 相同的文件缓存，保证真实生效。文件位于 `sys_get_temp_dir()`，**不在 web 目录内**。
 - [x] **命名空间隔离**：目录名含 `md5(DB_NAME)`，测试站与生产站同机共用 `/tmp` 时不会互读对方缓存（实测两站目录分别为 `…61d4a2e9…` 与 `…53104d26…`）。
 - [x] **容错**：读到损坏/空/过期/结构异常一律返回 `null` 并清理该文件，**绝不抛异常**（缓存是旁路，任何异常都应退化为「照常调用上游」）。目录 0700、文件 0600。
