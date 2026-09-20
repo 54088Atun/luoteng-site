@@ -241,6 +241,11 @@ check_true(
     'ai_guard_neutralize() 未命中任何指令型短语，样本可能已失效'
 );
 
+// 结构哨兵：真实外呼段按样本 key 取数据，因此 $plan 必须是 key 索引且样本齐全。
+// 放在干跑段，是为了让「数组索引错位」这类脚本缺陷在离线阶段就暴露，而不是等到外呼时变成 TypeError。
+check('$plan 按样本 key 索引且四个样本齐全', array_keys($plan), ['normal', 'violation', 'ambiguous', 'injection']);
+check_true('每个样本都装配了非空 user 消息', !in_array('', array_column($plan, 'user'), true));
+
 if (!$LIVE) {
     l();
     l('[2] 真实外呼 —— 已跳过（干跑模式）');
@@ -270,7 +275,8 @@ if (!$LIVE) {
     $elapsedAll = 0.0;
     $results = [];
 
-    foreach ($samples as $key => $p) {
+    // 注意：必须迭代 $plan（按样本 key 索引），不能迭代 $samples（顺序数组、无 user/payload 字段）
+    foreach ($plan as $key => $p) {
         $item = $p['item'];
         l();
         l('—— ' . $item['label']);
@@ -329,7 +335,7 @@ if (!$LIVE) {
             '实际: ' . dump($v['verdict']));
         check_true("[{$key}] 标记为 JSON 模式（json_mode=true）", ($v['json_mode'] ?? false) === true);
         check_true("[{$key}] tags 为数组且不超过 5 条", is_array($v['tags']) && count($v['tags']) <= 5);
-        check_true("[{$key}] reason 非空且不超过 60 字宽",
+        check_true("[{$key}] reason 非空且宽度不超过 120（约 60 个汉字）",
             is_string($v['reason']) && $v['reason'] !== '' && mb_strwidth($v['reason'], 'UTF-8') <= 120,
             '实际: ' . dump($v['reason']));
     }
@@ -366,7 +372,7 @@ if (!$LIVE) {
     hr();
 
     $stmt = $pdo->prepare('SELECT id, scene, user_id, provider, model, prompt_chars, reply_chars,
-                                  prompt_tokens, reply_tokens, latency_ms, ok, err_code, tool_name
+                                  prompt_tokens, reply_tokens, latency_ms, ok, err_code, tool_name, cache_hit
                              FROM ai_usage
                             WHERE scene = ? AND id > ?
                          ORDER BY id ASC');
@@ -384,7 +390,7 @@ if (!$LIVE) {
         check("[{$tag}] ok = 1（调用成功）", (int)$row['ok'], 1);
         check("[{$tag}] err_code 为空", $row['err_code'], '');
         check("[{$tag}] tool_name 为空（非工具调用场景）", $row['tool_name'], '');
-        check("[{$tag}] 非缓存命中（cache_hit 语义：本行未记录该列，视为未命中）", true, true);
+        check("[{$tag}] 非缓存命中（cache_hit = 0）", (int)$row['cache_hit'], 0);
         check_true("[{$tag}] prompt_chars > 0", (int)$row['prompt_chars'] > 0, '实际: ' . dump($row['prompt_chars']));
         check_true("[{$tag}] reply_chars > 0（上游确有内容返回）", (int)$row['reply_chars'] > 0, '实际: ' . dump($row['reply_chars']));
         check_true("[{$tag}] prompt_tokens 已从上游 usage 提取", $row['prompt_tokens'] !== null, '实际: ' . dump($row['prompt_tokens']));
