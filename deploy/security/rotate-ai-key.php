@@ -6,10 +6,17 @@ declare(strict_types=1);
  *
  * 用途：为站点换上新的 DeepSeek API Key，或应对密钥泄露后的轮换。
  *
- * 重要：本项目两站共用同一把密钥（有意选择），因此轮换必须两站同时进行 —— 用 --both。
- *   只换一站不会立刻报错，但会埋下隐患：脚本会提示作废旧密钥，而未轮换的那一站
- *   会静默降级到 FAQ 兜底（configured 仍为 true），表现为「客服还能答但答得不准」。
- *   脚本在只轮换单站且检测到另一站持有同一把密钥时，会主动警告。
+ * 两站密钥的关系（2026-09-19 起已隔离）：
+ *   两站曾共用一把密钥，现已各自独立（生产与测试指纹不同）。因此**单站轮换是常规做法**：
+ *   php deploy/security/rotate-ai-key.php /www/wwwroot/<站点>/api/ai-keys.local.php --apply
+ *
+ *   但仍保留 --both 成套模式，用于两种情形：
+ *     a) 两站确实共用同一把密钥（若日后又改回共用）；
+ *     b) 想让两站同时换用同一把新密钥。
+ *   共用时只换一站不会立刻报错，却会埋下隐患 —— 脚本随后会提示作废旧密钥，
+ *   而未轮换的那一站会静默降级到 FAQ 兜底（configured 仍为 true），
+ *   表现为「客服还能答但答得不准」。故脚本在单站轮换时会**实际读取另一站配置**
+ *   判断是否共用，共用则主动警告并建议改用 --both（判定基于真实读取，不靠推测）。
  *
  * 设计要点（为什么不用手改文件）：
  *   1. 密钥是长随机串，手改容易漏字符或多带空格/换行；本脚本会 trim 并校验长度与字符集。
@@ -21,13 +28,13 @@ declare(strict_types=1);
  *
  * 用法：
  *   # 交互式（推荐）：运行后粘贴新密钥，输入不回显
- *   php deploy/security/rotate-ai-key.php --both --apply
- *
- *   # 单站（仅当确认另一站不使用同一把密钥时）
  *   php deploy/security/rotate-ai-key.php /www/wwwroot/<站点>/api/ai-keys.local.php --apply
  *
+ *   # 成套（两站共用一把密钥时使用，或想让两站同时换新）
+ *   php deploy/security/rotate-ai-key.php --both --apply
+ *
  *   # 非交互：从文件读取（读取后请立即删除该文件）
- *   php deploy/security/rotate-ai-key.php --both --from-file=/tmp/new.key --apply
+ *   php deploy/security/rotate-ai-key.php <站点路径> --from-file=/tmp/new.key --apply
  *
  * 写盘前的密钥有效性预检（默认执行，可 --skip-preflight 关闭）：
  *   轮换最大的隐患不是「写错文件」，而是「换上一把无效密钥」——此时接口不会报错，
@@ -70,7 +77,7 @@ foreach (array_slice($argv, 1) as $arg) {
         $expectedPrefix = substr($arg, strlen('--expect-prefix='));
     } elseif ($arg === '-h' || $arg === '--help') {
         echo "用法：php rotate-ai-key.php [ai-keys.local.php 路径 | --both] [选项]\n";
-        echo "  --both               同时轮换两站（两站共用一把密钥时必须用这个）\n";
+        echo "  --both               成套轮换两站（两站共用一把密钥时使用，或想让两站同时换新）\n";
         echo "  --from-file=<文件>   从文件读取新密钥（默认交互式隐藏输入）\n";
         echo "  --expect-prefix=<p>  新密钥必须以该前缀开头（可选，用于防呆）\n";
         echo "  --skip-preflight     跳过写盘前的密钥有效性预检（默认执行预检）\n";
@@ -85,8 +92,9 @@ foreach (array_slice($argv, 1) as $arg) {
 }
 
 // ---------- 目标解析 ----------
-// 本项目两站共用同一把密钥（有意选择），因此轮换必须两站同时进行。
-// 只换一站不会立刻报错，但会埋下隐患：此后若按提示作废旧密钥，未轮换的那一站
+// 两站曾共用同一把密钥，现已隔离，故单站轮换是常规做法；--both 保留给「确实共用」
+// 或「想让两站同时换新」两种情形。
+// 共用时只换一站不会立刻报错，却会埋下隐患：此后若按提示作废旧密钥，未轮换的那一站
 // 会静默降级到 FAQ 兜底（configured 仍为 true），难以察觉。
 // 可用环境变量 AI_KEYS_SITE_PAIR 覆盖（冒号分隔），便于其他部署或测试使用。
 $pairEnv = (string) (getenv('AI_KEYS_SITE_PAIR') ?: '');
