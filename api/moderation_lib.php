@@ -11,6 +11,7 @@
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/ai_guard_lib.php'; // 提示注入防护（OWASP LLM01）：不可信内容中和 + 结构化隔离
 require_once __DIR__ . '/ai_usage_lib.php'; // P0-2 用量记录（仅度量指标，不含投稿正文）
+require_once __DIR__ . '/image_prescreen_lib.php'; // P2-2 投稿图片预筛（只增加参考标记，不改变放行决策）
 
 /* ---------- 配置 ---------- */
 // 投稿待审图与正式作品图同存 uploads/images/（本文件位于 api/ 根，uploads 在上一级 ../uploads）。
@@ -479,6 +480,22 @@ function moderation_file_referenced(PDO $pdo, string $fileName, int $excludeId =
 }
 
 /**
+ * 组装写入 submissions.ai_result 的 JSON。
+ *
+ * ai_result 原本只存 AI 判定对象；P2-2 起在同一 JSON 内新增 image_prescreen 字段
+ * （不改表结构），因此所有写入点都必须走这里，避免某个分支把预筛标记覆盖掉。
+ *
+ * @param array      $base      原有内容（如 ['error'=>'keys_missing'] 或 AI 判定对象）
+ * @param array|null $prescreen 图片预筛结果，null 表示未跑/失败（不写入该字段）
+ */
+function moderation_ai_result_json(array $base, ?array $prescreen = null): string {
+    if ($prescreen !== null) {
+        $base['image_prescreen'] = $prescreen;
+    }
+    return json_encode($base, JSON_UNESCAPED_UNICODE);
+}
+
+/**
  * 自动审核（敏感词 → AI → 回写 submissions）
  * @return array{status:string, reason:string, ai:?array}
  */
@@ -518,12 +535,32 @@ function moderation_auto_review(PDO $pdo, int $id): array {
         return ['status' => 'rejected', 'reason' => $reason, 'ai' => null];
     }
 
-    // ---- 2) AI 审核 ----
+    // ---- 2) 图片预筛（P2-2）----
+    // 现状是「带图片/zip 一律降级人工」，但 AI 只看得到文字，审核员拿到图前对画面一无所知。
+    // 这里在不改变任何放行决策的前提下，补一份「AI 图片预筛」参考标记：
+    //   · 黑名单相似（high）/ 图片内嵌文本命中违禁词（low）→ 可疑
+    //   · 实际解析过图片且无命中 → 正常（文案强制注明「不代表安全，仍需人工看图」）
+    //   · 没有可解析的图片（仅 zip / 全部解码失败）→ 未检查（绝不显示成「正常」）
+    // OCR 需要 fork 外部进程，而 FPM 已禁 exec 系列函数，故此处只跑本地能做的部分，
+    // 文字识别结果由 CLI worker 异步回填（scripts/image_prescreen_ocr.php）。
+    $prescreen = null;
+    try {
+        if (function_exists('image_prescreen_run')) {
+            image_prescreen_ensure_schema($pdo);
+            $prescreen = image_prescreen_run($payload, image_prescreen_blocklist_load($pdo));
+        }
+    } catch (Throwable $e) {
+        // 预筛是加分项：任何异常都必须静默降级，绝不能影响审核主流程
+        error_log('[IMG_PRESCREEN] ' . $e->getMessage());
+        $prescreen = null;
+    }
+
+    // ---- 3) AI 审核 ----
     $keys = moderation_load_keys();
     if ($keys === null) {
         $reason = '自动审核服务暂不可用，等待人工审核';
         $pdo->prepare('UPDATE submissions SET status=?, review_reason=?, ai_result=? WHERE id=?')
-            ->execute(['manual', $reason, json_encode(['error' => 'keys_missing'], JSON_UNESCAPED_UNICODE), $id]);
+            ->execute(['manual', $reason, moderation_ai_result_json(['error' => 'keys_missing'], $prescreen), $id]);
         return ['status' => 'manual', 'reason' => $reason, 'ai' => null];
     }
 
@@ -569,7 +606,7 @@ function moderation_auto_review(PDO $pdo, int $id): array {
         error_log('[MODERATION_AI] ' . $e->getMessage());
         $reason = '自动审核暂不可用，等待人工审核';
         $pdo->prepare('UPDATE submissions SET status=?, review_reason=?, ai_result=? WHERE id=?')
-            ->execute(['manual', $reason, json_encode(['error' => $e->getMessage()], JSON_UNESCAPED_UNICODE), $id]);
+            ->execute(['manual', $reason, moderation_ai_result_json(['error' => $e->getMessage()], $prescreen), $id]);
         return ['status' => 'manual', 'reason' => $reason, 'ai' => null];
     }
 
@@ -592,8 +629,9 @@ function moderation_auto_review(PDO $pdo, int $id): array {
         }
     }
 
+    // 预筛标记与 AI 判定共存于同一个 ai_result JSON；此处只并入、不覆盖 AI 字段
     $pdo->prepare('UPDATE submissions SET status=?, review_reason=?, ai_result=?, reviewed_at=NOW() WHERE id=?')
-        ->execute([$status, $reason, json_encode($verdict, JSON_UNESCAPED_UNICODE), $id]);
+        ->execute([$status, $reason, moderation_ai_result_json($verdict, $prescreen), $id]);
 
     // 即时向投稿人推送审核结果（approved 场景由 moderation_approve 统一补发带链接消息，避免重复）
     if ($status !== 'approved') {

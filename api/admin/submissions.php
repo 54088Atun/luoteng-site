@@ -58,11 +58,16 @@ if ($isRead) {
     $totalStmt->execute($params);
     $total = (int)$totalStmt->fetchColumn();
 
-    $stmt = $pdo->prepare('SELECT s.id, s.user_id, s.type, s.title, s.status, s.review_reason, s.reviewed_at, s.trashed_at, s.created_at,
+    // ai_result 用于列表直接展示「AI 图片预筛：可疑/正常/未检查」标记（P2-2）
+    $stmt = $pdo->prepare('SELECT s.id, s.user_id, s.type, s.title, s.status, s.ai_result, s.review_reason, s.reviewed_at, s.trashed_at, s.created_at,
                                   u.username, u.nickname
                            FROM submissions s LEFT JOIN users u ON u.id = s.user_id' . $where . ' ORDER BY s.id DESC LIMIT ' . (int)(($page - 1) * $per) . ', ' . $per);
     $stmt->execute($params);
     $items = $stmt->fetchAll();
+    foreach ($items as &$it) {
+        $it['ai_result'] = !empty($it['ai_result']) ? json_decode((string)$it['ai_result'], true) : null;
+    }
+    unset($it);
 
     // 待处理数（后台徽标）：manual + pending；回收站单独计数
     $waiting = (int)$pdo->query("SELECT COUNT(*) FROM submissions WHERE status IN ('pending','manual')")->fetchColumn();
@@ -111,10 +116,29 @@ if ($method === 'PATCH') {
     $reason = mb_strimwidth(trim((string)($data['reason'] ?? '')), 0, 300, '', 'UTF-8');
     $reviewer = (int)$_SESSION['user_id'];
 
-    $stmt = $pdo->prepare('SELECT type, status, user_id, title FROM submissions WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT type, status, user_id, title, payload FROM submissions WHERE id = ?');
     $stmt->execute([$id]);
     $sub = $stmt->fetch();
     if (!$sub) json_out(['ok' => false, 'msg' => '投稿不存在'], 404);
+
+    /**
+     * 人工判定「违规」后，把该投稿的图片指纹收录进预筛黑名单（P2-2）。
+     * 只在人工确认违规时增长，避免误伤正常图；收录失败不影响审核主流程。
+     */
+    $collect_blocklist = static function (string $reason) use ($pdo, $id, $sub): int {
+        if (!function_exists('image_prescreen_blocklist_add_from_payload')) return 0;
+        try {
+            $payload = json_decode((string)($sub['payload'] ?? ''), true);
+            if (!is_array($payload)) return 0;
+            image_prescreen_ensure_schema($pdo);
+            return image_prescreen_blocklist_add_from_payload(
+                $pdo, $payload, $id, $reason !== '' ? $reason : '人工判定违规'
+            );
+        } catch (Throwable $e) {
+            error_log('[IMG_PRESCREEN_BLOCK] ' . $e->getMessage());
+            return 0;
+        }
+    };
 
     if ($verdict === 'approved') {
         $res = moderation_approve($pdo, $id, $reviewer);
@@ -144,7 +168,8 @@ if ($method === 'PATCH') {
         }
         $res = moderation_trash($pdo, $id, 'P30D', $trashReason);
         if (!$res['ok']) json_out(['ok' => false, 'msg' => $res['msg']], 404);
-        admin_log('review_submission', json_encode(['id' => $id, 'verdict' => $verdict, 'reviewer' => $reviewer]));
+        $blocked = $verdict === 'rejected' ? $collect_blocklist($reason) : 0;
+        admin_log('review_submission', json_encode(['id' => $id, 'verdict' => $verdict, 'reviewer' => $reviewer, 'blocklist_added' => $blocked]));
         json_out(['ok' => true, 'msg' => $verdict === 'rejected' ? '已驳回并下架进入回收站草稿' : '已下架并转入回收站草稿']);
     }
 
@@ -153,6 +178,7 @@ if ($method === 'PATCH') {
     }
     $pdo->prepare('UPDATE submissions SET status=?, review_reason=?, reviewer_id=?, reviewed_at=NOW() WHERE id=?')
         ->execute([$verdict, $reason, $reviewer, $id]);
+    $blocked = $verdict === 'rejected' ? $collect_blocklist($reason) : 0;
 
     // 人工处理结果通知投稿人
     $titleMap = $sub['type'] === 'artwork' ? '作品投稿' : '小页面投稿';
@@ -162,7 +188,7 @@ if ($method === 'PATCH') {
         moderation_notify($pdo, (int)$sub['user_id'], $titleMap . '审核中', '投稿已转人工复核，请耐心等待结果。', '/profile', 'submission');
     }
 
-    admin_log('review_submission', json_encode(['id' => $id, 'verdict' => $verdict, 'reviewer' => $reviewer]));
+    admin_log('review_submission', json_encode(['id' => $id, 'verdict' => $verdict, 'reviewer' => $reviewer, 'blocklist_added' => $blocked]));
     json_out(['ok' => true, 'msg' => $verdict === 'rejected' ? '已驳回' : '已转人工']);
 }
 

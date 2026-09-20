@@ -88,6 +88,26 @@
             </el-tooltip>
           </template>
         </el-table-column>
+        <!-- AI 图片预筛（P2-2）：仅作参考标记，不代表放行依据 -->
+        <el-table-column label="图片预筛" width="112" align="center">
+          <template #default="{ row }">
+            <el-tooltip
+              :content="itemPrescreen(row)?.summary || ''"
+              placement="top"
+              :disabled="!itemPrescreen(row)?.summary"
+            >
+              <el-tag
+                v-if="itemPrescreen(row)"
+                :type="prescreenType(itemPrescreen(row).verdict)"
+                size="small"
+                :effect="itemPrescreen(row).verdict === 'suspicious' ? 'dark' : 'light'"
+              >
+                {{ prescreenLabel(itemPrescreen(row).verdict) }}
+              </el-tag>
+              <span v-else class="cell-none">—</span>
+            </el-tooltip>
+          </template>
+        </el-table-column>
         <el-table-column prop="created_at" label="提交时间" width="168" />
         <el-table-column label="操作" width="180" fixed="right">
           <template #default="{ row }">
@@ -109,6 +129,14 @@
                 <div class="mob-tags">
                   <span class="mob-tag">{{ row.type === 'mini' ? '外链' : '作品' }}</span>
                   <el-tag :type="statusType(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag>
+                  <el-tag
+                    v-if="itemPrescreen(row)"
+                    :type="prescreenType(itemPrescreen(row).verdict)"
+                    :effect="itemPrescreen(row).verdict === 'suspicious' ? 'dark' : 'light'"
+                    size="small"
+                  >
+                    图筛：{{ prescreenLabel(itemPrescreen(row).verdict) }}
+                  </el-tag>
                 </div>
               </div>
             </div>
@@ -257,6 +285,23 @@
             </div>
           </template>
 
+          <!-- AI 图片预筛（P2-2）：与 AI 判定并列展示，仅供审核参考，不代表放行依据 -->
+          <section v-if="preScreen" class="ai-panel pre-panel">
+            <h4 class="ai-title">AI 图片预筛</h4>
+            <div class="ai-line">
+              <el-tag :type="prescreenType(preScreen.verdict)" effect="dark" size="small">
+                图片预筛：{{ prescreenLabel(preScreen.verdict) }}
+              </el-tag>
+              <span class="ai-reason">{{ preScreen.summary }}</span>
+            </div>
+            <ul v-if="preScreen.hits && preScreen.hits.length" class="pre-hits">
+              <li v-for="(h, i) in preScreen.hits" :key="i">{{ h.detail }}</li>
+            </ul>
+            <p v-if="preScreen.notes && preScreen.notes.length" class="pre-notes">{{ preScreen.notes.join('；') }}</p>
+            <p v-if="preScreenOcrHint" class="pre-notes">{{ preScreenOcrHint }}</p>
+            <p v-if="preScreenWarn" class="pre-notes pre-warn">{{ preScreenWarn }}</p>
+          </section>
+
           <!-- AI 结论面板 -->
           <section class="ai-panel">
             <h4 class="ai-title">AI 判定结论</h4>
@@ -387,6 +432,14 @@ const AI_META = {
   manual: { label: '待人工', type: 'warning' }
 }
 
+// 图片预筛（P2-2）三档：可疑 / 正常 / 未检查。
+// 「未检查」必须与「正常」分开显示——把「没看过图」显示成「正常」会让审核员放松警惕。
+const PRESCREEN_META = {
+  suspicious: { label: '可疑', type: 'danger' },
+  normal: { label: '正常', type: 'success' },
+  unknown: { label: '未检查', type: 'info' }
+}
+
 const loading = ref(false)
 const detailLoading = ref(false)
 const acting = ref('') // 当前进行的写操作：approve/reject/manual/reai
@@ -417,6 +470,25 @@ const payload = computed(() => {
   return p && typeof p === 'object' ? p : {}
 })
 
+// 图片预筛（P2-2）：仅作参考标记，绝不作为放行依据
+const preScreen = computed(() => normalizePrescreen(aiResult.value?.image_prescreen))
+// OCR 尚未回填时的提示（web 请求内不能同步跑 OCR，由 CLI worker 异步补写）
+const preScreenOcrHint = computed(() => {
+  const ocr = preScreen.value?.ocr
+  if (!ocr || typeof ocr !== 'object') return ''
+  if (ocr.status === 'pending') return 'OCR 文字识别尚未回填，稍后可重新打开查看。'
+  if (ocr.status === 'failed') return 'OCR 文字识别执行失败，请人工看图确认。'
+  return ''
+})
+// 「未检查」和「正常」都不能让审核员放松警惕
+const preScreenWarn = computed(() => {
+  const v = preScreen.value?.verdict
+  if (!v) return ''
+  if (v === 'unknown') return 'AI 未能读到图片内容，等同于未检查，请必须人工看图。'
+  if (v === 'normal') return '预筛通过不代表安全，仍需人工看图确认。'
+  return ''
+})
+
 // 头像路径归一（兼容裸文件名 / uploads/avatars/... 相对路径三种存储）
 const curAvatarSrc = computed(() => {
   const av = cur.value?.avatar
@@ -441,6 +513,30 @@ function aiVerdictLabel(v) {
 }
 function aiVerdictType(v) {
   return AI_META[v]?.type ?? 'info'
+}
+
+/* ============ 图片预筛（P2-2）辅助 ============ */
+function prescreenLabel(v) {
+  return PRESCREEN_META[v]?.label ?? v ?? '未知'
+}
+function prescreenType(v) {
+  return PRESCREEN_META[v]?.type ?? 'info'
+}
+// 兼容 ai_result 为对象（列表已 json_decode）或字符串（兜底解析）两种形态
+function normalizePrescreen(raw) {
+  let r = raw
+  if (typeof r === 'string') {
+    try {
+      r = JSON.parse(r)
+    } catch (e) {
+      return null
+    }
+  }
+  return r && typeof r === 'object' ? r : null
+}
+// 列表 / 移动端卡片取预筛结果
+function itemPrescreen(row) {
+  return normalizePrescreen(row?.ai_result?.image_prescreen)
 }
 
 // 图标 / 图片是否为本地 /uploads 或 http 外链
@@ -1033,6 +1129,35 @@ onMounted(() => {
 
 .ai-error {
   color: var(--text-dim);
+}
+
+/* 图片预筛（P2-2）：仅作参考标记，视觉上弱于 AI 判定结论 */
+.cell-none {
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.pre-panel {
+  border-style: dashed;
+}
+
+.pre-hits {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.7;
+}
+
+.pre-notes {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  line-height: 1.7;
+}
+
+.pre-warn {
+  color: var(--el-color-warning, #e6a23c);
 }
 
 /* 人工操作区 */

@@ -540,12 +540,15 @@ function session_fresh_start(): string {
 }
 
 /**
- * 敏感词检测
- * 检查输入文本是否包含敏感词（政治/色情/广告/辱骂类），返回 true 表示命中
+ * 敏感词词表（唯一来源）
+ *
+ * 抽成独立函数的原因：除「是否命中」外，投稿图片预筛（P2-2）还需要把
+ * **具体命中了哪些词**展示给审核员，避免审核员只看到一个「可疑」标记而无从判断。
+ * 词表本身保持单一来源，政治/色情/广告/辱骂四类共用同一份。
  */
-function sensitive_words(string $text): bool {
-    static $patterns = null;
-    if ($patterns === null) {
+function sensitive_word_list(): array {
+    static $raw = null;
+    if ($raw === null) {
         $raw = [
             // ========== 政治类 ==========
             '法轮功', '法轮大法', '李洪志', '六四事件', '天安门事件', '达赖喇嘛',
@@ -569,11 +572,41 @@ function sensitive_words(string $text): bool {
             '冰毒', '海洛因', '摇头丸', '可卡因', '大麻', '罂粟', '鸦片', '吗啡',
             '迷药', '催情水', '听话水', '神仙水', '迷奸水',
         ];
-        // 构建正则：每个词用 /词/i 匹配
+    }
+    return $raw;
+}
+
+/**
+ * 词表编译后的匹配正则（一次性构建并缓存）。
+ * 用单个 OR 正则而非逐词遍历：调用方（图片元数据/OCR 文本）可能一次判多段文本。
+ */
+function sensitive_word_pattern(): string {
+    static $pattern = null;
+    if ($pattern === null) {
         $escaped = array_map(function ($w) {
             return preg_quote($w, '/');
-        }, $raw);
-        $patterns = '/' . implode('|', $escaped) . '/i';
+        }, sensitive_word_list());
+        $pattern = '/' . implode('|', $escaped) . '/i';
     }
-    return (bool) preg_match($patterns, $text);
+    return $pattern;
+}
+
+/**
+ * 返回文本中命中的敏感词（去重，保持出现顺序）。
+ *
+ * @return string[] 空数组表示未命中
+ */
+function sensitive_word_hits(string $text): array {
+    if ($text === '') return [];
+    $m = [];
+    if (!preg_match_all(sensitive_word_pattern(), $text, $m)) return [];
+    return array_values(array_unique($m[0]));
+}
+
+/**
+ * 敏感词检测
+ * 检查输入文本是否包含敏感词（政治/色情/广告/辱骂类），返回 true 表示命中
+ */
+function sensitive_words(string $text): bool {
+    return sensitive_word_hits($text) !== [];
 }

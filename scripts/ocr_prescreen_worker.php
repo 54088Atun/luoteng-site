@@ -1,0 +1,545 @@
+<?php
+/**
+ * 投稿图片预筛（P2-2）· OCR 异步回填 worker（仅 CLI 运行）
+ *
+ * 为什么必须是 CLI worker
+ *   web 请求（php-fpm）的 disable_functions 已禁用 exec/system/proc_open 系列，
+ *   请求内**无法**调用 tesseract。因此链路拆成两段：
+ *     ① web 端同步写本地预筛结果（哈希黑名单 + 内嵌文本），ocr.status = 'pending'；
+ *     ② 本脚本（CLI + cron）异步识别图片文字，回填 ocr / 重新合并判定。
+ *   这样即使 OCR 从未运行过，审核端也只是「未回填」提示，不影响任何投稿流程。
+ *
+ * 本脚本做什么
+ *   - 找出「有图且 ocr 仍为 pending」的投稿；
+ *   - 用 GD 把图统一转成 PNG（顺带放大过小的图，提升识别率），再交给 tesseract；
+ *   - 识别文本与站内敏感词表比对，把命中词写进 ai_result.image_prescreen.ocr；
+ *   - 重新调用 image_prescreen_verdict() 合并判定。
+ *
+ * 安全约束
+ *   - **只增加线索，绝不降低既有风险结论**：若上次扫描已有命中而本次复扫没命中
+ *     （图被替换/删除），保留原线索并标注，不静默降级为 normal；
+ *   - 默认**预览模式**，加 --apply 才写库；
+ *   - 单实例锁，避免 cron 重叠；
+ *   - 只处理 uploads/images/ 下白名单命名的图片（复用库里的路径校验）；
+ *   - 落库只存识别文本摘要（IMG_PRESCREEN_OCR_SAVE 字符），不存全文。
+ *
+ * 依赖：tesseract-ocr（建议同时装中文包）
+ *   apt-get install -y tesseract-ocr tesseract-ocr-chi-sim
+ *
+ * 用法：
+ *   php scripts/ocr_prescreen_worker.php --selftest      # 纯逻辑自测，不连库
+ *   php scripts/ocr_prescreen_worker.php                 # 预览：只列出待处理项
+ *   php scripts/ocr_prescreen_worker.php --apply         # 实际识别并回填
+ *   php scripts/ocr_prescreen_worker.php --apply --limit=50 --days=60 --verbose
+ *
+ * 建议 cron（每 10 分钟）：
+ *   *\/10 * * * * /www/server/php/82/bin/php /www/wwwroot/<站点>/scripts/ocr_prescreen_worker.php --apply >/dev/null 2>&1
+ */
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit("仅允许 CLI 执行\n");
+}
+
+require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/../api/image_prescreen_lib.php';
+
+/* ================= 参数 ================= */
+
+function ocr_worker_opt(string $name, ?string $default = null): ?string {
+    foreach ($GLOBALS['argv'] as $a) {
+        if (str_starts_with($a, '--' . $name . '=')) {
+            return substr($a, strlen($name) + 3);
+        }
+    }
+    return in_array('--' . $name, $GLOBALS['argv'], true) ? '' : $default;
+}
+
+$APPLY   = in_array('--apply', $argv, true);
+$VERBOSE = in_array('--verbose', $argv, true) || in_array('-v', $argv, true);
+$LIMIT   = max(1, (int)(ocr_worker_opt('limit', '20') ?: 20));
+$DAYS    = max(1, (int)(ocr_worker_opt('days', '30') ?: 30));
+$TIMEOUT = max(5, (int)(ocr_worker_opt('timeout', '25') ?: 25));
+$LANGS   = (string)(ocr_worker_opt('langs', '') ?? '');
+
+function ocr_worker_out(string $s = ''): void { echo $s, "\n"; }
+
+/* ================= 1. 纯逻辑（可自测） ================= */
+
+/**
+ * 线索去重键。
+ *
+ * 为什么不能直接用 detail 原文：黑名单线索的 detail 里带相似度百分比
+ * （「相似度约 96%」），同一张图两次复扫的数值必然不同，直接比对会把
+ * **同一条线索算成两条**，审核端看起来像「问题变多了」。
+ * 另外被保留的旧线索会追加「（来自上次扫描，本次未复现）」后缀，也要剥掉，
+ * 否则重复合并会不断堆叠。数字与后缀都不参与身份判定。
+ */
+function ocr_worker_hit_key(array $h): string {
+    $detail = (string)($h['detail'] ?? '');
+    $detail = str_replace('（来自上次扫描，本次未复现）', '', $detail);
+    $detail = (string)(preg_replace('/\d+(?:\.\d+)?%?/u', '#', $detail) ?? $detail);
+    return (string)($h['source'] ?? '') . '|' . (string)($h['file'] ?? '') . '|' . $detail;
+}
+
+/**
+ * 合并「本次复扫结果」与「上次已存结果」。
+ *
+ * 关键语义：**不降级**。审核辅助工具最危险的失效方式是悄悄把风险标记拿掉
+ * （图被换掉、或黑名单被清空后再跑一次），审核员看到「正常」就放松了。
+ * 因此上次命中的线索若本次未复现，仍然保留并显式标注来源。
+ *
+ * @param array      $fresh 本次 image_prescreen_verdict() 的结果
+ * @param array|null $prev  上次落库的 image_prescreen（无则 null）
+ */
+function ocr_worker_merge(array $fresh, ?array $prev): array {
+    if ($prev === null || !is_array($prev)) return $fresh;
+
+    $seen = [];
+    foreach ((array)($fresh['hits'] ?? []) as $h) {
+        $seen[ocr_worker_hit_key($h)] = true;
+    }
+
+    $kept = [];
+    foreach ((array)($prev['hits'] ?? []) as $h) {
+        if (isset($seen[ocr_worker_hit_key($h)])) continue;
+        $kept[] = [
+            'source' => (string)($h['source'] ?? 'prev'),
+            'file'   => (string)($h['file'] ?? ''),
+            // 先剥掉可能已存在的后缀，避免多次回填后堆成「（来自上次扫描）（）（…」
+            'detail' => str_replace('（来自上次扫描，本次未复现）', '', (string)($h['detail'] ?? ''))
+                . '（来自上次扫描，本次未复现）',
+        ];
+    }
+
+    if ($kept === []) return $fresh;
+
+    $fresh['hits'] = array_values(array_merge((array)($fresh['hits'] ?? []), $kept));
+    if (($fresh['verdict'] ?? '') !== 'suspicious') {
+        // 复现不了的旧线索只能给到 low：它可能是历史误报，也可能图已被替换，
+        // 都不足以断言「与历史违规图高度相似」。
+        $fresh['verdict'] = 'suspicious';
+        $fresh['level']   = 'low';
+    }
+    $fresh['notes'] = array_values(array_unique(array_merge(
+        (array)($fresh['notes'] ?? []),
+        ['保留了上次扫描的命中线索：本次复扫未再命中，请人工确认图片是否已被替换。']
+    )));
+    return $fresh;
+}
+
+/** 组装写入 ai_result.image_prescreen.ocr 的结构 */
+function ocr_worker_ocr_block(string $status, array $hits, array $notes, string $text, string $engine): array {
+    $text = trim($text);
+    return [
+        'status'  => $status,                                                    // done | failed | skipped
+        'engine'  => $engine,
+        'hits'    => array_values(array_unique($hits)),
+        'notes'   => array_values(array_unique($notes)),
+        'chars'   => mb_strlen($text),
+        'summary' => mb_strlen($text) > IMG_PRESCREEN_OCR_SAVE
+            ? mb_substr($text, 0, IMG_PRESCREEN_OCR_SAVE)
+            : $text,                                                             // 只存摘要，不落全文
+        'ran_at'  => date('Y-m-d H:i:s'),
+    ];
+}
+
+/* ================= 2. tesseract 调用 ================= */
+
+function ocr_worker_tesseract_bin(): string {
+    foreach (['/usr/bin/tesseract', '/usr/local/bin/tesseract'] as $p) {
+        if (is_file($p) && is_executable($p)) return $p;
+    }
+    $found = trim((string)@shell_exec('command -v tesseract 2>/dev/null'));
+    return $found !== '' ? $found : '';
+}
+
+function ocr_worker_langs(string $bin): array {
+    $raw = (string)@shell_exec(escapeshellarg($bin) . ' --list-langs 2>/dev/null');
+    $out = [];
+    foreach (preg_split('/\R/', $raw) ?: [] as $line) {
+        $line = trim($line);
+        if ($line === '' || stripos($line, 'List of available') !== false) continue;
+        $out[] = $line;
+    }
+    return $out;
+}
+
+/** 选择语言包：优先中英混排，缺中文包时退回英文并如实记录 */
+function ocr_worker_pick_langs(array $available, string $forced): array {
+    if ($forced !== '') {
+        return ['arg' => $forced, 'note' => ''];
+    }
+    $has = static fn(string $l): bool => in_array($l, $available, true);
+    if ($has('chi_sim') && $has('eng')) return ['arg' => 'chi_sim+eng', 'note' => ''];
+    if ($has('chi_sim'))              return ['arg' => 'chi_sim', 'note' => '未安装英文语言包，仅识别中文'];
+    if ($has('eng'))                  return ['arg' => 'eng', 'note' => '未安装中文语言包（tesseract-ocr-chi-sim），中文违禁词可能漏检'];
+    return ['arg' => '', 'note' => 'tesseract 无可用语言包'];
+}
+
+/**
+ * 统一转 PNG 再识别。
+ * 直接喂原图的风险：tesseract 依赖 Leptonica，对 GIF / WebP / 异常 JPEG
+ * 可能直接报错或静默返回空；GD 重编码可吃掉这些差异，并能放大过小的图。
+ */
+function ocr_worker_prepare_png(string $path, string $tmpDir): ?string {
+    if (!function_exists('imagecreatefromstring')) return null;
+    $bytes = @file_get_contents($path);
+    if ($bytes === false || $bytes === '' || strlen($bytes) > IMG_PRESCREEN_MAX_BYTES) return null;
+    $img = @imagecreatefromstring($bytes);
+    if (!$img) return null;
+
+    $w = imagesx($img);
+    $h = imagesy($img);
+    if ($w < 1 || $h < 1) { imagedestroy($img); return null; }
+
+    // 长边目标区间 [1000, 2200]；放大倍数上限 4×：过小的缩略图本身就没有可读文字，
+    // 再往上放大只是变糊，白白拖慢识别；过大则缩小以控制单张耗时。
+    $long = max($w, $h);
+    $scale = 1.0;
+    if ($long < 1000)     $scale = min(4.0, 1000 / $long);
+    elseif ($long > 2200) $scale = 2200 / $long;
+
+    $dst = $img;
+    if (abs($scale - 1.0) > 0.01) {
+        $nw = max(1, (int)round($w * $scale));
+        $nh = max(1, (int)round($h * $scale));
+        $resized = @imagescale($img, $nw, $nh, IMG_BICUBIC);
+        if ($resized) { $dst = $resized; imagedestroy($img); }
+    }
+
+    $out = rtrim($tmpDir, '/') . '/' . md5($path . microtime(true)) . '.png';
+    $okSave = @imagepng($dst, $out, 6);
+    imagedestroy($dst);
+    if (!$okSave || !is_file($out)) { @unlink($out); return null; }
+    return $out;
+}
+
+/**
+ * 运行 tesseract（proc_open 传数组，不经过 shell），带墙钟超时。
+ * @return array{ok:bool, text:string, error:string}
+ */
+function ocr_worker_run(string $bin, string $png, string $langs, int $timeoutSec): array {
+    $cmd = [$bin, $png, 'stdout', '--dpi', '300'];
+    if ($langs !== '') { $cmd[] = '-l'; $cmd[] = $langs; }
+
+    $descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+    $proc = @proc_open($cmd, $descriptors, $pipes);
+    if (!is_resource($proc)) {
+        return ['ok' => false, 'text' => '', 'error' => 'proc_open 失败'];
+    }
+    stream_set_blocking($pipes[1], false);
+    stream_set_blocking($pipes[2], false);
+
+    $out = '';
+    $err = '';
+    $deadline = microtime(true) + $timeoutSec;
+    while (true) {
+        $out .= (string)stream_get_contents($pipes[1]);
+        $err .= (string)stream_get_contents($pipes[2]);
+        $status = proc_get_status($proc);
+        if (!$status['running']) break;
+        if (microtime(true) > $deadline) {
+            proc_terminate($proc, 9);
+            while (proc_get_status($proc)['running']) { usleep(20000); }
+            $out .= (string)stream_get_contents($pipes[1]);
+            fclose($pipes[1]); fclose($pipes[2]);
+            proc_close($proc);
+            return ['ok' => false, 'text' => '', 'error' => '识别超时 ' . $timeoutSec . 's'];
+        }
+        usleep(50000);
+        if (strlen($out) > 4 * IMG_PRESCREEN_OCR_MAX) { // 异常长输出保护
+            proc_terminate($proc, 9);
+            break;
+        }
+    }
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    $code = proc_close($proc);
+
+    $text = trim(preg_replace('/[ \t]+/u', ' ', $out) ?? $out);
+    if ($code !== 0 && $text === '') {
+        return ['ok' => false, 'text' => '', 'error' => trim($err) !== '' ? trim($err) : ('tesseract 退出码 ' . $code)];
+    }
+    if (mb_strlen($text) > IMG_PRESCREEN_OCR_MAX) $text = mb_substr($text, 0, IMG_PRESCREEN_OCR_MAX);
+    return ['ok' => true, 'text' => $text, 'error' => ''];
+}
+
+/* ================= 3. 自测（不连库） ================= */
+
+if (isset($argv) && in_array('--selftest', $argv, true)) {
+    $pass = 0; $fail = 0; $fails = [];
+    $check = function (bool $cond, string $label, string $detail = '') use (&$pass, &$fail, &$fails) {
+        if ($cond) { $pass++; ocr_worker_out('  PASS  ' . $label); return; }
+        $fail++; $fails[] = $label . ($detail !== '' ? ' :: ' . $detail : '');
+        ocr_worker_out('  FAIL  ' . $label . ($detail !== '' ? '  → ' . $detail : ''));
+    };
+
+    ocr_worker_out('S. OCR worker 纯逻辑自测');
+    $baseLocal = ['files' => 1, 'hashes' => ['a.png' => '0f1e2d3c4b5a6978'], 'hash_hits' => [], 'meta_hits' => [], 'unreadable' => [], 'notes' => [], 'scanned_at' => date('Y-m-d H:i:s')];
+
+    // S1 无历史结果时原样返回，不伪造线索
+    $fresh = image_prescreen_verdict($baseLocal, null);
+    $m = ocr_worker_merge($fresh, null);
+    $check($m['verdict'] === 'normal' && $m['hits'] === [], 'S1 无历史结果 → 原样返回（不凭空造线索）');
+
+    // S2 旧线索本次未复现 → 不降级
+    $prev = ['verdict' => 'suspicious', 'level' => 'high', 'hits' => [['source' => 'blocklist', 'file' => 'a.png', 'detail' => '与历史违规图片 sub_bad.png 相似度约 92%']], 'notes' => []];
+    $m2 = ocr_worker_merge(image_prescreen_verdict($baseLocal, null), $prev);
+    $check($m2['verdict'] === 'suspicious', 'S2a 旧线索未复现 → 仍为可疑（不静默降级）');
+    $check(($m2['hits'][0]['detail'] ?? '') !== '' && str_contains($m2['hits'][0]['detail'], '本次未复现'), 'S2b 保留线索并标注来源');
+    $check($m2['level'] === 'low', 'S2c 不可复现的旧线索降为 low（不冒充 high）');
+    $check(count($m2['notes']) >= 1 && str_contains(implode(' ', $m2['notes']), '请人工确认'), 'S2d 追加人工确认提示');
+    $m2b = ocr_worker_merge(image_prescreen_verdict($baseLocal, null), $m2);
+    $check(substr_count((string)($m2b['hits'][0]['detail'] ?? ''), '本次未复现') === 1,
+        'S2e 多次回填不叠加「未复现」后缀', 'detail=' . ($m2b['hits'][0]['detail'] ?? ''));
+
+    // S3 旧线索本次仍命中 → 不重复
+    // 注意 prev 里存的是 92%、本次复扫算出 96%：百分比每次都不同，
+    // 若拿 detail 原文当身份，同一条线索会被算成两条。
+    $hitLocal = $baseLocal;
+    $hitLocal['hash_hits'] = [['file' => 'a.png', 'match' => 'sub_bad.png', 'distance' => 2]];
+    $m3 = ocr_worker_merge(image_prescreen_verdict($hitLocal, null), $prev);
+    $check(count($m3['hits']) === 1, 'S3 同类线索不重复计入（相似度百分比不算身份）', 'hits=' . count($m3['hits']));
+    $check($m3['level'] === 'high', 'S3b 本次仍命中 → 保持 high');
+    $m3b = ocr_worker_merge($m3, $prev);
+    $check(count($m3b['hits']) === 1, 'S3c 重复合并不堆叠（幂等）', 'hits=' . count($m3b['hits']));
+
+    // S4 OCR 命中词进入判定（low + ocr 来源）
+    $ocrHit = ocr_worker_ocr_block('done', ['色情', '赌博'], [], '这是一段文字 色情 赌博', 'tesseract 5.3.4 (chi_sim+eng)');
+    $m4 = image_prescreen_verdict($baseLocal, $ocrHit);
+    $ocrSrc = false;
+    foreach ($m4['hits'] as $h) { if (($h['source'] ?? '') === 'ocr') $ocrSrc = true; }
+    $check($m4['verdict'] === 'suspicious' && $ocrSrc, 'S4 OCR 命中违禁词 → 可疑（source=ocr）');
+    $check($m4['level'] === 'low', 'S4b OCR 线索为 low');
+    $check(($m4['ocr']['status'] ?? '') === 'done' && ($m4['ocr']['chars'] ?? 0) > 0, 'S4c ocr 块状态与字数被保留');
+    $check(mb_strlen((string)($m4['ocr']['summary'] ?? '')) <= IMG_PRESCREEN_OCR_SAVE, 'S4d 只存摘要，不落全文');
+
+    // S5 识别失败要如实标注，不能写成「正常」
+    $ocrFail = ocr_worker_ocr_block('failed', [], ['OCR 执行失败，请人工看图'], '', 'tesseract 5.3.4');
+    $m5 = image_prescreen_verdict($baseLocal, $ocrFail);
+    $check(($m5['ocr']['status'] ?? '') === 'failed', 'S5a 失败状态如实落库');
+    $check($m5['verdict'] === 'normal' && str_contains($m5['summary'], '不代表安全'), 'S5b 失败不改变判定口径，文案仍含免责说明');
+
+    // S6 语言包选择（缺中文包必须显式提示，不能装作已识别中文）
+    $pickZh = ocr_worker_pick_langs(['eng', 'chi_sim', 'osd'], '');
+    $check($pickZh['arg'] === 'chi_sim+eng', 'S6a 中英包齐备 → chi_sim+eng');
+    $pickEn = ocr_worker_pick_langs(['eng', 'osd'], '');
+    $check($pickEn['arg'] === 'eng' && $pickEn['note'] !== '' && str_contains($pickEn['note'], 'chi-sim'), 'S6b 缺中文包 → 退回 eng 并显式提示');
+    $pickNone = ocr_worker_pick_langs([], '');
+    $check($pickNone['arg'] === '' && $pickNone['note'] !== '', 'S6c 无语言包 → 显式提示');
+    $check(ocr_worker_pick_langs([], 'chi_sim+eng')['arg'] === 'chi_sim+eng', 'S6d --langs 强制值优先');
+
+    // S7 图片归一化（GD 重编码为 PNG；这是「静默失败」高发点）
+    if (function_exists('imagecreatetruecolor')) {
+        $tmp = sys_get_temp_dir() . '/ocr_worker_selftest_' . getmypid();
+        @mkdir($tmp, 0775, true);
+
+        $mk = function (int $w, int $h, string $file) use ($tmp): string {
+            $im = imagecreatetruecolor($w, $h);
+            imagefilledrectangle($im, 0, 0, $w - 1, $h - 1, imagecolorallocate($im, 255, 255, 255));
+            $path = $tmp . '/' . $file;
+            imagejpeg($im, $path, 80);
+            imagedestroy($im);
+            return $path;
+        };
+
+        // 极小图：会放大，但受 4× 上限保护（只验证「确实放大过」，不假装能到 1000）
+        $png = ocr_worker_prepare_png($mk(30, 20, 'tiny.jpg'), $tmp);
+        $check(is_string($png) && is_file($png), 'S7a JPEG 可归一化为 PNG');
+        if (is_string($png)) {
+            $info = @getimagesize($png);
+            $check(is_array($info) && ($info[2] ?? 0) === IMAGETYPE_PNG, 'S7b 产物确为 PNG');
+            $check(is_array($info) && $info[0] > 30 && $info[0] <= 120,
+                'S7c 极小图被放大且受 4× 上限约束', 'w=' . ($info[0] ?? 0));
+        }
+        // 中等偏小图：能真正放大到长边 ≥1000（OCR 收益最明显的一档）
+        $pngMid = ocr_worker_prepare_png($mk(400, 300, 'mid.jpg'), $tmp);
+        $infoMid = is_string($pngMid) ? @getimagesize($pngMid) : null;
+        $check(is_array($infoMid) && $infoMid[0] >= 1000,
+            'S7e 偏小的图放大到长边≥1000', 'w=' . ($infoMid[0] ?? 0));
+        // 超大图：缩小以控制耗时
+        $pngBig = ocr_worker_prepare_png($mk(3000, 2000, 'big.jpg'), $tmp);
+        $infoBig = is_string($pngBig) ? @getimagesize($pngBig) : null;
+        $check(is_array($infoBig) && max($infoBig[0], $infoBig[1]) <= 2200,
+            'S7f 过大的图被缩小到长边≤2200', 'w=' . ($infoBig[0] ?? 0));
+
+        $check(ocr_worker_prepare_png($tmp . '/nope.jpg', $tmp) === null, 'S7d 不存在/非法文件 → null（不抛错）');
+        foreach (glob($tmp . '/*') ?: [] as $f) { @unlink($f); }
+        @rmdir($tmp);
+    } else {
+        $check(false, 'S7* GD 不可用，无法验证图片归一化');
+    }
+
+    $total = $pass + $fail;
+    ocr_worker_out('');
+    ocr_worker_out('结果: ' . $pass . '/' . $total . ' 通过，' . $fail . ' 失败');
+    foreach ($fails as $f) ocr_worker_out('  - ' . $f);
+    exit($fail > 0 ? 1 : 0);
+}
+
+/* ================= 4. 主流程 ================= */
+
+$tess = ocr_worker_tesseract_bin();
+if ($tess === '') {
+    ocr_worker_out('未找到 tesseract，未做任何修改。');
+    ocr_worker_out('安装：apt-get install -y tesseract-ocr tesseract-ocr-chi-sim');
+    ocr_worker_out('（安装前 pending 状态会一直保留，审核端只显示「OCR 尚未回填」。）');
+    exit(2);
+}
+$langsAvail = ocr_worker_langs($tess);
+$picked     = ocr_worker_pick_langs($langsAvail, $LANGS);
+$engineName = 'tesseract (' . ($picked['arg'] !== '' ? $picked['arg'] : 'no-lang') . ')';
+
+// 单实例锁：cron 每 10 分钟一次，单张图可能耗时数十秒，必须防重叠
+$lockPath = sys_get_temp_dir() . '/luoteng_ocr_prescreen.lock';
+$lockFp = @fopen($lockPath, 'c');
+if (!$lockFp || !flock($lockFp, LOCK_EX | LOCK_NB)) {
+    ocr_worker_out('已有实例在运行，本次退出。');
+    exit(0);
+}
+
+try {
+    $pdo = new PDO(
+        'mysql:host=' . DB_HOST . ';port=' . DB_PORT . ';dbname=' . DB_NAME . ';charset=utf8mb4',
+        DB_USER,
+        DB_PASS,
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
+    );
+} catch (Throwable $e) {
+    ocr_worker_out('数据库连接失败：' . $e->getMessage());
+    exit(1);
+}
+
+image_prescreen_ensure_schema($pdo);
+$blocklist = image_prescreen_blocklist_load($pdo);
+
+$since = date('Y-m-d H:i:s', time() - $DAYS * 86400);
+$stmt = $pdo->prepare(
+    'SELECT id, payload, ai_result FROM submissions
+      WHERE ai_result IS NOT NULL AND ai_result LIKE ? AND payload IS NOT NULL AND created_at >= ?
+      ORDER BY id DESC LIMIT 500'
+);
+$stmt->execute(['%image_prescreen%', $since]);
+
+$candidates = [];
+foreach ($stmt as $row) {
+    $ar = json_decode((string)$row['ai_result'], true);
+    if (!is_array($ar)) continue;
+    $pre = $ar['image_prescreen'] ?? null;
+    if (!is_array($pre)) continue;
+    if ((int)($pre['files'] ?? 0) <= 0) continue;               // 无图，无需 OCR
+    $st = (string)($pre['ocr']['status'] ?? 'pending');
+    if ($st !== 'pending') continue;                             // 已处理过（done/failed/skipped）
+    $candidates[] = ['id' => (int)$row['id'], 'payload' => (string)$row['payload'], 'ai_result' => $ar, 'pre' => $pre];
+    if (count($candidates) >= $LIMIT) break;
+}
+
+ocr_worker_out('=== OCR 回填' . ($APPLY ? '（执行模式）' : '（预览模式）') . ' ===');
+ocr_worker_out('tesseract : ' . $tess);
+ocr_worker_out('语言      : ' . ($picked['arg'] !== '' ? $picked['arg'] : '（无）') . '  可选=' . implode(',', $langsAvail));
+if ($picked['note'] !== '') ocr_worker_out('提示      : ' . $picked['note']);
+ocr_worker_out('时间窗    : 近 ' . $DAYS . ' 天   上限 ' . $LIMIT . ' 条   单张超时 ' . $TIMEOUT . 's');
+ocr_worker_out('待处理    : ' . count($candidates) . " 条\n");
+
+$tmpDir = sys_get_temp_dir() . '/ocr_prescreen_' . getmypid();
+@mkdir($tmpDir, 0775, true);
+
+$done = 0; $failed = 0; $skipped = 0;
+foreach ($candidates as $c) {
+    $payload = json_decode($c['payload'], true);
+    if (!is_array($payload)) $payload = [];
+
+    // 复扫：拿到 latest 的 hash_hits / meta_hits（OCR 只补文字线索，不重算指纹）
+    $local  = image_prescreen_scan($payload, $blocklist);
+    $fileN  = (int)($local['files'] ?? 0);
+
+    $notes = [];
+    if ($picked['note'] !== '') $notes[] = $picked['note'];
+    $textAll = '';
+    $hitsAll = [];
+    $status = 'done';
+
+    if ($fileN === 0) {
+        // 图被删除/替换：清掉 pending，否则会永远重复排队
+        $status = 'skipped';
+        $notes[] = '未找到可识别的图片文件（可能已被删除或替换）。';
+    } else {
+        $errs = 0;
+        foreach (array_keys((array)($local['hashes'] ?? [])) as $file) {
+            $path = __DIR__ . '/../uploads/images/' . $file;
+            if (!is_file($path)) { $errs++; continue; }
+            $png = ocr_worker_prepare_png($path, $tmpDir);
+            if ($png === null) { $errs++; continue; }
+            $r = ocr_worker_run($tess, $png, (string)$picked['arg'], $TIMEOUT);
+            @unlink($png);
+            if (!$r['ok']) {
+                $errs++;
+                if ($VERBOSE) ocr_worker_out('    · ' . $file . ' 识别失败：' . $r['error']);
+                continue;
+            }
+            if ($VERBOSE) ocr_worker_out('    · ' . $file . ' 识别 ' . mb_strlen($r['text']) . ' 字');
+            $textAll .= "\n" . $r['text'];
+            foreach (image_prescreen_text_hits($r['text']) as $w) $hitsAll[] = $w;
+        }
+        if ($errs > 0) {
+            $notes[] = '有 ' . $errs . ' 张图片识别失败，请人工看图。';
+            if ($errs === count((array)($local['hashes'] ?? []))) {
+                $status = 'failed';
+                $notes[] = 'OCR 全部失败（检查 tesseract 安装与语言包）。';
+            }
+        }
+    }
+
+    if (mb_strlen(trim($textAll)) > IMG_PRESCREEN_OCR_MAX) $textAll = mb_substr(trim($textAll), 0, IMG_PRESCREEN_OCR_MAX);
+    $ocrBlock = ocr_worker_ocr_block($status, $hitsAll, $notes, $textAll, $engineName);
+
+    $merged = ocr_worker_merge(image_prescreen_verdict($local, $ocrBlock), $c['pre']);
+
+    $line = sprintf(
+        '[#%d] %s  图 %d  判定 %s(%s)  OCR %s%s',
+        $c['id'],
+        $APPLY ? '已回填' : '待回填',
+        $fileN,
+        (string)($merged['verdict'] ?? '?'),
+        (string)($merged['level'] ?? '?'),
+        $status,
+        $hitsAll !== [] ? '  命中词: ' . implode('、', array_slice(array_unique($hitsAll), 0, 5)) : ''
+    );
+    ocr_worker_out($line);
+    if ($VERBOSE && ($ocrBlock['summary'] ?? '') !== '') {
+        ocr_worker_out('    摘要: ' . mb_substr((string)$ocrBlock['summary'], 0, 60));
+    }
+
+    $status === 'done' ? $done++ : ($status === 'failed' ? $failed++ : $skipped++);
+
+    if ($APPLY) {
+        $ar = $c['ai_result'];
+        $ar['image_prescreen'] = $merged;
+        try {
+            $up = $pdo->prepare('UPDATE submissions SET ai_result = ? WHERE id = ?');
+            $up->execute([json_encode($ar, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $c['id']]);
+            error_log('[OCR_PRESCREEN] ' . date('Y-m-d H:i:s') . ' id=' . $c['id'] . ' verdict=' . ($merged['verdict'] ?? '') . ' ocr=' . $status . ' hits=' . count($hitsAll));
+        } catch (Throwable $e) {
+            ocr_worker_out('    ! 写库失败：' . $e->getMessage());
+            error_log('[OCR_PRESCREEN_ERR] id=' . $c['id'] . ' ' . $e->getMessage());
+        }
+    }
+}
+
+foreach (glob($tmpDir . '/*') ?: [] as $f) { @unlink($f); }
+@rmdir($tmpDir);
+
+ocr_worker_out("\n=== 汇总 ===");
+ocr_worker_out('成功回填: ' . $done);
+ocr_worker_out('识别失败: ' . $failed);
+ocr_worker_out('跳过(无图): ' . $skipped);
+if (!$APPLY) {
+    ocr_worker_out('');
+    ocr_worker_out('当前为预览模式，未写库。确认无误后执行：');
+    ocr_worker_out('  php scripts/ocr_prescreen_worker.php --apply');
+}
+
+flock($lockFp, LOCK_UN);
+fclose($lockFp);
+exit(0);
