@@ -36,6 +36,11 @@ function ai_usage_scenes(): array {
         'polish', 'expand', 'simplify', 'translate_en', 'translate_ja', 'extract_tags',
         // 投稿自动审核
         'moderation',
+        // W2：流式客服的「工具调用」（一次工具执行记一行，tool_name 记工具名）
+        'tool_call',
+        // W2：为智能体/多步流程预留（当前流式客服未使用，先入白名单避免日后
+        // 用新场景名记录时被静默归一成 generic，导致报表口径被污染）
+        'agent_step',
         // 未识别场景的兜底
         'generic',
     ];
@@ -72,6 +77,7 @@ function ai_usage_ensure_schema(PDO $pdo): void {
             latency_ms INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '上游耗时（毫秒）；cache_hit=1 时为本地读取耗时',
             ok TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1=成功 0=失败',
             err_code VARCHAR(64) NOT NULL DEFAULT '' COMMENT '失败归类，如 http_429 / timeout',
+            tool_name VARCHAR(32) NOT NULL DEFAULT '' COMMENT '工具名（scene=tool_call 时），如 search_artworks',
             prompt_version VARCHAR(24) NOT NULL DEFAULT '' COMMENT '预留：配合 prompt 版本管理做效果对比',
             cache_hit TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1=本地 L1 缓存命中，未调用上游（P2-4）；token 记 0',
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -105,6 +111,12 @@ function ai_usage_ensure_schema(PDO $pdo): void {
             "ALTER TABLE ai_usage
              ADD COLUMN cache_hit TINYINT(1) NOT NULL DEFAULT 0
              COMMENT '1=本地 L1 缓存命中，未调用上游（P2-4）；token 记 0' AFTER prompt_version");
+
+        // W2：工具调用可观测（scene='tool_call' 时记录具体工具名）
+        $addColumn($pdo, 'tool_name',
+            "ALTER TABLE ai_usage
+             ADD COLUMN tool_name VARCHAR(32) NOT NULL DEFAULT ''
+             COMMENT '工具名（scene=tool_call 时），如 search_artworks' AFTER err_code");
     } catch (Throwable $e) {
         error_log('[AI_USAGE_SCHEMA] ' . $e->getMessage());
     }
@@ -126,6 +138,7 @@ function ai_usage_ensure_schema(PDO $pdo): void {
  *   latency_ms   int      耗时
  *   ok           bool     成败
  *   err_code     string   失败归类
+ *   tool_name    string   工具名（scene='tool_call' 时填，其它场景留空）
  *   user_id      int|null 触发用户；不传则取当前会话登录用户（无则 NULL）
  * }
  */
@@ -152,8 +165,9 @@ function ai_usage_record(array $data): void {
         $stmt = $pdo->prepare(
             'INSERT INTO ai_usage
                (scene, user_id, provider, model, prompt_chars, reply_chars,
-                prompt_tokens, prompt_cached_tokens, reply_tokens, latency_ms, ok, err_code, prompt_version, cache_hit)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                prompt_tokens, prompt_cached_tokens, reply_tokens, latency_ms, ok, err_code,
+                tool_name, prompt_version, cache_hit)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute([
             $scene,
@@ -168,6 +182,7 @@ function ai_usage_record(array $data): void {
             max(0, (int)($data['latency_ms'] ?? 0)),
             !empty($data['ok']) ? 1 : 0,
             mb_substr((string)($data['err_code'] ?? ''), 0, 64),
+            mb_substr((string)($data['tool_name'] ?? ''), 0, 32),
             mb_substr((string)($data['prompt_version'] ?? ''), 0, 24),
             !empty($data['cache_hit']) ? 1 : 0,
         ]);

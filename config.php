@@ -238,6 +238,12 @@ function ratelimit_peek(string $action, int $max = 10, int $window = 60, string 
     if (!is_array($data) || !isset($data['ts'], $data['count'])) return 0;
 
     $elapsed = $now - (int)$data['ts'];
+    // ts 落在未来（服务器时钟被 NTP 回拨、或容器迁移后时间跳变）时，
+    // `$window - $elapsed` 会算出一个远超窗口的等待秒数。曾实测到
+    // 「约 481 分钟后再试」——等于把用户/IP 无故锁死数小时。
+    // 这种状态一律视为「窗口不可信」直接放行，随后 ratelimit_hit() 会把
+    // 窗口重置到当前时间，状态自愈。
+    if ($elapsed < 0) return 0;
     if ($elapsed > $window) return 0;         // 窗口已滚动，视为放行
     if ((int)$data['count'] < $max) return 0; // 未达上限
     return max(1, $window - $elapsed);        // 剩余等待秒数
@@ -249,7 +255,11 @@ function ratelimit_hit(string $action, int $window = 60, string $scope = ''): vo
     $now  = time();
     $data = @json_decode(@file_get_contents($file), true) ?: ['ts' => $now, 'count' => 0];
 
-    if ($now - (int)($data['ts'] ?? 0) > $window) {
+    // 窗口过期、或 ts 落在未来（时钟回拨，见 ratelimit_peek 注释）时重置窗口。
+    // 后者必须一并处理，否则未来时间戳会让 `> $window` 恒为 false，
+    // count 只增不减，配额永远回不到正常值。
+    $bad = ($now - (int)($data['ts'] ?? 0) > $window) || ($now < (int)($data['ts'] ?? 0));
+    if ($bad) {
         $data = ['ts' => $now, 'count' => 1];
     } else {
         $data['count'] = (int)($data['count'] ?? 0) + 1;
