@@ -18,6 +18,10 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: 5173,
+      // 显式监听所有地址（IPv4 + IPv6 双栈）。
+      // 默认 host 为 'localhost'，在 Windows 上 Node 会解析到 ::1 并只绑 IPv6，
+      // 导致 http://127.0.0.1:5173 被拒绝（本地脚本探活、部分浏览器/工具会因此失败）。
+      host: true,
       // 开发代理：所有 /api/* 请求转发到本地 PHP 后端
       // 默认假设测试环境通过 http://localhost 或本机域名访问
       proxy: {
