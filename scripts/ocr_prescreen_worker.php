@@ -400,12 +400,10 @@ if (!$lockFp || !flock($lockFp, LOCK_EX | LOCK_NB)) {
 }
 
 try {
-    $pdo = new PDO(
-        'mysql:host=' . DB_HOST . ';port=' . DB_PORT . ';dbname=' . DB_NAME . ';charset=utf8mb4',
-        DB_USER,
-        DB_PASS,
-        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
-    );
+    // 复用根 config.php 的 db() 单例，不要自行拼接 DSN：
+    // 各站点的 config/db_config.php 只保证定义 DB_HOST/DB_NAME/DB_USER/DB_PASS/DB_CHARSET，
+    // 并不保证定义 DB_PORT，自行拼接会在缺少该常量的机器上直接致命报错。
+    $pdo = db();
 } catch (Throwable $e) {
     ocr_worker_out('数据库连接失败：' . $e->getMessage());
     exit(1);

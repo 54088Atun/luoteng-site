@@ -460,10 +460,8 @@ hr();
 if ($withDb) {
     line('I. 黑名单表（--db）');
     try {
-        $pdo = new PDO(
-            'mysql:host=' . DB_HOST . ';port=' . DB_PORT . ';dbname=' . DB_NAME . ';charset=utf8mb4',
-            DB_USER, DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
+        // 复用根 config.php 的 db()，不要自行拼接 DSN（各站点未必定义 DB_PORT）
+        $pdo = db();
         image_prescreen_ensure_schema($pdo);
         image_prescreen_ensure_schema($pdo); // 幂等：重复调用不应抛错
         ok(true, 'I1 建表幂等，重复调用无异常');
