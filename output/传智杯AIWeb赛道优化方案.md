@@ -578,7 +578,7 @@
 
 **处置步骤（建议按序执行）**：
 
-1. **立即吊销并轮换**该密钥：在 DeepSeek 控制台作废 `sk-6311…f461`，生成新密钥（测试/生产分别独立，勿共用）。
+1. **立即吊销并轮换**该密钥：在 DeepSeek 控制台作废 `sk-****…****`，生成新密钥（测试/生产分别独立，勿共用）。
 2. **排查该密钥的历史用量**：结合 `ai_usage` 表核对异常调用（若已启用「孤儿活密钥」审计记录，一并复核结论）。
 3. **重写 Git 历史**删除敏感内容：
    - 首选 `git filter-repo --path api/ai-keys.local.php --path js/ai-config.js --path frontend/public/js/ai-config.js --path frontend/dist/js/ai-config.js --invert-paths`（或 `--replace-text` 以占位符替换密钥串）；
