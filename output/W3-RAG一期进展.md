@@ -14,8 +14,8 @@
 | W3-2 | 收集 DeepSeek `/embeddings` 官方口径 | 已完成 | 本文 §3 |
 | W3-3 | 编写嵌入可用性探测脚本 | 已完成 | `scripts/embeddings_probe.php` |
 | W3-4 | 测试站真实探测并产出结论 | 已完成 | 本文 §4 |
-| W3-5 | **向量生产者选型**（阻塞中，待决策） | 待决策 | 本文 §5 |
-| W3-6 | 语料切分 → 嵌入 → 存储 → 检索 | 未开始 | — |
+| W3-5 | 向量生产者选型 | **已完成** | 本文 §5（决策：路径 C 先行） |
+| W3-6 | 语料切分 → 索引 → 检索 | **已完成** | `api/rag_lib.php`、`scripts/rag_selftest.php`（本文 §6） |
 | W3-7 | 客服切换检索增强（保留 FAQ 兜底） | 未开始 | — |
 
 ---
@@ -123,7 +123,7 @@ LUOTENG_SMOKE_ALLOW_LIVE=1 /www/server/php/82/bin/php scripts/embeddings_probe.p
 
 ---
 
-## 5. W3-5 选型分叉（待决策）
+## 5. W3-5 选型结论（已决策）
 
 原方案 A「向量 JSON/BLOB 存 MySQL + PHP 侧余弦相似度」的**存储与检索设计不受影响**——
 变的只是「谁来生产向量」。三个可选路径：
@@ -148,23 +148,78 @@ LUOTENG_SMOKE_ALLOW_LIVE=1 /www/server/php/82/bin/php scripts/embeddings_probe.p
 - 适用判断：本站在线语料规模小（FAQ + 站内内容说明，量级在数百片段），
   关键词召回 + 现有 LLM 重排，效果大概率够用。
 
-### 倾向建议
+### 决策记录
 
-按「先本地自测 → 测试站 → 再推生产」与「不为小语料引入大依赖」的一贯取舍：
+**用户已确认：路径 C 先行。**
 
 1. **路径 C 作为一期主体**（快速闭环、零依赖风险，先把「检索增强 + 溯源」的链路和 UI 跑通）；
 2. 同结构预留 `embedding` 接口层与 `vector` 存储字段，**路径 A 作为二期可选增强**（探测脚本已就绪，切过去只换生产者）；
 3. 路径 B 只用于静态语料的构建期预计算，作为「端侧嵌入」叙事的加分项。
 
-> 待用户确认后再进入 W3-6。
+> 该决策已落地到 W3-6 实现：`api/rag_lib.php` 中的 `rag_embedding_*` / `rag_cosine` / `rag_vector_search` / `rag_hybrid_merge` 即为二期向量层的占位入口，一期恒不启用（`rag_embedding_enabled()` 返回 `false`）。
 
 ---
 
-## 6. 交付物
+## 6. W3-6 RAG 一期实现（关键词 / BM25）
+
+### 6.1 检索流水线
+
+```
+语料采集 rag_corpus()
+  → 清洗/分词 rag_clean() / rag_tokenize()
+  → 切分 rag_chunk_text()
+  → 索引构建 rag_index_build()   （df / avg_dl / chunks，带 300s 文件缓存）
+  → 检索 rag_search_in()         （BM25 打分 + 标题加权 + 元数据过滤）
+  → 片段 rag_snippet() / 注入渲染 rag_format_context()
+```
+
+### 6.2 关键参数
+
+| 常量 | 值 | 作用 |
+| --- | --- | --- |
+| `RAG_CHUNK_MIN` / `RAG_CHUNK_MAX` | 300 / 500 | 切分目标区间（字） |
+| `RAG_CHUNK_OVERLAP` | 80 | 相邻段重叠，防答案被切断；上限受 `max/2` 夹取 |
+| `RAG_BM25_K1` / `RAG_BM25_B` | 1.2 / 0.75 | BM25 词频饱和与长度归一化 |
+| `RAG_TITLE_BOOST` | 2.0 | 标题命中加权（FAQ / 作品标题常是答案直接来源） |
+| `RAG_TOP_K` / `RAG_TOP_N` | 30 / 5 | 候选池 / 注入上限；`topN` 夹取到 `[1,20]`，`topK` 不足时抬到 `topN` |
+| `RAG_INDEX_TTL` / `RAG_HITS_TTL` | 300 | 索引 / 命中缓存 TTL（秒） |
+| `RAG_MAX_CHARS` | 2200 | 注入上下文预算 |
+
+### 6.3 设计取舍
+
+- **中文分词用 CJK bigram**：不引入分词依赖，`作品集` → `作品/品集`，全半角归一（`１２３４` → `1234`），停用词过滤（`的` → `[]`）。
+- **FAQ 文案单一来源**：`faq_groups()` 同时供兜底回复与检索语料，杜绝「检索答案」与「兜底答案」长期漂移（重构见 §6.5）。
+- **注入即包裹**：`rag_format_context()` 只负责渲染，返回**未包裹**原文；调用方必须先过 `ai_guard_wrap()` 再作为独立消息注入，复用 W1 的提示注入防护。
+- **降级可观测**：语料侧错误经 `errors[]` 原样上抛，`degraded` 标记透传，上层据此判断是否可注入。
+- **缓存可关可重定向**：`LUOTENG_RAG_CACHE=0` 关闭缓存，`LUOTENG_RAG_CACHE_DIR` 覆盖目录（自测用临时目录，不污染真实缓存）。
+
+### 6.4 自测证据
+
+```powershell
+D:\php82\php.exe scripts\rag_selftest.php
+```
+
+- 结果：**通过 165 项，失败 0 项**（`RC=0`），9 节覆盖缓存层 / 分词 / 切分 / 索引构建 / 检索排序 / 元数据过滤 / 片段与注入渲染 / 边界与降级 / 预留向量层。
+- 交叉验证：`D:\php\php.exe`（**PHP 8.5.9**）同样 165 项全绿，与 `D:\php82\php.exe`（**8.2.31**，对齐线上）行为一致 → 实现不依赖小版本特性。
+- 自测只用纯函数 + 合成语料，**不连库、不发网络请求**，可在任意环境复跑。
+
+### 6.5 本轮修订
+
+| 项 | 内容 |
+| --- | --- |
+| 断言修正 | `df` 标题词断言原用 token `上宣`——该 bigram 在测试语料中并不存在（标题「作品集上传说明」切分为 `作品/品集/集上/上传/传说/说明`），改用标题独占词 `说明` 并补 `df = 1` 断言 |
+| 浮点修正 | 新增 `check_close()` 容差断言：`rag_cosine([1,2],[1,2])` 实得 `0.9999999999999998`，IEEE754 下不应按逐位相等判定 |
+| FAQ 重构 | `faq_groups()` 抽出（`api/chatbot_prompt_lib.php`），下标即答案序号，**不得重排/插入，只能在末尾追加**（`faqEnrich()` 依赖该下标） |
+
+---
+
+## 7. 交付物
 
 | 文件 | 说明 |
 | --- | --- |
 | `scripts/embeddings_probe.php` | 嵌入接口可用性探测（默认干跑；`--live` 需 `LUOTENG_SMOKE_ALLOW_LIVE=1`；不打印密钥） |
+| `api/rag_lib.php` | RAG 一期检索库（语料 / 切分 / 索引 / BM25 检索 / 注入渲染 / 二期向量层预留） |
+| `scripts/rag_selftest.php` | RAG 一期自测（9 节 165 项断言，CLI-only，纯函数不连库） |
 | `output/W3-RAG一期进展.md` | 本文 |
 
 ### 探测脚本设计要点
