@@ -56,6 +56,12 @@ tests/coverage/
 /build/
 *.map
 
+# === 前端（Vue）构建产物 ===
+# dist 为本地构建产物，不入库；部署时本地构建后上传服务器（2C2G 服务器不做构建）
+/frontend/dist/
+# 历史遗留部署包，已废弃（现由本地构建 + 上传 dist 替代）
+/frontend/dist-deploy.zip
+
 # === 数据库备份 ===
 # 仅忽略备份文件，保留 sql/ 目录下的迁移脚本（add_*.sql 等）
 *.sql.gz
