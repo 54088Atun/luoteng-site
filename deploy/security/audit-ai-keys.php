@@ -169,7 +169,7 @@ if ($probe) {
             CURLOPT_TIMEOUT        => 15,
             CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $info['key']],
             CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_VERIFYHOST     => 2,
+            CURLOPT_SSL_VERIFYHOST => 2,
         ]);
         $body = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
