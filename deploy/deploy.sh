@@ -10,15 +10,18 @@
 #   <分支>       要同步的分支，默认 master
 #   --composer   同步后执行 composer install（vendor/ 被 git 忽略时需要）
 #   --frontend   同步后执行 npm install + npm run build（构建 Vue 前端到 dist/）
+#                ⚠ 默认不要使用：frontend/dist 已不再入库，正确做法是本地构建后
+#                  上传（bash deploy/publish-frontend.sh）。2C2G 服务器跑 vite build
+#                  易 OOM。deploy.config.php 的 run_frontend_build 应保持 false。
 #   --restart-ws 同步后重启麻将 WebSocket 服务（ws/ 代码变更时需要）
 #   --no-reset   安全模式（生产环境）：仅快进合并，不 reset / 不 clean
 #
 # 行为：
 #   【默认：强同步模式（测试环境）】
 #     1. git fetch + reset --hard 强制对齐远端（允许丢弃本地改动）
-#     2. git clean 清理多余文件，但保留敏感配置与上传目录
+#     2. git clean 清理多余文件，但保留敏感配置、上传目录与前端 dist（本地构建上传的产物）
 #     3. 可选：composer install --no-dev
-#     4. 可选：npm install + npm run build
+#     4. 可选：npm install + npm run build（默认关闭，见上）
 #     5. 可选：重启 WebSocket 服务
 #
 #   【--no-reset：安全模式（生产环境）】

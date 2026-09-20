@@ -95,10 +95,10 @@ npm run build        # 产物输出到 frontend/dist
 
 ```
 本地 git push → Gitee → Webhook POST → deploy/webhook.php（校验 Token，写队列标记）
-    → deploy-worker.sh（计划任务）→ deploy.sh → git 同步 + 可选 npm build/重启 WS
+    → deploy-worker.sh（计划任务）→ deploy.sh → git 同步 + 可选 composer/重启 WS
 ```
 
-前端改动需先在本地 `npm run build` 并提交 `frontend/dist` 产物（或配置 `run_frontend_build` 由服务器构建）。
+前端产物**不入库**：改动后在本地执行 `bash deploy/publish-frontend.sh --site=test --apply`（`npm run build` + rsync 上传 `frontend/dist`），服务器只做 git 同步、不构建（2C2G 跑 vite build 易 OOM）。
 
 ## 常用命令
 
@@ -135,9 +135,13 @@ node scripts/gen_api_doc.js
 
 | 路径 | 说明 |
 | --- | --- |
-| `config/db_config.php` | 数据库密码 |
-| `api/ai-keys.local.php` | AI 密钥 |
+| `config/db_config.php` | 数据库密码（模板：`api/db_config.example.php`） |
+| `api/ai-keys.local.php` | AI 密钥（模板：`deploy/test-env/ai-keys.local.php.example`） |
+| `api/deepseek.key` | DeepSeek 运行时密钥，服务器手动创建 |
+| `api/mail_config.local.php` | SMTP 发信凭据（模板：`api/mail_config.local.php.example`） |
+| `deploy/deploy.config.php` | Webhook 密钥与部署参数（模板：`deploy/deploy.config.example.php`） |
 | `redis_config.php` | Redis 密码 |
+| `frontend/dist/` | 前端构建产物（本地构建后上传，见 `deploy/publish-frontend.sh`） |
 | `uploads/` | 用户上传文件 |
 | `vendor/` | Composer 依赖（`composer install` 生成） |
 | `maintenance.json` / `site_closed.json` | 闭站开关状态 |
@@ -145,6 +149,43 @@ node scripts/gen_api_doc.js
 | `artwork_tags.json` | 作品标签规范池（后台「分类标签」维护） |
 | `banners.json` | 主页轮播配置 |
 | `*.log` / `logs/` | 日志 |
+
+## 安全红线（凭据管理）
+
+本仓库为公开仓库，**任何密钥、口令、凭据都不得进入 Git 历史**，包括已删除的文件——历史提交同样可见。
+
+凭据放置规则：
+
+| 类型 | 正确位置 | 禁止出现的位置 |
+| --- | --- | --- |
+| AI 密钥 | `api/ai-keys.local.php`、`api/deepseek.key` | PHP/JS 源码、`frontend/dist`、提交信息 |
+| 数据库 / Redis 口令 | `config/db_config.php`、`redis_config.php` | 同上 |
+| SMTP 凭据 | `api/mail_config.local.php` | 同上 |
+| Webhook 密钥 | `deploy/deploy.config.php` | 同上 |
+| 前端可见配置 | `frontend/.env.production`（仅 `VITE_` 公开值） | 服务端机密（Vite 会把值原样打进浏览器产物） |
+
+生成强随机值：`php -r "echo bin2hex(random_bytes(32));"`；写入密钥文件时用隐藏输入（如 `read -s`）或 `deploy/security/rotate-ai-key.php`，避免留在 shell 历史里。
+
+提交前自检（应无输出）：
+
+```bash
+git diff --cached | grep -iE 'sk-[A-Za-z0-9]{20,}'
+git ls-files | grep -iE 'deepseek\.key|ai-keys\.local\.php|\.env\.local$'
+```
+
+全历史自查（应为 0）：
+
+```bash
+git log -p --all | grep -cE 'sk-[A-Za-z0-9]{20,}'
+```
+
+确认泄露后的处置顺序（不可颠倒）：
+
+1. 到服务商控制台**作废**泄露密钥（先作废，才能拿历史里的值核对是哪一把）。
+2. `deploy/security/audit-ai-keys.php --probe` 确认各密钥存活状态。
+3. `git filter-repo`（或等价工具）改写历史清除密钥，注意用 `--prune-empty=never` 保留全部提交记录。
+4. `bash deploy/security/scrub-credentials.sh --apply` 清理服务器 shell 历史中的明文。
+5. 强推并**通知所有协作者重新克隆**：历史被改写后哈希全变，旧克隆无法直接 pull。
 
 ## License
 

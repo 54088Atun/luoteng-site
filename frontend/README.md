@@ -72,7 +72,14 @@ npm run build          # 等价于 vite build
 2. Nginx 配置所有非文件/非 API 请求回退到 `index.html`
 3. `/api/*` 继续由 php-fpm 处理
 
-产物需随 git 提交入库（Webhook 自动部署依赖该产物，服务器不在线上构建），详见仓库根 `deploy/README.md`。
+产物**不随 git 提交入库**（`frontend/dist/` 已在 `.gitignore` 中）。发布方式：
+
+```bash
+# 在仓库根目录执行：本地构建 + 上传到服务器
+bash deploy/publish-frontend.sh --site=test --apply
+```
+
+服务器只做 git 同步、不在线上构建（2C2G 跑 vite build 易 OOM），详见仓库根 `deploy/README.md`。
 
 ## 代码检查
 

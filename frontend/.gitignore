@@ -9,14 +9,14 @@ lerna-debug.log*
 
 node_modules
 .DS_Store
-# dist 目录需纳入版本控制以支持 Webhook 自动部署
-# dist
+# dist 为本地构建产物，不入库（部署时本地构建后上传服务器）
+dist
 dist-ssr
 coverage
 *.local
 
-# 允许提交部署包（用于 Webhook 自动部署）
-!dist-deploy.zip
+# 历史遗留部署包，已废弃（现由本地构建 + 上传 dist 替代）
+dist-deploy.zip
 
 # Editor directories and files
 .vscode/*

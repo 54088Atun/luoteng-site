@@ -2,24 +2,26 @@
 
 实现「本地提交 → Gitee → 服务器自动更新」的完整链路。
 
-当前架构：**Vue 前端构建产物随 git 同步**（`frontend/dist` 提交入库），服务器 Nginx docroot 指向 `frontend/dist`；PHP API / 麻将 WS 由仓库代码提供。部署流程为「git 同步 + 可选构建/重启」，无独立 zip 解压步骤。
+当前架构：**前端构建产物不入库，由本地构建后上传**（`frontend/dist` 已加入 `.gitignore`）；服务器 Nginx docroot 指向 `frontend/dist`（由 `deploy/publish-frontend.sh` 或手动 rsync 补齐），PHP API / 麻将 WS 由仓库代码提供。部署流程为「git 同步 + 可选 composer/重启」，**服务器不做前端构建**（2C2G 跑 vite build 易 OOM）。
 
 ## 架构
 
 ```
 本地开发机                    Gitee                       服务器（宝塔）
 ┌──────────────┐   push   ┌──────────────┐   Webhook   ┌────────────────────────────┐
-│ npm run build │ ──────▶ │ luoteng-site │ ───────────▶ │ webhook.php（校验 Token）   │
-│ git commit    │          │ 私有仓库      │  POST JSON   │   └─▶ deploy-worker.sh      │
-│ git push      │          └──────────────┘              │        └─▶ deploy.sh        │
-└──────────────┘                                          │    git 同步 + 可选 npm build│
-                                                          └────────────────────────────┘
+│ git commit   │ ──────▶ │ luoteng-site │ ───────────▶ │ webhook.php（校验 Token）   │
+│ git push     │          │ 私有仓库      │  POST JSON   │   └─▶ deploy-worker.sh      │
+└──────────────┘          └──────────────┘              │        └─▶ deploy.sh        │
+        │                                                │            git 同步          │
+        │ npm run build                                  │    （不构建前端）            │
+        └── rsync dist/ ───────────────────────────────▶ │  <站点>/frontend/dist       │
+             （publish-frontend.sh）                      └────────────────────────────┘
 ```
 
 工作方式：
-1. 前端改动 → 本地 `cd frontend && npm run build` → 提交 `frontend/src` 与 `frontend/dist` 产物。
-2. 后端（`api/ ws/` 等）改动 → 直接提交。
-3. `deploy.config.php` 可配置 `run_frontend_build=true`，让服务器代为 `npm install + npm run build`（2C2G 机器较慢，默认建议本地构建）。
+1. 前端改动 → 本地 `bash deploy/publish-frontend.sh --site=test --apply`（内部 `npm run build` + rsync 上传 `frontend/dist`）；代码本体（`frontend/src`）照常 commit / push。
+2. 后端（`api/ ws/` 等）改动 → 直接提交，走 Webhook 自动同步。
+3. **不要在服务器上构建前端**：`deploy.config.php` 的 `run_frontend_build` 保持 `false`。2C2G 机器上 `npm install + vite build` 峰值内存 1.5G+，会 OOM 并拖垮 PHP / MySQL / 麻将 WS。
 4. WebSocket 代码变更时配置 `restart_ws=true`，部署后自动重启麻将服务（会短暂中断对局，重启后自动恢复）。
 
 ## 一、服务器端准备（一次性）
@@ -53,17 +55,19 @@ cp deploy/deploy.config.example.php deploy/deploy.config.php
 vim deploy/deploy.config.php
 ```
 
-### 4. 安装依赖并构建前端（首次）
+### 4. 安装依赖并补齐前端产物（首次）
 
 ```bash
 # PHP 依赖
 /www/server/php/82/bin/php /www/server/php/82/bin/composer install --no-dev   # 或 composer install --no-dev
 
-# 前端依赖与构建（服务器已有 Node 时；否则在本地构建后提交 frontend/dist）
-cd /www/wwwroot/luoteng.top.test/frontend
-npm install
-npm run build
+# 前端产物：在【本地开发机】构建后上传，服务器不装 Node、不构建
+# （在仓库根目录，本地执行）
+bash deploy/publish-frontend.sh --site=test --apply
 ```
+
+> 首次克隆后 `frontend/dist` 是空的（已不入库），**必须**先跑一次上面的发布脚本，否则 Nginx docroot 没有 `index.html`，站点直接 404。
+> 服务器上不需要 `frontend/node_modules`；`deploy.sh` 的 `git clean` 已 `--exclude=frontend/dist`，上传的产物不会被后续部署清掉。
 
 ### 5. 初始化测试数据库
 
@@ -119,13 +123,16 @@ bash /www/wwwroot/luoteng.top.test/scripts/mj_ws.sh start -d
 ## 三、日常使用
 
 ```bash
-# 前端改动后先在本地构建（产物随提交同步到服务器）
-cd frontend && npm run build
-cd ..
+# 前端改动：本地构建 + 上传产物（产物不入库，不参与 git）
+bash deploy/publish-frontend.sh --site=test --apply
+
+# 代码改动（含 frontend/src）：正常提交推送，走 Webhook 自动同步
 git add .
 git commit -m "更新说明"
 git push
 ```
+
+> 顺序提示：先推送代码再发布前端，或反之都可，但**两端都要做**才完整 —— 只推代码会出现「源码已更新、线上页面还是旧构建」；只发前端会出现「页面是新的、后端行为还是旧的」。
 
 验证自动部署是否生效：
 
@@ -143,7 +150,8 @@ tail -n 30 /www/wwwroot/deploy-logs/webhook.log
 | 生产环境隔离 | 生产站点不部署 `deploy/webhook.php`，或部署后立即删除入口 |
 | 敏感文件 | `deploy/deploy.config.php`、`config/db_config.php` 等已被 `.gitignore` 忽略，且 `deploy.sh` 的 `git clean` 用 `--exclude` 保护 |
 | 运行态文件 | `artwork_categories.json`（分类词表）、`artwork_tags.json`（标签规范池）、`banners.json`（轮播）、`site_settings.json` 等由后台写入、不入库；`deploy.sh` 的 `git clean` 已 `--exclude` 保护，新增此类文件时必须同步补 `--exclude`，否则部署会被清掉 |
-| 构建产物 | `frontend/dist` 提交入库；`frontend/dist-deploy.zip` 为历史遗留（当前脚本已不使用），可删除减仓 |
+| 构建产物 | `frontend/dist` **不入库**（本地构建后上传）。不要改回「提交 dist」：既污染评审印象，也让历史里混入构建后的密钥副本（本项目已发生并被清理）。`frontend/dist-deploy.zip` 为历史遗留，已废弃并出库 |
+| 敏感信息入库 | 任何真实密钥都不得提交（赛道明文要求）。`.gitignore` 已覆盖 `api/ai-keys.local.php`、`api/deepseek.key`、`api/mail_config.local.php`、`config/db_config.php`、`redis_config.php`。**新增凭据类文件必须同步补 ignore 规则**；提交前可跑 `git diff --cached \| grep -iE 'sk-[A-Za-z0-9]{20,}'` 自检 |
 | WebSocket | `ws/` 代码变更后把 `restart_ws` 设为 `true`，部署结束自动重启（对局自动恢复） |
 
 ## 五、故障排查
@@ -154,7 +162,8 @@ tail -n 30 /www/wwwroot/deploy-logs/webhook.log
 | 返回 500「缺少 deploy.config.php」 | 未执行第 3 步 | 复制 example 并填写 |
 | 返回 429 | 上一次部署未完成 | 等待完成或检查 worker 计划任务 |
 | git pull 失败（权限） | 目录属主不是 www | `chown -R www:www /www/wwwroot/luoteng.top.test` |
-| 前端改动线上没生效 | 忘记本地 `npm run build` 并提交 `frontend/dist` | 重新构建后提交推送；或配置 `run_frontend_build` |
+| 前端改动线上没生效 | 只推了代码、没上传构建产物（`dist` 已不入库） | 本地执行 `bash deploy/publish-frontend.sh --site=test --apply`；用 `cat <站点>/frontend/dist/.build-info` 核对线上构建对应的提交 |
+| 站点打开 404 / 空白页 | 新克隆或重建目录后 `frontend/dist` 为空（该目录已不入库） | 跑一次 `bash deploy/publish-frontend.sh --site=test --apply` |
 | 后台改了分类/标签，前台看不到 | 根目录 `artwork_categories.json` / `artwork_tags.json` 不存在或不可写 | 确认站点根目录该文件存在且属主可写（`chown www:www`）；接口写入失败会返回「写入标签文件失败，请检查权限」 |
 | 麻将 WS 连不上 / 房间不存在 | 站点缺 `/ws` 反代，或 WS 服务连的库与 API 不一致 | 按第 6 步补 `location /ws`；确认 WS 与 API 同库同服 |
 | 部署后页面 500 | 敏感配置缺失 | 检查 `config/db_config.php` 等是否就位 |

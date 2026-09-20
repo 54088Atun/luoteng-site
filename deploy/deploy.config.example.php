@@ -37,9 +37,18 @@ return [
     // 部署完成后是否自动执行 composer install（vendor/ 被 git 忽略时需要）
     'run_composer' => true,
 
-    // 部署完成后是否自动构建前端（npm install + npm run build）
-    // 需要服务器已安装 Node.js（宝塔可通过「软件商店」安装 Node.js 版本管理器）
-    'run_frontend_build' => true,
+    // 部署完成后是否在服务器上构建前端（npm install + npm run build）
+    //
+    // 默认 false（强烈建议保持关闭）：
+    //   frontend/dist 已改为「本地构建产物、不入库」。正确做法是在本地执行
+    //   `bash deploy/publish-frontend.sh`（或手动 npm run build + 上传 dist），
+    //   服务器只负责 git 同步，不承担构建。
+    //   本项目服务器为 2C2G，element-plus / echarts / sass / vite 的
+    //   npm install + vite build 峰值内存可达 1.5G+，极易触发 OOM 或长时间无响应，
+    //   把 PHP/MySQL/WebSocket 一起拖垮。
+    //
+    // 仅在临时排障、且服务器配置足够时才改为 true（会启用 deploy.sh --frontend）。
+    'run_frontend_build' => false,
 
     // 部署完成后是否重启麻将 WebSocket 服务（ws/ 代码变更时需要）
     'restart_ws' => false,
