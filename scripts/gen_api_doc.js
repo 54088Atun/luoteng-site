@@ -119,6 +119,7 @@ const lines = [
   '- [管理后台](#管理后台)',
   '- [麻将子系统](#麻将子系统)',
   '- [内部工具库（非 HTTP 接口）](#内部工具库非-http-接口)',
+  '- [AI 流式接口契约（W2 冻结）](#ai-流式接口契约w2-冻结)',
   '',
   '## 公共接口',
   '',
@@ -194,6 +195,151 @@ lines.push('- 管理员操作需同时满足登录态 + `X-CSRF-Token` Header（
 lines.push('- 麻将子系统额外使用 `Authorization: Bearer <mj_jwt>`。');
 lines.push('- 文件上传使用 `multipart/form-data`，字段中携带 `csrf_token`。');
 lines.push('');
+
+/* ------------------------------------------------------------------ */
+/* 冻结章节：AI 流式接口契约（W2）                                       */
+/* ------------------------------------------------------------------ */
+/**
+ * 本段是**手工维护的契约冻结段**，内容不来自接口扫描，重跑生成器也不会丢失。
+ *
+ * 为什么必须冻结：前端（useAi 的 SSE 读取、AiStreamText / AiThinkingTrace /
+ * AiToolCallChip 组件）与后端（api/chatbot_stream.php、api/ai_tools_lib.php）
+ * 是靠这份帧结构对话的，一旦某侧单方面改名/加字段，线上表现为「一直转圈」或
+ * 静默丢内容，排查成本极高。
+ *
+ * 修改规则（三者必须同时改，保持一致）：
+ *   1. 本段；
+ *   2. api/chatbot_stream.php 顶部「SSE 事件契约」注释；
+ *   3. api/ai_tools_lib.php 的 ai_tools_definitions()。
+ * 同时更新下面的 FROZEN_VERSION 为本次提交短 hash。
+ */
+const FROZEN_VERSION = 'ec6c241';
+
+const frozen = [
+  '## AI 流式接口契约（W2 冻结）',
+  '',
+  '> 本段为手工维护的契约冻结段，不随接口扫描结果变化。',
+  '> 冻结基线：`' + FROZEN_VERSION + '`。改动 SSE 帧结构、done 帧字段或工具清单的提交，',
+  '> 必须同步修改本段、`api/chatbot_stream.php` 顶部契约注释、`api/ai_tools_lib.php` 的工具定义，三者保持一致。',
+  '',
+  '### 1. 端点',
+  '',
+  '`POST /api/chatbot_stream.php` —— AI 智能客服流式版（与非流式 `POST /api/chatbot.php` 共用同一份系统提示词与 FAQ 兜底）。',
+  '',
+  '| 项 | 值 |',
+  '| --- | --- |',
+  '| 方法 | `POST`；其他方法返回 `method_not_allowed` |',
+  '| 鉴权 | 公开，无需登录（密钥不暴露给前端） |',
+  '| 限流 | 每 60 秒 10 次；命中返回 `Retry-After` 响应头与 `rate_limited` 帧 |',
+  '| 请求体 | JSON：`message`（必填，1~500 字）、`history`（可选数组，取最近 12 条 = 6 轮） |',
+  '| 响应头 | `Content-Type: text/event-stream; charset=utf-8`、`Cache-Control: no-cache, no-store, must-revalidate`、`Connection: keep-alive`、`X-Accel-Buffering: no` |',
+  '',
+  '### 2. 帧格式',
+  '',
+  '所有帧统一为 `event: <名>` + 换行 + `data: <JSON>` + 空行。',
+  'JSON 以 UTF-8 原样编码（不转义中文、不转义斜杠），故 `data` 行内不含裸换行。',
+  '',
+  '### 3. 事件类型',
+  '',
+  '| event | 时机 | 字段 |',
+  '| --- | --- | --- |',
+  '| `meta` | 连接建立后的首帧，有且仅一帧 | `stream:true`；`configured:bool`（上游密钥是否就绪） |',
+  '| `thinking` | 思考态，可 0~多次 | `phase`：`analyze` \\| `tool` \\| `answer`；`text:string`（给访客看的一句话） |',
+  '| `tool_call` | 每次工具执行后 | `name:string`、`label:string`（已本地化的说明，如「搜索作品：治愈」）、`ok:bool`、`ms:int` |',
+  '| `delta` | 正文增量，可多次 | `text:string`（增量片段，前端按序累加，不可当作完整句） |',
+  '| `error` | 出错时，可选 | `code:string`、`msg:string`、`retry_after?:int`（仅 `rate_limited`） |',
+  '| `done` | **必定是最后一帧** | 见第 4 节 |',
+  '',
+  '保活帧：长时间无内容时服务端发送 SSE 注释帧 `: ping`，前端解析器应直接忽略。',
+  '',
+  '### 4. 收尾序列与 done 的三种形态',
+  '',
+  '统一收尾序列（成功、降级、失败均适用）：`...业务帧...` → `[error（可选）]` → `done`（必有，最后一帧）。',
+  '前端只需一套解析逻辑，不必区分「限流 / 未配置密钥 / 上游故障」。',
+  '',
+  '| 场景 | 是否发 error | done 字段 |',
+  '| --- | --- | --- |',
+  '| 正常回答 | 否 | `ok:true`、`fallback:false`、`model`、`rounds`、`tool_calls`、`reply_chars`、`prompt_tokens`、`reply_tokens`、`cached_tokens` |',
+  '| 未配置上游密钥（FAQ 兜底） | 否 | `ok:true`、`fallback:true`、`configured:false`、`tool_calls:0` |',
+  '| 上游未产出正文（FAQ 兜底） | 否 | `ok:true`、`fallback:true`、`model`、`rounds`、`tool_calls` 等 |',
+  '| 参数 / 限流 / 服务异常 | 是 | `ok:false`、`fallback:true`（`rate_limited` 额外带 `retry_after`） |',
+  '',
+  '字段口径：',
+  '',
+  '- `fallback`：本次回答是否走了 FAQ 兜底；前端据此决定不挂「AI 生成」标记。',
+  '- `model`：实际服务模型；取不到时为空串。',
+  '- `rounds`：上游往返轮数（含工具轮），上限 `CHAT_STREAM_MAX_ROUNDS = 3`。',
+  '- `tool_calls`：本次实际执行的工具次数。',
+  '- `reply_chars`：正文总字符数（UTF-8）。',
+  '- `prompt_tokens` / `reply_tokens` / `cached_tokens`：仅取上游 usage，**取不到为 `null`，不做估算**。',
+  '',
+  '### 5. 错误码',
+  '',
+  '| code | 触发条件 | 可重试 |',
+  '| --- | --- | --- |',
+  '| `method_not_allowed` | 非 POST 请求 | 否 |',
+  '| `rate_limited` | 命中限流（带 `retry_after`，单位秒） | 是，等 `retry_after` 秒 |',
+  '| `empty_message` | `message` 为空 | 否 |',
+  '| `message_too_long` | `message` 超过 500 字 | 否 |',
+  '| `server_error` | 服务端异常或致命错误（shutdown 守卫补发） | 是 |',
+  '| 其余 | `ai_usage_err_code()` 归一后的上游 / 网络类错误码 | 是 |',
+  '',
+  '约定：只返回稳定错误码与一句话文案，绝不透传上游原始报错（OWASP LLM07）。',
+  '已经流出去的正文无法收回，前端应保留已显示内容并追加兜底提示。',
+  '',
+  '### 6. 工具调用契约',
+  '',
+  '工具定义见 `api/ai_tools_lib.php` 的 `ai_tools_definitions()`，与上游请求的 `tools` 字段同构（OpenAI 兼容 function calling）。',
+  '',
+  '| 工具名 | 用途 | 入参 | 必填 |',
+  '| --- | --- | --- | --- |',
+  '| `search_artworks` | 按关键词 / 分类 / 标签检索已发布作品 | `keyword`、`category`、`tag`、`limit`（默认 6，上限 20） | 无 |',
+  '| `get_artwork_detail` | 取单件作品详情 | `id`（正整数） | `id` |',
+  '| `list_rankings` | 取榜单：`type=game` 当月分数榜（需 `key`）/ `type=artwork` 热度榜 | `type`（`game` \\| `artwork`）、`key`、`month`（YYYY-MM）、`limit` | `type` |',
+  '| `get_announcements` | 取站点生效公告 | `limit`（默认 5，上限 20） | 无 |',
+  '| `check_mahjong_room_status` | 查麻将房间状态（仅登录用户，仅返回聚合信息） | `room_id` | `room_id` |',
+  '',
+  '调度入口 `ai_tools_dispatch(string $name, array $args, array $ctx = [])` 返回结构固定如下：',
+  '',
+  '| 字段 | 类型 | 说明 |',
+  '| --- | --- | --- |',
+  '| `ok` | bool | 工具是否成功；失败不抛异常 |',
+  '| `name` | string | 工具名（回显） |',
+  '| `args` | array | 实际生效参数（已钳制后的值） |',
+  '| `ms` | int | 执行耗时（毫秒） |',
+  '| `count` | int | 返回条目数 |',
+  '| `payload` | array | 结构化结果 |',
+  '| `error` | string | 失败原因（成功为空串） |',
+  '| `truncated` | bool | 结果是否因超限被截断 |',
+  '',
+  '硬约束：',
+  '',
+  '- 本函数绝不抛异常：任何失败都以 `ok=false` + `error` 返回，对话照常继续。',
+  '- 模型给出的参数视为不可信：逐项白名单取值 + 类型钳制；工具名走 `ai_tools_names()` 白名单。',
+  '- 单次结果文本上限 `AI_TOOL_MAX_CHARS = 2200` 字符，超出即截断并置 `truncated=true`。',
+  '- 工具返回文本按「不可信数据」经 `ai_guard_wrap()` 包裹后才进入上下文（OWASP LLM01）。',
+  '- 数据边界：只读「访客不登录即可见」的公开内容；禁止读取 users 隐私字段、投稿与评论正文、用户级明细、各类日志与凭据。',
+  '- 相关上限：`AI_TOOL_DEFAULT_ITEMS = 6`、`AI_TOOL_MAX_ITEMS = 20`、`AI_TOOL_TEXT_LIMIT = 180`。',
+  '',
+  '### 7. 前端消费要点',
+  '',
+  '- 使用独立 `fetch` + `ReadableStream` 读取，不用 `EventSource`（需 POST 且携带 `history`）。',
+  '- `done.fallback === true` 时不挂 AI 生成标记（该文案来自 FAQ 兜底，并非模型生成）。',
+  '- 收到 `error` 帧先展示 `msg`（`rate_limited` 可用 `retry_after` 做倒计时），收到 `done` 后关闭流。',
+  '',
+  '### 8. 契约自测',
+  '',
+  '```bash',
+  'curl -N -X POST https://<host>/api/chatbot_stream.php \\',
+  '  -H "Content-Type: application/json" \\',
+  '  -d \'{"message":"最近有什么作品"}\'',
+  '```',
+  '',
+  '期望帧序：`meta` →（`thinking` / `tool_call` / `delta` 任意若干）→ `done`，且 `done` 为最后一帧。',
+  '',
+];
+
+for (const line of frozen) lines.push(line);
 
 fs.writeFileSync(OUTPUT, lines.join('\n'), 'utf-8');
 console.log('API docs written to', OUTPUT);
