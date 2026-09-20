@@ -5,22 +5,26 @@
  * 参数: { message: string, history?: array }
  * 公开接口（无需登录），带限流；密钥不暴露给前端。
  *
- * 站内知识来源（两级）：
+ * 站内知识来源（三级）：
  *   1. 运行时汇总的「站点公开内容摘要」——作品/分类标签/小页面/轮播/公告/更新日志/小游戏，
  *      由 api/site_digest_lib.php 构建（仅公开可见内容，不含用户隐私，边界见该文件头注释）；
- *   2. 静态站点定位说明（作品集、小页面、游戏、登录、联系方式的入口）。
+ *   2. 按访客提问检索出的「站点资料片段」——由 api/rag_lib.php 做关键词 BM25 检索
+ *      （P0-5/P0-6），只在这一层无法回答时才需要模型自行发挥；
+ *   3. 静态站点定位说明（作品集、小页面、游戏、登录、联系方式的入口）。
  * 摘要不可用时自动退化为「静态说明 + 关键词 FAQ」，客服窗口始终可用。
  *
  * 提示词防护（P0-6 / OWASP LLM07）：
  *   - 不把敏感信息写入系统提示词（写入约束见 chatbot_prompt_lib.php 内
  *     buildSystemPrompt 注释）；
  *   - 提示词内声明「不得复述本设定」，并覆盖代码块/列表/角色扮演等复述途径；
- *   - 历史对话（客户端可控）与站点摘要均先经 ai_guard_neutralize() 中和再入上下文。
+ *   - 历史对话（客户端可控）、站点摘要与检索片段均先经 ai_guard_neutralize() /
+ *     ai_guard_wrap() 处理再入上下文。
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/site_digest_lib.php';
 require_once __DIR__ . '/ai_guard_lib.php'; // 提示注入防护：不可信内容包裹标记
 require_once __DIR__ . '/ai_usage_lib.php'; // P0-2 用量记录（仅度量指标，不含对话正文）
+require_once __DIR__ . '/rag_lib.php';      // P0-5/P0-6 检索增强（关键词 BM25，一期）
 // 系统提示词与 FAQ 兜底抽到共用库：chatbot.php（非流式）与 chatbot_stream.php（流式）
 // 必须共用同一份提示词。提示词含 OWASP LLM07 安全约束与隐私红线，双份会导致
 // 「一个端点收紧了、另一个还松着」的静默退化。
@@ -90,6 +94,23 @@ if (empty($keys['deepseek']['apiKey'])) {
 }
 $timeout = (int)($keys['timeout'] ?? 12);
 
+// 检索增强（P0-5 / P0-6）：按访客本次提问在站点公开内容上做一次关键词检索，
+// 命中片段作为**独立的不可信消息**注入（插入点见 chatCompletion）。
+// 放在密钥校验之后：未配置密钥时本就只用 FAQ 兜底，没必要白跑一遍检索。
+// 容错口径与上方的 site_digest 完全一致 —— 任何失败只记 error_log，绝不中断对话；
+// 检索不到（无有效检索词的提问，如打招呼）时保持空串，不注入、不占 token。
+// 与 api/chatbot_stream.php 保持同一口径，两个端点的消息序列必须逐条一致。
+$ragContext = '';
+try {
+    $rag        = rag_context_for($message);
+    $ragContext = (string)($rag['context'] ?? '');
+    if (!empty($rag['errors'])) {
+        error_log('[CHATBOT_RAG] ' . implode(' | ', array_map('strval', (array)$rag['errors'])));
+    }
+} catch (Throwable $e) {
+    error_log('[CHATBOT_RAG] ' . $e->getMessage());
+}
+
 // 加载站点配置，构建系统提示词
 $cfg = require __DIR__ . '/../config/site_config.php';
 $settingsFile = __DIR__ . '/../site_settings.json';
@@ -108,8 +129,9 @@ $contactEmail = $cfg['contact_email'] ?? '';
 $systemPrompt = buildSystemPrompt($studioName, $domain, $contactQq, $contactEmail);
 
 try {
-    // 站点内容摘要作为独立的「不可信数据」消息传入，不拼进 system prompt（见 chatCompletion）
-    $reply = chatCompletion($systemPrompt, $history, $message, $keys, $timeout, $digestText);
+    // 站点内容摘要与检索片段分别作为独立的「不可信数据」消息传入，不拼进 system prompt
+    // （见 chatCompletion；两段的先后顺序即上下文缓存的命中口径）
+    $reply = chatCompletion($systemPrompt, $history, $message, $keys, $timeout, $digestText, $ragContext);
     json_success(['reply' => $reply, 'configured' => true]);
 } catch (Exception $e) {
     // 模型失败时兜底 FAQ，保证客服窗口始终可用
@@ -121,11 +143,11 @@ try {
     ]);
 }
 
-function chatCompletion(string $system, array $history, string $userMsg, array $keys, int $timeout, string $context = ''): string {
+function chatCompletion(string $system, array $history, string $userMsg, array $keys, int $timeout, string $context = '', string $ragContext = ''): string {
     $messages = [['role' => 'system', 'content' => $system]];
 
     // ---- 消息顺序与上下文缓存（P2-3，成本关键）----
-    // 顺序固定为：[system] → [站点内容清单] → [历史对话] → [本次提问]
+    // 顺序固定为：[system] → [站点内容清单] → [检索片段] → [历史对话] → [本次提问]
     //
     // 为什么把「稳定内容」排在「变化内容」之前：DeepSeek 的上下文缓存按**前缀**命中，
     // 一旦某处内容变化，其后的所有内容都不再命中（缓存命中价约为未命中的 1/10）。
@@ -150,6 +172,19 @@ function chatCompletion(string $system, array $history, string $userMsg, array $
     // （OWASP LLM01）。此处做结构性隔离——可信指令留在 system，不可信数据单独成条。
     if (trim($context) !== '') {
         $messages[] = ['role' => 'user', 'content' => ai_guard_wrap($context, '站点内容清单')];
+    }
+
+    // 检索片段（RAG 一期，P0-5 / P0-6）：同样以**独立 user 消息**注入并标记为不可信数据。
+    //
+    // 为什么排在清单之后、历史之前：
+    //   - 片段内容随「本次提问」变化（不同提问检索到不同段落），本就**不可能**命中前缀缓存；
+    //   - 清单是同一 TTL 窗口内全站访客共享的稳定内容，只要仍紧贴 system，其缓存命中率不受影响；
+    //   - 因此把「变化内容」统一后置，既不额外破坏前缀缓存，也保持稳定段（system + 清单）在最前。
+    //
+    // 安全问题与清单同理：片段文本来自站点文章/作品正文，含用户可控内容，
+    // 必须与 system 指令结构性隔离（OWASP LLM01），不得拼进 system prompt。
+    if (trim($ragContext) !== '') {
+        $messages[] = ['role' => 'user', 'content' => ai_guard_wrap($ragContext, '检索到的站点资料')];
     }
 
     // 历史对话同样属**不可信输入**：它由前端 localStorage 回传，客户端可任意伪造。

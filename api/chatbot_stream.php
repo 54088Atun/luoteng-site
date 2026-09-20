@@ -40,8 +40,8 @@
  * =============================================================================================
  *
  * 提示词防护（P0-6 / OWASP LLM07）：安全约束与写入红线见 chatbot_prompt_lib.php 的
- * buildSystemPrompt() 注释；历史对话、站点清单、工具返回结果三者都按「不可信数据」
- * 处理（ai_guard_neutralize / ai_guard_wrap），结构性隔离于 system 指令之外。
+ * buildSystemPrompt() 注释；历史对话、站点清单、检索片段、工具返回结果四者都按
+ * 「不可信数据」处理（ai_guard_neutralize / ai_guard_wrap），结构性隔离于 system 指令之外。
  */
 
 require_once __DIR__ . '/config.php';
@@ -49,6 +49,7 @@ require_once __DIR__ . '/site_digest_lib.php';
 require_once __DIR__ . '/ai_guard_lib.php';       // 提示注入防护：不可信内容包裹标记
 require_once __DIR__ . '/ai_usage_lib.php';       // P0-2 用量记录（仅度量指标，不含对话正文）
 require_once __DIR__ . '/ai_tools_lib.php';       // P0-12 站点数据工具层
+require_once __DIR__ . '/rag_lib.php';            // P0-5/P0-6 检索增强（关键词 BM25，一期）
 // 系统提示词与 FAQ 兜底必须与 api/chatbot.php 共用同一份（见 chatbot_prompt_lib.php 头注释）
 require_once __DIR__ . '/chatbot_prompt_lib.php';
 
@@ -422,6 +423,32 @@ try {
         exit;
     }
 
+    /* ---- 4.3b 检索增强（RAG 一期，P0-5 / P0-6） ---- */
+    // 按访客本次提问在站点公开内容上做一次关键词检索，命中片段随消息一起注入（见 4.4）。
+    //
+    // 为什么是「服务端先检索、结果自动注入」而不是让模型主动调工具：
+    //   1. 工具契约已在 W2 冻结（5 个工具 / 6 个 SSE 事件名），新增 rag_search 会让
+    //      前端解析器、文档冻结段与契约自测同时漂移；
+    //   2. 检索是**每轮对话都要做**的固定动作，交给模型决策要多一次上游往返（成本 + 延迟），
+    //      而本地 BM25 检索是毫秒级，直接做更划算；
+    //   3. 模型拿不到「片段来自哪次检索」的时序信息也无妨 —— 片段与清单同属只读素材。
+    //
+    // 容错口径与 4.2 的 site_digest 完全一致：任何失败只记 error_log，绝不中断对话，
+    // 检索不到（如打招呼这类无有效检索词的提问）则 $ragContext 保持空串、不注入。
+    $ragContext = '';
+    try {
+        $rag        = rag_context_for($message);
+        $ragContext = (string)($rag['context'] ?? '');
+        if (!empty($rag['errors'])) {
+            // 索引构建期的数据源失败会累积在 errors 里（不抛异常）；此处只留痕，不影响回答。
+            // 注意：不发 per-request 的 info 级日志 —— 每次对话都写一行会把 error_log 灌满，
+            // 真正需要看「检索了几条」时用 rag_stats() 或检索自测脚本即可。
+            error_log('[CHATBOT_RAG] ' . implode(' | ', array_map('strval', (array)$rag['errors'])));
+        }
+    } catch (Throwable $e) {
+        error_log('[CHATBOT_RAG] ' . $e->getMessage());
+    }
+
     // 单轮超时：比非流式放宽（要多轮往返 + 工具执行）；
     // 整体上限按「轮数 × 单轮 + 余量」设，避免 PHP 在执行中被 max_execution_time 掐断
     $perRound = min(40, max(20, (int)($keys['timeout'] ?? 12) + 10));
@@ -450,13 +477,22 @@ try {
     $systemPrompt = buildSystemPrompt($studioName, $domain, $contactQq, $contactEmail)
                   . buildToolInstruction();
 
-    // 顺序固定：[system] → [站点内容清单] → [历史对话] → [本次提问]
+    // 顺序固定：[system] → [站点内容清单] → [检索片段] → [历史对话] → [本次提问]
     // 「稳定内容」排在「变化内容」之前，让上下文缓存按前缀命中（详见 chatbot.php 内实测注释）。
     $messages = [['role' => 'system', 'content' => $systemPrompt]];
 
     if (trim($digestText) !== '') {
         // 不可信数据独立成条，不与 system 指令同处一条消息（OWASP LLM01）
         $messages[] = ['role' => 'user', 'content' => ai_guard_wrap($digestText, '站点内容清单')];
+    }
+
+    if (trim($ragContext) !== '') {
+        // 检索片段紧跟在清单之后、历史之前，理由同 P2-3 的缓存顺序（见 chatbot.php）：
+        //   - 清单在同一 TTL 窗口内对所有访客完全相同，必须紧贴 system 才能命中前缀缓存；
+        //   - 检索片段随每次提问变化，本就不可能命中缓存，排在清单之后不会再额外破坏缓存。
+        // 信任边界与清单一致：同样是**不可信数据**（片段含用户可控的作品标题/标签/昵称），
+        // 因此独立成条 + ai_guard_wrap，绝不拼进 system 或与 system 同处一条消息。
+        $messages[] = ['role' => 'user', 'content' => ai_guard_wrap($ragContext, '检索到的站点资料')];
     }
 
     foreach ($history as $turn) {
