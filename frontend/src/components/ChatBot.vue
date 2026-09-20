@@ -4,10 +4,10 @@
       <div v-if="open" class="chat-panel" role="dialog" aria-label="智能客服小筒">
         <div class="chat-header">
           <div class="chat-title">
-            <span class="chat-avatar">🀥</span>
+            <span class="chat-avatar" aria-hidden="true">🀥</span>
             <div>
               <div class="chat-name">小筒</div>
-              <div class="chat-status">{{ thinking ? '正在输入…' : '在线，随时问我' }}</div>
+              <div class="chat-status">{{ status }}</div>
             </div>
           </div>
           <button class="chat-close" aria-label="关闭" @click="open = false">×</button>
@@ -15,14 +15,26 @@
 
         <div ref="bodyRef" class="chat-body">
           <div v-for="(m, i) in messages" :key="i" class="msg-row" :class="m.role">
-            <div class="msg-bubble">
-              <span class="msg-text">{{ m.content }}</span>
-              <AiGeneratedBadge v-if="m.ai" variant="block" note="回复" />
-            </div>
-          </div>
-          <div v-if="thinking" class="msg-row assistant">
-            <div class="msg-bubble typing">
-              <span></span><span></span><span></span>
+            <div class="msg-col">
+              <AiThinkingTrace
+                v-if="m.steps && m.steps.length"
+                :steps="m.steps"
+                :active="m.streaming"
+              />
+              <div class="msg-bubble">
+                <template v-if="m.role === 'user'">
+                  <span class="msg-text">{{ m.content }}</span>
+                </template>
+                <template v-else>
+                  <span v-if="m.streaming && !m.content && !(m.steps && m.steps.length)" class="typing">
+                    <span></span><span></span><span></span>
+                  </span>
+                  <AiStreamText v-else :text="m.content" :streaming="m.streaming" />
+                  <span v-if="m.stopped" class="msg-flag">已停止生成</span>
+                  <!-- 合规：仅模型生成内容挂 AI 标识；FAQ 兜底为人工撰写文案，不挂 -->
+                  <AiGeneratedBadge v-if="m.ai" variant="block" note="回复" />
+                </template>
+              </div>
             </div>
           </div>
 
@@ -39,14 +51,20 @@
             type="text"
             placeholder="问问小筒…"
             maxlength="500"
-            :disabled="thinking"
+            :disabled="busy"
           />
-          <button type="submit" :disabled="thinking || !draft.trim()" aria-label="发送">
+          <button v-if="busy" type="button" class="btn-stop" aria-label="停止生成" @click="stop">
+            <span aria-hidden="true">■</span>
+          </button>
+          <button v-else type="submit" :disabled="!draft.trim()" aria-label="发送">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4 20-7z" />
             </svg>
           </button>
         </form>
+
+        <!-- 读屏播报只在粗粒度里程碑上更新：逐字更新 live region 会念个不停 -->
+        <p class="sr-only" role="status" aria-live="polite">{{ announce }}</p>
       </div>
     </transition>
 
@@ -60,23 +78,47 @@
 </template>
 
 <script setup>
-import { ref, reactive, nextTick, onMounted } from 'vue'
+import { ref, reactive, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useApi } from '@/composables/useApi.js'
+import { useAi } from '@/composables/useAi.js'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
+import AiStreamText from '@/components/AiStreamText.vue'
+import AiThinkingTrace from '@/components/AiThinkingTrace.vue'
 
 const { post } = useApi()
+const { streamChat } = useAi()
+
+const WELCOME = '你好呀！我是小筒，陆筒工作室的智能客服。想了解作品、小游戏，还是怎么登录？随时问我～'
+const IDLE_STATUS = '在线，随时问我'
 
 const open = ref(false)
 const draft = ref('')
-const thinking = ref(false)
+// 正在生成中（禁用输入 + 显示「停止生成」）
+const busy = ref(false)
+// 头部状态行
+const status = ref(IDLE_STATUS)
+// 读屏播报（与头部状态行分开，避免同一句话被念两遍）
+const announce = ref('')
 const bodyRef = ref(null)
 
-const WELCOME = '你好呀！我是小筒，陆筒工作室的智能客服。想了解作品、小游戏，还是怎么登录？随时问我～'
+// 当前流式请求的 Promise（挂 cancel()），用于「停止生成」与卸载清理
+let activeStream = null
+let stepSeq = 0
 
-const messages = reactive([
-  // ai 标记表示该条回复是否由模型生成；欢迎语与 FAQ 兜底均属人工撰写，不挂 AI 标识
-  { role: 'assistant', content: WELCOME, ai: false }
-])
+function newMsg(role, content, extra = {}) {
+  return {
+    role,
+    content,
+    // ai=true 表示该条回复由模型生成；欢迎语与 FAQ 兜底均属人工撰写，不挂 AI 标识
+    ai: false,
+    steps: [],
+    streaming: false,
+    stopped: false,
+    ...extra
+  }
+}
+
+const messages = reactive([newMsg('assistant', WELCOME)])
 
 const quickQuestions = [
   '作品集怎么看？',
@@ -85,50 +127,175 @@ const quickQuestions = [
   '怎么登录注册？'
 ]
 
+function setStatus(text, say) {
+  status.value = text
+  // say 省略表示只改头部文案，不重复播报
+  if (say !== undefined) announce.value = say
+}
+
 function toggle() {
   open.value = !open.value
   if (open.value) scrollToBottom()
 }
 
-async function onSend() {
-  const text = draft.value.trim()
-  if (!text || thinking.value) return
-  draft.value = ''
-  await send(text)
+function onSend() {
+  send(draft.value)
+}
+
+function stop() {
+  if (activeStream && typeof activeStream.cancel === 'function') {
+    activeStream.cancel()
+  }
+}
+
+/** 追加一条轨迹（思考 / 工具）；相邻重复的思考文案不叠加 */
+function pushStep(bot, step) {
+  const last = bot.steps[bot.steps.length - 1]
+  if (
+    step.kind === 'thinking' &&
+    last &&
+    last.kind === 'thinking' &&
+    last.phase === step.phase &&
+    last.text === step.text
+  ) {
+    return
+  }
+  bot.steps.push({ id: ++stepSeq, ...step })
+  scrollToBottom()
+}
+
+/** 发起一次流式对话，并把回调里的碎片写进 bot */
+async function streamOnce(message, history, bot) {
+  const promise = streamChat({
+    message,
+    history,
+    onThinking: (d) => {
+      pushStep(bot, { kind: 'thinking', phase: d.phase || 'analyze', text: d.text || '' })
+      if (d.phase === 'tool') setStatus('正在查询站点数据…', '小筒正在查询站点数据')
+      else if (d.phase === 'answer') setStatus('正在整理回答…', '小筒正在整理回答')
+    },
+    onToolCall: (d) => {
+      // 只用人话摘要（label）+ 成败 + 耗时，不回显工具返回的原始数据
+      pushStep(bot, {
+        kind: 'tool',
+        name: d.name || '',
+        label: d.label || '',
+        ok: d.ok !== false,
+        ms: Number(d.ms) || 0
+      })
+    },
+    onDelta: (d) => {
+      const first = !bot.content
+      bot.content += d.text
+      if (first) setStatus('正在作答…')
+      scrollToBottom()
+    }
+  })
+
+  activeStream = promise
+  try {
+    return await promise
+  } finally {
+    activeStream = null
+  }
+}
+
+/**
+ * 降级：流式端点根本没给出 SSE 时（老浏览器没有 ReadableStream / 网关拦截 / 405），
+ * 退回非流式端点，功能不丢，只是没有逐字与轨迹。
+ * 注意：服务端明确回 error 帧（如限流）时不走这里——重试只会再撞一次墙。
+ */
+async function fallbackNonStream(message, history, bot) {
+  setStatus('正在思考…')
+  try {
+    const res = await post('/chatbot.php', { message, history })
+    if (res && res.success) {
+      const data = res.data || {}
+      bot.content = data.reply || '抱歉，我好像走神了，再问一次试试？'
+      // 后端 fallback=true 表示走了关键词 FAQ 兜底（人工撰写文案），不是模型生成，
+      // 因此不挂 AI 标识——避免把固定问答误标成 AI 生成（合规标识必须真实）。
+      bot.ai = !data.fallback
+      return { ok: true, degraded: true }
+    }
+    return { ok: false, message: res?.message || '' }
+  } catch (e) {
+    return { ok: false, message: '' }
+  }
+}
+
+function finishMessage(bot, res) {
+  bot.streaming = false
+
+  if (res && res.cancelled) {
+    bot.stopped = true
+    if (!bot.content) {
+      bot.content = '（已停止生成）'
+      bot.ai = false
+    }
+    setStatus(IDLE_STATUS, '已停止生成')
+    scrollToBottom()
+    return
+  }
+
+  if (!res || !res.ok) {
+    const msg =
+      res?.message ||
+      (res?.errorCode === 'rate_limited' ? '问得有点快，请稍等片刻再问～' : '') ||
+      '网络开小差了，稍后再试试吧～'
+    // 失败时保留已收到的片段（如果有），没有就给一句可读的兜底
+    if (!bot.content) bot.content = msg
+    bot.ai = false
+    setStatus(IDLE_STATUS, '回答失败，请稍后再试')
+    scrollToBottom()
+    return
+  }
+
+  const done = res.done || {}
+  bot.ai = !done.fallback
+  if (!bot.content) {
+    // 正常路径下 done 之前必有 delta（含 FAQ 兜底帧），这里是防御性兜底
+    bot.content = '抱歉，我好像走神了，再问一次试试？'
+    bot.ai = false
+  }
+  setStatus(IDLE_STATUS, '回答已生成')
+  scrollToBottom()
 }
 
 async function send(text) {
-  if (thinking.value) return
-  messages.push({ role: 'user', content: text })
-  thinking.value = true
-  scrollToBottom()
+  const clean = String(text || '').trim()
+  if (!clean || busy.value) return
+  draft.value = ''
 
-  // 只携带最近 6 轮上下文
+  messages.push(newMsg('user', clean))
+
+  // 只携带最近 6 轮上下文：不含欢迎语、不含正在流式的空占位气泡
   const history = messages
-    .filter((m) => m.content !== WELCOME)
+    .filter((m) => m.content && m.content !== WELCOME && !m.streaming)
     .slice(-12, -1)
     .map((m) => ({ role: m.role, content: m.content }))
 
+  messages.push(newMsg('assistant', '', { streaming: true }))
+  // 必须从 messages 里取回：reactive 深包装发生在读取时，
+  // 直接用 push 进去的原始对象改属性不会触发更新
+  const bot = messages[messages.length - 1]
+
+  busy.value = true
+  setStatus('正在思考…', '小筒正在思考')
+  scrollToBottom()
+
+  let res
   try {
-    const res = await post('/chatbot.php', { message: text, history })
-    if (res.success) {
-      const data = res.data || {}
-      // 后端 fallback=true 表示走了关键词 FAQ 兜底（人工撰写文案），不是模型生成，
-      // 因此不挂 AI 标识——避免把固定问答误标成 AI 生成（合规标识必须真实）。
-      messages.push({
-        role: 'assistant',
-        content: data.reply || '抱歉，我好像走神了，再问一次试试？',
-        ai: !data.fallback
-      })
-    } else {
-      messages.push({ role: 'assistant', content: res.message || '网络开小差了，稍后再试试吧～', ai: false })
-    }
+    res = await streamOnce(clean, history, bot)
   } catch (e) {
-    messages.push({ role: 'assistant', content: '网络开小差了，稍后再试试吧～', ai: false })
-  } finally {
-    thinking.value = false
-    scrollToBottom()
+    res = { ok: false, streamUnavailable: false, message: '' }
   }
+
+  if (!res.ok && res.streamUnavailable) {
+    res = await fallbackNonStream(clean, history, bot)
+  }
+
+  finishMessage(bot, res)
+  busy.value = false
 }
 
 function scrollToBottom() {
@@ -141,6 +308,11 @@ function scrollToBottom() {
 
 onMounted(() => {
   // 占位，避免 SSR 问题；未来可在此做未读提示
+})
+
+onBeforeUnmount(() => {
+  // 面板卸载时中止未完成的流，避免连接悬着不放
+  stop()
 })
 </script>
 
@@ -231,7 +403,7 @@ onMounted(() => {
 .chat-close {
   background: none;
   border: none;
-  color: var(--bg);
+  color: var(--accent-ink);
   font-size: 1.5rem;
   cursor: pointer;
   line-height: 1;
@@ -257,8 +429,21 @@ onMounted(() => {
   justify-content: flex-end;
 }
 
-.msg-bubble {
+/* 气泡列：思考轨迹与气泡共享同一宽度上限，工具胶囊过长时截断 */
+.msg-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
   max-width: 82%;
+  min-width: 0;
+}
+
+.msg-row.user .msg-col {
+  align-items: flex-end;
+}
+
+.msg-bubble {
+  max-width: 100%;
   padding: 9px 13px;
   border-radius: 14px;
   font-size: 0.88rem;
@@ -285,10 +470,18 @@ onMounted(() => {
   border-bottom-right-radius: 4px;
 }
 
+.msg-flag {
+  display: inline-block;
+  margin-top: 0.5em;
+  font-size: 0.7rem;
+  color: var(--text-dim);
+}
+
 .typing {
-  display: flex;
+  display: inline-flex;
   gap: 4px;
-  align-items: center;
+  align-items: flex-end;
+  height: 1.2em;
 }
 
 .typing span {
@@ -373,6 +566,23 @@ onMounted(() => {
   cursor: not-allowed;
 }
 
+/* 生成中：同一位置换成「停止生成」，尺寸不变避免输入框跳动 */
+.btn-stop {
+  font-size: 0.7rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .chat-panel-enter-active,
 .chat-panel-leave-active {
   transition: opacity 0.2s ease, transform 0.2s ease;
@@ -383,6 +593,22 @@ onMounted(() => {
 .chat-panel-leave-to {
   opacity: 0;
   transform: translateY(12px) scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-fab,
+  .chat-panel-enter-active,
+  .chat-panel-leave-active,
+  .quick-chip {
+    transition: none;
+  }
+  .chat-fab:hover {
+    transform: none;
+  }
+  .typing span {
+    animation: none;
+    opacity: 0.6;
+  }
 }
 
 @media (max-width: 768px) {

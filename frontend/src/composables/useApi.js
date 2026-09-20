@@ -43,6 +43,43 @@ function refreshCsrfToken() {
 }
 
 /**
+ * 拼接 API 绝对路径。
+ *
+ * 单独导出：SSE 端点（useAi.streamChat）必须用 fetch + ReadableStream 自行读流，
+ * 不能走 request()（它 await res.json()，会把流一次性吞掉）。但「基础路径」和
+ * 「鉴权头」的口径必须与本文件完全一致，否则会出现「普通接口能登录态、流式接口 401」
+ * 这类难查的分裂，因此抽成模块级函数共用，而不是各写一份。
+ */
+export function buildApiUrl(path) {
+  if (path.startsWith('http')) return path
+  const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE
+  const p = path.startsWith('/') ? path : '/' + path
+  return base + p
+}
+
+/** 鉴权头（CSRF + JWT），与 request() 同源，供流式请求复用 */
+export function buildApiHeaders() {
+  const headers = {}
+
+  // CSRF Token（兼容旧模板注入）
+  if (typeof window !== 'undefined' && window.CSRF_TOKEN) {
+    headers['X-CSRF-Token'] = window.CSRF_TOKEN
+  }
+
+  // JWT Token（麻将子系统复用）
+  if (typeof window !== 'undefined') {
+    try {
+      const jwt = localStorage.getItem('mj_jwt')
+      if (jwt) headers['Authorization'] = 'Bearer ' + jwt
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  return headers
+}
+
+/**
  * 统一 API 请求封装
  * 继承原 api-utils.js 的容错逻辑：
  *  - 自动注入 CSRF Token（若页面存在 window.CSRF_TOKEN）
@@ -53,33 +90,8 @@ export function useApi() {
   const loading = ref(false)
   const error = ref(null)
 
-  function buildUrl(path) {
-    if (path.startsWith('http')) return path
-    const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE
-    const p = path.startsWith('/') ? path : '/' + path
-    return base + p
-  }
-
-  function getHeaders() {
-    const headers = {}
-
-    // CSRF Token（兼容旧模板注入）
-    if (typeof window !== 'undefined' && window.CSRF_TOKEN) {
-      headers['X-CSRF-Token'] = window.CSRF_TOKEN
-    }
-
-    // JWT Token（麻将子系统复用）
-    if (typeof window !== 'undefined') {
-      try {
-        const jwt = localStorage.getItem('mj_jwt')
-        if (jwt) headers['Authorization'] = 'Bearer ' + jwt
-      } catch (e) {
-        // ignore
-      }
-    }
-
-    return headers
-  }
+  const buildUrl = buildApiUrl
+  const getHeaders = buildApiHeaders
 
   async function safeJson(res) {
     const text = await res.text()
