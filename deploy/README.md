@@ -184,7 +184,17 @@ php deploy/security/rotate-ai-key.php /www/wwwroot/<站点>/api/ai-keys.local.ph
 # 仅当两站确实共用同一把密钥、或想让两站同时换新时，才用成套模式：
 # php deploy/security/rotate-ai-key.php --both --apply
 
-# 4) 巡检（已含 .key 与 ACME 探针）
+# 4) 密钥审计（找出孤儿密钥 —— 轮换工具管不到的那一类）
+php deploy/security/audit-ai-keys.php            # 本地扫描（配置 / shell 历史 / 归档 / 游离文件）
+php deploy/security/audit-ai-keys.php --probe    # 加存活检查（GET /models，零 token）
+# 退出码 1 = 存在「无人使用但仍有效」的密钥，需到控制台作废
+
+# 5) 清理 shell 历史中的密钥明文（务必在控制台作废之后执行）
+bash deploy/security/scrub-credentials.sh                              # 预览
+bash deploy/security/scrub-credentials.sh --apply                     # 执行（先备份再原子替换）
+bash deploy/security/scrub-credentials.sh --apply --only=<指纹>        # 只清理指定密钥
+
+# 6) 巡检（已含 .key 与 ACME 探针）
 SITE_URL=https://<站点> php scripts/site_scan.php
 ```
 
