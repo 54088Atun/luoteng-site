@@ -345,8 +345,10 @@ check_between('CSRF 在限流之前',
     $codeWriter, 'if (!sse_verify_csrf())', 'if (!sse_require_admin())', "sse_ratelimit_guard('ai_writer'");
 check_between('限流位置不变：鉴权之后、入参校验之前',
     $codeWriter, "sse_ratelimit_guard('ai_writer'", 'if (!sse_verify_csrf())', '$body = get_post();');
+// P0-1：ai_writer 已接入多供应商候选链，调用点改为 $keys[$prov]；
+// 只要仍在限流之后、仍走 sse_upstream_round()，路由语义不变。
 check_between('上游调用在限流之后',
-    $codeWriter, 'sse_upstream_round($keys[\'deepseek\']', "sse_ratelimit_guard('ai_writer'");
+    $codeWriter, 'sse_upstream_round($keys[$prov]', "sse_ratelimit_guard('ai_writer'");
 
 check_true('超时护栏设 30 秒下限（文案类任务更长）',
     str_contains($codeWriter, 'if ($timeout < 30) $timeout = 30;'));

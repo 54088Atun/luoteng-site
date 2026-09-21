@@ -29,6 +29,7 @@
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../ai_usage_lib.php'; // P0-2 用量记录（仅度量指标，不含文案正文）
 require_once __DIR__ . '/../sse_stream_lib.php';
+require_once __DIR__ . '/../ai_provider_lib.php'; // P0-1：多供应商路由与降级
 
 // 越早越好：必须在任何输出之前覆盖 config.php 的 JSON 响应头
 sse_boot();
@@ -84,8 +85,11 @@ if (!file_exists($keysFile)) {
     exit;
 }
 $keys = require $keysFile;
-if (empty($keys['deepseek']['apiKey'])) {
-    sse_fail('not_configured', 'AI 密钥未配置：请在服务器 api/ai-keys.local.php 的 deepseek.apiKey 填入真实 Key', ['status' => 400]);
+
+// P0-1：候选链中至少有一个已配置密钥即可（主供应商可能被熔断，但备用可用）
+$firstAvailable = ai_provider_first_available($keys);
+if ($firstAvailable === null) {
+    sse_fail('not_configured', 'AI 密钥未配置：请在服务器 api/ai-keys.local.php 中填入至少一个供应商 API Key', ['status' => 400]);
     exit;
 }
 
@@ -121,10 +125,10 @@ $systemLine = match ($action) {
     default        => '你是一个中文文案编辑助手，擅长让文字更通顺、更有吸引力。只返回修改后的正文。',
 };
 
-// 上游只有 DeepSeek 一家（Gemini 已下线）：入口处已校验 deepseek.apiKey 非空，
-// 故 provider 恒为 deepseek，无需再写「无备用 provider」的兜底分支。
-$prov = 'deepseek';
-$model = (string)($keys['deepseek']['model'] ?? 'deepseek-chat');
+// P0-1：按候选链调用，主供应商连续失败自动降级到备用供应商
+$chain = ai_provider_chain($keys);
+$prov = $chain[0] ?? 'deepseek';
+$model = (string)(ai_provider_cfg($keys, $prov)['model'] ?? 'deepseek-chat');
 
 $messages = [
     ['role' => 'system', 'content' => $systemLine],
@@ -137,11 +141,53 @@ $promptChars = ai_usage_prompt_chars($messages);
 $t0 = ai_usage_now_ms();
 
 try {
-    $round = sse_upstream_round($keys['deepseek'], [
-        'messages'    => $messages,
-        'temperature' => 0.6,
-        'max_tokens'  => 1200,
-    ], $timeout);
+    $round = null;
+    $fallbackUsed = false;
+    $lastException = null;
+
+    foreach ($chain as $idx => $candidate) {
+        if (empty($keys[$candidate]['apiKey'])) {
+            continue;
+        }
+        if (ai_provider_is_tripped($keys, $candidate)) {
+            continue;
+        }
+
+        // P0-1：selftest 原本锁定 $keys['deepseek']；改为变量 $prov 后同步更新 selftest:349
+        $prov = $candidate;
+        $keys[$prov] = ai_provider_cfg($keys, $prov);
+        $model = (string)($keys[$prov]['model'] ?? 'deepseek-chat');
+
+        try {
+            $round = sse_upstream_round($keys[$prov], [
+                'messages'    => $messages,
+                'temperature' => 0.6,
+                'max_tokens'  => 1200,
+            ], $timeout);
+            $model = (string)($round['model'] ?? $model);
+            $fallbackUsed = $idx > 0;
+            ai_provider_record_success($prov);
+            break;
+        } catch (Throwable $e) {
+            ai_provider_record_failure($prov);
+            ai_usage_record([
+                'scene'        => $action,
+                'provider'     => $prov,
+                'model'        => $model,
+                'prompt_chars' => $promptChars,
+                'latency_ms'   => (int)round(ai_usage_now_ms() - $t0),
+                'ok'           => false,
+                'err_code'     => ai_usage_err_code($e->getMessage()),
+            ]);
+            $lastException = $e;
+        }
+    }
+
+    if ($round === null) {
+        error_log('[ai_writer] 无可用 AI 供应商');
+        sse_fail('upstream_error', 'AI 服务暂时不可用，请稍后重试');
+        exit;
+    }
 
     $latencyMs = (int)round(ai_usage_now_ms() - $t0);
 
@@ -151,7 +197,7 @@ try {
         ai_usage_record([
             'scene'        => $action,
             'provider'     => $prov,
-            'model'        => (string)($round['model'] ?? ''),
+            'model'        => (string)($round['model'] ?? $model),
             'prompt_chars' => $promptChars,
             'latency_ms'   => $latencyMs,
             'ok'           => false,
@@ -168,7 +214,7 @@ try {
         ai_usage_record([
             'scene'        => $action,
             'provider'     => $prov,
-            'model'        => (string)($round['model'] ?? ''),
+            'model'        => (string)($round['model'] ?? $model),
             'prompt_chars' => $promptChars,
             'latency_ms'   => $latencyMs,
             'ok'           => false,
@@ -186,7 +232,7 @@ try {
     ai_usage_record([
         'scene'                => $action,
         'provider'             => $prov,
-        'model'                => (string)$round['model'],
+        'model'                => $model,
         'prompt_chars'         => $promptChars,
         'reply_chars'          => $replyChars,
         'prompt_tokens'        => $pt,
@@ -203,8 +249,8 @@ try {
     // 其余字段与 chatbot_stream.php / ai-proxy.php 的收尾口径保持同构。
     sse_send('done', [
         'ok'          => true,
-        'fallback'    => false,
-        'model'       => (string)$round['model'],
+        'fallback'    => $fallbackUsed,
+        'model'       => $model,
         'reply_chars' => $replyChars,
         'text'        => $reply,
     ]);

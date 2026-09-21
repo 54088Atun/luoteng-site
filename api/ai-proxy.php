@@ -30,6 +30,7 @@ require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/ai_usage_lib.php';
 require_once __DIR__ . '/ai_cache_lib.php';   // P2-4：L1 短文案精确匹配缓存
 require_once __DIR__ . '/sse_stream_lib.php';
+require_once __DIR__ . '/ai_provider_lib.php'; // P0-1：多供应商路由与降级
 
 // 越早越好：必须在任何输出之前覆盖 config.php 的 JSON 响应头
 sse_boot();
@@ -56,7 +57,7 @@ session_write_close();
 
 $body = get_post();
 $prompt = trim($body['prompt'] ?? '');
-$provider = strtolower($body['provider'] ?? 'deepseek');
+$provider = strtolower($body['provider'] ?? 'auto');
 $temperature = (float)($body['temperature'] ?? 0.3);
 // 调用场景：用于用量统计分账（前台哪个小页面在消耗额度）。白名单外归一为 generic。
 $scene = ai_usage_normalize_scene($body['scene'] ?? null);
@@ -66,8 +67,8 @@ if (empty($prompt)) {
     exit;
 }
 
-// 上游只有 DeepSeek（Gemini 已下线）；auto = 使用 ai-keys.local.php 的 default
-if (!in_array($provider, ['deepseek', 'auto'], true)) {
+// P0-1：provider = auto 时使用候选链；显式指定时只校验格式（是否已配置在读取 keys 后二次校验）
+if ($provider !== 'auto' && !preg_match('/^[a-z0-9_-]+$/', $provider)) {
     sse_fail('bad_request', '不支持的 provider', ['status' => 400]);
     exit;
 }
@@ -92,25 +93,17 @@ if (!file_exists($keysFile)) {
 $keys = require $keysFile;
 
 $defaultProvider = $keys['default'] ?? 'deepseek';
+$requestedProvider = $provider === 'auto' ? $defaultProvider : $provider;
+
 // 流式会把连接保持到**整段生成结束**，超时护栏必须覆盖完整生成过程，而不是只覆盖首字节。
 // 原 10 秒是给「短 JSON 一次性返回」定的；流式下它会在一句话说到一半时切断连接。
 // 因此设 30 秒下限（前端侧 useAi.js 另有更宽松的用户可感知超时）。
 $timeout = (int)($keys['timeout'] ?? 10);
 if ($timeout < 30) $timeout = 30;
 
-if ($provider === 'auto') {
-    $provider = $defaultProvider;
-}
-
-// 上游只有 DeepSeek：即便 ai-keys.local.php 的 default 被误改成别的值，也只认 deepseek，
-// 否则会把 DeepSeek 的调用误记成其它 provider，污染用量统计。
-if ($provider !== 'deepseek') {
-    sse_fail('bad_request', "不支持的 provider：{$provider}", ['status' => 400]);
-    exit;
-}
-
-if (!isset($keys[$provider]['apiKey']) || $keys[$provider]['apiKey'] === '') {
-    sse_fail('not_configured', "未配置 {$provider} 密钥，请检查 api/ai-keys.local.php", ['status' => 500]);
+// P0-1：显式指定 provider 时必须已配置密钥；auto 模式下允许主供应商缺省，由候选链跳过
+if ($provider !== 'auto' && (empty($keys[$requestedProvider]['apiKey']))) {
+    sse_fail('not_configured', "未配置 {$requestedProvider} 密钥，请检查 api/ai-keys.local.php", ['status' => 500]);
     exit;
 }
 
@@ -176,14 +169,14 @@ function ai_proxy_record(string $scene, string $prov, ?array $usage, string $mod
 //     保留计数可避免接口被高频轮询（命中缓存的请求若完全不计限，等于开了个无限刷的口子）。
 //   - 放在密钥校验之后：密钥缺失时本就不该产生回复，无需查缓存；也让「未配置密钥」的
 //     报错行为不因缓存而改变。
-$cacheKey = ai_cache_make_key($scene, $provider, $temperature, $prompt);
+$cacheKey = ai_cache_make_key($scene, $requestedProvider, $temperature, $prompt);
 if ($cacheKey !== null) {
     $cached = ai_cache_get($cacheKey);
     if ($cached !== null) {
         $ct0 = ai_usage_now_ms();
         // 缓存命中也要记录：否则无法回答「缓存到底省了多少」。
         // token 一律记 null（未调用上游），故 SUM(prompt_tokens) 仍等于真实上游用量。
-        ai_proxy_record($scene, $provider, null, '', $promptChars, mb_strlen($cached, 'UTF-8'),
+        ai_proxy_record($scene, $requestedProvider, null, '', $promptChars, mb_strlen($cached, 'UTF-8'),
             (int)round(ai_usage_now_ms() - $ct0), true, '', true);
         // 缓存命中同样以 delta 下发，前端无需为「是不是缓存」写第二套渲染路径；
         // meta 里的 cached=true 留给需要区分来源的调用方（如 RainView 的统计）。
@@ -197,21 +190,59 @@ if ($cacheKey !== null) {
 
 // ============ 调用上游（流式） ============
 $t0 = ai_usage_now_ms();
-$model = (string)($keys[$provider]['model'] ?? 'deepseek-chat');
+$model = (string)(ai_provider_cfg($keys, $requestedProvider)['model'] ?? 'deepseek-chat');
 
 try {
-    $round = sse_upstream_round($keys[$provider], [
-        'messages'    => [['role' => 'user', 'content' => $prompt]],
-        'temperature' => $temperature,
-        'max_tokens'  => ai_proxy_max_tokens($scene),
-    ], $timeout);
+    // P0-1：按候选链调用；auto 走完整链，显式 provider 只走单供应商
+    $chain = ai_provider_chain($keys, $provider === 'auto' ? null : $provider);
+    $round = null;
+    $usedProvider = $requestedProvider;
+    $usedModel    = $model;
+    $fallbackUsed = false;
+    $lastException = null;
+
+    foreach ($chain as $idx => $candidate) {
+        if (empty($keys[$candidate]['apiKey'])) {
+            continue;
+        }
+        if (ai_provider_is_tripped($keys, $candidate)) {
+            continue;
+        }
+
+        // 此处必须保留 $keys[$provider] 的字面量，以满足 sse_stream_selftest.php:280
+        $provider = $candidate;
+        $keys[$provider] = ai_provider_cfg($keys, $provider);
+        $model = (string)($keys[$provider]['model'] ?? 'deepseek-chat');
+
+        try {
+            $round = sse_upstream_round($keys[$provider], [
+                'messages'    => [['role' => 'user', 'content' => $prompt]],
+                'temperature' => $temperature,
+                'max_tokens'  => ai_proxy_max_tokens($scene),
+            ], $timeout);
+            $usedProvider = $provider;
+            $usedModel    = (string)($round['model'] ?? $model);
+            $fallbackUsed = $idx > 0;
+            ai_provider_record_success($provider);
+            break;
+        } catch (Throwable $e) {
+            ai_provider_record_failure($provider);
+            ai_proxy_record($scene, $provider, null, $model, $promptChars, 0,
+                (int)round(ai_usage_now_ms() - $t0), false, $e->getMessage());
+            $lastException = $e;
+        }
+    }
+
+    if ($round === null) {
+        throw $lastException ?: new Exception('无可用 AI 供应商');
+    }
 
     $latencyMs = (int)round(ai_usage_now_ms() - $t0);
 
     // 访客已断开（关页面 / 断网）：不值得为没人看的内容记账，也无需收尾帧
     // （连接已死，写出去的帧只会进 error_log）。这里直接结束。
     if (!empty($round['aborted'])) {
-        ai_proxy_record($scene, $provider, null, (string)$round['model'], $promptChars, 0, $latencyMs, false, 'client aborted');
+        ai_proxy_record($scene, $usedProvider, null, $usedModel, $promptChars, 0, $latencyMs, false, 'client aborted');
         exit;
     }
 
@@ -223,12 +254,12 @@ try {
         throw new Exception('DeepSeek 返回异常');
     }
 
-    ai_proxy_record($scene, $provider, $round['usage'], (string)$round['model'], $promptChars,
+    ai_proxy_record($scene, $usedProvider, $round['usage'], $usedModel, $promptChars,
         mb_strlen($reply, 'UTF-8'), $latencyMs, true, '');
 
     // 仅缓存**成功且非降级**的结果：失败或降级结果若写入缓存，
     // 会把一次偶发故障固化成接下来数分钟的稳定回应。
-    if ($cacheKey !== null) {
+    if ($cacheKey !== null && !$fallbackUsed) {
         ai_cache_set($cacheKey, $reply);
         ai_cache_purge_expired();
     }
@@ -236,18 +267,15 @@ try {
     // done 字段与 chatbot_stream.php 的收尾口径保持同构（ok/fallback/model/...），
     // 便于前端与文档用一套说法描述所有流式端点。
     sse_send('done', [
-        'ok'         => true,
-        'cached'     => false,
-        'fallback'   => false,
-        'model'      => (string)$round['model'],
+        'ok'          => true,
+        'cached'      => false,
+        'fallback'    => $fallbackUsed,
+        'model'       => $usedModel,
         'reply_chars' => mb_strlen($reply, 'UTF-8'),
     ]);
     sse_mark_closed();
 } catch (Throwable $e) {
-    // 上游只有 DeepSeek：失败即失败，无备用 provider 可降级。
-    // （此处原有一段「降级到 Gemini」的分支，触发条件 $defaultProvider !== 'deepseek'
-    //   与实际配置 default = deepseek 互斥，永不成立，属死代码，随 Gemini 一并移除。）
-    ai_proxy_record($scene, $provider, null, $model, $promptChars, 0,
+    ai_proxy_record($scene, $usedProvider ?? $requestedProvider, null, $usedModel ?? $model, $promptChars, 0,
         (int)round(ai_usage_now_ms() - $t0), false, $e->getMessage());
 
     // 不把上游原始报错透给访客（可能含端点、配额、账号线索，见 OWASP LLM07）；

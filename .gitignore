@@ -20,8 +20,10 @@ config.local.php
 /config/db_config.php
 /db_config.php
 /redis_config.php
-# AI 运行时密钥（不入库；deepseek.key 由服务器手动创建，deploy.sh 会保护它）
-/api/deepseek.key
+# AI 运行时密钥（不入库；*.key 由服务器手动创建，deploy.sh 会保护它）
+# 用通配覆盖全部供应商（deepseek/zhipu/qwen...），
+# 避免新增备用供应商密钥文件后被 git add -A 误提交。
+/api/*.key
 
 # === 日志文件 ===
 *.log
