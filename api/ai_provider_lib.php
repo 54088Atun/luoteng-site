@@ -163,20 +163,50 @@ function ai_provider_cfg(array $keys, string $provider): array {
 }
 
 /**
- * 取出候选链中第一个已配置且未被熔断的 provider。
+ * 计算本次实际要尝试的供应商序列。
+ *
+ * 与 ai_provider_chain() 的区别：本函数只保留**已配置密钥**的供应商，并按熔断状态过滤。
+ *
+ * 关键语义（fail-open）：熔断的本意是「主供应商挂了就换备用」。但如果过滤后一个都不剩
+ * （典型场景：生产环境只配了一家供应商），继续跳过就等于「连试都不试直接报错」，
+ * 会把一次瞬时故障放大成一段确定的服务不可用，且用户看到的还是笼统的上游错误。
+ * 因此这种情况下忽略熔断状态，仍按原顺序尝试——熔断只在「有备选可换」时才真正生效。
+ *
+ * @param array       $keys      ai-keys.local.php 返回的数组
+ * @param string|null $requested 显式指定的 provider；null/auto 时使用 default
+ * @return list<string>
+ */
+function ai_provider_attempts(array $keys, ?string $requested = null): array {
+    $configured = [];
+    foreach (ai_provider_chain($keys, $requested) as $provider) {
+        if (!empty($keys[$provider]['apiKey'])) {
+            $configured[] = $provider;
+        }
+    }
+    if ($configured === []) {
+        return [];
+    }
+
+    $available = [];
+    foreach ($configured as $provider) {
+        if (!ai_provider_is_tripped($keys, $provider)) {
+            $available[] = $provider;
+        }
+    }
+
+    return $available !== [] ? $available : $configured;
+}
+
+/**
+ * 取出候选链中第一个已配置的 provider（优先未被熔断的）。
  * 用于那些需要提前向用户报「未配置」错误的端点。
+ *
+ * 未配置任何供应商时返回 null；若全部被熔断则 fail-open 返回第一家
+ * （语义同 ai_provider_attempts()，避免单供应商环境被熔断成「连试都不试」）。
  *
  * @return string|null
  */
 function ai_provider_first_available(array $keys, ?string $requested = null): ?string {
-    foreach (ai_provider_chain($keys, $requested) as $provider) {
-        if (empty($keys[$provider]['apiKey'])) {
-            continue;
-        }
-        if (ai_provider_is_tripped($keys, $provider)) {
-            continue;
-        }
-        return $provider;
-    }
-    return null;
+    $attempts = ai_provider_attempts($keys, $requested);
+    return $attempts[0] ?? null;
 }

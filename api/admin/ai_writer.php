@@ -125,8 +125,10 @@ $systemLine = match ($action) {
     default        => '你是一个中文文案编辑助手，擅长让文字更通顺、更有吸引力。只返回修改后的正文。',
 };
 
-// P0-1：按候选链调用，主供应商连续失败自动降级到备用供应商
-$chain = ai_provider_chain($keys);
+// P0-1：按候选链调用，主供应商连续失败自动降级到备用供应商。
+// 尝试序列统一由 ai_provider_attempts() 给出（已配置密钥 → 熔断过滤 → 单供应商 fail-open），
+// 与 ai-proxy.php 消费同一份逻辑，避免两处判断漂移。
+$chain = ai_provider_attempts($keys);
 $prov = $chain[0] ?? 'deepseek';
 $model = (string)(ai_provider_cfg($keys, $prov)['model'] ?? 'deepseek-chat');
 
@@ -146,13 +148,6 @@ try {
     $lastException = null;
 
     foreach ($chain as $idx => $candidate) {
-        if (empty($keys[$candidate]['apiKey'])) {
-            continue;
-        }
-        if (ai_provider_is_tripped($keys, $candidate)) {
-            continue;
-        }
-
         // P0-1：selftest 原本锁定 $keys['deepseek']；改为变量 $prov 后同步更新 selftest:349
         $prov = $candidate;
         $keys[$prov] = ai_provider_cfg($keys, $prov);

@@ -101,9 +101,16 @@ $requestedProvider = $provider === 'auto' ? $defaultProvider : $provider;
 $timeout = (int)($keys['timeout'] ?? 10);
 if ($timeout < 30) $timeout = 30;
 
-// P0-1：显式指定 provider 时必须已配置密钥；auto 模式下允许主供应商缺省，由候选链跳过
-if ($provider !== 'auto' && (empty($keys[$requestedProvider]['apiKey']))) {
-    sse_fail('not_configured', "未配置 {$requestedProvider} 密钥，请检查 api/ai-keys.local.php", ['status' => 500]);
+// P0-1：显式指定 provider 时必须已配置该供应商密钥（不允许被静默换成别家）；
+// auto 模式不校验主供应商（允许缺省后由候选链顺延），但至少要有一家已配置，
+// 否则给出明确的「未配置」而不是笼统的上游错误。
+if ($provider !== 'auto') {
+    if (empty($keys[$requestedProvider]['apiKey'])) {
+        sse_fail('not_configured', "未配置 {$requestedProvider} 密钥，请检查 api/ai-keys.local.php", ['status' => 500]);
+        exit;
+    }
+} elseif (ai_provider_first_available($keys) === null) {
+    sse_fail('not_configured', '未配置任何 AI 供应商密钥，请检查 api/ai-keys.local.php', ['status' => 500]);
     exit;
 }
 
@@ -193,8 +200,14 @@ $t0 = ai_usage_now_ms();
 $model = (string)(ai_provider_cfg($keys, $requestedProvider)['model'] ?? 'deepseek-chat');
 
 try {
-    // P0-1：按候选链调用；auto 走完整链，显式 provider 只走单供应商
-    $chain = ai_provider_chain($keys, $provider === 'auto' ? null : $provider);
+    // P0-1：实际尝试序列统一由 ai_provider_attempts() 给出
+    // （已配置密钥 → 熔断过滤 → 单供应商 fail-open）。
+    // 端点内不再自写「跳过」判断，保证「哪些供应商会被尝试」全站只有一处定义，
+    // 也避免两处逻辑漂移后出现「过滤后一个不剩、于是连试都不试直接报错」的退化。
+    $chain = ai_provider_attempts($keys, $provider === 'auto' ? null : $provider);
+    if ($chain === []) {
+        throw new Exception('无可用 AI 供应商');
+    }
     $round = null;
     $usedProvider = $requestedProvider;
     $usedModel    = $model;
@@ -202,13 +215,6 @@ try {
     $lastException = null;
 
     foreach ($chain as $idx => $candidate) {
-        if (empty($keys[$candidate]['apiKey'])) {
-            continue;
-        }
-        if (ai_provider_is_tripped($keys, $candidate)) {
-            continue;
-        }
-
         // 此处必须保留 $keys[$provider] 的字面量，以满足 sse_stream_selftest.php:280
         $provider = $candidate;
         $keys[$provider] = ai_provider_cfg($keys, $provider);

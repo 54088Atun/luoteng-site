@@ -224,6 +224,55 @@ check('前两个都熔断后首个可用 = qwen', ai_provider_first_available($k
 ai_provider_state_save([]);
 
 /* ================================================================== */
+/* 4b. fail-open：过滤后一个不剩时仍要尝试（不得「连试都不试」）        */
+/* ================================================================== */
+//
+// 背景：生产实测只配了 deepseek 一家、且没有 failover 段。
+// 若熔断直接作用于唯一的供应商，连续 3 次瞬时失败会把它关掉 60 秒，
+// 期间所有请求「连试都不试」直接报上游错误 —— 等于把偶发故障放大成确定的服务不可用。
+// 因此熔断只在「有备选可换」时才真正生效；过滤后为空则忽略熔断按原顺序尝试。
+
+l('[4b] fail-open 尝试序列');
+
+// 生产实际形态：只配一家供应商、无 failover 段
+$keysSingle = [
+    'default'  => 'deepseek',
+    'deepseek' => ['apiKey' => 'ds-key'],
+];
+ai_provider_state_save([]);
+check('单供应商未熔断时尝试序列为其自身', implode(',', ai_provider_attempts($keysSingle)), 'deepseek');
+
+ai_provider_record_failure('deepseek');
+ai_provider_record_failure('deepseek');
+ai_provider_record_failure('deepseek');
+check_true('单供应商已熔断（前提成立）', ai_provider_is_tripped($keysSingle, 'deepseek'));
+check('单供应商熔断后仍返回该供应商（fail-open）', implode(',', ai_provider_attempts($keysSingle)), 'deepseek');
+check('单供应商熔断后首个可用仍为其自身', ai_provider_first_available($keysSingle), 'deepseek');
+
+// 有备选可换时，熔断过滤必须真正生效
+ai_provider_state_save([]);
+ai_provider_record_failure('deepseek');
+ai_provider_record_failure('deepseek');
+ai_provider_record_failure('deepseek');
+check('有备选时熔断家被跳过', implode(',', ai_provider_attempts($keysBase)), 'zhipu,qwen');
+
+// 全部已配置供应商都被熔断时，fail-open 返回全集（而不是空数组 → 直接报错）
+ai_provider_record_failure('zhipu');
+ai_provider_record_failure('zhipu');
+ai_provider_record_failure('zhipu');
+ai_provider_record_failure('qwen');
+ai_provider_record_failure('qwen');
+ai_provider_record_failure('qwen');
+check_true('三家均已熔断（前提成立）', ai_provider_is_tripped($keysBase, 'qwen'));
+check('全部熔断后 fail-open 返回全集', implode(',', ai_provider_attempts($keysBase)), 'deepseek,zhipu,qwen');
+
+// 未配置密钥的供应商一律不进入尝试序列
+check('未配置密钥时不产生任何尝试', implode(',', ai_provider_attempts($keysNone, 'deepseek')), '');
+check_true('全部未配置时尝试序列为空', ai_provider_attempts($keysNone) === []);
+
+ai_provider_state_save([]);
+
+/* ================================================================== */
 /* 5. 状态文件隔离（不同 DB_NAME 不互相污染）                          */
 /* ================================================================== */
 
