@@ -16,7 +16,14 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
  */
 let csrfRefreshPromise = null
 
-function refreshCsrfToken() {
+/**
+ * 重取 CSRF 令牌。
+ *
+ * 导出给流式消费方（useAi.streamAiRequest）：流式走原生 fetch，不经过 request()，
+ * 拿不到这里的自愈逻辑。若各流式调用点各写一份，就会出现「普通接口能自愈、
+ * 流式接口一直失败」这种只在会话空闲 30 分钟后才复现的分裂。
+ */
+export function refreshCsrfToken() {
   // 并发去重：多个请求同时撞上令牌失效时只发一次
   if (csrfRefreshPromise) return csrfRefreshPromise
 

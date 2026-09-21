@@ -1,7 +1,8 @@
 // 统一 AI 调用封装
-//  - ask()        : 一次性问答，走 /api/ai-proxy.php（需登录会话）
-//  - streamChat() : 客服流式对话，走 /api/chatbot_stream.php（SSE，逐字返回 + 思考/工具轨迹）
-import { useApi, buildApiUrl, buildApiHeaders } from '@/composables/useApi.js'
+//  - ask()            : 前台一次性问答，走 /api/ai-proxy.php（SSE，需登录会话）
+//  - streamChat()     : 客服流式对话，走 /api/chatbot_stream.php（SSE，逐字返回 + 思考/工具轨迹）
+//  - streamAiRequest(): 通用 SSE 客户端（P0-17），ai-proxy / ai_writer 等流式端点共用
+import { buildApiUrl, buildApiHeaders, refreshCsrfToken } from '@/composables/useApi.js'
 import { reportError } from '@/utils/errorMonitor.js'
 
 /* ================================================================== */
@@ -299,42 +300,314 @@ export function streamChat(opts = {}) {
 }
 
 /* ================================================================== */
+/* 通用流式请求（P0-17）                                                */
+/* ================================================================== */
+
+// ai-proxy / ai_writer 都是「单轮上游」（无工具多轮循环）：上游自身 timeout 已提到
+// 30 秒下限，这里留 2 倍余量即可。刻意比客服的 180s 更紧——这两个端点没有工具轮次，
+// 超过一分半还没收尾基本只可能是链路卡死，让用户早点看到失败比继续转圈好。
+const AI_STREAM_TIMEOUT_MS = 90000
+
+/**
+ * 向任意 SSE 端点发一次流式 POST 请求（P0-17）。
+ *
+ * 与 streamChat() 的分工：本函数是**通用**客户端，不含客服专属语义（工具轨迹、
+ * 非流式兜底路径）；body 由调用方给全，事件回调按需挂。ai-proxy.php 与
+ * api/admin/ai_writer.php 都改成了流式端点，若各自再写一份读流代码，
+ * 「帧解析 / CSRF 自愈 / 超时」三处逻辑就会各漂各的。
+ *
+ * ⚠️ 不复用 useApi().post()：request() 内部 `await res.json()` 会把整个响应体
+ * 当 JSON 解析，SSE 流会被一次性吞掉。
+ *
+ * @param {string} path  API 相对路径，如 '/ai-proxy.php'
+ * @param {object} body  JSON 请求体
+ * @param {object} [opts]
+ * @param {Function} [opts.onMeta]     (data)      meta 帧（如 cached=true）
+ * @param {Function} [opts.onThinking] (data)      thinking 帧
+ * @param {Function} [opts.onToolCall] (data)      tool_call 帧
+ * @param {Function} [opts.onDelta]    ({text})    正文增量（可做边生成边显示）
+ * @param {Function} [opts.onError]    ({code,msg}) 服务端错误帧
+ * @param {Function} [opts.onDone]     (data)      收尾帧
+ * @param {number}   [opts.timeoutMs]  覆盖默认上限
+ * @returns {Promise<object> & {cancel: Function}}
+ *   resolve: { ok, cancelled, streamUnavailable, httpStatus, message, errorCode,
+ *              needLogin, done, text }
+ *   - ok            : done.ok === true
+ *   - needLogin     : 未登录（后端 error/done 帧带 need_login=true）
+ *   - message       : 服务端 error 帧文案；消费方自行兜默认提示语
+ *   - text          : 累积的 delta 正文（ai-proxy 的 done 帧不带 text，只能这样拿）
+ *   - streamUnavailable: 端点没给出 SSE（网络异常 / 非 POST / 致命 JSON 兜底）
+ */
+export function streamAiRequest(path, body, opts = {}) {
+  const { onMeta, onThinking, onToolCall, onDelta, onError, onDone } = opts
+
+  const controller = new AbortController()
+  let timedOut = false
+  const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : AI_STREAM_TIMEOUT_MS
+  const timer = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, timeoutMs)
+
+  const finalize = (partial) =>
+    Object.assign(
+      {
+        ok: false,
+        cancelled: false,
+        streamUnavailable: false,
+        httpStatus: 0,
+        message: '',
+        errorCode: '',
+        needLogin: false,
+        done: null,
+        text: ''
+      },
+      partial
+    )
+
+  /** 单次尝试；返回 { csrf, partial } —— csrf=true 表示「令牌失效，值得重试一次」 */
+  const runOnce = async () => {
+    let res
+    try {
+      res = await fetch(buildApiUrl(path), {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: {
+          ...buildApiHeaders(),
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream'
+        },
+        body: JSON.stringify(body || {}),
+        signal: controller.signal
+      })
+    } catch (e) {
+      if (controller.signal.aborted) {
+        return { csrf: false, partial: { cancelled: true, message: timedOut ? '请求超时了，请再试一次～' : '' } }
+      }
+      reportError('api', { message: e?.message || '流式请求异常', source: path })
+      return { csrf: false, partial: { streamUnavailable: true, message: '网络异常，请稍后再试' } }
+    }
+
+    const contentType = (res.headers.get('content-type') || '').toLowerCase()
+
+    // 非 SSE：请求没能进入流式主流程（PHP 致命错误 / 中间层拦截等）。
+    // 唯一的例外是「CSRF 令牌失效」——它在本端点确实会被 config.php 的全局 JSON
+    // 兜底以 403 抢先输出，此时必须识别出来重试，否则会呈现为「AI 无缘无故失败」。
+    if (!contentType.includes('text/event-stream')) {
+      let raw = ''
+      let data = null
+      try {
+        raw = (await res.text()).slice(0, 500)
+        data = JSON.parse(raw)
+      } catch (e) {
+        // ignore：非 JSON 体只留 raw 供诊断
+      }
+      const code = (data && data.code) || ''
+      if (res.status === 403 && code === 'csrf') {
+        return { csrf: true, partial: { httpStatus: res.status, errorCode: 'csrf' } }
+      }
+      if (!res.ok) {
+        reportError('api', { message: `流式端点异常 ${res.status}`, source: path })
+      }
+      return {
+        csrf: false,
+        partial: {
+          streamUnavailable: true,
+          httpStatus: res.status,
+          message: (data && (data.message || data.msg)) || '',
+          errorCode: code,
+          needLogin: !!(data && data.need_login),
+          raw
+        }
+      }
+    }
+
+    if (!res.body || typeof res.body.getReader !== 'function') {
+      // 浏览器不支持流式读取（老 Safari / 被 polyfill 掉）
+      return { csrf: false, partial: { streamUnavailable: true, httpStatus: res.status } }
+    }
+
+    const reader = res.body.getReader()
+    const decoder = new TextDecoder('utf-8')
+    let buffer = ''
+    let text = ''
+    let done = null
+    let errorCode = ''
+    let errorMsg = ''
+    let needLogin = false
+
+    try {
+      // eslint-disable-next-line no-constant-condition
+      while (true) {
+        const { value, done: streamDone } = await reader.read()
+        if (streamDone) break
+
+        buffer += normalizeNewlines(decoder.decode(value, { stream: true }))
+        const { frames, rest } = extractFrames(buffer)
+        buffer = rest
+
+        let sawDone = false
+        for (const frame of frames) {
+          const data = frame.data || {}
+          switch (frame.event) {
+            case 'meta':
+              if (onMeta) onMeta(data)
+              break
+            case 'thinking':
+              if (onThinking) onThinking(data)
+              break
+            case 'tool_call':
+              if (onToolCall) onToolCall(data)
+              break
+            case 'delta':
+              if (typeof data.text === 'string' && data.text) {
+                text += data.text
+                if (onDelta) onDelta(data)
+              }
+              break
+            case 'error':
+              // CSRF 令牌失效：交给外层刷新后重试。此刻尚未产出正文，重试是安全的；
+              // 也刻意不回调 onError —— 用户不该看到一次「本可自愈」的报错。
+              if (data.code === 'csrf' && !text) {
+                return { csrf: true, partial: { httpStatus: res.status, errorCode: 'csrf' } }
+              }
+              errorCode = data.code || 'unknown'
+              errorMsg = data.msg || ''
+              if (data.need_login) needLogin = true
+              if (onError) onError(data)
+              break
+            case 'done':
+              done = data
+              sawDone = true
+              if (data.need_login) needLogin = true
+              if (onDone) onDone(data)
+              break
+            default:
+              // 未知事件忽略：老前端遇到新事件不该崩（契约向后兼容）
+              break
+          }
+        }
+
+        // 契约规定 done 恒为最后一帧：拿到就收工，不必等连接关闭
+        if (sawDone) break
+      }
+    } catch (e) {
+      if (controller.signal.aborted) {
+        return {
+          csrf: false,
+          partial: {
+            cancelled: true,
+            httpStatus: res.status,
+            message: timedOut ? '请求超时了，请再试一次～' : '',
+            errorCode,
+            text
+          }
+        }
+      }
+      reportError('api', { message: e?.message || '流式读取异常', source: path })
+      return {
+        csrf: false,
+        partial: {
+          httpStatus: res.status,
+          message: '回答中断了，请再试一次～',
+          errorCode,
+          text
+        }
+      }
+    } finally {
+      // 已 break 时主动取消读端，避免连接悬着不释放
+      try {
+        reader.cancel()
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    return {
+      csrf: false,
+      partial: {
+        ok: !!(done && done.ok),
+        httpStatus: res.status,
+        message: errorMsg,
+        errorCode,
+        needLogin,
+        done,
+        text
+      }
+    }
+  }
+
+  const run = async () => {
+    let out = await runOnce()
+
+    // CSRF 自愈：与 useApi.js 的 request() 同一口径（刷新令牌 + 只重试一次）。
+    // 少了这一步，登录态空闲超 30 分钟后会出现「普通接口能自愈、AI 接口一直失败」的分裂。
+    if (out.csrf) {
+      const fresh = await refreshCsrfToken()
+      if (fresh && !controller.signal.aborted) {
+        out = await runOnce()
+      } else if (!out.partial.message) {
+        out.partial.message = '登录状态已更新，请重试'
+      }
+    }
+
+    clearTimeout(timer)
+    return finalize(out.partial)
+  }
+
+  const promise = run()
+  // 供 UI 挂「停止生成」按钮
+  promise.cancel = () => controller.abort()
+  return promise
+}
+
+/* ================================================================== */
 /* 对外 composable                                                     */
 /* ================================================================== */
 
 export function useAi() {
-  const { post } = useApi()
-
   /**
-   * 发起一次 AI 生成请求（非流式，一次性返回）
+   * 发起一次 AI 生成请求。
+   *
+   * P0-17：内部已改为消费 /ai-proxy.php 的 SSE 流（该端点不再返回一次性 JSON，
+   * 用 post() 会把整个流当 JSON 解析而失败）。**外部签名与返回结构保持不变**，
+   * 因此 6 处前台视图（写签/解签/牌运/倒计时/听雨/隐藏页）无需改动。
+   *
    * @param {string} system  系统指令（角色设定 / 输出约束）
    * @param {string} user    用户内容
-   * @param {object} [opts]  { provider, temperature, scene }
+   * @param {object} [opts]  { provider, temperature, scene, onDelta }
    *                         scene 用于后端用量统计分账（P0-2），需为后端白名单值；
    *                         未传则归为 generic，不影响功能。
+   *                         onDelta 可选：想「边生成边显示」的视图可挂它。
    * @returns {Promise<{ok:boolean, text?:string, message?:string, needLogin?:boolean}>}
    */
   async function ask(system, user, opts = {}) {
     const prompt = (system ? `${system}\n\n${user}` : user).trim()
-    let res
-    try {
-      res = await post('/ai-proxy.php', {
+    const res = await streamAiRequest(
+      '/ai-proxy.php',
+      {
         prompt,
         provider: opts.provider || 'deepseek',
         temperature: typeof opts.temperature === 'number' ? opts.temperature : 0.7,
         scene: opts.scene || 'generic'
-      })
-    } catch (e) {
-      return { ok: false, message: '网络异常，请稍后再试' }
-    }
-    if (res && res._status === 401) {
+      },
+      { onDelta: opts.onDelta, onMeta: opts.onMeta, timeoutMs: opts.timeoutMs }
+    )
+
+    if (res.needLogin) {
       return { ok: false, needLogin: true, message: '请先登录后再使用 AI 能力' }
     }
-    if (res && res.ok && typeof res.reply === 'string' && res.reply.trim()) {
-      return { ok: true, text: res.reply.trim() }
+
+    // 正文取累积的 delta；若 done 帧带了 text（如 ai_writer 端点）则优先，避免两处口径不一
+    const fromDone = res.done && typeof res.done.text === 'string' ? res.done.text.trim() : ''
+    const text = (fromDone || res.text || '').trim()
+
+    if (res.ok && text) {
+      return { ok: true, text }
     }
-    return { ok: false, message: res?.msg || res?.message || 'AI 暂时走神了，请稍后再试' }
+    return { ok: false, message: res.message || 'AI 暂时走神了，请稍后再试' }
   }
 
-  return { ask, streamChat }
+  return { ask, streamChat, streamAiRequest }
 }

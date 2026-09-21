@@ -41,13 +41,16 @@
     </el-button-group>
 
     <transition name="ai-fade">
-      <div v-if="suggestion" class="ai-suggestion">
+      <div v-if="suggestion || loadingAction" class="ai-suggestion">
         <div class="ai-suggestion-head">
-          <span>AI 建议（{{ actionLabel }}）</span>
+          <span>
+            AI 建议（{{ actionLabel }}）
+            <em v-if="loadingAction" class="ai-streaming">生成中…</em>
+          </span>
           <div class="ai-suggestion-actions">
-            <el-button size="small" type="primary" @click="apply">采纳</el-button>
-            <el-button size="small" @click="regenerate">重新生成</el-button>
-            <el-button size="small" text @click="discard">放弃</el-button>
+            <el-button size="small" type="primary" :disabled="!!loadingAction" @click="apply">采纳</el-button>
+            <el-button size="small" :disabled="!!loadingAction" @click="regenerate">重新生成</el-button>
+            <el-button size="small" text @click="discard">{{ loadingAction ? '停止' : '放弃' }}</el-button>
           </div>
         </div>
         <p class="ai-suggestion-text">{{ suggestion }}</p>
@@ -59,7 +62,9 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
-import { useApi } from '@/composables/useApi.js'
+// P0-17：/admin/ai_writer.php 已改为 SSE 流式端点，useApi().post() 会把整条流
+// 当 JSON 解析而失败，因此改走通用流式客户端 streamAiRequest。
+import { streamAiRequest } from '@/composables/useAi.js'
 import { useAuthStore } from '@/stores/auth.js'
 
 const auth = useAuthStore()
@@ -86,11 +91,11 @@ const visibleByPerm = computed(() => {
   return auth.canManageModule(props.perm)
 })
 
-const { post } = useApi()
-
 const suggestion = ref('')
 const loadingAction = ref('')
 const lastAction = ref('')
+// 当前流式请求句柄（streamAiRequest 返回的 promise 带 .cancel），供「停止」中断
+let activeStream = null
 
 const labels = { polish: '润色', expand: '扩写', simplify: '精简', translate_en: '译英', translate_ja: '译日' }
 const actionLabel = computed(() => labels[lastAction.value] || '')
@@ -107,19 +112,43 @@ async function run(action) {
   lastAction.value = action
   suggestion.value = ''
   try {
-    const res = await post('/admin/ai_writer.php', {
-      action,
-      text,
-      context: props.context
-    })
-    if (res.success && res.data?.text) {
-      suggestion.value = res.data.text
+    // P0-17：端点已流式化，正文靠 onDelta 增量累积；done 帧另带完整 text 作为基准，
+    // 两者取其一都能拿到结果，不依赖单一来源。
+    const stream = streamAiRequest(
+      '/admin/ai_writer.php',
+      { action, text, context: props.context },
+      {
+        // 边生成边显示：先铺增量，用户不必盯着转圈等整段返回
+        onDelta: (d) => {
+          if (typeof d.text === 'string') suggestion.value += d.text
+        }
+      }
+    )
+    activeStream = stream
+    const res = await stream
+    if (res.cancelled) {
+      // 用户主动停止：静默收尾，不当成失败提示
+      suggestion.value = ''
+      return
+    }
+    if (res.needLogin) {
+      suggestion.value = ''
+      ElMessage.error('登录状态已失效，请重新登录后再用 AI 文案')
+      return
+    }
+    const out = (res.done && typeof res.done.text === 'string' ? res.done.text : '') || res.text || ''
+    if (res.ok && out.trim()) {
+      suggestion.value = out
     } else {
+      // 失败时清掉残留的半截增量，避免把不完整文案留给用户「采纳」
+      suggestion.value = ''
       ElMessage.error(res.message || 'AI 生成失败')
     }
   } catch (e) {
+    suggestion.value = ''
     ElMessage.error(e?.message || 'AI 服务异常')
   } finally {
+    activeStream = null
     loadingAction.value = ''
   }
 }
@@ -139,6 +168,8 @@ function regenerate() {
 }
 
 function discard() {
+  // 生成中点「停止」= 中断在途流；已收尾时 activeStream 为 null，走纯清理
+  if (activeStream) activeStream.cancel()
   suggestion.value = ''
 }
 </script>
@@ -180,6 +211,20 @@ function discard() {
 .ai-suggestion-actions {
   display: flex;
   gap: 4px;
+}
+
+.ai-streaming {
+  margin-left: 6px;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 0.75rem;
+  opacity: 0.75;
+  animation: ai-streaming-blink 1.2s ease-in-out infinite;
+}
+
+@keyframes ai-streaming-blink {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.9; }
 }
 
 .ai-suggestion-text {

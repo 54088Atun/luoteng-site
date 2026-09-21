@@ -89,24 +89,42 @@ function ensure_perms_column(): void {
     }
 }
 
-// 基础管理员权限（admin 或 super_admin）
-function require_admin(): void {
+// 基础管理员权限判定（admin 或 super_admin）
+//
+// 返回值约定：null = 放行；否则返回 ['code'=>int,'msg'=>string,'status'=>int]。
+// 之所以拆出「纯判定」版本：SSE 流式端点一旦发出 text/event-stream 头，
+// 就不能再 json_out() 并 exit —— 那会把 JSON 混进事件流。流式端点用
+// admin_gate() 拿结论，再自己转成 error/done 帧。
+// 判定口径必须与历史行为逐条等价：未登录 401 / 非 admin 403 / 模块无权 403。
+function admin_gate(): ?array {
     ensure_perms_column();
-    if (!isset($_SESSION['user_id'])) { json_out(['ok'=>false,'msg'=>'请先登录'],401); }
+    if (!isset($_SESSION['user_id'])) {
+        return ['code' => 401, 'msg' => '请先登录', 'status' => 401];
+    }
     $pdo = db();
     $stmt = $pdo->prepare('SELECT role, perms FROM users WHERE id = ?');
     $stmt->execute([$_SESSION['user_id']]);
     $user = $stmt->fetch();
     if (!$user || !in_array($user['role'], ['admin','super_admin'])) {
-        json_out(['ok'=>false,'msg'=>'无权限'],403);
+        return ['code' => 403, 'msg' => '无权限', 'status' => 403];
     }
 
     // A-09：模块级写权限门禁（admin 且 perms 非空时校验）
     if ($user['role'] === 'admin') {
         $module = current_admin_module();
         if ($module !== null && !user_can_manage_module($user['perms'], $module)) {
-            json_out(['ok'=>false,'msg'=>'无该模块的操作权限'],403);
+            return ['code' => 403, 'msg' => '无该模块的操作权限', 'status' => 403];
         }
+    }
+
+    return null;
+}
+
+// 基础管理员权限（admin 或 super_admin）—— JSON 端点用的 json_out 包装
+function require_admin(): void {
+    $gate = admin_gate();
+    if ($gate !== null) {
+        json_out(['ok' => false, 'msg' => $gate['msg']], (int)$gate['status']);
     }
 }
 

@@ -266,12 +266,13 @@ import { reactive, ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAdminApi } from '@/api/admin.js'
 import { useAuthStore } from '@/stores/auth.js'
-import { useApi } from '@/composables/useApi.js'
+// P0-17：/admin/ai_writer.php 已改为 SSE 流式端点，useApi().post() 会把整条流当
+// JSON 解析而失败，故改用通用流式客户端。
+import { streamAiRequest } from '@/composables/useAi.js'
 import AiWriterBar from '@/components/admin/AiWriterBar.vue'
 
 const adminApi = useAdminApi()
 const auth = useAuthStore()
-const { post: aiPost } = useApi()
 
 const aiExtracting = ref(false)
 const aiExtractTip = ref('')
@@ -349,16 +350,24 @@ async function aiExtractTagsSummary() {
   aiExtracting.value = true
   aiExtractTip.value = ''
   try {
-    const res = await aiPost('/admin/ai_writer.php', {
+    // P0-17：端点已流式化，正文以 done 帧的 text 为准；若端点未带则退回累积的 delta。
+    // 仍保持「标签：/摘要：」的文本解析口径不变，避免改动下游合并逻辑。
+    const res = await streamAiRequest('/admin/ai_writer.php', {
       action: 'extract_tags',
       text: source.slice(0, 2000),
       context: '陆筒工作室作品集：为作品卡片提取展示标签与一句话摘要'
     })
-    if (!res.success || !res.data?.text) {
+    if (res.cancelled) return
+    if (res.needLogin) {
+      ElMessage.error('登录状态已失效，请重新登录后再用 AI 提取')
+      return
+    }
+    const doneText = res.done && typeof res.done.text === 'string' ? res.done.text : ''
+    const out = String(doneText || res.text || '').trim()
+    if (!res.ok || !out) {
       ElMessage.error(res.message || 'AI 提取失败')
       return
     }
-    const out = String(res.data.text).trim()
     const tagMatch = out.match(/标签[:：]\s*([^\n]+)/)
     const sumMatch = out.match(/摘要[:：]\s*([^\n]+)/)
     if (!tagMatch && !sumMatch) {

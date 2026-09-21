@@ -496,17 +496,15 @@ function csrf_token(): string {
 }
 
 /**
- * 校验 CSRF Token
- * 优先从 X-CSRF-Token Header 获取，其次从 POST body / multipart 获取
+ * 校验 CSRF Token（纯判定，返回 bool，不输出不退出）
  *
- * 失败时额外返回 code=csrf，供前端识别并自动刷新令牌后重试一次。
+ * 优先从 X-CSRF-Token Header 获取，其次从 POST body / multipart 获取。
  *
- * 为什么需要这个标记：会话在多条路径上会被清空（退出登录、空闲超时、
- * user_id 失效）。客户端缓存的令牌随之作废，但若只返回一个笼统的 403，
- * 前端无法判断该刷新令牌，用户便会陷入「怎么点都失败」的死局 ——
- * 且因为失败信息与验证码错误混在一起，现象会被误读成「验证码有问题」。
+ * 拆出纯判定版本的原因同 admin_gate()：SSE 流式端点已发出 text/event-stream
+ * 头之后不能再 json_out()，否则 JSON 会混进事件流。流式端点用 csrf_ok()
+ * 拿结论后自行转成 error/done 帧。
  */
-function verify_csrf(): void {
+function csrf_ok(): bool {
     $token = '';
 
     // 1. Header（主要通道，AJAX fetch 附加）
@@ -521,7 +519,22 @@ function verify_csrf(): void {
     $expected = (string)($_SESSION['csrf_token'] ?? '');
 
     // hash_equals：定时安全比较，避免逐字符比较泄漏令牌
-    if ($token === '' || $expected === '' || !hash_equals($expected, $token)) {
+    return !($token === '' || $expected === '' || !hash_equals($expected, $token));
+}
+
+/**
+ * 校验 CSRF Token（失败即 403 + JSON 输出并退出）
+ * 优先从 X-CSRF-Token Header 获取，其次从 POST body / multipart 获取
+ *
+ * 失败时额外返回 code=csrf，供前端识别并自动刷新令牌后重试一次。
+ *
+ * 为什么需要这个标记：会话在多条路径上会被清空（退出登录、空闲超时、
+ * user_id 失效）。客户端缓存的令牌随之作废，但若只返回一个笼统的 403，
+ * 前端无法判断该刷新令牌，用户便会陷入「怎么点都失败」的死局 ——
+ * 且因为失败信息与验证码错误混在一起，现象会被误读成「验证码有问题」。
+ */
+function verify_csrf(): void {
+    if (!csrf_ok()) {
         json_out(['ok' => false, 'code' => 'csrf', 'msg' => '登录状态已更新，请重试'], 403);
     }
 }

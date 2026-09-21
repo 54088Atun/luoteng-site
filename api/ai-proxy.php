@@ -1,22 +1,58 @@
 <?php
 /**
- * AI 代理接口
+ * AI 代理接口（SSE 流式）
  * 前端不再直接调用上游模型（DeepSeek），统一由后端代理
  * POST /api/ai-proxy.php
  * 参数: prompt, provider(可选), temperature(可选), scene(可选)
+ * 响应: text/event-stream，事件名仅限 meta / delta / error / done
  *
- * 防护与可观测性：
- *   - 需登录；按用户维度限流（P0-1），防止单账号无上限刷上游；
- *   - 每次上游调用记录用量到 ai_usage（P0-2，仅度量指标，不含对话正文）。
+ * ==================== P0-17：为什么改成流式 ====================
+ * 改造前本接口等上游整段生成完才 json_out，用户要盯着空白等 3~8 秒。
+ * 改流式后首字约 0.5~1 秒出现，感知延迟与「小筒」客服一致。
+ * 从「仅客服流式」扩到「客服 + 文案助手 + 写签解签」，全站 AI 响应形态统一。
+ *
+ * 传输层细节（覆盖 JSON 头 / 关缓冲 / 守卫 / 帧推送）全部在 api/sse_stream_lib.php，
+ * 本文件只保留业务逻辑，避免与 chatbot_stream.php 出现「一个端点记得关缓冲、
+ * 另一个忘了」这类只在生产才暴露的差异。
+ *
+ * ==================== 注意：json_out 不可用于前置校验 ====================
+ * 本端点响应头已是 text/event-stream，而 json_out() 会 echo 一段 JSON 再 exit，
+ * 那截 JSON 会拼进事件流尾部被前端解析器当坏帧丢弃 —— 症状是「一直转圈」。
+ * 因此鉴权 / 限流一律走 sse_* 版本（见下方 sse_require_login / sse_ratelimit_guard）。
+ *
+ * ==================== 保留的既有能力（不得回归） ====================
+ *   - P0-1 限流：按用户维度计数（不是 IP），且只统计合法请求；
+ *   - P0-2 用量记录：每次上游尝试记一行（含缓存命中行），token 取自上游真实 usage；
+ *   - P2-4 缓存：L1 短文案精确匹配，命中时完全不调用上游；
+ *   - 错误语义：失败码经 ai_usage_err_code() 归类，不给访客看原始报错（OWASP LLM07）。
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/ai_usage_lib.php';
 require_once __DIR__ . '/ai_cache_lib.php';   // P2-4：L1 短文案精确匹配缓存
+require_once __DIR__ . '/sse_stream_lib.php';
 
-// 可选：要求登录，防止接口被滥用
-if (empty($_SESSION['user_id'])) {
-    json_out(['ok' => false, 'msg' => '请先登录'], 401);
+// 越早越好：必须在任何输出之前覆盖 config.php 的 JSON 响应头
+sse_boot();
+
+// ---- 请求方式：只接受 POST ----
+// OPTIONS 预检在 config.php 里已 204 返回，不会走到这；其余非 POST 都属编码错误，
+// 但仍以 SSE 帧答复，保证本端点「无论成败只有一种解析器」。
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    sse_fail('method_not_allowed', '请求方式不支持');
+    exit;
 }
+
+// ---- 鉴权：需登录，防止接口被滥用 ----
+// 失败时 done 帧带 need_login=true，前端据此弹登录引导（等价于改造前的 HTTP 401）
+if (!sse_require_login()) {
+    exit;
+}
+
+$userId = (int)$_SESSION['user_id'];
+
+// 会话数据已取完：尽早释放 session 锁。
+// 流式响应会占用连接数秒，不释放的话同一用户并发请求会互相排队（表现为「卡住」）。
+session_write_close();
 
 $body = get_post();
 $prompt = trim($body['prompt'] ?? '');
@@ -26,31 +62,41 @@ $temperature = (float)($body['temperature'] ?? 0.3);
 $scene = ai_usage_normalize_scene($body['scene'] ?? null);
 
 if (empty($prompt)) {
-    json_out(['ok' => false, 'msg' => '缺少 prompt'], 400);
+    sse_fail('bad_request', '缺少 prompt', ['status' => 400]);
+    exit;
 }
 
 // 上游只有 DeepSeek（Gemini 已下线）；auto = 使用 ai-keys.local.php 的 default
 if (!in_array($provider, ['deepseek', 'auto'], true)) {
-    json_out(['ok' => false, 'msg' => '不支持的 provider'], 400);
+    sse_fail('bad_request', '不支持的 provider', ['status' => 400]);
+    exit;
 }
 
-// P0-1 限流：放在**入参校验之后**，使配额只统计「合法的 AI 请求尝试」，
+// ---- P0-1 限流 ----
+// 位置与改造前一致：放在**入参校验之后**，使配额只统计「合法的 AI 请求尝试」，
 // 而不是把用户的无效请求（缺 prompt / provider 非法）也算进去。
 //
 // 按用户维度计数（而非 IP）：接口已要求登录，用 user_id 可避免同网段用户互相挤占，
 // 也与 comments.php / toggle_like.php 的既有写法保持一致。
-// 说明：ratelimit() 会立即记数并直接 json_out(429)，因此调用它即代表本次请求已计数。
-ratelimit('ai_proxy_u' . (int)$_SESSION['user_id'], 12, 60);
+// sse_ratelimit_guard() = peek + hit 原子封装，调用即计数，语义等价于 ratelimit()。
+if (!sse_ratelimit_guard('ai_proxy_u' . $userId, 12, 60, '提问')) {
+    exit;
+}
 
-// 读取本地密钥配置
+// ---- 读取本地密钥配置 ----
 $keysFile = __DIR__ . '/ai-keys.local.php';
 if (!file_exists($keysFile)) {
-    json_out(['ok' => false, 'msg' => 'AI 密钥未配置'], 500);
+    sse_fail('not_configured', 'AI 密钥未配置', ['status' => 500]);
+    exit;
 }
 $keys = require $keysFile;
 
 $defaultProvider = $keys['default'] ?? 'deepseek';
+// 流式会把连接保持到**整段生成结束**，超时护栏必须覆盖完整生成过程，而不是只覆盖首字节。
+// 原 10 秒是给「短 JSON 一次性返回」定的；流式下它会在一句话说到一半时切断连接。
+// 因此设 30 秒下限（前端侧 useAi.js 另有更宽松的用户可感知超时）。
 $timeout = (int)($keys['timeout'] ?? 10);
+if ($timeout < 30) $timeout = 30;
 
 if ($provider === 'auto') {
     $provider = $defaultProvider;
@@ -59,11 +105,13 @@ if ($provider === 'auto') {
 // 上游只有 DeepSeek：即便 ai-keys.local.php 的 default 被误改成别的值，也只认 deepseek，
 // 否则会把 DeepSeek 的调用误记成其它 provider，污染用量统计。
 if ($provider !== 'deepseek') {
-    json_out(['ok' => false, 'msg' => "不支持的 provider：{$provider}"], 400);
+    sse_fail('bad_request', "不支持的 provider：{$provider}", ['status' => 400]);
+    exit;
 }
 
 if (!isset($keys[$provider]['apiKey']) || $keys[$provider]['apiKey'] === '') {
-    json_out(['ok' => false, 'msg' => "未配置 {$provider} 密钥，请检查 api/ai-keys.local.php"], 500);
+    sse_fail('not_configured', "未配置 {$provider} 密钥，请检查 api/ai-keys.local.php", ['status' => 500]);
+    exit;
 }
 
 $promptChars = mb_strlen($prompt, 'UTF-8');
@@ -96,35 +144,15 @@ function ai_proxy_max_tokens(string $scene): int {
     return $map[$scene] ?? 500;
 }
 
-/**
- * 统一的上游调用 + 用量记录。
- *
- * 每次**上游尝试**记一行（失败也记），这样失败重试的成本也能被看到。
- *
- * @param array|null $meta 出参：由调用函数回填 model 与上游 usage
- */
-function ai_proxy_invoke(string $prov, array $cfg, string $prompt, float $temperature, int $timeout, int $promptChars, string $scene, ?array &$meta): string {
-    $t0 = ai_usage_now_ms();
-    $maxTokens = ai_proxy_max_tokens($scene);
-    try {
-        // 上游只此一家：$prov 目前恒为 deepseek。
-        // 保留该形参是为了让用量记录的 provider 维度仍可区分来源。
-        $reply = callDeepSeek($prompt, $temperature, $cfg, $timeout, $maxTokens, $meta);
-    } catch (Throwable $e) {
-        ai_proxy_record($scene, $prov, $meta, $promptChars, 0, (int)round(ai_usage_now_ms() - $t0), false, $e->getMessage());
-        throw $e;
-    }
-    ai_proxy_record($scene, $prov, $meta, $promptChars, mb_strlen($reply, 'UTF-8'), (int)round(ai_usage_now_ms() - $t0), true, '');
-    return $reply;
-}
-
 /** 落一条用量记录（度量为辅、异常不外泄，见 ai_usage_lib.php 的隐私约束） */
-function ai_proxy_record(string $scene, string $prov, ?array $meta, int $promptChars, int $replyChars, int $latencyMs, bool $ok, string $errMsg, bool $cacheHit = false): void {
-    [$pt, $rt, $cached] = ai_usage_extract_tokens($meta['payload'] ?? null);
+function ai_proxy_record(string $scene, string $prov, ?array $usage, string $model, int $promptChars, int $replyChars, int $latencyMs, bool $ok, string $errMsg, bool $cacheHit = false): void {
+    // sse_usage_tokens() 把流式汇总到的 usage 转成 ai_usage_extract_tokens() 认识的形状，
+    // 让「带缓存命中 token 的计费口径」在全站只有一处定义（P2-3）。
+    [$pt, $rt, $cached] = sse_usage_tokens($usage);
     ai_usage_record([
         'scene'                => $scene,
         'provider'             => $prov,
-        'model'                => (string)($meta['model'] ?? ''),
+        'model'                => $model,
         'prompt_chars'         => $promptChars,
         'reply_chars'          => $replyChars,
         'prompt_tokens'        => $pt,
@@ -155,74 +183,75 @@ if ($cacheKey !== null) {
         $ct0 = ai_usage_now_ms();
         // 缓存命中也要记录：否则无法回答「缓存到底省了多少」。
         // token 一律记 null（未调用上游），故 SUM(prompt_tokens) 仍等于真实上游用量。
-        ai_proxy_record($scene, $provider, null, $promptChars, mb_strlen($cached, 'UTF-8'),
+        ai_proxy_record($scene, $provider, null, '', $promptChars, mb_strlen($cached, 'UTF-8'),
             (int)round(ai_usage_now_ms() - $ct0), true, '', true);
-        json_out(['ok' => true, 'reply' => $cached, 'cached' => true]);
+        // 缓存命中同样以 delta 下发，前端无需为「是不是缓存」写第二套渲染路径；
+        // meta 里的 cached=true 留给需要区分来源的调用方（如 RainView 的统计）。
+        sse_send('meta', ['cached' => true, 'scene' => $scene]);
+        sse_send('delta', ['text' => $cached]);
+        sse_send('done', ['ok' => true, 'cached' => true, 'fallback' => false, 'model' => '', 'reply_chars' => mb_strlen($cached, 'UTF-8')]);
+        sse_mark_closed();
+        exit;
     }
 }
 
-$meta = null;
+// ============ 调用上游（流式） ============
+$t0 = ai_usage_now_ms();
+$model = (string)($keys[$provider]['model'] ?? 'deepseek-chat');
+
 try {
-    $reply = ai_proxy_invoke($provider, $keys[$provider], $prompt, $temperature, $timeout, $promptChars, $scene, $meta);
+    $round = sse_upstream_round($keys[$provider], [
+        'messages'    => [['role' => 'user', 'content' => $prompt]],
+        'temperature' => $temperature,
+        'max_tokens'  => ai_proxy_max_tokens($scene),
+    ], $timeout);
+
+    $latencyMs = (int)round(ai_usage_now_ms() - $t0);
+
+    // 访客已断开（关页面 / 断网）：不值得为没人看的内容记账，也无需收尾帧
+    // （连接已死，写出去的帧只会进 error_log）。这里直接结束。
+    if (!empty($round['aborted'])) {
+        ai_proxy_record($scene, $provider, null, (string)$round['model'], $promptChars, 0, $latencyMs, false, 'client aborted');
+        exit;
+    }
+
+    $reply = trim((string)$round['text']);
+
+    // 上游 200 但正文为空：按「返回异常」处理，保证 err_code=bad_response 归类不变。
+    // 注意此刻还没有发过任何 delta（正文为空），所以补 error 帧不会与已发内容冲突。
+    if ($reply === '') {
+        throw new Exception('DeepSeek 返回异常');
+    }
+
+    ai_proxy_record($scene, $provider, $round['usage'], (string)$round['model'], $promptChars,
+        mb_strlen($reply, 'UTF-8'), $latencyMs, true, '');
+
     // 仅缓存**成功且非降级**的结果：失败或降级结果若写入缓存，
     // 会把一次偶发故障固化成接下来数分钟的稳定回应。
     if ($cacheKey !== null) {
         ai_cache_set($cacheKey, $reply);
         ai_cache_purge_expired();
     }
-    json_out(['ok' => true, 'reply' => $reply]);
-} catch (Exception $e) {
+
+    // done 字段与 chatbot_stream.php 的收尾口径保持同构（ok/fallback/model/...），
+    // 便于前端与文档用一套说法描述所有流式端点。
+    sse_send('done', [
+        'ok'         => true,
+        'cached'     => false,
+        'fallback'   => false,
+        'model'      => (string)$round['model'],
+        'reply_chars' => mb_strlen($reply, 'UTF-8'),
+    ]);
+    sse_mark_closed();
+} catch (Throwable $e) {
     // 上游只有 DeepSeek：失败即失败，无备用 provider 可降级。
     // （此处原有一段「降级到 Gemini」的分支，触发条件 $defaultProvider !== 'deepseek'
     //   与实际配置 default = deepseek 互斥，永不成立，属死代码，随 Gemini 一并移除。）
-    json_out(['ok' => false, 'msg' => $e->getMessage()], 502);
+    ai_proxy_record($scene, $provider, null, $model, $promptChars, 0,
+        (int)round(ai_usage_now_ms() - $t0), false, $e->getMessage());
+
+    // 不把上游原始报错透给访客（可能含端点、配额、账号线索，见 OWASP LLM07）；
+    // 真实原因已进 ai_usage.err_code 供后台查。
+    error_log('[AI_PROXY] ' . $e->getMessage());
+    sse_fail('upstream_error', 'AI 服务暂时不可用，请稍后重试');
 }
-
-/**
- * 调用 DeepSeek。
- * @param array|null $meta 出参：回填 model 与原始响应（供提取 usage token）
- */
-function callDeepSeek(string $prompt, float $temperature, array $cfg, int $timeout, int $maxTokens, ?array &$meta = null): string {
-    $model = $cfg['model'] ?? 'deepseek-chat';
-    $payload = json_encode([
-        'model'       => $model,
-        'messages'    => [['role' => 'user', 'content' => $prompt]],
-        'temperature' => $temperature,
-        'max_tokens'  => $maxTokens,
-    ], JSON_UNESCAPED_UNICODE);
-    $meta = ['model' => $model];
-
-    $ch = curl_init($cfg['endpoint']);
-    curl_setopt_array($ch, [
-        CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => $payload,
-        CURLOPT_HTTPHEADER     => [
-            'Content-Type: application/json',
-            'Authorization: Bearer ' . $cfg['apiKey'],
-        ],
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => $timeout,
-        CURLOPT_SSL_VERIFYPEER => true,
-        CURLOPT_SSL_VERIFYHOST => 2,
-    ]);
-    $response = curl_exec($ch);
-    $err = curl_error($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-
-    if ($err) {
-        throw new Exception('DeepSeek 请求失败: ' . $err);
-    }
-    if ($httpCode !== 200) {
-        throw new Exception('DeepSeek HTTP ' . $httpCode . ': ' . mb_strimwidth((string)$response, 0, 200));
-    }
-
-    $data = json_decode((string)$response, true);
-    // 上游 usage 是 token 计费的唯一可信来源（不自行估算）
-    $meta['payload'] = is_array($data) ? $data : null;
-    if (empty($data['choices'][0]['message']['content'])) {
-        throw new Exception('DeepSeek 返回异常');
-    }
-    return trim($data['choices'][0]['message']['content']);
-}
-

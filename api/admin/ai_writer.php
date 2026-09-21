@@ -1,22 +1,63 @@
 <?php
 /**
- * AI 文案助手（AI-02）
+ * AI 文案助手（AI-02）—— SSE 流式
  * POST /api/admin/ai_writer.php
  * 参数: { action: 'polish'|'expand'|'simplify'|'translate_en'|'translate_ja'|'extract_tags', text: string, context?: string }
+ * 响应: text/event-stream，事件名仅限 delta / error / done（契约见 api/sse_stream_lib.php）
  * 需管理员登录，结果由管理员确认后再发布（前端不自动替换，需点击采纳）。
+ *
+ * ==================== P0-17：为什么改成流式 ====================
+ * 改造前本接口要等上游整段生成完才 json_success，而润色/扩写这类几百字的任务
+ * 在后台会卡 5~15 秒、期间只是一个转圈。改流式后文字边生成边显示，管理员能立刻
+ * 看出「跑偏了」并中止重试，感知延迟与「小筒」客服（chatbot_stream.php）一致。
+ *
+ * 传输层细节（覆盖 JSON 头 / 关缓冲 / 守卫 / 帧推送 / 上游流式调用）全部在
+ * api/sse_stream_lib.php，本文件只保留业务逻辑，避免与其它端点出现
+ * 「一个端点记得关缓冲、另一个忘了」这类只在生产才暴露的差异。
+ *
+ * ==================== 注意：json_error 不可用于前置校验 ====================
+ * 本端点响应头已是 text/event-stream，而 json_error() 会 echo 一段 JSON 再 exit，
+ * 那截 JSON 会拼进事件流尾部被前端解析器当坏帧丢弃 —— 症状是「一直转圈」。
+ * 因此鉴权 / CSRF / 限流一律走 sse_* 版本（见下方各 sse_ 调用）。
+ *
+ * ==================== 保留的既有能力（不得回归） ====================
+ *   - 模块级权限：current_admin_module() 把 ai_writer.php 映射到 ai 模块；
+ *   - P0-1 限流：每管理员每分钟 8 次，防批量刷 token；
+ *   - P0-2 用量记录：scene 直接用 action，便于区分润色/扩写/翻译各自的消耗；
+ *   - 错误语义：失败码经 ai_usage_err_code() 归类，不给管理员看原始报错（OWASP LLM07）。
  */
-require __DIR__ . '/../config.php';
+require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../ai_usage_lib.php'; // P0-2 用量记录（仅度量指标，不含文案正文）
+require_once __DIR__ . '/../sse_stream_lib.php';
 
-require_admin();
-verify_csrf();
+// 越早越好：必须在任何输出之前覆盖 config.php 的 JSON 响应头
+sse_boot();
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    json_error('请求方式不支持', null, 405);
+// ---- 鉴权：顺序与原实现一致（先管理员 + 模块权限，再 CSRF）----
+// 失败时走 error+done 帧；未登录的 done 帧带 need_login=true（等价于改造前的 HTTP 401）
+if (!sse_require_admin()) {
+    exit;
+}
+if (!sse_verify_csrf()) {
+    exit;
 }
 
-// 限流：每管理员每分钟 8 次，防止批量刷 token
-ratelimit('ai_writer', 8, 60);
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    sse_fail('method_not_allowed', '请求方式不支持', ['status' => 405]);
+    exit;
+}
+
+// 会话数据已取完（后续只有 admin_log 会读 $_SESSION，读权限在 session_write_close 后仍然有效）：
+// 尽早释放 session 锁，否则管理员在另一个标签页的请求会一直排队等这段流跑完。
+session_write_close();
+
+// 限流：每管理员每分钟 8 次，防止批量刷 token。
+// 位置与原实现一致：鉴权之后、入参校验之前 —— 「先限流后校验」保证配额口径不变
+// （否则非法入参不再消耗配额，攻击者可用畸形请求绕过计数）。
+// sse_ratelimit_guard() = peek + hit 原子封装，调用即计数，语义等价于 ratelimit()。
+if (!sse_ratelimit_guard('ai_writer', 8, 60, '操作')) {
+    exit;
+}
 
 $body = get_post();
 $action = $body['action'] ?? '';
@@ -25,24 +66,37 @@ $context = trim((string)($body['context'] ?? ''));
 
 $allowed = ['polish', 'expand', 'simplify', 'translate_en', 'translate_ja', 'extract_tags'];
 if (!in_array($action, $allowed, true)) {
-    json_error('不支持的操作');
+    sse_fail('bad_request', '不支持的操作', ['status' => 400]);
+    exit;
 }
 if ($text === '') {
-    json_error('请先输入文案内容');
+    sse_fail('bad_request', '请先输入文案内容', ['status' => 400]);
+    exit;
 }
 if (mb_strlen($text, 'UTF-8') > 2000) {
-    json_error('文案过长，请控制在 2000 字以内');
+    sse_fail('bad_request', '文案过长，请控制在 2000 字以内', ['status' => 400]);
+    exit;
 }
 
 $keysFile = __DIR__ . '/../ai-keys.local.php';
 if (!file_exists($keysFile)) {
-    json_error('AI 密钥未配置：请在服务器 api/ai-keys.local.php 填入 DeepSeek API Key');
+    sse_fail('not_configured', 'AI 密钥未配置：请在服务器 api/ai-keys.local.php 填入 DeepSeek API Key', ['status' => 400]);
+    exit;
 }
 $keys = require $keysFile;
 if (empty($keys['deepseek']['apiKey'])) {
-    json_error('AI 密钥未配置：请在服务器 api/ai-keys.local.php 的 deepseek.apiKey 填入真实 Key');
+    sse_fail('not_configured', 'AI 密钥未配置：请在服务器 api/ai-keys.local.php 的 deepseek.apiKey 填入真实 Key', ['status' => 400]);
+    exit;
 }
+
+/**
+ * 流式会把连接保持到**整段生成结束**，超时护栏必须覆盖完整生成过程，
+ * 而不是只覆盖首字节。文案类任务（扩写最长可到 2000 字）明显长于前台短文案，
+ * 故设 30 秒下限：原 20 秒是给「一次性返回的短 JSON」定的，
+ * 流式下它会在一句话说到一半时切断连接。
+ */
 $timeout = (int)($keys['timeout'] ?? 20);
+if ($timeout < 30) $timeout = 30;
 
 $instructions = [
     'polish'        => '请润色下面的文案：修正语病、优化表达、让语气更自然流畅，保持原意和篇幅基本不变，不要增加事实。',
@@ -67,106 +121,107 @@ $systemLine = match ($action) {
     default        => '你是一个中文文案编辑助手，擅长让文字更通顺、更有吸引力。只返回修改后的正文。',
 };
 
+// 上游只有 DeepSeek 一家（Gemini 已下线）：入口处已校验 deepseek.apiKey 非空，
+// 故 provider 恒为 deepseek，无需再写「无备用 provider」的兜底分支。
+$prov = 'deepseek';
+$model = (string)($keys['deepseek']['model'] ?? 'deepseek-chat');
+
+$messages = [
+    ['role' => 'system', 'content' => $systemLine],
+    ['role' => 'user', 'content' => $prompt],
+];
+
+// P0-2：记录用量（scene 直接用 action，便于区分润色/扩写/翻译等各功能的消耗）。
+// 放在 try 之前求值，使 catch 分支也能拿到 $promptChars / $t0，不必做存在性判断。
+$promptChars = ai_usage_prompt_chars($messages);
+$t0 = ai_usage_now_ms();
+
 try {
-    $messages = [
-        ['role' => 'system', 'content' => $systemLine],
-        ['role' => 'user', 'content' => $prompt],
-    ];
+    $round = sse_upstream_round($keys['deepseek'], [
+        'messages'    => $messages,
+        'temperature' => 0.6,
+        'max_tokens'  => 1200,
+    ], $timeout);
 
-    // P0-2：记录用量（scene 直接用 action，便于区分润色/扩写/翻译等各功能的消耗）
-    $promptChars = ai_usage_prompt_chars($messages);
-    $t0 = ai_usage_now_ms();
-    $prov = '';
-    $meta = null;
+    $latencyMs = (int)round(ai_usage_now_ms() - $t0);
 
-    try {
-        // 只有 DeepSeek 一家上游（Gemini 已下线）。
-        // 入口处已校验 deepseek.apiKey 非空，else 分支仅为防御性兜底。
-        if (isset($keys['deepseek'])) {
-            $prov = 'deepseek';
-            $reply = callDeepSeekWrite($messages, $keys['deepseek'], $timeout, $meta);
-        } else {
-            $reply = null;
-        }
-    } catch (Throwable $e) {
+    // 管理员关掉页面 / 断网：不值得为没人看的内容记账，也无需收尾帧
+    // （连接已死，写出去的帧只会进 error_log）。这里直接结束。
+    if (!empty($round['aborted'])) {
         ai_usage_record([
             'scene'        => $action,
-            'provider'     => $prov !== '' ? $prov : 'unknown',
-            'model'        => (string)($meta['model'] ?? ''),
+            'provider'     => $prov,
+            'model'        => (string)($round['model'] ?? ''),
             'prompt_chars' => $promptChars,
-            'latency_ms'   => (int)round(ai_usage_now_ms() - $t0),
+            'latency_ms'   => $latencyMs,
             'ok'           => false,
-            'err_code'     => ai_usage_err_code($e->getMessage()),
+            'err_code'     => ai_usage_err_code('client aborted'),
         ]);
-        throw $e;
+        exit;
     }
 
-    if ($reply === null || trim($reply) === '') {
+    $reply = trim((string)$round['text']);
+
+    // 上游 200 但正文为空：归类为 bad_response（与原实现一致）。
+    // 此刻尚未发过任何 delta（正文为空），补 error 帧不会与已发内容冲突。
+    if ($reply === '') {
         ai_usage_record([
             'scene'        => $action,
-            'provider'     => $prov !== '' ? $prov : 'unknown',
-            'model'        => (string)($meta['model'] ?? ''),
+            'provider'     => $prov,
+            'model'        => (string)($round['model'] ?? ''),
             'prompt_chars' => $promptChars,
-            'latency_ms'   => (int)round(ai_usage_now_ms() - $t0),
+            'latency_ms'   => $latencyMs,
             'ok'           => false,
             'err_code'     => 'bad_response',
         ]);
-        json_error('AI 返回为空，请稍后重试');
+        sse_fail('bad_response', 'AI 返回为空，请稍后重试');
+        exit;
     }
 
-    [$pt, $rt, $cached] = ai_usage_extract_tokens($meta['payload'] ?? null);
+    $replyChars = mb_strlen($reply, 'UTF-8');
+
+    // token 取自上游真实 usage（stream_options.include_usage），经 sse_usage_tokens()
+    // 复用 ai_usage_extract_tokens() 的解析口径 —— 全站计费口径只此一处定义。
+    [$pt, $rt, $cached] = sse_usage_tokens($round['usage'] ?? null);
     ai_usage_record([
         'scene'                => $action,
         'provider'             => $prov,
-        'model'                => (string)($meta['model'] ?? ''),
+        'model'                => (string)$round['model'],
         'prompt_chars'         => $promptChars,
-        'reply_chars'          => mb_strlen($reply, 'UTF-8'),
+        'reply_chars'          => $replyChars,
         'prompt_tokens'        => $pt,
         'prompt_cached_tokens' => $cached,
         'reply_tokens'         => $rt,
-        'latency_ms'           => (int)round(ai_usage_now_ms() - $t0),
+        'latency_ms'           => $latencyMs,
         'ok'                   => true,
     ]);
 
     admin_log('ai_writer', 'AI 文案助手：' . $action);
-    json_success(['text' => trim($reply)]);
-} catch (Exception $e) {
-    error_log('[ai_writer] ' . $e->getMessage());
-    json_error('AI 服务暂时不可用，请稍后重试');
-}
 
-function callDeepSeekWrite(array $messages, array $cfg, int $timeout, ?array &$meta = null): string {
-    $model = $cfg['model'] ?? 'deepseek-chat';
-    $payload = json_encode([
-        'model'       => $model,
-        'messages'    => $messages,
-        'temperature' => 0.6,
-        'max_tokens'  => 1200,
-    ], JSON_UNESCAPED_UNICODE);
-    $meta = ['model' => $model];
-
-    $ch = curl_init($cfg['endpoint']);
-    curl_setopt_array($ch, [
-        CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => $payload,
-        CURLOPT_HTTPHEADER     => [
-            'Content-Type: application/json',
-            'Authorization: Bearer ' . $cfg['apiKey'],
-        ],
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => $timeout,
-        CURLOPT_SSL_VERIFYPEER => true,
-        CURLOPT_SSL_VERIFYHOST => 2,
+    // 正文已通过 delta 逐片下发；done 里再带一份完整文本，前端可直接采用，
+    // 不必自行拼接增量 —— 少一个「漏拼最后一片」的出错点。
+    // 其余字段与 chatbot_stream.php / ai-proxy.php 的收尾口径保持同构。
+    sse_send('done', [
+        'ok'          => true,
+        'fallback'    => false,
+        'model'       => (string)$round['model'],
+        'reply_chars' => $replyChars,
+        'text'        => $reply,
     ]);
-    $response = curl_exec($ch);
-    $err = curl_error($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    sse_mark_closed();
+} catch (Throwable $e) {
+    ai_usage_record([
+        'scene'        => $action,
+        'provider'     => $prov,
+        'model'        => $model,
+        'prompt_chars' => $promptChars,
+        'latency_ms'   => (int)round(ai_usage_now_ms() - $t0),
+        'ok'           => false,
+        'err_code'     => ai_usage_err_code($e->getMessage()),
+    ]);
 
-    if ($err) throw new Exception('DeepSeek 请求失败: ' . $err);
-    if ($httpCode !== 200) throw new Exception('DeepSeek HTTP ' . $httpCode);
-
-    $data = json_decode($response, true);
-    $meta['payload'] = is_array($data) ? $data : null;
-    return trim($data['choices'][0]['message']['content'] ?? '');
+    // 不把上游原始报错透给管理员（可能含端点、配额、账号线索，见 OWASP LLM07）；
+    // 真实原因已进 ai_usage.err_code 供后台查。
+    error_log('[ai_writer] ' . $e->getMessage());
+    sse_fail('upstream_error', 'AI 服务暂时不可用，请稍后重试');
 }
