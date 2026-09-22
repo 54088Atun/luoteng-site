@@ -53,6 +53,22 @@
 /** W2 冻结的 SSE 事件名白名单（6 个，只读） */
 const SSE_STREAM_EVENTS = ['meta', 'thinking', 'tool_call', 'delta', 'error', 'done'];
 
+/**
+ * 上游静默多少秒就补一个 SSE 注释帧（保活）。
+ *
+ * 为什么需要它：模型在「思考 / 排队」阶段不吐任何 token，这段时间 HTTP 响应体
+ * 一个字都没有。nginx 与 CDN 的回源空闲超时（ESA 回源规则默认 30s，本项目放宽到
+ * 60s）会据此判定连接已死，直接回 524 —— 访客看到的是「请求失败」，
+ * 而源站日志里甚至没有错误（php-fpm 还在跑，只是没东西可发）。
+ *
+ * 为什么取 15s：留一半余量。即使回源超时被改回 30s，15s 一次的字节流也足以
+ * 让连接持续「活跃」。改小无益（只是多几个字节），改大到 20s 以上则余量不足。
+ *
+ * 为什么要用注释帧：`: ping` 以冒号开头，SSE 规范里就是「忽略这一行」，
+ * 既不在上面 6 个事件白名单内（不污染契约），前端解析器也天然不会当数据帧处理。
+ */
+const SSE_KEEPALIVE_SECONDS = 15;
+
 /* ------------------------------------------------------------------ */
 /* 1. 启动：响应头 / 缓冲 / 守卫                                         */
 /* ------------------------------------------------------------------ */
@@ -154,6 +170,22 @@ function sse_flush(): void {
 function sse_keepalive(): void {
     echo ": ping\n\n";
     sse_flush();
+}
+
+/**
+ * 静默够久就补一帧保活（由 curl 进度回调按 tick 调用）。
+ *
+ * 计时基准是 $state['last_flush']：每一次向前端方向写出字节（上游正文增量、
+ * 或上一帧保活）都会刷新它，所以只有「连续静默满 SSE_KEEPALIVE_SECONDS」
+ * 才会真的补帧，正常吐字时一帧都不会多发。
+ *
+ * @param array $state 按引用传入的本轮状态（见 sse_upstream_round）
+ */
+function sse_keepalive_tick(array &$state): void {
+    $now = microtime(true);
+    if ($now - (float)($state['last_flush'] ?? 0) < SSE_KEEPALIVE_SECONDS) return;
+    $state['last_flush'] = $now;
+    sse_keepalive();
 }
 
 /** 本次请求是否已经发过收尾帧（shutdown 守卫与正常流程共用） */
@@ -289,6 +321,8 @@ function sse_upstream_round(array $cfg, array $payload, int $timeout): array {
         'finish'  => '',
         'model'   => $model,
         'aborted' => false,
+        // 静默计时基准：上一次「有字节流向访客」的时刻（见 sse_keepalive_tick）
+        'last_flush' => microtime(true),
     ];
 
     $write = function ($ch, string $chunk) use (&$state): int {
@@ -297,6 +331,8 @@ function sse_upstream_round(array $cfg, array $payload, int $timeout): array {
             $state['aborted'] = true;
             return 0;
         }
+        // 上游有字节到达即视为「连接活跃」，刷新静默计时，避免和保活帧重复发
+        $state['last_flush'] = microtime(true);
         $state['buf'] .= $chunk;
         // 上游是 SSE：按行切；最后一段可能是不完整的行，留在 buf 里等下一片
         while (($pos = strpos($state['buf'], "\n")) !== false) {
@@ -305,6 +341,21 @@ function sse_upstream_round(array $cfg, array $payload, int $timeout): array {
             sse_upstream_consume_line($line, $state);
         }
         return strlen($chunk);
+    };
+
+    // 静默保活必须走**进度回调**，不能只靠 $write：写回调只在有字节到达时触发，
+    // 而模型「思考 / 排队」期间上游一个字节都没有 —— 写回调根本不会被调用，
+    // 这段时间恰恰是 nginx / CDN 判定回源连接已死（回 524）的时候。
+    // libcurl 的进度回调「无论是否在传输数据都约每秒调用一次」，正好用来做静默计时。
+    // 返回非 0 会中止传输（CURLE_ABORTED_BY_CALLBACK），下面按 aborted 处理。
+    $progress = function ($ch, $dltotal, $dlnow, $ultotal, $ulnow) use (&$state): int {
+        if ($state['aborted']) return 1;
+        if (connection_aborted()) {
+            $state['aborted'] = true;
+            return 1;
+        }
+        sse_keepalive_tick($state);
+        return 0;
     };
 
     $ch = curl_init((string)$cfg['endpoint']);
@@ -316,6 +367,8 @@ function sse_upstream_round(array $cfg, array $payload, int $timeout): array {
             'Authorization: Bearer ' . $cfg['apiKey'],
         ],
         CURLOPT_WRITEFUNCTION  => $write,
+        CURLOPT_NOPROGRESS       => false,
+        CURLOPT_PROGRESSFUNCTION => $progress,
         CURLOPT_TIMEOUT        => $timeout,
         CURLOPT_CONNECTTIMEOUT => 8,
         CURLOPT_SSL_VERIFYPEER => true,

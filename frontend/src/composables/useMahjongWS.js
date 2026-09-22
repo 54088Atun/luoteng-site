@@ -2,11 +2,24 @@ import { ref, computed } from 'vue'
 import { reportError } from '@/utils/errorMonitor.js'
 
 // WS 地址：优先显式环境变量，否则按当前站点域名自动派生。
-// 测试站(test.luoteng.top)自动连 wss://test.luoteng.top/ws，生产自动连 wss://luoteng.top/ws，
-// 保证 WS 与 HTTP API 落在同一服务器/数据库，避免"房间不存在/开局不了"。
+//
+// 生产域名（luoteng.top / www.luoteng.top）已接入阿里云 ESA 边缘加速，而 ESA 免费版
+// **不支持 WebSocket**。因此生产必须走旁路子域 ws.luoteng.top —— 该子域以 A 记录
+// 直连源站（不经 ESA），与主站同一台服务器、同一个 Workerman(8282) 与数据库。
+//
+// 其余来源（测试站 test.luoteng.top、本机 dev、预发节点 IP + 本地 Host）仍按
+// location.host 自适应，保证 WS 与 HTTP API 落在同一服务器/数据库，
+// 避免「房间不存在 / 开局不了」。
+//
+// 注意：不要改用 VITE_WS_URL 硬写死。同一份 dist 产物同时服务 luoteng.top 与
+// test.luoteng.top，硬写会把测试站也指向生产旁路。
+const WS_BYPASS_DOMAINS = ['luoteng.top', 'www.luoteng.top']
+const WS_BYPASS_URL = 'wss://ws.luoteng.top/ws'
+
 function defaultWsUrl() {
   if (typeof window === 'undefined') return 'wss://luoteng.top/ws'
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+  if (WS_BYPASS_DOMAINS.includes(window.location.hostname)) return WS_BYPASS_URL
   return `${proto}//${window.location.host}/ws`
 }
 const WS_URL = import.meta.env.VITE_WS_URL || defaultWsUrl()

@@ -31,7 +31,7 @@ ESA 与经典 CDN 的关键差异（速查）：
 | 自定义回源头 | 回源配置 → 自定义回源头 | **规则 → 转换规则 → 修改请求头（方向：ESA 到源站）** |
 | 真实 IP 头注入开关 | 默认透传 | **规则 → 转换规则 → 托管转换 → 添加真实客户端IP标头** |
 | 压缩 | 性能优化 → 智能压缩 | **速度和网络 → 优化 → 速度优化** |
-| WebSocket / 超时 / IPv6 | 性能优化 → WebSocket | **速度和网络 → 优化 → 网络优化**（⚠️ 与 HTTP/2 互斥） |
+| WebSocket / 超时 / IPv6 | 性能优化 → WebSocket | **速度和网络 → 优化 → 网络优化**（⚠️ 与 HTTP/2 互斥；**免费版根本不支持 WS**，本站走 `ws.luoteng.top` 旁路） |
 | 忽略参数 / 缓存键 | 缓存配置 → 忽略参数 | **缓存 → 配置 / 自定义 Cachekey** |
 
 ---
@@ -62,7 +62,7 @@ ESA 与经典 CDN 的关键差异（速查）：
 | 强缓存头 | `/assets/*` `max-age=2592000, immutable`；`/images/*` `max-age=31536000, immutable`；音视频 `max-age=2592000` | 与第 4 节缓存规则一一对齐 |
 | 弱缓存头 | HTML/PHP `no-cache, must-revalidate`；`/api/*` `no-store` | 与第 4 节"不缓存/遵循源站"对齐 |
 | SSE | `/api/ai-proxy.php` 返回 `text/event-stream` + `X-Accel-Buffering: no` | CDN 侧仍需关缓冲，见第 5 节 |
-| WebSocket | 前端走 `wss://<host>/ws` → 反代 `127.0.0.1:8282`，`proxy_buffering off` | CDN 须开启 WebSocket 透传 |
+| WebSocket | 前端走 `wss://<host>/ws` → 反代 `127.0.0.1:8282`，`proxy_buffering off` | ESA 免费版不支持 WS → **改走旁路子域 `ws.luoteng.top` 直连源站**（见第 5.2 节）；主域 `/ws` 保留为回滚通道 |
 | Access Log | 主日志 `luoteng.top.log`（面板原格式，**保持不动**）；本轮新增并行 JSON 日志 `luoteng.top.cdn.log`（格式 `lt_cdn`） | 切换后直接对比 `client_ip` 与 `remote_addr` 即可核对回源真实 IP |
 
 ### 已完成的源站就绪动作（均已上线生产并实测）
@@ -127,10 +127,10 @@ ESA 与经典 CDN 的关键差异（速查）：
 | 7 | 缓存 → 配置（规则化缓存） | `/api/*`、`*.php`、`index.html` | **绕过缓存** |
 | 8 | 缓存 → 配置（规则化缓存） | `/assets/*`、静态后缀 | 缓存长 TTL（文件带 hash，安全） |
 | 9 | 速度和网络 → 优化 → 速度优化 | Gzip / Brotli / Zstd | 开；SSE（`text/event-stream`）若启用需排除 |
-| 10 | 速度和网络 → 优化 → 网络优化 | HTTP/2 开、WebSocket 关 | ⚠️ 二者互斥；本站无需 WS → 保 HTTP/2 |
+| 10 | 速度和网络 → 优化 → 网络优化 | HTTP/2 开、WebSocket 关 | ⚠️ 二者互斥；**免费版无 WS 能力** → 保 HTTP/2，WS 走 `ws.luoteng.top` 旁路 |
 | 11 | 速度和网络 → 优化 → 网络优化 | IPv6 | 需日志/限流统一 IPv4 则关闭（源站已兼容 IPv6 原样） |
-| 12 | 设置 → 安全防护 → 源站防护 | 能开就开 | 从根上堵掉「绕过 ESA 直连伪造回源头」 |
-| 13 | DNS → 记录 | TTL 先 **300s**，A 改 **CNAME** 到 ESA 接入域名 | 见第 7 节 |
+| 12 | 设置 → 安全防护 → 源站防护 | ❌ **开不了**（免费版不支持，基础版起） | 改由回源密钥兜底，见第 6.5 节 |
+| 13 | DNS → 记录 | TTL 先 **300s**，A 改 **CNAME** 到 ESA 接入域名；**同时**新增 `ws.luoteng.top` A → `8.137.12.37`（代理开关关） | 见第 7 节 |
 
 **做完 1–12 后先别急着切 CNAME**：先告诉我，我会从源站侧核对 ESA 是否已注入 `ali-real-client-ip`
 与密钥头（观察 `luoteng.top.cdn.log` 中 `ali_real_client_ip` 字段是否出现），确认无误再执行第 13 步。
@@ -167,7 +167,7 @@ ESA 与经典 CDN 的关键差异（速查）：
 | 优先级 | 类型 | 匹配 | 缓存过期 | 说明 |
 | --- | --- | --- | --- | --- |
 | 1 | 目录 | `/api/` | **不缓存** | 含 `ai-proxy.php`、`sse_*`、`site_status.php`、开放接口 |
-| 2 | 目录 | `/ws` | **不缓存** | WebSocket 握手，走第 5 节透传 |
+| 2 | 目录 | `/ws` | **不缓存** | 麻将 WS 已走旁路子域不经 ESA；此条仅为主域 `/ws` 回滚通道保留，顺手加上无害 |
 | 3 | 后缀 | `js,css` | 30 天（2592000s） | 与源站 `immutable` 对齐；文件名带 hash，可长缓存 |
 | 4 | 后缀 | `png,jpg,jpeg,gif,webp,svg,ico,avif` | 365 天（31536000s） | 与源站 `/images/` 头对齐 |
 | 5 | 后缀 | `woff,woff2,ttf,eot,otf` | 365 天 | 字体 |
@@ -187,8 +187,8 @@ ESA 与经典 CDN 的关键差异（速查）：
 
 > ⚠️ ESA 对应位置：**速度和网络 → 优化 → 速度优化（压缩）** 与 **网络优化（WebSocket / 超时 / IPv6）**，
 > 见 `output/W5-P0-2B-ESA控制台填写清单.md` 第 5 节。本节取值仍适用，但两条 ESA 硬限制必须先知道：
-> **① WebSocket 与 HTTP/2 不能在同一连接同时开启**（需取舍，本站无 WS 需求 → 保 HTTP/2）；
-> **② WebSocket 免费版不支持**。
+> **① WebSocket 与 HTTP/2 不能在同一连接同时开启**（需取舍 → 本站保 HTTP/2）；
+> **② WebSocket 免费版根本不支持** → 麻将 WS 已改走 `ws.luoteng.top` 旁路直连源站（第 5.2 节），**不占用 ESA 的 WS 开关**。
 
 ### 5.1 SSE `/api/ai-proxy.php`
 
@@ -202,13 +202,28 @@ ESA 与经典 CDN 的关键差异（速查）：
 
 > 验收：切换后用 `curl -N https://luoteng.top/api/ai-proxy.php` 观察 token 是否**逐字到达**而非一次性吐出；同时确认响应头仍带 `text/event-stream`。
 
-### 5.2 WebSocket `/ws`
+### 5.2 WebSocket：走旁路子域，不经 ESA
 
-- ESA 的 WebSocket 开关在 **速度和网络 → 优化 → 网络优化**（默认已开，但**与 HTTP/2 互斥**；免费版不支持）。
-- `/ws` 规则设为**不缓存**、**超时 ≥ 300s**（麻将房间长连接空闲时不能被动断开）。
-- 前端无需改动：仍是 `wss://<host>/ws`。
-- 验收：打开对局页面，控制台 Network → WS 看到 `101 Switching Protocols`，且能正常收发房间消息。
-- ⚠️ **取舍**：若确需 WebSocket，则必须关闭 HTTP/2，SPA 静态资源加载会退化为 HTTP/1.1 多连接 —— 实测前请评估。当前结论：本站保 HTTP/2，WS 走源站直连或后续升级再开。
+**背景**：ESA **免费版不支持 WebSocket**（基础版起才有，且与 HTTP/2 互斥）。麻将房间是长连接，
+切 CNAME 后前端若仍连 `wss://luoteng.top/ws`，握手会失败 → 必须旁路。
+
+**方案（已定，源站侧代码已落地）**
+
+| 项 | 取值 | 说明 |
+| --- | --- | --- |
+| 旁路子域 | `ws.luoteng.top` | **不经 ESA**，DNS 直连源站 |
+| DNS 记录 | 新增 `ws` → 类型 **A** → `8.137.12.37` | ⚠️ 这条**不要**改成 CNAME；若控制台有「代理开关」，必须**关闭** |
+| 证书 | 为 `ws.luoteng.top` **单独签**一张 Let's Encrypt | 现有证书 SAN 只有 `luoteng.top` / `www.luoteng.top`，**不含** `ws` 子域 |
+| nginx | 新增两个 server 块（80 做 ACME + 301，443 反代 `127.0.0.1:8282`） | 已在 `luoteng.top.nginx.conf` 末尾就绪，待你签证书后贴入生产 |
+| 前端 | `useMahjongWS.js` 对 `luoteng.top` / `www.luoteng.top` 返回 `wss://ws.luoteng.top/ws` | 已改；测试站（`test.luoteng.top`）行为不变 |
+| ESA `速度和网络 → 优化` | **WebSocket 保持关** | 不用为它牺牲 HTTP/2 |
+| 主域 `/ws` server 块 | **保留** | 作为回滚通道：DNS 层去掉旁路后改回 `wss://luoteng.top/ws` 即可 |
+
+**验收**：打开对局页面，控制台 Network → WS 目标应是 `wss://ws.luoteng.top/ws`，
+状态 `101 Switching Protocols`，能正常收发房间消息与心跳（25s ping / 15s pong 超时）。
+
+> 回滚：把前端 `WS_BYPASS_DOMAINS` 清空重新构建（或临时给 `VITE_WS_URL` 赋 `wss://luoteng.top/ws`），
+> 主域 `/ws` 反代一直在，可即时恢复。
 
 ### 5.3 HTTP/3
 
@@ -342,7 +357,7 @@ php scripts/client_ip_selftest.php --run   # 期望：通过 50 项，失败 0 �
 **直连风险**：攻击者若探知源站 IP，可绕过 ESA 直连并伪造 `ali-real-client-ip`。缓解按优先级：
 
 1. **回源密钥（`mode=secret`，首选）**：直连伪造者拿不到密钥，头值不匹配即被忽略；不依赖知道回源网段。
-2. **ESA 源站防护（新增，强烈建议）**：控制台「设置 → 安全防护 → 源站防护」若支持「仅允许 ESA 回源」，可从根上消除直连伪造面。经典 CDN 无此能力，这是 ESA 的一点优势。
+2. **ESA 源站防护（免费版不可用）**：控制台「设置 → 安全防护 → 源站防护」在**免费版是灰的**，**基础版起**（约 9.9 元/月）才有「仅允许 ESA 回源」。**不建议为这一条升级套餐** —— 第 1 层的回源密钥已能覆盖同一风险面，且零成本。
 3. **URL 鉴权 / Referer 防盗链**：限制可回源的 URL，阻断直连猜测。
 4. **隐藏源站 IP**：回源走不公开解析的独立回源域名，或把源站置于 WAF/高防之后。
 5. **防火墙兜底（能力有限）**：因阿里云无固定回源段，**无法**按「只放行回源段」实现；保持全放行并依赖第 1、2 层即可，不要为收紧而误拒回源。
@@ -358,6 +373,7 @@ php scripts/client_ip_selftest.php --run   # 期望：通过 50 项，失败 0 �
 3. 记录当前 A 记录值备查（回滚只需改回 IP，不需要重新解析）。
 4. 源站侧已按第 6.3 节启用 `secret` 回源密钥（生产已预置）；在 ESA 用「规则 → 转换规则 → 修改请求头（ESA 到源站）」加同名回源头，**必须在改 CNAME 之前配好**，避免切换瞬间走降级路径。
 5. **托管转换里的「真实客户端 IP 标头」保持开启，名称不要改**（默认 `ali-real-client-ip`）。源站只认这个名字，改名等于真实 IP 全部失效。
+6. **旁路子域先上线**：`ws.luoteng.top` 的 A 记录 + 独立证书 + nginx server 块需在切 CNAME **之前**生效，否则切换瞬间麻将联机中断（见第 5.2 节）。
 
 ### 切换前源站侧预核验（由我在源站执行，你配完后告知即可）
 
@@ -367,11 +383,12 @@ php scripts/client_ip_selftest.php --run   # 期望：通过 50 项，失败 0 �
 
 ### 切换
 
-1. 把 `luoteng.top`（必要时含 `www`）由 A 记录改为 ESA 下发的 CNAME。
-2. 观察 24 小时，重点核对：
+1. 把 `luoteng.top` 与 `www.luoteng.top` 由 A 记录改为 ESA 下发的 CNAME。
+2. **同一次操作里**新增 `ws.luoteng.top` → 类型 **A** → `8.137.12.37`（代理开关关闭，切勿改成 CNAME）。
+3. 观察 24 小时，重点核对：
    - 首页/对局/画廊正常，无 404 或样式错乱
-   - `/api/ai-proxy.php` 逐字流式、不断流
-   - `/ws` 长连接可建立、可收发（仅当 ESA 侧 WebSocket 开启时；见第 5.2 节互斥限制）
+   - `/api/ai-proxy.php` 逐字流式、不断流；静默期每 15s 收到一行 `: ping` 保活
+   - 麻将联机正常：WS 目标是 `wss://ws.luoteng.top/ws`、`101 Switching Protocols`、可收发消息
    - `luoteng.top.cdn.log` 中 `client_ip` == 真实客户端公网 IP，且 `ali_real_client_ip` 非空、与 `client_ip` 一致
    - 若客户端走 IPv6 节点，`ali_real_client_ip` 为 IPv6 格式属正常；需要固定 IPv4 时按第 5.3 节关闭 IPv6
    - 命中率与回源带宽符合预期
@@ -382,6 +399,8 @@ php scripts/client_ip_selftest.php --run   # 期望：通过 50 项，失败 0 �
 2. TTL 已是 300 秒，5 分钟内全量回源。
 3. 源站未做破坏性改动（真实 IP 归一化只影响日志与限流，且 `mode` 可回退、`nginx` 配置可注释回退），回滚后站点即为切换前状态。
 4. 如需回退 IP 归一化：把 `config/cdn_local.php` 的 `mode` 改回 `off`（或删除该文件）→ **即时生效、无需重启**，回到 `REMOTE_ADDR` 语义。
+5. 如需回退 WS 旁路：主域 `/ws` server 块**一直保留**，前端 `WS_BYPASS_DOMAINS` 清空后重新构建即可恢复 `wss://luoteng.top/ws`。
+6. 双保险：即使 DNS 来不及改回，把 `config/cdn_local.php` 的 `mode` 改 `off` 也能立刻消除密钥不匹配影响（对站点的唯一影响是回源真实 IP 归一化暂时关闭）。
 
 ---
 
@@ -403,8 +422,12 @@ php scripts/client_ip_selftest.php --run   # 期望：通过 50 项，失败 0 �
 - [x] 确认 80/443 已放行回源
 - [x] 第 1 步：厂商/套餐/备案（**阿里云 ESA + 已 ICP 备案 + 全站加速**）
 - [x] **源站侧已全部就绪，可以开始控制台配置**（第 2 步及之后）
+- [x] **流式保活（keepalive）落地并实证**：`api/sse_stream_lib.php` 与 `api/chatbot_stream.php` 改用 curl 进度回调（`CURLOPT_PROGRESSFUNCTION`）驱动，静默满 15s 发一行 `: ping`；两文件 `php -l` 通过、`scripts/sse_stream_selftest.php` **90/90**，临时装置实测「首字节前静默」与「中途静默」两种场景均在 t≈15s 发出保活帧
+- [x] **麻将 WebSocket 旁路源站侧落地**：`luoteng.top.nginx.conf` 新增 `ws.luoteng.top` 的 80（ACME + 301）与 443（含 `/ws` 反代 8282、`/` 一律 404）两个 server 块；`useMahjongWS.js` 改为对 `luoteng.top`/`www.luoteng.top` 返回 `wss://ws.luoteng.top/ws`（不硬写 env，测试站行为不变）；本地构建通过且产物含旁路地址
 - [x] 交付 `W5-P0-2B-ESA控制台填写清单.md`（可照抄的逐项填法）
-- [ ] 第 2 步：ESA 控制台回源配置 + 转换规则/托管转换 + 缓存 + 速度优化 + 源站防护（**待你操作**，值见 ESA 清单与本手册第 3–5 节）
+- [ ] 第 2 步：ESA 控制台回源配置 + 转换规则/托管转换 + 缓存 + 速度优化（**待你操作**，值见 ESA 清单与本手册第 3–5 节）
+- [ ] `ws.luoteng.top` DNS A 记录 + 子域证书 + nginx server 块上线（**待你操作**，见第 5.2 节）
+- [ ] 建议补 ESA 缓存绕过规则（`/api/*`、`*.php`、`index.html`）与用量封顶
 - [ ] 切换前源站侧预核验（**待你配完后告知**，见第 7 节）
 - [ ] 第 5 步：TTL 300s → 改 CNAME → 观察 24h
 - [ ] 第 6 步：回滚预案（已备好，未触发）
@@ -428,11 +451,11 @@ php scripts/client_ip_selftest.php --run   # 期望：通过 50 项，失败 0 �
 | A6 | 缓存 → 配置 | 缓存规则 | `/api/*`、`*.php`、`index.html` 绕过缓存；`/assets/*`（带 hash）长 TTL |
 | A7 | 缓存 → 配置 | 自定义 Cachekey | 静态资源可忽略无关参数；HTML/`/api/` **不可**忽略 |
 | A8 | 速度和网络 → 优化 | 压缩 | Gzip / Brotli / Zstd 开；`text/event-stream`（`/api/ai-proxy.php`）**必关压缩** |
-| A9 | 速度和网络 → 优化 | HTTP/2 | **开**（本站取舍：保 HTTP/2，关 WebSocket —— 见第 5.2 节互斥限制） |
-| A10 | 速度和网络 → 优化 | WebSocket | **关**（免费版不支持，且与 HTTP/2 互斥；`/ws` 暂直连源站） |
+| A9 | 速度和网络 → 优化 | HTTP/2 | **开**（本站取舍：保 HTTP/2；WS 已走旁路子域，不受互斥影响 —— 见第 5.2 节） |
+| A10 | 速度和网络 → 优化 | WebSocket | **关**（免费版不支持；麻将 WS 走 `wss://ws.luoteng.top/ws` 直连源站） |
 | A11 | 速度和网络 → 优化 | IPv6 | 关掉可让 `ali-real-client-ip` 稳定为 IPv4；开着则为 IPv6 格式（第 5.3 节） |
-| A12 | 设置 → 安全防护 → 源站防护 | 仅允许 ESA 回源 | 若支持则开，从根上消除「直连 + 伪造头」风险面（第 6.5 节第 2 层） |
-| A13 | DNS → 记录 | TTL / CNAME | 先把 TTL 调到 **300s**，再按第 7 节改 CNAME |
+| A12 | 设置 → 安全防护 → 源站防护 | 仅允许 ESA 回源 | ❌ **免费版灰置不可用**（基础版起）；改由 `X-LT-Origin-Token` 回源密钥覆盖同一风险面（第 6.5 节第 1 层） |
+| A13 | DNS → 记录 | TTL / CNAME / WS 旁路 | 先把 TTL 调到 **300s**，再按第 7 节改 CNAME；**同时**新增 `ws` A → `8.137.12.37`（代理开关关） |
 | A14 | 设置 → 缓存 → 刷新缓存 | — | 每次前端发布后刷新 `index.html` 与 `sw.js`（本站有 Service Worker） |
 
 > **SSE 专项复核**：`/api/ai-proxy.php` 需同时满足「不缓存 + 关压缩 + 关 CDN 缓冲 + 读超时 ≥ 300s」。若压缩是全局开关，则另加一条针对该路径的「不压缩」规则。
