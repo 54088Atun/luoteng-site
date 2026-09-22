@@ -17,8 +17,8 @@
  * 为什么不在 nginx 用 ngx_http_realip_module
  *   阿里云 CDN 的回源 IP 是动态分配的，**不提供可长期固定的回源 IP 段**
  *   （DescribeL2VipsByDomain 需日峰值带宽 ≥ 1Gbps 且走工单；人工申请通道已停止）。
- *   官方明确不建议源站做回源 IP 白名单，推荐直接读取 CDN 透传的
- *   `ali-cdn-real-ip` 请求头。
+ *   官方明确不建议源站做回源 IP 白名单，推荐直接读取加速产品透传的
+ *   请求头（ESA 为 `ali-real-client-ip`，经典 CDN/DCDN 为 `ali-cdn-real-ip`）。
  *   而 realip 模块在没有任何 set_real_ip_from 时不会激活，要用它就必须
  *   放开可信来源 —— 一旦放开成 0.0.0.0/0，任何直连客户端都能用
  *   X-Forwarded-For 伪造 IP。这是本项目的安全红线，故弃用 realip 模块，
@@ -30,8 +30,9 @@
  *   secret  —— 【推荐】仅当回源请求带上约定的密钥头（名称 + 值都匹配）时，
  *              才采信 CDN 透传头。源站即使被直连，伪造者也不知道密钥，
  *              伪造头不会生效。
- *              配置位置：阿里云 CDN 控制台 → 域名管理 → 回源配置 →
- *              自定义回源HTTP头，添加一个请求头（如 X-Origin-Token = 随机串）。
+ *              配置位置：ESA 控制台 → 规则 → 转换规则 → 修改请求头
+ *              （方向选「ESA 到源站」，类型「静态」），添加一个请求头
+ *              （如 X-LT-Origin-Token = 随机串）。
  *   trust   —— 只要请求里出现 CDN 透传头就采信（无密钥的过渡模式）。
  *              仅在「源站已用安全组/防火墙限制为只允许 CDN 回源」时使用，
  *              否则直连即可伪造。
@@ -42,9 +43,19 @@
  * ============================================================================
  */
 
-/** 支持的 CDN 透传头（按优先级）。键为 $_SERVER 键名，值为展示用头名。 */
+/**
+ * 支持的 CDN 透传头（按优先级）。键为 $_SERVER 键名，值为展示用头名。
+ *
+ * 阿里云两代加速产品的头名不同，必须都认，否则换产品即静默失真：
+ *   - ESA（边缘安全加速）：`ali-real-client-ip`
+ *       由「规则 > 转换规则 > 托管转换 > 添加真实客户端IP标头」自动注入。
+ *   - 经典 CDN / DCDN（全站加速）：`ali-cdn-real-ip`、`ali-cdn-client-ip`
+ *       由源站侧配置或产品默认透传。
+ * 同一时刻通常只有一个存在，优先级仅决定两者同时出现时采信谁。
+ */
 if (!defined('CLIENT_IP_CDN_HEADERS')) {
     define('CLIENT_IP_CDN_HEADERS', [
+        'HTTP_ALI_REAL_CLIENT_IP' => 'ali-real-client-ip',
         'HTTP_ALI_CDN_REAL_IP' => 'ali-cdn-real-ip',
         'HTTP_ALI_CDN_CLIENT_IP' => 'ali-cdn-client-ip',
     ]);
@@ -65,7 +76,7 @@ if (!defined('CLIENT_IP_FALLBACK_HEADERS')) {
  *   mode                 off | secret | trust
  *   secret_header        secret 模式下的密钥头名。写 HTTP 头名（X-Origin-Token）
  *                        或 $_SERVER 键名（HTTP_X_ORIGIN_TOKEN）都接受，
- *                        内部统一归一化为键名。
+ *                        内部统一归一化为键名。需与 ESA「修改请求头」里配的名称一致。
  *   secret_value         secret 模式下的密钥值
  *   allow_xff_fallback   是否允许在 CDN 头缺失时回退到 X-Real-IP / X-Forwarded-For
  *
