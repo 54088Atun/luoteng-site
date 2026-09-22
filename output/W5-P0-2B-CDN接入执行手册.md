@@ -130,7 +130,7 @@ ESA 与经典 CDN 的关键差异（速查）：
 | 10 | 速度和网络 → 优化 → 网络优化 | HTTP/2 开、WebSocket 关 | ⚠️ 二者互斥；**免费版无 WS 能力** → 保 HTTP/2，WS 走 `ws.luoteng.top` 旁路 |
 | 11 | 速度和网络 → 优化 → 网络优化 | IPv6 | 需日志/限流统一 IPv4 则关闭（源站已兼容 IPv6 原样） |
 | 12 | 设置 → 安全防护 → 源站防护 | ❌ **开不了**（免费版不支持，基础版起） | 改由回源密钥兜底，见第 6.5 节 |
-| 13 | DNS → 记录 | TTL 先 **300s**，A 改 **CNAME** 到 ESA 接入域名；**同时**新增 `ws.luoteng.top` A → `8.137.12.37`（代理开关关） | 见第 7 节 |
+| 13 | DNS → 记录 | TTL 先 **600s**（云解析免费版最小粒度），A 改 **CNAME** 到 ESA 接入域名；`ws.luoteng.top` 的 A → `8.137.12.37` **在云解析加、不在 ESA 加**（ESA 记录强制走边缘，无纯解析模式） | 见第 7 节 |
 
 **做完 1–12 后先别急着切 CNAME**：先告诉我，我会从源站侧核对 ESA 是否已注入 `ali-real-client-ip`
 与密钥头（观察 `luoteng.top.cdn.log` 中 `ali_real_client_ip` 字段是否出现），确认无误再执行第 13 步。
@@ -211,16 +211,17 @@ ESA 与经典 CDN 的关键差异（速查）：
 
 | 项 | 取值 | 说明 |
 | --- | --- | --- |
-| 旁路子域 | `ws.luoteng.top` | **不经 ESA**，DNS 直连源站 |
-| DNS 记录 | 新增 `ws` → 类型 **A** → `8.137.12.37` | ⚠️ 这条**不要**改成 CNAME；若控制台有「代理开关」，必须**关闭** |
-| 证书 | 为 `ws.luoteng.top` **单独签**一张 Let's Encrypt | 现有证书 SAN 只有 `luoteng.top` / `www.luoteng.top`，**不含** `ws` 子域 |
-| nginx | 新增两个 server 块（80 做 ACME + 301，443 反代 `127.0.0.1:8282`） | 已在 `luoteng.top.nginx.conf` 末尾就绪，待你签证书后贴入生产 |
-| 前端 | `useMahjongWS.js` 对 `luoteng.top` / `www.luoteng.top` 返回 `wss://ws.luoteng.top/ws` | 已改；测试站（`test.luoteng.top`）行为不变 |
+| 旁路子域 | `ws.luoteng.top` | **不经 ESA**，DNS 直连源站 ✅ 已上线 |
+| DNS 记录 | 新增 `ws` → 类型 **A** → `8.137.12.37` | ⚠️ **必须在云解析（`dns.console.aliyun.com`）加**，别在 ESA 加：CNAME 接入下 ESA 的记录强制走边缘、没有「仅解析 / 代理关闭」开关，在那边加等于让 WS 过免费版边缘（必断）✅ 已生效 |
+| 证书 | 为 `ws.luoteng.top` **单独签**一张 Let's Encrypt | 现有证书 SAN 只有 `luoteng.top` / `www.luoteng.top`，**不含** `ws` 子域 ✅ 已签发（`cert/ws.luoteng.top/`，SAN = `DNS:ws.luoteng.top`） |
+| nginx | 新增两个 server 块（80 做 ACME + 301，443 反代 `127.0.0.1:8282`） | ✅ 已以**独立 vhost 文件** `/www/server/panel/vhost/nginx/ws.luoteng.top.conf` 落地（nginx 只 include `/www/server/panel/vhost/nginx/*.conf`；把块贴在站点根那份 `luoteng.top.nginx.conf` 里**不会生效**） |
+| 前端 | `useMahjongWS.js` 对 `luoteng.top` / `www.luoteng.top` 返回 `wss://ws.luoteng.top/ws` | 已改并已构建上线；测试站（`test.luoteng.top`）行为不变 |
 | ESA `速度和网络 → 优化` | **WebSocket 保持关** | 不用为它牺牲 HTTP/2 |
 | 主域 `/ws` server 块 | **保留** | 作为回滚通道：DNS 层去掉旁路后改回 `wss://luoteng.top/ws` 即可 |
 
-**验收**：打开对局页面，控制台 Network → WS 目标应是 `wss://ws.luoteng.top/ws`，
-状态 `101 Switching Protocols`，能正常收发房间消息与心跳（25s ping / 15s pong 超时）。
+**验收（已完成，外网侧实测）**：`https://ws.luoteng.top/` → `404`；`https://ws.luoteng.top/ws` 手工握手 → `101 Switching Protocols`；真实客户端连上后发 `{"type":"ping"}`，服务端回 `{"type":"error","code":401,"message":"请先认证"}` —— 帧双向穿透正常、JWT 鉴权生效。
+浏览器侧复核：打开对局页面，Network → WS 目标应是 `wss://ws.luoteng.top/ws`，状态 `101`，能正常收发房间消息与心跳（25s ping / 15s pong 超时）。
+⚠️ 排障提示：**服务器本机用公网域名回连自己的 443 会超时**（云上回流 NAT 不通），验证必须从外网发起。
 
 > 回滚：把前端 `WS_BYPASS_DOMAINS` 清空重新构建（或临时给 `VITE_WS_URL` 赋 `wss://luoteng.top/ws`），
 > 主域 `/ws` 反代一直在，可即时恢复。
@@ -369,7 +370,7 @@ php scripts/client_ip_selftest.php --run   # 期望：通过 50 项，失败 0 �
 ### 切换前
 
 1. DNS 在阿里云万网（NS `dns29/dns30.hichina.com`），当前 `luoteng.top` 与 `www.luoteng.top` A → `8.137.12.37`，TTL 586 / 600。
-2. **先把 TTL 调到 300 秒**，等待旧 TTL 过期（约 10 分钟），再改 CNAME——否则全量生效前的错误都要等 10 分钟才能修正。
+2. **先把 TTL 调到 600 秒**（云解析免费版最小粒度），等待旧 TTL 过期（约 10 分钟），再改 CNAME——否则全量生效前的错误都要等 10 分钟才能修正。
 3. 记录当前 A 记录值备查（回滚只需改回 IP，不需要重新解析）。
 4. 源站侧已按第 6.3 节启用 `secret` 回源密钥（生产已预置）；在 ESA 用「规则 → 转换规则 → 修改请求头（ESA 到源站）」加同名回源头，**必须在改 CNAME 之前配好**，避免切换瞬间走降级路径。
 5. **托管转换里的「真实客户端 IP 标头」保持开启，名称不要改**（默认 `ali-real-client-ip`）。源站只认这个名字，改名等于真实 IP 全部失效。
@@ -384,7 +385,7 @@ php scripts/client_ip_selftest.php --run   # 期望：通过 50 项，失败 0 �
 ### 切换
 
 1. 把 `luoteng.top` 与 `www.luoteng.top` 由 A 记录改为 ESA 下发的 CNAME。
-2. **同一次操作里**新增 `ws.luoteng.top` → 类型 **A** → `8.137.12.37`（代理开关关闭，切勿改成 CNAME）。
+2. 确认云解析里 `ws.luoteng.top` → 类型 **A** → `8.137.12.37` 仍然存在且未变成 CNAME（已生效，切换动作**不**改动它）。
 3. 观察 24 小时，重点核对：
    - 首页/对局/画廊正常，无 404 或样式错乱
    - `/api/ai-proxy.php` 逐字流式、不断流；静默期每 15s 收到一行 `: ping` 保活
@@ -396,7 +397,7 @@ php scripts/client_ip_selftest.php --run   # 期望：通过 50 项，失败 0 �
 ### 回滚（任一异常）
 
 1. `luoteng.top` CNAME 改回 A 记录 `8.137.12.37`。
-2. TTL 已是 300 秒，5 分钟内全量回源。
+2. TTL 已是 600 秒，10 分钟内全量回源。
 3. 源站未做破坏性改动（真实 IP 归一化只影响日志与限流，且 `mode` 可回退、`nginx` 配置可注释回退），回滚后站点即为切换前状态。
 4. 如需回退 IP 归一化：把 `config/cdn_local.php` 的 `mode` 改回 `off`（或删除该文件）→ **即时生效、无需重启**，回到 `REMOTE_ADDR` 语义。
 5. 如需回退 WS 旁路：主域 `/ws` server 块**一直保留**，前端 `WS_BYPASS_DOMAINS` 清空后重新构建即可恢复 `wss://luoteng.top/ws`。
@@ -427,11 +428,12 @@ php scripts/client_ip_selftest.php --run   # 期望：通过 50 项，失败 0 �
 - [x] 交付 `W5-P0-2B-ESA控制台填写清单.md`（可照抄的逐项填法）
 - [x] **保活 + WS 旁路代码推送双远端并部署生产**（提交 `9ff0ca3` → `origin`/`prod` 同步；Webhook 自动 ff-only 部署已核实：生产 `HEAD=9ff0ca3`，`api/sse_stream_lib.php`（`CURLOPT_PROGRESSFUNCTION` + `SSE_KEEPALIVE_SECONDS=15`）与 `api/chatbot_stream.php`（`CHAT_STREAM_KEEPALIVE_SECONDS=15`）均已落盘，两文件 `php -l` 无错，`luoteng.top.nginx.conf` 含 `ws.luoteng.top` 两个 server 块）
 - [x] **前端产物已发布生产**（`frontend/dist` 不入库，走本地构建 → 打包上传）：本地 `npm run build` 成功，产物含 `ws.luoteng.top`（`assets/index-CW7NDMnd.js`）；服务器原子切换 `dist`（旧产物留档 `dist_bak_20260922-201700`）、属主恢复 `www:www`；线上 `https://luoteng.top/` **200**、首页引用新 bundle、该 bundle **200**、`/api/ai-proxy.php` **200**；`config/cdn_local.php` 权限收回 `www:www 640`
+- [x] **`ws.luoteng.top` 旁路三件套全部上线并验收通过**：① 云解析新增 A 记录 `ws.luoteng.top → 8.137.12.37`（纯解析、不经 ESA；**注意 ESA 控制台无法加纯解析记录**——CNAME 接入下其记录强制走边缘，此记录必须建在云解析，NS = `dns29/dns30.hichina.com`）；② 宝塔面板以独立站点签发 Let's Encrypt 证书，落盘 `/www/server/panel/vhost/cert/ws.luoteng.top/`（SAN = `DNS:ws.luoteng.top`，2026-09-22 → 2026-12-21，**主域证书不含该子域、不可复用**）；③ 旁路 server 块以独立 vhost 文件 `/www/server/panel/vhost/nginx/ws.luoteng.top.conf` 落地（nginx 只 include `/www/server/panel/vhost/nginx/*.conf`，**贴在站点根的 `luoteng.top.nginx.conf` 不生效**），随后 `nginx -t` 通过并 reload，`nginx -T` 已能检索到 9 处 `ws.luoteng.top`
+- [x] **旁路验收实证**（外网侧，非服务器本机）：`https://ws.luoteng.top/` → **404**（只暴露 `/ws` 的边界成立）；`https://ws.luoteng.top/ws` 手工握手 → **HTTP/1.1 101 Switching Protocols**，`Server: nginx`，`Sec-WebSocket-Accept` 正确，证书 `ssl_verify_result=0`；真实客户端帧往返 → `OPEN` 后发送 `{"type":"ping"}`，服务端返回 `{"type":"error","code":401,"message":"请先认证"}`，证明**数据帧双向穿透 nginx → workerman 正常**且 JWT 鉴权生效（未带令牌被拒，符合预期）。补充：**服务器本机经公网域名回连 443 会超时**（云上回流 NAT 不通），排障须从外网发起
 - [ ] 第 2 步：ESA 控制台回源配置 + 转换规则/托管转换 + 缓存 + 速度优化（**待你操作**，值见 ESA 清单与本手册第 3–5 节）
-- [ ] `ws.luoteng.top` DNS A 记录 + 子域证书 + nginx server 块上线（**待你操作**，见第 5.2 节）
-- [ ] 建议补 ESA 缓存绕过规则（`/api/*`、`*.php`、`index.html`）与用量封顶
+- [ ] 建议补 ESA 缓存绕过规则（`/api/*`、`*.php`、`index.html`）与用量封顶（**切换前必做**，默认 TTL 30 天会钉死首页）
 - [ ] 切换前源站侧预核验（**待你配完后告知**，见第 7 节）
-- [ ] 第 5 步：TTL 300s → 改 CNAME → 观察 24h
+- [ ] 第 5 步：裸域 + `www` 改 CNAME 接入 ESA（TTL 先设 **600s**，云解析免费版最小粒度，非 300s）→ 观察 24h
 - [ ] 第 6 步：回滚预案（已备好，未触发）
 - [ ] 本机离线端到端自测（**阻塞**：需管理员 `Start-Service MySQL80`）
 
@@ -457,7 +459,7 @@ php scripts/client_ip_selftest.php --run   # 期望：通过 50 项，失败 0 �
 | A10 | 速度和网络 → 优化 | WebSocket | **关**（免费版不支持；麻将 WS 走 `wss://ws.luoteng.top/ws` 直连源站） |
 | A11 | 速度和网络 → 优化 | IPv6 | 关掉可让 `ali-real-client-ip` 稳定为 IPv4；开着则为 IPv6 格式（第 5.3 节） |
 | A12 | 设置 → 安全防护 → 源站防护 | 仅允许 ESA 回源 | ❌ **免费版灰置不可用**（基础版起）；改由 `X-LT-Origin-Token` 回源密钥覆盖同一风险面（第 6.5 节第 1 层） |
-| A13 | DNS → 记录 | TTL / CNAME / WS 旁路 | 先把 TTL 调到 **300s**，再按第 7 节改 CNAME；**同时**新增 `ws` A → `8.137.12.37`（代理开关关） |
+| A13 | DNS → 记录 | TTL / CNAME / WS 旁路 | 先把 TTL 调到 **600s**，再按第 7 节改 CNAME；`ws` A → `8.137.12.37` **在云解析（dns.console.aliyun.com）加**，ESA 控制台加不了纯解析记录 |
 | A14 | 设置 → 缓存 → 刷新缓存 | — | 每次前端发布后刷新 `index.html` 与 `sw.js`（本站有 Service Worker） |
 
 > **SSE 专项复核**：`/api/ai-proxy.php` 需同时满足「不缓存 + 关压缩 + 关 CDN 缓冲 + 读超时 ≥ 300s」。若压缩是全局开关，则另加一条针对该路径的「不压缩」规则。
