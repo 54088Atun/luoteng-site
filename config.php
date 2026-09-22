@@ -55,6 +55,26 @@ $is_https = (
     || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
     || (($_SERVER['HTTP_X_FORWARDED_SSL'] ?? '') === 'on')
 );
+
+// === Redis 初始化（必须早于 session_start，顺序不可调换） ===
+// PHP 要求 session.save_handler 在会话启动**之前**设置：会话已 active 后再
+// ini_set 会被静默忽略。本段原先位于 session_start() 之后，导致
+// RedisCache::initSession() 完全失效，session 始终落在文件里
+// （实测 save_handler 恒为 files、Redis 中无 PHPREDIS_SESSION 键）。
+// 上移到此处后 session 才真正由 Redis 托管，登录态不再受单机文件限制。
+//
+// 两处兜底：
+//   - 无 redis_config.php 时（如本地开发）本段为空操作，行为与以前一致；
+//   - Redis 不可用时 initSession() 直接返回，save_handler 保持 files 自动降级，
+//     不会因为 Redis 故障导致无法登录。
+$redisConfigFile = __DIR__ . '/redis_config.php';
+if (file_exists($redisConfigFile)) {
+    require_once $redisConfigFile;
+    if (function_exists('redis_init')) {
+        redis_init();
+    }
+}
+
 session_set_cookie_params([
     'lifetime' => 0,
     'path'     => '/',
@@ -109,15 +129,6 @@ if (isset($_SESSION['user_id'])) {
         $_SESSION = [];
     } else {
         $_SESSION['last_activity'] = $now;
-    }
-}
-
-// Redis 初始化（文件存在则加载）
-$redisConfigFile = __DIR__ . '/redis_config.php';
-if (file_exists($redisConfigFile)) {
-    require_once $redisConfigFile;
-    if (function_exists('redis_init')) {
-        redis_init();
     }
 }
 
