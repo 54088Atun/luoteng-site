@@ -36,19 +36,21 @@
 | WebSocket | 前端走 `wss://<host>/ws` → 反代 `127.0.0.1:8282`，`proxy_buffering off` | CDN 须开启 WebSocket 透传 |
 | Access Log | 主日志 `luoteng.top.log`（面板原格式，**保持不动**）；本轮新增并行 JSON 日志 `luoteng.top.cdn.log`（格式 `lt_cdn`） | 切换后直接对比 `client_ip` 与 `remote_addr` 即可核对回源真实 IP |
 
-### 已完成的源站就绪动作
+### 已完成的源站就绪动作（均已上线生产并实测）
 
 1. **删除生产 SSE 探针**：`lt_ssetest_9f3a.php` 已不存在（`No such file or directory`）。
-2. **PHP 侧真实 IP 归一化**（本轮新增，提交见第 8 节）：
+2. **PHP 侧真实 IP 归一化**（代码已上线生产，运行于 `off` 模式 = 零行为变更）：
    - 仓库：`lib/client_ip.php`（归一化内核）+ `config/cdn_local.php.example`（部署模板）
    - 接入点：`config.php`、`api/visit_log_lib.php`、`api/email_token_lib.php`、`api/open/leaderboard.php`、`api/log_error.php`、`api/admin/mysql.php` 共 6 处客户端 IP 读取统一走 `client_ip()`
    - 信任模式 `off`（默认）/ `secret`（推荐）/ `trust`；`off` 下**零行为变更**，等价原 `$_SERVER['REMOTE_ADDR']`
-   - 自测：`php scripts/client_ip_selftest.php --run` → **通过 36 项，失败 0 项**（含伪造头未受信被忽略、secret 半配降级、IP 归一化各类边界）
+   - 生产落盘核验：`lib/client_ip.php`(9781B, `www:www`)、`config.php:4` 含 `require_once __DIR__ . '/lib/client_ip.php';`、`config/cdn_local.php` **不存在**（故当前为 `off`，站点行为与切换前一致）
+   - 自测：生产 `php scripts/client_ip_selftest.php --run` → **通过 36 项，失败 0 项**（含伪造头未受信被忽略、secret 半配降级、IP 归一化各类边界）；全部改动文件 `php -l` 均 `No syntax errors detected`
 3. **nginx 侧 CDN 感知日志**（已上线生产，`nginx -t` 通过 + `reload` 完成）：
    - `deploy/nginx/0.luoteng-cdn-log.conf`（http 上下文，由 `nginx.conf` 的 `include /www/server/panel/vhost/nginx/*.conf;` 加载）：`map $http_ali_cdn_real_ip $lt_client_ip` 归一化 + `log_format lt_cdn`（JSON）
    - `deploy/nginx/extension/luoteng.top/zz-cdn-origin.conf`：仅一行生效内容 `access_log /www/wwwlogs/luoteng.top.cdn.log lt_cdn;`
    - 生产实测：直连时 `client_ip == remote_addr ==` 来源 IP、`ali_cdn_real_ip` 为空 → **未接 CDN 前记录语义不变**
 4. **旧 realip 配置已下线**：仓库与生产的 `zz-realip-cdn.conf` 均已删除（方案作废，原因见第 6 节）。
+5. **生产代码同步链路已确认安全**（重要运维事实）：生产走 **Gitee Webhook 自动部署**（`/deploy/webhook.php` → `deploy-worker.sh` → `deploy.sh`），且 `deploy/deploy.config.php` 为 `safe_pull=true` → 仅 `merge --ff-only`，**不 `reset --hard`、不 `git clean`**；同时在 `deploy.sh` 的 `git clean` 排除项中显式加入 `config/cdn_local.php`，该路径也已写入 `.gitignore`。因此后续启用 `secret` 模式时，回源密钥文件**不会**被自动部署或强同步误删。
 
 ---
 
@@ -75,7 +77,7 @@
 | 回源重试 | 开（1 次） | 单机源站，避免放大 |
 | 回源跟随 301 | 关（协议已是 HTTPS，不需要） | 减少无谓跳转 |
 
-**源站侧动作**：真实 IP 归一化（nginx 日志 + PHP）**已就绪**，无需等待回源 IP 段；接入后按第 6 节启用 PHP `secret` 模式并在 CDN 加自定义回源头即可。
+**源站侧动作**：真实 IP 归一化（nginx 日志 + PHP）**已在生产上线并实测通过**，无需等待回源 IP 段；接入后按第 6 节启用 PHP `secret` 模式并在 CDN 加自定义回源头即可。
 
 ---
 
@@ -132,7 +134,7 @@
 
 ---
 
-## 6. 真实客户端 IP（源站侧，已就绪）
+## 6. 真实客户端 IP（源站侧，已上线生产）
 
 ### 6.1 为什么弃用 `realip` 模块
 
@@ -149,7 +151,7 @@
 | 层 | 载体 | 作用 | 当前状态 |
 | --- | --- | --- | --- |
 | nginx | `0.luoteng-cdn-log.conf` 的 `map $http_ali_cdn_real_ip $lt_client_ip` | 日志同时留 `client_ip`（归一化后）与 `remote_addr`（原始），便于逐行核验 | **已上线** |
-| PHP | `lib/client_ip.php` 的 `client_ip()` | 业务取真实 IP（访客统计、限流、登录锁定、邮件令牌绑定） | **已接入，默认 `off`** |
+| PHP | `lib/client_ip.php` 的 `client_ip()` | 业务取真实 IP（访客统计、限流、登录锁定、邮件令牌绑定） | **已上线生产，默认 `off`**（零行为变更） |
 
 归一化规则：`ali-cdn-real-ip` 有值则采用，为空回落 `$remote_addr` / `REMOTE_ADDR`；头值做净化（去端口、去方括号与 zone-id、IPv4-mapped 还原、XFF 取最左）。
 
@@ -254,6 +256,8 @@ tail -n 3 /www/wwwlogs/luoteng.top.cdn.log
 - [x] 删除生产 SSE 探针
 - [x] PHP 侧真实 IP 归一化（`lib/client_ip.php` + 6 处接入，默认 `off` 零行为变更；自测 36/36 通过）
 - [x] nginx 侧 CDN 感知日志上线（`0.luoteng-cdn-log.conf` + `zz-cdn-origin.conf`；`nginx -t` 通过 → reload → 直连实测通过）
+- [x] **源站代码上线生产**（安全快进 `98de416 → 8c441a2`，`origin`/`prod` 双远端已同步；Webhook `safe_pull=true` 自动 ff-only 部署）
+- [x] **生产上线后验收全通过**：`lib/client_ip.php` 落盘且属主 `www:www`、`config.php:4` 含 require、`config/cdn_local.php` 不存在（`off` 模式）、全量改动 `php -l` 无错、自测 36/36、站点 `HTTP/2 200`、`luoteng.top.cdn.log` 新行 `client_ip == remote_addr`
 - [x] 旧 realip 配置下线（仓库 + 生产 `zz-realip-cdn.conf` 均已删除）
 - [x] 核对缓存头与源站配置，与第 4 节规则对齐
 - [x] 确认 443 回源可用（证书 SAN 覆盖、TLS1.2/1.3、80→443 跳转已知）
