@@ -30,7 +30,8 @@ function email_token_new_token(): string {
 
 /** 取客户端 IP（仅入库留痕，不参与安全判定） */
 function email_token_client_ip(): ?string {
-    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+    // 统一走 lib/client_ip.php，接入 CDN 后仍能记录真实客户端 IP
+    $ip = client_ip();
     if ($ip === '') return null;
     return substr((string)$ip, 0, 45);
 }

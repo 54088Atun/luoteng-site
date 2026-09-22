@@ -57,12 +57,13 @@ function visit_log_normalize_key($key): ?string {
 
 /**
  * 取客户端 IP。
- * 统一使用 REMOTE_ADDR：站点由 Nginx 直接对外（无 CDN 前置），
- * 与 config.php 的限流、admin_log 等实现保持一致；
- * 若日后接入 CDN，需在此统一改为解析 X-Forwarded-For，否则所有人会显示为回源 IP。
+ * 统一走 lib/client_ip.php 的 client_ip()：未启用 CDN 时等价于 REMOTE_ADDR，
+ * 启用后按 CDN 透传头（ali-cdn-real-ip）还原真实客户端 IP。
+ * 之所以不在此处直读 REMOTE_ADDR：接入 CDN 后源站看到的全是回源节点 IP，
+ * 访客统计会退化成「一个 IP 访问全站」，与 config.php 限流、admin_log 口径也会不一致。
  */
 function visit_log_client_ip(): string {
-    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+    $ip = client_ip();
     return visit_log_cut((string)$ip, 45);
 }
 

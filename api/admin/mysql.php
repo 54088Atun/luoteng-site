@@ -123,7 +123,7 @@ function logMysqlQuery(PDO $pdo, string $sql, float $elapsed): void {
             'sql' => mb_strimwidth($sql, 0, 2000, '...'),
             'elapsed_ms' => $elapsed,
         ], JSON_UNESCAPED_UNICODE);
-        $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+        $ip = client_ip();
         $stmt = $pdo->prepare('INSERT INTO admin_logs (admin_id, admin_name, action, detail, ip, created_at) VALUES (?, ?, ?, ?, ?, NOW())');
         $stmt->execute([$adminId, $adminName, 'mysql_query', $detail, $ip]);
     } catch (Throwable $e) {

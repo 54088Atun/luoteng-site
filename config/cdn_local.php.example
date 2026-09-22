@@ -1,0 +1,39 @@
+<?php
+/**
+ * config/cdn_local.php —— CDN 回源真实 IP 的信任配置（本地文件，不入库）
+ *
+ * 复制为 config/cdn_local.php 后按需修改。改完无需重启 php-fpm（每次请求都会读）。
+ *
+ * 三种模式：
+ *   off     不信任任何回源头，client_ip() 等价于 $_SERVER['REMOTE_ADDR']。
+ *           【默认】未创建本文件时即为此模式，行为与接入 CDN 前完全一致。
+ *   secret  【推荐】仅当回源请求带上约定的密钥头（名称 + 值都匹配）时才采信
+ *           CDN 透传头。源站即使被直连，伪造者不知道密钥 → 伪造头无效。
+ *           配置位置：阿里云 CDN 控制台 → 域名管理 → 目标域名 → 回源配置 →
+ *           自定义回源HTTP头 → 添加「请求头」，例如
+ *             X-Origin-Token = <一串随机字符>
+ *           本文件里 secret_header 填头名、secret_value 填同一个值。
+ *   trust   只要请求里出现 CDN 透传头就采信（无密钥的过渡模式）。
+ *           仅在源站已用安全组/防火墙限制为「只允许 CDN 回源」时使用，
+ *           否则任何直连客户端都能伪造 ali-cdn-real-ip。
+ *
+ * 密钥生成建议：php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"
+ *
+ * 自测：php scripts/client_ip_selftest.php --run
+ * 也可用环境变量临时覆盖（便于 CLI 调试）：
+ *   LUOTENG_CDN_TRUST_MODE=secret
+ *   LUOTENG_CDN_SECRET_HEADER=X-Origin-Token
+ *   LUOTENG_CDN_SECRET_VALUE=xxx
+ *   LUOTENG_CDN_ALLOW_XFF=1
+ */
+return [
+    // 'mode'               => 'secret',
+
+    // 密钥头（写头名即可，内部会转成 HTTP_X_ORIGIN_TOKEN）
+    // 'secret_header'      => 'X-Origin-Token',
+    // 'secret_value'       => '把这里换成你自己的随机串',
+
+    // 是否允许在 CDN 头缺失时回退到 X-Real-IP / X-Forwarded-For。
+    // 默认 false —— 这两个头最容易被伪造，非必要不开启。
+    // 'allow_xff_fallback' => false,
+];

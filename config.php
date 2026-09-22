@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/config/db_config.php';
 require_once __DIR__ . '/lib/image_utils.php';
+require_once __DIR__ . '/lib/client_ip.php';
 
 // ===== 时区统一（务必早于任何时间计算）=====
 // 服务器 php.ini 未设置 date.timezone 时，PHP 默认回退 UTC，
@@ -226,7 +227,9 @@ function safe_error(string $logMsg, string $userMsg = '服务器内部错误'): 
 
 /** 限流文件路径（按 动作 + 作用域 + 客户端 IP） */
 function ratelimit_file(string $action, string $scope = ''): string {
-    $ip  = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+    // client_ip()：接入 CDN 后取 CDN 透传的真实客户端 IP，未启用时等价于 REMOTE_ADDR
+    // （见 lib/client_ip.php）。不直读 REMOTE_ADDR，否则所有人共用回源 IP 互相误伤。
+    $ip  = client_ip();
     $key = 'rl_' . $action . ($scope !== '' ? '_' . $scope : '') . '_'
          . str_replace([':', '.'], '_', $ip);
     return sys_get_temp_dir() . '/rl_' . md5($key) . '.txt';
@@ -317,7 +320,7 @@ function ratelimit(string $action, int $max = 10, int $window = 60, string $scop
  * 规则：5 分钟内失败 5 次，锁定 15 分钟
  */
 function check_login_lock(): void {
-    $ip   = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+    $ip   = client_ip();
     $key  = 'login_fail_' . str_replace([':', '.'], '_', $ip);
     $file = sys_get_temp_dir() . '/rl_' . md5($key) . '.txt';
     $now  = time();
@@ -347,7 +350,7 @@ function check_login_lock(): void {
  * 记录一次登录失败，达到阈值则锁定 IP
  */
 function record_login_fail(): void {
-    $ip   = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+    $ip   = client_ip();
     $key  = 'login_fail_' . str_replace([':', '.'], '_', $ip);
     $file = sys_get_temp_dir() . '/rl_' . md5($key) . '.txt';
     $now  = time();
@@ -377,7 +380,7 @@ function record_login_fail(): void {
  * 登录成功后清理当前 IP 的失败记录
  */
 function clear_login_fail(): void {
-    $ip   = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+    $ip   = client_ip();
     $key  = 'login_fail_' . str_replace([':', '.'], '_', $ip);
     $file = sys_get_temp_dir() . '/rl_' . md5($key) . '.txt';
     @unlink($file);
@@ -444,7 +447,7 @@ function admin_log(string $action, string $detail = ''): void {
         $pdo = db();
         $adminId   = $_SESSION['user_id'] ?? 0;
         $adminName = $_SESSION['username'] ?? 'unknown';
-        $ip        = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+        $ip        = client_ip();
         $stmt = $pdo->prepare(
             'INSERT INTO admin_logs (admin_id, admin_name, action, detail, ip) VALUES (?, ?, ?, ?, ?)'
         );

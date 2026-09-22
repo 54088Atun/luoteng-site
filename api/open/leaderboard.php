@@ -18,7 +18,8 @@
 require_once __DIR__ . '/../../config.php';
 
 // 匿名限流：每 IP 每分钟 30 次
-ratelimit('open_api_' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown'), 30, 60);
+// 走 client_ip()：接入 CDN 后若直读 REMOTE_ADDR，所有访客会共用回源节点 IP 而互相误伤
+ratelimit('open_api_' . client_ip(), 30, 60);
 
 $openKey = 'LUTO_OPEN_API_KEY';           // 从环境变量或配置读取
 $expected = getenv($openKey) ?: (defined('OPEN_API_KEY') ? OPEN_API_KEY : '');

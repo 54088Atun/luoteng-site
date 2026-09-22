@@ -37,7 +37,7 @@ if (!is_dir($logDir)) {
 $logFile = $logDir . '/' . date('Y-m-d') . '.log';
 $record = json_encode([
     'time'       => $time,
-    'ip'         => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
+    'ip'         => client_ip(),
     'type'       => $type,
     'message'    => $message,
     'source'     => $source,
