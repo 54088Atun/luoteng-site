@@ -39,12 +39,19 @@
 ### 已完成的源站就绪动作（均已上线生产并实测）
 
 1. **删除生产 SSE 探针**：`lt_ssetest_9f3a.php` 已不存在（`No such file or directory`）。
-2. **PHP 侧真实 IP 归一化**（代码已上线生产，运行于 `off` 模式 = 零行为变更）：
+2. **PHP 侧真实 IP 归一化 + 回源密钥已预置**（代码与密钥均已上线生产）：
    - 仓库：`lib/client_ip.php`（归一化内核）+ `config/cdn_local.php.example`（部署模板）
    - 接入点：`config.php`、`api/visit_log_lib.php`、`api/email_token_lib.php`、`api/open/leaderboard.php`、`api/log_error.php`、`api/admin/mysql.php` 共 6 处客户端 IP 读取统一走 `client_ip()`
    - 信任模式 `off`（默认）/ `secret`（推荐）/ `trust`；`off` 下**零行为变更**，等价原 `$_SERVER['REMOTE_ADDR']`
-   - 生产落盘核验：`lib/client_ip.php`(9781B, `www:www`)、`config.php:4` 含 `require_once __DIR__ . '/lib/client_ip.php';`、`config/cdn_local.php` **不存在**（故当前为 `off`，站点行为与切换前一致）
-   - 自测：生产 `php scripts/client_ip_selftest.php --run` → **通过 36 项，失败 0 项**（含伪造头未受信被忽略、secret 半配降级、IP 归一化各类边界）；全部改动文件 `php -l` 均 `No syntax errors detected`
+   - 生产落盘核验：`lib/client_ip.php`(9781B, `www:www`)、`config.php:4` 含 `require_once __DIR__ . '/lib/client_ip.php';`
+   - **回源密钥已预置（第 6.3 节前置动作，本轮完成）**：`config/cdn_local.php` 已创建于生产（965B，`www:www 640`，被 `.gitignore` 忽略且 `deploy.sh` 的 `git clean` 显式排除），内容为 `mode=secret` + `secret_header=X-LT-Origin-Token` + 64 位随机 `secret_value`（**密钥值见交付说明，勿写入本文件**）
+     - 预置安全性：`secret` 模式在「密钥半配」时自动降级 `off` 并置 `_degraded`；未接 CDN 期间 `ali-cdn-real-ip` 为空，`client_ip()` 退化为 `REMOTE_ADDR`，与切换前行为一致
+     - 头名归一化：配置里写 HTTP 头名 `X-LT-Origin-Token` 或 `$_SERVER` 键名 `HTTP_X_LT_ORIGIN_TOKEN` 均可，内部统一归一化（修复点：不归一化会导致 `isset($_SERVER['X-LT-Origin-Token'])` 永假、`secret` 静默失效）
+   - 自测：生产 `php scripts/client_ip_selftest.php --run` → **通过 42 项，失败 0 项**（含伪造头未受信被忽略、secret 半配降级、头名归一化、生效配置自洽性、IP 归一化各类边界）；全部改动文件 `php -l` 均 `No syntax errors detected`
+   - **带密钥头实测（生产，2026-09-22）**：
+     - 带 `X-LT-Origin-Token` + `ali-cdn-real-ip: 203.0.113.7` POST `/api/log_error.php` → 落盘 `"ip":"203.0.113.7"`（**采信回源透传头**）
+     - 不带密钥头 + `ali-cdn-real-ip: 203.0.113.8` → 落盘 `"ip":"8.137.12.37"`（**回退 `REMOTE_ADDR`，伪造头被拒**）
+     - 探测残留已清理；`/` 200（24ms）、`/api/open/leaderboard.php` 200
 3. **nginx 侧 CDN 感知日志**（已上线生产，`nginx -t` 通过 + `reload` 完成）：
    - `deploy/nginx/0.luoteng-cdn-log.conf`（http 上下文，由 `nginx.conf` 的 `include /www/server/panel/vhost/nginx/*.conf;` 加载）：`map $http_ali_cdn_real_ip $lt_client_ip` 归一化 + `log_format lt_cdn`（JSON）
    - `deploy/nginx/extension/luoteng.top/zz-cdn-origin.conf`：仅一行生效内容 `access_log /www/wwwlogs/luoteng.top.cdn.log lt_cdn;`
@@ -54,14 +61,47 @@
 
 ---
 
-## 2. 待你提供（第 1 步）
+## 2. 已确认前提
 
-- [ ] CDN 厂商与套餐（阿里云 CDN / 腾讯云 CDN / 其他）
-- [ ] 域名备案状态（`luoteng.top` 是否已 ICP 备案）
-- [ ] 加速范围：全站加速（含 `/api`、`/ws`）还是仅静态资源
-- [ ] 回源方式：CDN 控制台用「源站域名」还是「IP 直填 `8.137.12.37`」
+- [x] CDN 厂商与套餐（**阿里云 CDN**）
+- [x] 域名备案状态（`luoteng.top` **已 ICP 备案**）
+- [x] 加速范围：**全站加速**（含 `/api`、`/ws`）
+- [x] 回源方式：**IP 直填 `8.137.12.37`**（自建源站，端口 `443`）
 
 > 备案提示：国内厂商（阿里云/腾讯云）要求加速域名已完成 ICP 备案，且备案主体与账号实名一致；未备案只能用海外节点（如 Cloudflare），国内访问质量与 h3 收益都会打折。
+
+---
+
+## 2.5 交给你的控制台逐项清单（可以开始了）
+
+> 源站侧已全部就绪并验收通过，以下全部在**阿里云 CDN 控制台**完成。逐项照抄即可；完整版见文末**附录 A**。
+
+**回源密钥（本次唯一需要你复制的敏感值）**
+
+```text
+回源头名称： X-LT-Origin-Token
+回源头取值： 671b6586c74ee8c0f88044a74b978edb4d34a8f027de971b4bc58b1ffe3b6cae
+```
+
+> 该值已同时写入源站 `config/cdn_local.php`，两侧必须完全一致（区分大小写、不要带空格）。
+
+| 顺序 | 位置（CDN 控制台 → 域名管理 → `luoteng.top`） | 要做什么 | 取值 |
+| --- | --- | --- | --- |
+| 1 | 回源配置 → 源站信息 | 源站类型 / 地址 / 端口 | IP 自建源站 / `8.137.12.37` / `443` |
+| 2 | 回源配置 → 回源协议 | 协议 | **HTTPS** |
+| 3 | 回源配置 → 回源 Host（SNI） | 回源 Host | `luoteng.top` |
+| 4 | 回源配置 → 自定义回源头 | **新增请求头** | 名称 `X-LT-Origin-Token`，取值见上方，作用域「全部文件」 |
+| 5 | 回源配置 → 回源超时 | 连接 / 读 | 5s / 60s |
+| 6 | 缓存配置 | 规则 1–8 | 照抄第 4 节表格 |
+| 7 | 缓存配置 → 忽略参数 | 缓存键不带 query | 仅静态后缀开；`/api/`、HTML **不开** |
+| 8 | 缓存配置 → Range 回源 | 开启 | 音视频拖动依赖 |
+| 9 | 性能优化 → 智能压缩 | 压缩开关 | HTML/CSS/JS/JSON 开；**`text/event-stream` 必关** |
+| 10 | 性能优化 → WebSocket | 开关 + 超时 | 开；`/ws` 超时 ≥ 300s |
+| 11 | 性能优化 → QUIC/HTTP3 | 开关 | 开 |
+| 12 | 访问控制 → Referer 防盗链 / URL 鉴权 | 建议开启 | 见第 6.5 节 |
+| 13 | 域名管理 → CNAME | 先用 **300s** TTL 解析 | 见第 7 节切换流程 |
+
+**做完 1–12 后先别急着切 CNAME**：先告诉我，我会从源站侧核对回源头与密钥是否已正确透传（观察日志中 `ali_cdn_real_ip` 是否出现），确认无误再执行第 13 步切换，把风险窗口压到最小。
 
 ---
 
@@ -157,6 +197,8 @@
 
 ### 6.3 启用 PHP `secret` 模式（推荐）
 
+> **状态：源站侧已完成预置（2026-09-22）**。第 1–2 步已在生产执行完毕，你只需做第 3 步（控制台加回源头），切换 CNAME 后密钥校验立即生效。
+
 1. 生成回源密钥：
 
    ```bash
@@ -179,6 +221,8 @@
    ];
    ```
 
+   **生产现状**：该文件已存在（`www:www 640`，965B），`mode=secret`、`secret_header=X-LT-Origin-Token`、`secret_value` 为已生成并交付给你的 64 位十六进制串。头名写 HTTP 头名或 `$_SERVER` 键名都可，内部会归一化。
+
 3. CDN 侧：域名管理 → 目标域名 → **回源配置 → 自定义回源头**，新增请求头 `X-LT-Origin-Token: <同一密钥>`，作用域「全部文件」。
 
 4. 生效方式：PHP 无需重启，下一请求即读取新配置。
@@ -195,17 +239,44 @@
 
 ### 6.4 验证
 
+> **注意**：nginx 侧的 `luoteng.top.cdn.log` 里 `client_ip` 字段是**无条件**读 `ali-cdn-real-ip` 的（map 不校验密钥），因此它只能核对「回源链路是否透传了该头」，**验不出密钥校验是否生效**。密钥校验必须看 PHP 侧的落盘结果。
+
+**A. nginx 层（回源链路核对）**：
+
 ```bash
-# 模拟 CDN 回源：带密钥 + 真实客户端 IP 头
-curl -s -H 'X-LT-Origin-Token: <密钥>' -H 'ali-cdn-real-ip: 203.0.113.7' \
-  https://luoteng.top/ -o /dev/null
+curl -s -H 'ali-cdn-real-ip: 203.0.113.7' https://luoteng.top/ -o /dev/null
 tail -n 3 /www/wwwlogs/luoteng.top.cdn.log
+# 期望 client_ip == 203.0.113.7，remote_addr == 实际回源来源 IP
+```
+
+**B. PHP 层（密钥校验核对，用 `client_ip()` 落盘的接口观测）**：
+
+```bash
+# 带密钥 → 采信回源透传头
+curl -s -o /dev/null -X POST -H 'Content-Type: application/x-www-form-urlencoded' \
+  -H 'X-LT-Origin-Token: <密钥>' -H 'ali-cdn-real-ip: 203.0.113.7' \
+  -d type=cdnprobe -d message=with-token https://luoteng.top/api/log_error.php
+
+# 不带密钥 → 伪造头必须被拒，回落 REMOTE_ADDR
+curl -s -o /dev/null -X POST -H 'Content-Type: application/x-www-form-urlencoded' \
+  -H 'ali-cdn-real-ip: 203.0.113.8' \
+  -d type=cdnprobe -d message=no-token https://luoteng.top/api/log_error.php
+
+tail -n 2 logs/client_errors/$(date +%F).log
+# 期望：with-token 行 ip == 203.0.113.7；no-token 行 ip == 回源来源 IP（非 203.0.113.8）
+sed -i "/cdnprobe/d" logs/client_errors/$(date +%F).log   # 清理探测残留
+```
+
+**C. 单元自测**：
+
+```bash
+php scripts/client_ip_selftest.php --run   # 期望：通过 42 项，失败 0 项
 ```
 
 验收项：
 
-- `client_ip` == `203.0.113.7` 且 `remote_addr` == 回源来源 IP，两者不同 → 归一化生效
-- 不带密钥伪造 `ali-cdn-real-ip` → `client_ip` 回落为 `remote_addr`（未采信）
+- 带密钥 + `ali-cdn-real-ip` → PHP `client_ip()` == `203.0.113.7`（已实测通过）
+- 不带密钥 + 伪造 `ali-cdn-real-ip` → PHP 回落为 `REMOTE_ADDR`，伪造头被拒（已实测通过）
 - 源站直连（无任何 CDN 头）→ `client_ip == remote_addr`，与切换前一致
 - `/api/open/leaderboard.php` 限流按真实客户端 IP 生效（30 次/60 秒），不再全体共用一个回源 IP
 
@@ -254,15 +325,19 @@ tail -n 3 /www/wwwlogs/luoteng.top.cdn.log
 ## 8. 执行进度
 
 - [x] 删除生产 SSE 探针
-- [x] PHP 侧真实 IP 归一化（`lib/client_ip.php` + 6 处接入，默认 `off` 零行为变更；自测 36/36 通过）
+- [x] PHP 侧真实 IP 归一化（`lib/client_ip.php` + 6 处接入，默认 `off` 零行为变更；自测 42/42 通过）
 - [x] nginx 侧 CDN 感知日志上线（`0.luoteng-cdn-log.conf` + `zz-cdn-origin.conf`；`nginx -t` 通过 → reload → 直连实测通过）
 - [x] **源站代码上线生产**（安全快进 `98de416 → 8c441a2`，`origin`/`prod` 双远端已同步；Webhook `safe_pull=true` 自动 ff-only 部署）
-- [x] **生产上线后验收全通过**：`lib/client_ip.php` 落盘且属主 `www:www`、`config.php:4` 含 require、`config/cdn_local.php` 不存在（`off` 模式）、全量改动 `php -l` 无错、自测 36/36、站点 `HTTP/2 200`、`luoteng.top.cdn.log` 新行 `client_ip == remote_addr`
+- [x] **生产上线后验收全通过**（首轮）：`lib/client_ip.php` 落盘且属主 `www:www`、`config.php:4` 含 require、全量改动 `php -l` 无错、站点 `HTTP/2 200`、`luoteng.top.cdn.log` 新行 `client_ip == remote_addr`
+- [x] **回源密钥预置生产**（第 6.3 节前置动作）：`config/cdn_local.php`（`mode=secret` + `X-LT-Origin-Token`，`www:www 640`，gitignore + `git clean` 排除双保险）；未接 CDN 期间自动降级、零行为变更
+- [x] **修复「密钥头名未归一化 → secret 静默失效」缺陷**：`lib/client_ip.php` 新增头名归一化（`X-LT-Origin-Token` → `HTTP_X_LT_ORIGIN_TOKEN`）；同时 env 覆盖语义改为「被设置即覆盖」，使自测与生产配置文件解耦（提交 `f2d2011`）
+- [x] **生产复测全通过（第二轮）**：`php -l` 无错；自测 **42/42**；带 `X-LT-Origin-Token` + `ali-cdn-real-ip: 203.0.113.7` → 落盘 `ip=203.0.113.7`（采信）；不带密钥头 + `ali-cdn-real-ip: 203.0.113.8` → 落盘 `ip=8.137.12.37`（回退 `REMOTE_ADDR`，伪造头被拒）；`/` 200（24ms）、`/api/open/leaderboard.php` 200
 - [x] 旧 realip 配置下线（仓库 + 生产 `zz-realip-cdn.conf` 均已删除）
 - [x] 核对缓存头与源站配置，与第 4 节规则对齐
 - [x] 确认 443 回源可用（证书 SAN 覆盖、TLS1.2/1.3、80→443 跳转已知）
 - [x] 确认 80/443 已放行回源
 - [x] 第 1 步：厂商/套餐/备案（**阿里云 CDN + 已 ICP 备案 + 全站加速**）
+- [x] **源站侧已全部就绪，可以开始控制台配置**（第 2 步及之后）
 - [ ] 第 2 步：控制台填回源 `8.137.12.37:443`（HTTPS）+ 自定义回源头（**待你操作**，值见第 3 节与第 6.3 节）
 - [ ] 第 3–4 步：控制台缓存与 SSE/WS 规则（**待你操作**，值见第 4、5 节与附录 A）
 - [ ] 第 5 步：TTL 300s → 改 CNAME → 观察 24h
