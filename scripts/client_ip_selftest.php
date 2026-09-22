@@ -6,6 +6,9 @@
  *   1. 三种信任模式（off / secret / trust）的取舍是否符合预期
  *   2. 伪造头在未受信时一律被忽略（安全红线回归）
  *   3. IP 字面量归一化（端口 / IPv6 / zone id / IPv4-mapped / 脏值）
+ * 另加第 7 节：读真实 config/cdn_local.php 校验生效配置自洽（secret 不得半配）。
+ *
+ * 自测通过环境变量覆盖配置，不修改站点任何文件与运行状态。
  *
  * 用法（任意 PHP ≥ 7.4 即可，无需站点同版本）：
  *   php scripts/client_ip_selftest.php --run
@@ -38,10 +41,11 @@ function hr(): void { line(str_repeat('-', 72)); }
  */
 function set_mode(string $mode, string $secretHeader = '', string $secretValue = '', ?bool $allowXff = null): void {
     putenv('LUOTENG_CDN_TRUST_MODE=' . $mode);
-    if ($secretHeader !== '') putenv('LUOTENG_CDN_SECRET_HEADER=' . $secretHeader);
-    else putenv('LUOTENG_CDN_SECRET_HEADER');
-    if ($secretValue !== '') putenv('LUOTENG_CDN_SECRET_VALUE=' . $secretValue);
-    else putenv('LUOTENG_CDN_SECRET_VALUE');
+    // 显式写入（含空串）以真正覆盖 config/cdn_local.php：
+    // 生产已预置 secret 密钥，若这里「空值即 putenv 不带等号」会被文件值兜住，
+    // 导致「密钥半配」场景无法构造、自测失败。
+    putenv('LUOTENG_CDN_SECRET_HEADER=' . $secretHeader);
+    putenv('LUOTENG_CDN_SECRET_VALUE=' . $secretValue);
     if ($allowXff === null) putenv('LUOTENG_CDN_ALLOW_XFF');
     else putenv('LUOTENG_CDN_ALLOW_XFF=' . ($allowXff ? '1' : '0'));
     client_ip_reset_config();
@@ -121,6 +125,21 @@ $cfg = client_ip_config();
 check('secret + 密钥未配全 → 降级 off', 'off', $cfg['mode']);
 check('secret + 密钥未配全 → 标记 _degraded', true, !empty($cfg['_degraded']));
 
+// 配置里写「HTTP 头名」也必须能命中 $_SERVER 键（回归：曾漏归一化导致静默失效）
+set_mode('secret', 'X-LT-Origin-Token', 'S3CRET');
+check('配置写头名 X-LT-Origin-Token → 归一化为 HTTP_X_LT_ORIGIN_TOKEN',
+    'HTTP_X_LT_ORIGIN_TOKEN', client_ip_config()['secret_header']);
+check('配置写头名 + 请求带同名字段 → 采信 CDN 头',
+    '203.0.113.7',
+    client_ip(req(['x-lt-origin-token' => 'S3CRET', 'ali-cdn-real-ip' => '203.0.113.7'])));
+check('配置写键名 HTTP_X_LT_ORIGIN_TOKEN → 原样保留（幂等）',
+    'HTTP_X_LT_ORIGIN_TOKEN',
+    (function () {
+        putenv('LUOTENG_CDN_SECRET_HEADER=HTTP_X_LT_ORIGIN_TOKEN');
+        client_ip_reset_config();
+        return client_ip_config()['secret_header'];
+    })());
+
 // ---------------------------------------------------------------------------
 line('3) trust 模式：无密钥过渡，仅在源站已限制回源时使用');
 // ---------------------------------------------------------------------------
@@ -174,6 +193,29 @@ check('X-Origin-Token → HTTP_X_ORIGIN_TOKEN',
 check('已是 HTTP_ 前缀 → 原样大写',
     'HTTP_X_FOO_BAR', client_ip_normalize_header_key('HTTP_X_FOO_BAR'));
 check('空头名 → 空串', '', client_ip_normalize_header_key('   '));
+
+// ---------------------------------------------------------------------------
+line('7) 生效配置自洽性（读取真实 config/cdn_local.php，先清空自测 env）');
+// ---------------------------------------------------------------------------
+putenv('LUOTENG_CDN_TRUST_MODE');
+putenv('LUOTENG_CDN_SECRET_HEADER');
+putenv('LUOTENG_CDN_SECRET_VALUE');
+putenv('LUOTENG_CDN_ALLOW_XFF');
+client_ip_reset_config();
+
+$eff = client_ip_config();
+$localCfg = __DIR__ . '/../config/cdn_local.php';
+line(sprintf('  配置文件: %s', is_file($localCfg) ? '存在' : '不存在（按默认 off 运行）'));
+line(sprintf('  生效模式: %s%s', $eff['mode'], !empty($eff['_degraded']) ? '（密钥半配 → 已降级 off）' : ''));
+line(sprintf('  密钥头名: %s%s', $eff['secret_header'] !== '' ? $eff['secret_header'] : '(未配置)',
+    $eff['mode'] === 'secret' ? '（已配全，等价密钥校验）' : ''));
+line(sprintf('  XFF 兜底: %s', $eff['allow_xff_fallback'] ? '已开启（不推荐）' : '关闭'));
+
+check('生效模式合法（off/secret/trust）', true, in_array($eff['mode'], ['off', 'secret', 'trust'], true));
+check('secret 模式必须密钥完整（半配必须已降级，不留静默失效）', true,
+    $eff['mode'] !== 'secret' || ($eff['secret_header'] !== '' && $eff['secret_value'] !== ''));
+check('密钥头名必须是 $_SERVER 键名（HTTP_ 前缀）', true,
+    $eff['secret_header'] === '' || strpos($eff['secret_header'], 'HTTP_') === 0);
 
 // ---------------------------------------------------------------------------
 // 清理环境变量，避免影响同进程后续代码

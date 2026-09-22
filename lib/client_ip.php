@@ -63,14 +63,16 @@ if (!defined('CLIENT_IP_FALLBACK_HEADERS')) {
  *
  * 返回值：
  *   mode                 off | secret | trust
- *   secret_header        secret 模式下的密钥头名（$_SERVER 键名，如 HTTP_X_ORIGIN_TOKEN）
+ *   secret_header        secret 模式下的密钥头名。写 HTTP 头名（X-Origin-Token）
+ *                        或 $_SERVER 键名（HTTP_X_ORIGIN_TOKEN）都接受，
+ *                        内部统一归一化为键名。
  *   secret_value         secret 模式下的密钥值
  *   allow_xff_fallback   是否允许在 CDN 头缺失时回退到 X-Real-IP / X-Forwarded-For
  *
  * 本地配置示例（config/cdn_local.php，该文件已被 .gitignore 忽略）：
  *   <?php return [
  *       'mode'          => 'secret',
- *       'secret_header' => 'HTTP_X_ORIGIN_TOKEN',
+ *       'secret_header' => 'X-Origin-Token',   // 与 CDN 控制台自定义回源头同名
  *       'secret_value'  => '把随机串换成你自己的',
  *   ];
  */
@@ -97,25 +99,34 @@ function client_ip_config(): array {
     }
 
     // 环境变量覆盖（便于 CLI 自测与容器化部署）
+    // 语义：变量「被设置」即覆盖文件配置 —— 显式空串（LUOTENG_CDN_SECRET_VALUE=）
+    //       也算覆盖，可用于清空文件里的密钥；只有未设置（getenv 返回 false）
+    //       才沿用 config/cdn_local.php 或默认值。这样 env 才是真正的覆盖层，
+    //       自测脚本才能与生产配置文件解耦。
     $envMode = getenv('LUOTENG_CDN_TRUST_MODE');
-    if (is_string($envMode) && $envMode !== '') {
+    if (is_string($envMode)) {
         $cfg['mode'] = strtolower(trim($envMode));
     }
     $envHeader = getenv('LUOTENG_CDN_SECRET_HEADER');
-    if (is_string($envHeader) && $envHeader !== '') {
+    if (is_string($envHeader)) {
         $cfg['secret_header'] = client_ip_normalize_header_key($envHeader);
     }
     $envValue = getenv('LUOTENG_CDN_SECRET_VALUE');
-    if (is_string($envValue) && $envValue !== '') {
+    if (is_string($envValue)) {
         $cfg['secret_value'] = $envValue;
     }
     $envXff = getenv('LUOTENG_CDN_ALLOW_XFF');
-    if (is_string($envXff) && $envXff !== '') {
+    if (is_string($envXff)) {
         $cfg['allow_xff_fallback'] = in_array(strtolower(trim($envXff)), ['1', 'true', 'on', 'yes'], true);
     }
 
     $cfg['mode'] = in_array($cfg['mode'], ['off', 'secret', 'trust'], true) ? $cfg['mode'] : 'off';
-    $cfg['secret_header'] = (string)$cfg['secret_header'];
+    // 密钥头名统一归一化为 $_SERVER 键名。
+    // config/cdn_local.php 里写 'X-LT-Origin-Token'（与 CDN 控制台同名，便于运维核对）
+    // 或写 'HTTP_X_LT_ORIGIN_TOKEN' 都接受；若不归一化，文件里写头名时
+    // isset($_SERVER['X-LT-Origin-Token']) 永远落空 → secret 模式静默失效，
+    // 客户端 IP 退化成 CDN 边缘节点 IP（限流、访客统计、错误日志 ip 全部失真）。
+    $cfg['secret_header'] = client_ip_normalize_header_key((string)$cfg['secret_header']);
     $cfg['secret_value'] = (string)$cfg['secret_value'];
     $cfg['allow_xff_fallback'] = (bool)$cfg['allow_xff_fallback'];
 
