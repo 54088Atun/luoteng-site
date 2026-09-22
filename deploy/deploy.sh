@@ -119,6 +119,7 @@ else
     echo "==> [3.5/6] 清理多余文件（保护敏感配置与上传目录）"
     git clean -fd \
         --exclude=config/db_config.php \
+        --exclude=config/cdn_local.php \
         --exclude=api/ai-keys.local.php \
         --exclude=api/deepseek.key \
         --exclude=redis_config.php \
