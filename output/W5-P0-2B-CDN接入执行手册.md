@@ -425,6 +425,8 @@ php scripts/client_ip_selftest.php --run   # 期望：通过 50 项，失败 0 �
 - [x] **流式保活（keepalive）落地并实证**：`api/sse_stream_lib.php` 与 `api/chatbot_stream.php` 改用 curl 进度回调（`CURLOPT_PROGRESSFUNCTION`）驱动，静默满 15s 发一行 `: ping`；两文件 `php -l` 通过、`scripts/sse_stream_selftest.php` **90/90**，临时装置实测「首字节前静默」与「中途静默」两种场景均在 t≈15s 发出保活帧
 - [x] **麻将 WebSocket 旁路源站侧落地**：`luoteng.top.nginx.conf` 新增 `ws.luoteng.top` 的 80（ACME + 301）与 443（含 `/ws` 反代 8282、`/` 一律 404）两个 server 块；`useMahjongWS.js` 改为对 `luoteng.top`/`www.luoteng.top` 返回 `wss://ws.luoteng.top/ws`（不硬写 env，测试站行为不变）；本地构建通过且产物含旁路地址
 - [x] 交付 `W5-P0-2B-ESA控制台填写清单.md`（可照抄的逐项填法）
+- [x] **保活 + WS 旁路代码推送双远端并部署生产**（提交 `9ff0ca3` → `origin`/`prod` 同步；Webhook 自动 ff-only 部署已核实：生产 `HEAD=9ff0ca3`，`api/sse_stream_lib.php`（`CURLOPT_PROGRESSFUNCTION` + `SSE_KEEPALIVE_SECONDS=15`）与 `api/chatbot_stream.php`（`CHAT_STREAM_KEEPALIVE_SECONDS=15`）均已落盘，两文件 `php -l` 无错，`luoteng.top.nginx.conf` 含 `ws.luoteng.top` 两个 server 块）
+- [x] **前端产物已发布生产**（`frontend/dist` 不入库，走本地构建 → 打包上传）：本地 `npm run build` 成功，产物含 `ws.luoteng.top`（`assets/index-CW7NDMnd.js`）；服务器原子切换 `dist`（旧产物留档 `dist_bak_20260922-201700`）、属主恢复 `www:www`；线上 `https://luoteng.top/` **200**、首页引用新 bundle、该 bundle **200**、`/api/ai-proxy.php` **200**；`config/cdn_local.php` 权限收回 `www:www 640`
 - [ ] 第 2 步：ESA 控制台回源配置 + 转换规则/托管转换 + 缓存 + 速度优化（**待你操作**，值见 ESA 清单与本手册第 3–5 节）
 - [ ] `ws.luoteng.top` DNS A 记录 + 子域证书 + nginx server 块上线（**待你操作**，见第 5.2 节）
 - [ ] 建议补 ESA 缓存绕过规则（`/api/*`、`*.php`、`index.html`）与用量封顶
