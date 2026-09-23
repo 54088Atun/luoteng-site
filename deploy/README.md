@@ -149,7 +149,7 @@ tail -n 30 /www/wwwroot/deploy-logs/webhook.log
 | 测试环境权限 | `deploy.sh` 强同步模式会 `git reset --hard`，**切勿在生产目录执行** |
 | 生产环境隔离 | 生产站点不部署 `deploy/webhook.php`，或部署后立即删除入口 |
 | 敏感文件 | `deploy/deploy.config.php`、`config/db_config.php` 等已被 `.gitignore` 忽略，且 `deploy.sh` 的 `git clean` 用 `--exclude` 保护 |
-| 运行态文件 | `artwork_categories.json`（分类词表）、`artwork_tags.json`（标签规范池）、`banners.json`（轮播）、`site_settings.json` 等由后台写入、不入库；`deploy.sh` 的 `git clean` 已 `--exclude` 保护，新增此类文件时必须同步补 `--exclude`，否则部署会被清掉 |
+| 运行态文件 | `artwork_categories.json`（分类词表）、`artwork_tags.json`（标签规范池）、`banners.json`（轮播）、`nav_items.json`（导航）、`site_settings.json` 等由后台写入、不入库；`deploy.sh` 的 `git clean` 已 `--exclude` 保护，新增此类文件时必须同步补 `--exclude`，否则部署会被清掉 |
 | 构建产物 | `frontend/dist` **不入库**（本地构建后上传）。不要改回「提交 dist」：既污染评审印象，也让历史里混入构建后的密钥副本（本项目已发生并被清理）。`frontend/dist-deploy.zip` 为历史遗留，已废弃并出库 |
 | 敏感信息入库 | 任何真实密钥都不得提交（赛道明文要求）。`.gitignore` 已覆盖 `api/ai-keys.local.php`、`api/deepseek.key`、`api/mail_config.local.php`、`config/db_config.php`、`redis_config.php`。**新增凭据类文件必须同步补 ignore 规则**；提交前可跑 `git diff --cached \| grep -iE 'sk-[A-Za-z0-9]{20,}'` 自检 |
 | WebSocket | `ws/` 代码变更后把 `restart_ws` 设为 `true`，部署结束自动重启（对局自动恢复） |

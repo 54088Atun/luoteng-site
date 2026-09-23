@@ -133,6 +133,7 @@ else
         --exclude=artwork_categories.json \
         --exclude=artwork_tags.json \
         --exclude=banners.json \
+        --exclude=nav_items.json \
         || true
 fi
 
