@@ -25,6 +25,7 @@ require_once __DIR__ . '/site_digest_lib.php';
 require_once __DIR__ . '/ai_guard_lib.php'; // 提示注入防护：不可信内容包裹标记
 require_once __DIR__ . '/ai_usage_lib.php'; // P0-2 用量记录（仅度量指标，不含对话正文）
 require_once __DIR__ . '/rag_lib.php';      // P0-5/P0-6 检索增强（关键词 BM25，一期）
+require_once __DIR__ . '/ai_tools_lib.php'; // P0-12 站点数据工具层（Function Calling）
 // 系统提示词与 FAQ 兜底抽到共用库：chatbot.php（非流式）与 chatbot_stream.php（流式）
 // 必须共用同一份提示词。提示词含 OWASP LLM07 安全约束与隐私红线，双份会导致
 // 「一个端点收紧了、另一个还松着」的静默退化。
@@ -126,13 +127,19 @@ $domain = $cfg['domain'] ?? 'luoteng.top';
 $contactQq = $cfg['contact_qq_group'] ?? ($cfg['contact']['qq_group'] ?? '');
 $contactEmail = $cfg['contact_email'] ?? '';
 
-$systemPrompt = buildSystemPrompt($studioName, $domain, $contactQq, $contactEmail);
+$systemPrompt = buildSystemPrompt($studioName, $domain, $contactQq, $contactEmail)
+               . buildToolInstruction(); // P0-12：非流式端点同样开启 Function Calling
 
 try {
     // 站点内容摘要与检索片段分别作为独立的「不可信数据」消息传入，不拼进 system prompt
     // （见 chatCompletion；两段的先后顺序即上下文缓存的命中口径）
-    $reply = chatCompletion($systemPrompt, $history, $message, $keys, $timeout, $digestText, $ragContext);
-    json_success(['reply' => $reply, 'configured' => true]);
+    $result = chatCompletion($systemPrompt, $history, $message, $keys, $timeout, $digestText, $ragContext);
+    json_success([
+        'reply'      => $result['reply'],
+        'configured' => true,
+        'tool_calls' => $result['tool_calls'] ?? 0,
+        'model'      => $result['model'] ?? '',
+    ]);
 } catch (Exception $e) {
     // 模型失败时兜底 FAQ，保证客服窗口始终可用
     json_success([
@@ -143,7 +150,7 @@ try {
     ]);
 }
 
-function chatCompletion(string $system, array $history, string $userMsg, array $keys, int $timeout, string $context = '', string $ragContext = ''): string {
+function chatCompletion(string $system, array $history, string $userMsg, array $keys, int $timeout, string $context = '', string $ragContext = ''): array {
     $messages = [['role' => 'system', 'content' => $system]];
 
     // ---- 消息顺序与上下文缓存（P2-3，成本关键）----
@@ -211,14 +218,101 @@ function chatCompletion(string $system, array $history, string $userMsg, array $
     $prov = '';
     $meta = null;
 
+    // P0-12：非流式端点支持 Function Calling（最多 3 轮，末轮强制文本）。
+    $model = '';
+    $toolCalls = 0;
+    $reply = '';
+    $maxRounds = 3;
+
     try {
-        // 只有 DeepSeek 一家上游（Gemini 已下线）。
-        // 入口处已确认 deepseek.apiKey 非空，这里的 else 分支是防御性兜底。
-        if (isset($keys['deepseek'])) {
-            $prov = 'deepseek';
-            $reply = callDeepSeekChat($messages, $keys['deepseek'], $timeout, $meta);
-        } else {
+        if (!isset($keys['deepseek'])) {
             throw new Exception('未配置可用的 AI 提供商');
+        }
+        $prov = 'deepseek';
+        $cfg = $keys['deepseek'];
+
+        for ($round = 1; $round <= $maxRounds; $round++) {
+            $useTools = $round < $maxRounds;
+            $model = (string)($cfg['model'] ?? 'deepseek-chat');
+            $payload = [
+                'model'       => $model,
+                'messages'    => $messages,
+                'temperature' => 0.5,
+                'max_tokens'  => $useTools ? 600 : 400,
+            ];
+            if ($useTools) {
+                $payload['tools'] = ai_tools_definitions();
+                $payload['tool_choice'] = 'auto';
+            }
+
+            $meta = ['model' => $model];
+            $data = callDeepSeekChatRaw($payload, $cfg, $timeout, $meta);
+            $choice = $data['choices'][0] ?? null;
+            if (!is_array($choice)) {
+                throw new Exception('DeepSeek 返回异常');
+            }
+
+            $content = (string)($choice['message']['content'] ?? '');
+            $tcs = $choice['message']['tool_calls'] ?? [];
+            if (!$tcs) {
+                // 无工具调用：本轮就是答案
+                $reply = $content !== '' ? trim($content) : '';
+                break;
+            }
+
+            // 有工具调用：回填 assistant 消息，执行每个工具，再把结果以 tool 消息回传
+            $assistantMsg = ['role' => 'assistant', 'content' => $content, 'tool_calls' => []];
+            $uid = $_SESSION['user_id'] ?? null;
+            $toolResults = [];
+
+            foreach ($tcs as $i => $tc) {
+                $fn = is_array($tc['function'] ?? null) ? $tc['function'] : [];
+                $name = (string)($fn['name'] ?? '');
+                $argsStr = (string)($fn['arguments'] ?? '{}');
+                $args = [];
+                if ($argsStr !== '') {
+                    $decoded = json_decode($argsStr, true);
+                    if (is_array($decoded)) {
+                        $args = $decoded;
+                    }
+                }
+                $callId = (string)($tc['id'] ?? ('call_' . $round . '_' . $i));
+                $assistantMsg['tool_calls'][] = [
+                    'id'       => $callId,
+                    'type'     => 'function',
+                    'function' => [
+                        'name'      => $name,
+                        'arguments' => $argsStr !== '' ? $argsStr : '{}',
+                    ],
+                ];
+
+                $r = ai_tools_dispatch($name, $args, ['user_id' => $uid]);
+                $toolCalls++;
+
+                // 每次工具执行单独记一行用量（P0-2 / P1-7）
+                ai_usage_record([
+                    'scene'      => 'tool_call',
+                    'provider'   => 'site',
+                    'tool_name'  => $name,
+                    'latency_ms' => (int)($r['ms'] ?? 0),
+                    'ok'         => !empty($r['ok']),
+                    'err_code'   => empty($r['ok']) ? 'tool_failed' : '',
+                ]);
+
+                $toolResults[] = [
+                    'call_id' => $callId,
+                    'result'  => $r,
+                ];
+            }
+
+            $messages[] = $assistantMsg;
+            foreach ($toolResults as $tr) {
+                $messages[] = [
+                    'role'         => 'tool',
+                    'tool_call_id' => $tr['call_id'],
+                    'content'      => ai_guard_wrap(ai_tools_result_text($tr['result']), '工具返回数据'),
+                ];
+            }
         }
     } catch (Throwable $e) {
         ai_usage_record([
@@ -233,7 +327,7 @@ function chatCompletion(string $system, array $history, string $userMsg, array $
         throw $e;
     }
 
-    // 一次解构取全三项（此前调用两次 extract，等于重复解析同一 payload）
+    // 一次解构取全三项（最后一轮 usage 作为代表）
     [$pt, $rt, $cached] = ai_usage_extract_tokens($meta['payload'] ?? null);
     ai_usage_record([
         'scene'                => 'chatbot',
@@ -242,28 +336,19 @@ function chatCompletion(string $system, array $history, string $userMsg, array $
         'prompt_chars'         => $promptChars,
         'reply_chars'          => mb_strlen($reply, 'UTF-8'),
         'prompt_tokens'        => $pt,
-        'prompt_cached_tokens' => $cached,   // P2-3：命中缓存的部分（按 1/10 计价）
+        'prompt_cached_tokens' => $cached,
         'reply_tokens'         => $rt,
         'latency_ms'           => (int)round(ai_usage_now_ms() - $t0),
         'ok'                   => true,
     ]);
-    return $reply;
+    return ['reply' => $reply, 'tool_calls' => $toolCalls, 'model' => $model];
 }
 
-function callDeepSeekChat(array $messages, array $cfg, int $timeout, ?array &$meta = null): string {
-    $model = $cfg['model'] ?? 'deepseek-chat';
-    $payload = json_encode([
-        'model'       => $model,
-        'messages'    => $messages,
-        'temperature' => 0.5,
-        'max_tokens'  => 400,
-    ], JSON_UNESCAPED_UNICODE);
-    $meta = ['model' => $model];
-
+function callDeepSeekChatRaw(array $payload, array $cfg, int $timeout, ?array &$meta = null): array {
     $ch = curl_init($cfg['endpoint']);
     curl_setopt_array($ch, [
         CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => $payload,
+        CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_UNICODE),
         CURLOPT_HTTPHEADER     => [
             'Content-Type: application/json',
             'Authorization: Bearer ' . $cfg['apiKey'],
@@ -282,9 +367,7 @@ function callDeepSeekChat(array $messages, array $cfg, int $timeout, ?array &$me
     if ($httpCode !== 200) throw new Exception('DeepSeek HTTP ' . $httpCode);
 
     $data = json_decode($response, true);
-    // 上游 usage 是 token 计费的唯一可信来源
-    $meta['payload'] = is_array($data) ? $data : null;
-    $reply = $data['choices'][0]['message']['content'] ?? '';
-    if ($reply === '') throw new Exception('DeepSeek 返回异常');
-    return trim($reply);
+    if (!is_array($data)) throw new Exception('DeepSeek 返回异常');
+    $meta['payload'] = $data;
+    return $data;
 }
