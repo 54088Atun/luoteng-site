@@ -48,6 +48,7 @@ function current_admin_module(): ?string {
         'media.php'          => 'media',
         'banners.php'        => 'banners',
         'ai_writer.php'      => 'ai',
+        'ai_agent.php'       => 'review',
         'extra_pages.php'    => 'extras',
     ];
     return $map[$script] ?? null;
