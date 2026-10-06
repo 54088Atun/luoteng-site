@@ -400,6 +400,24 @@ export function useAdminApi() {
 
     deleteSubmission(id) {
       return request('/admin/submissions.php?id=' + id, { method: 'DELETE' })
+    },
+
+    // ---- AI Agent（W5 · P0-3 投稿审核 Agent / P0-4 策展 Agent）----
+    // 该端点与 ai-proxy.php / ai_writer.php 同构，是 SSE 流式端点：必须由视图层用
+    // streamAiRequest(path, body, {...}) 消费。切勿用上面的 post()/request()——它们内部
+    // `await res.json()` 会把整个事件流当 JSON 一次性吞掉（口径见 useAi.js 的同类注释）。
+    // 故此处只导出「端点路径 + 请求体构造」，不封装成 Promise 方法。
+    aiAgentPath: '/admin/ai_agent.php',
+
+    /* 单件投稿审核：后端产出 { verdict, confidence, reasons[], notes }，仅作建议，绝不改库 */
+    buildModerationBody(id) {
+      return { action: 'moderation', id: Number(id) || 0 }
+    },
+
+    /* 批量策展：后端产出可一键采纳的策展方案卡片（theme/plan/notes），管理员确认后才落地 */
+    buildCurationBody(ids) {
+      const list = Array.isArray(ids) ? ids.map((n) => Number(n)).filter((n) => n > 0) : []
+      return { action: 'curation', ids: list }
     }
   }
 }

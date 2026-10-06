@@ -43,16 +43,37 @@
       />
       <el-button type="primary" @click="handleSearch">搜索</el-button>
       <el-button @click="handleReset">重置</el-button>
+      <!-- AI 策展入口（W5 · P0-4）：对观察者隐藏（后端 admin_gate 会 403），需先勾选待审投稿 -->
+      <el-button
+        v-if="!auth.isObserver"
+        type="primary"
+        plain
+        class="curate-btn"
+        :disabled="!selectedIds.length || curationRunning"
+        @click="runCurationAgent"
+      >
+        AI 策展<span v-if="selectedIds.length">（{{ selectedIds.length }}）</span>
+      </el-button>
     </div>
 
     <div class="card">
       <el-table
+        ref="reviewTableRef"
         v-loading="loading"
         :data="items"
         stripe
         style="width: 100%"
         class="desk-table"
+        @selection-change="onSelectionChange"
       >
+        <!-- 策展勾选（W5 · P0-4）：仅「待审」状态行可选，观察者无此列 -->
+        <el-table-column
+          v-if="!auth.isObserver"
+          type="selection"
+          width="46"
+          align="center"
+          :selectable="curationEligibleRow"
+        />
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column label="类型" width="86" align="center">
           <template #default="{ row }">
@@ -139,6 +160,15 @@
                   </el-tag>
                 </div>
               </div>
+              <!-- 移动端策展选择（W5 · P0-4）：仅待审行可选，与桌面勾选态同步 -->
+              <button
+                v-if="!auth.isObserver && curationEligibleRow(row)"
+                type="button"
+                class="mob-pick"
+                :class="{ 'is-on': isCurationPicked(row) }"
+                :aria-pressed="isCurationPicked(row) ? 'true' : 'false'"
+                @click="toggleCurationPick(row)"
+              >{{ isCurationPicked(row) ? '已选' : '策展' }}</button>
             </div>
             <div class="mob-fields">
               <div class="mob-field">
@@ -320,6 +350,38 @@
             </template>
           </section>
 
+          <!-- Agent 审核（W5 · P0-3）：思考/工具时间线 + 建议结论；全程只读，仅供采纳 -->
+          <section v-if="agentRunning || agentSteps.length || agentResult" class="ai-panel agent-panel">
+            <h4 class="ai-title">
+              Agent 审核
+              <span class="agent-badge">建议</span>
+            </h4>
+
+            <AiThinkingTrace :steps="agentSteps" :active="agentRunning" />
+
+            <div v-if="agentRunning" class="agent-running">
+              <span class="agent-running-text">Agent 正在阅读投稿并核对站内数据…</span>
+              <el-button size="small" plain @click="stopModerationAgent">停止</el-button>
+            </div>
+
+            <template v-if="agentResult">
+              <div class="ai-line agent-verdict">
+                <el-tag :type="agentVerdictType(agentResult.verdict)" effect="dark" size="small">
+                  {{ agentVerdictLabel(agentResult.verdict) }}
+                </el-tag>
+                <span v-if="agentConfidencePct !== null" class="ai-reason">置信度 {{ agentConfidencePct }}%</span>
+              </div>
+              <ul v-if="agentResult.reasons && agentResult.reasons.length" class="agent-reasons">
+                <li v-for="(r, i) in agentResult.reasons" :key="i">{{ r }}</li>
+              </ul>
+              <p v-if="agentResult.notes" class="agent-notes">{{ agentResult.notes }}</p>
+              <p v-if="agentStats" class="agent-stats">
+                共 {{ agentStats.rounds }} 轮 · 调用工具 {{ agentStats.tool_calls }} 次<template v-if="agentStats.model"> · {{ agentStats.model }}</template>
+              </p>
+              <p class="agent-disclaimer">以上仅为 AI 建议，不会改变投稿状态；是否通过 / 驳回请以人工判定为准。</p>
+            </template>
+          </section>
+
           <!-- 底部操作区：按状态细分 -->
           <div v-if="!auth.isObserver" class="review-actions">
             <!-- 回收站草稿（作者已删/被驳回回收）：仅提供彻底删除 -->
@@ -387,6 +449,13 @@
                   :disabled="acting !== '' && acting !== 'reai'"
                   @click="doRerunAi"
                 >重跑 AI</el-button>
+                <el-button
+                  type="primary"
+                  plain
+                  :loading="agentRunning"
+                  :disabled="acting !== '' || agentRunning"
+                  @click="runModerationAgent"
+                >Agent 审核</el-button>
               </template>
             </div>
           </div>
@@ -398,14 +467,68 @@
         </span>
       </template>
     </el-dialog>
+
+    <!-- Agent 策展方案（W5 · P0-4）：思考/工具时间线 + 推荐位方案；全程只读，采纳需人工 -->
+    <el-dialog
+      v-model="curationDialogVisible"
+      title="AI 策展方案"
+      width="760px"
+      :close-on-click-modal="false"
+    >
+      <div class="curation-panel">
+        <AiThinkingTrace :steps="curationSteps" :active="curationRunning" />
+
+        <div v-if="curationRunning" class="agent-running">
+          <span class="agent-running-text">Agent 正在阅读选中投稿并编排推荐位…</span>
+          <el-button size="small" plain @click="stopCurationAgent">停止</el-button>
+        </div>
+
+        <template v-if="curationResult">
+          <h4 class="curation-theme">
+            {{ curationResult.theme || '本期推荐' }}
+            <span class="agent-badge">建议</span>
+          </h4>
+          <p v-if="curationResult.notes" class="agent-notes">{{ curationResult.notes }}</p>
+
+          <ol v-if="curationPlan.length" class="curation-list">
+            <li v-for="item in curationPlan" :key="item.submission_id" class="curation-item">
+              <div class="curation-slot">{{ item.slot }}</div>
+              <div class="curation-body">
+                <div class="curation-top">
+                  <span class="curation-title">{{ item.title }}</span>
+                  <span v-if="typeof item.score === 'number'" class="curation-score">评分 {{ item.score }}</span>
+                </div>
+                <p v-if="item.copy" class="curation-copy">{{ item.copy }}</p>
+                <div v-if="item.suggested_tags && item.suggested_tags.length" class="curation-tags">
+                  <el-tag v-for="(t, i) in item.suggested_tags" :key="i" size="small" effect="plain">{{ t }}</el-tag>
+                </div>
+              </div>
+            </li>
+          </ol>
+          <p v-else class="agent-notes">未生成可展示的推荐位，请检查模型输出或重新发起。</p>
+
+          <p v-if="curationStats" class="agent-stats">
+            共 {{ curationStats.rounds }} 轮 · 调用工具 {{ curationStats.tool_calls }} 次<template v-if="curationStats.model"> · {{ curationStats.model }}</template>
+          </p>
+          <p class="agent-disclaimer">以上仅为 AI 建议方案，不会改变任何投稿状态；采纳需管理员在列表中人工通过上架。</p>
+        </template>
+      </div>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="closeCuration">关闭</el-button>
+        </span>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { reactive, ref, computed, onMounted } from 'vue'
+import { reactive, ref, computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAdminApi } from '@/api/admin.js'
 import { useAuthStore } from '@/stores/auth.js'
+import { streamAiRequest } from '@/composables/useAi.js'
+import AiThinkingTrace from '@/components/AiThinkingTrace.vue'
 
 const adminApi = useAdminApi()
 const auth = useAuthStore()
@@ -431,6 +554,20 @@ const AI_META = {
   reject: { label: '驳回', type: 'danger' },
   manual: { label: '待人工', type: 'warning' }
 }
+
+// Agent 审核结论（P0-3）三档：verdict 字面词是 approved/rejected/manual，
+// 与既有 aiResult.verdict 的 approve/reject 不同，故单独一份映射以免误用。
+const AGENT_META = {
+  approved: { label: '建议通过', type: 'success' },
+  rejected: { label: '建议驳回', type: 'danger' },
+  manual: { label: '建议人工复核', type: 'warning' }
+}
+
+// 策展（P0-4）可纳入的作品状态：与后端 ai_agent_run_curation 的
+// `status IN ('pending','manual','draft')` 保持一致——已通过/已驳回的投稿不应再被策展。
+const CURATION_ELIGIBLE = ['pending', 'manual', 'draft']
+// 单次策展上限，与后端 ai_agent.php 的 array_slice(...,0,12) 对齐，避免前端选了后端却截断。
+const CURATION_MAX = 12
 
 // 图片预筛（P2-2）三档：可疑 / 正常 / 未检查。
 // 「未检查」必须与「正常」分开显示——把「没看过图」显示成「正常」会让审核员放松警惕。
@@ -459,6 +596,27 @@ const dialogVisible = ref(false)
 const cur = ref(null)
 const curId = ref(null)
 const rejectReason = ref('')
+
+// ---- Agent 审核（W5 · P0-3）：思考/工具时间线 + 建议结论；全程只读，绝不写库 ----
+const agentRunning = ref(false)
+// 供 AiThinkingTrace：{id,kind:'thinking',phase,text} | {id,kind:'tool',name,label,ok,ms}
+const agentSteps = ref([])
+const agentResult = ref(null) // done.result：{verdict,confidence,reasons[],notes}
+const agentStats = ref(null) // done 元信息：{rounds,tool_calls,model}
+const activeAgentStream = ref(null)
+let agentStepSeq = 0
+
+// ---- Agent 策展（W5 · P0-4）：把选中的「待审」投稿交给 Agent 编排推荐位 ----
+// 与审核 Agent 同构：库内只读站内数据、产出建议方案，绝不写库；「采纳」仍由管理员在列表中人工完成。
+const selectedIds = ref([]) // 已勾选待策展的投稿 id（仅 CURATION_ELIGIBLE 行）
+const curationRunning = ref(false)
+const curationSteps = ref([]) // 同 AiThinkingTrace 的 steps 结构
+const curationResult = ref(null) // done.result：{theme, plan[], notes}
+const curationStats = ref(null) // done 元信息：{rounds,tool_calls,model}
+const activeCurationStream = ref(null)
+const curationDialogVisible = ref(false)
+const reviewTableRef = ref(null) // 桌面表格实例：超上限时用于受控回写勾选
+let curationStepSeq = 0
 
 const totalPages = computed(() => Math.ceil(total.value / perPage.value))
 const aiResult = computed(() => {
@@ -514,6 +672,18 @@ function aiVerdictLabel(v) {
 function aiVerdictType(v) {
   return AI_META[v]?.type ?? 'info'
 }
+function agentVerdictLabel(v) {
+  return AGENT_META[v]?.label ?? v ?? '未知'
+}
+function agentVerdictType(v) {
+  return AGENT_META[v]?.type ?? 'info'
+}
+
+const agentConfidencePct = computed(() => {
+  const c = agentResult.value?.confidence
+  if (typeof c !== 'number' || !isFinite(c)) return null
+  return Math.round(Math.max(0, Math.min(1, c)) * 100)
+})
 
 /* ============ 图片预筛（P2-2）辅助 ============ */
 function prescreenLabel(v) {
@@ -615,6 +785,9 @@ async function loadDetail(id) {
 }
 
 function openReview(row) {
+  // 换一件投稿前先掐断上一条 Agent 流并清空结论，避免事件/结论串台
+  activeAgentStream.value?.cancel()
+  resetAgentState()
   curId.value = row.id
   cur.value = null
   rejectReason.value = ''
@@ -740,6 +913,196 @@ async function doRerunAi() {
   }
 }
 
+/* ============ Agent 审核（W5 · P0-3）============ */
+// 重置时间线 / 结论 / 元信息。步序号一起归零，保证 v-for :key 不跨次复用。
+function resetAgentState() {
+  agentSteps.value = []
+  agentResult.value = null
+  agentStats.value = null
+  agentStepSeq = 0
+}
+
+// Agent 审核只产出「建议」，绝不调用任何写接口——是否通过/驳回仍由管理员点按钮决定。
+async function runModerationAgent() {
+  if (!curId.value || agentRunning.value) return
+  // 先掐断可能残留的旧流，再清场，避免上一件的 thinking 追加到这一件
+  activeAgentStream.value?.cancel()
+  resetAgentState()
+  agentRunning.value = true
+
+  const stream = streamAiRequest(adminApi.aiAgentPath, adminApi.buildModerationBody(curId.value), {
+    onThinking: (d) => {
+      if (!d || !d.text) return
+      agentSteps.value.push({ id: ++agentStepSeq, kind: 'thinking', phase: d.phase, text: d.text })
+    },
+    onToolCall: (d) => {
+      if (!d) return
+      agentSteps.value.push({
+        id: ++agentStepSeq,
+        kind: 'tool',
+        name: d.name,
+        label: d.label,
+        ok: d.ok,
+        ms: d.ms
+      })
+    },
+    onDone: (d) => {
+      if (d && d.result && typeof d.result === 'object') agentResult.value = d.result
+      if (d) agentStats.value = { rounds: d.rounds, tool_calls: d.tool_calls, model: d.model }
+    }
+  })
+  activeAgentStream.value = stream
+
+  try {
+    const res = await stream
+    if (res.cancelled) return // 用户停止 / 超时：静默收尾
+    if (res.needLogin) {
+      ElMessage.warning('登录状态已失效，请重新登录后再试')
+      return
+    }
+    // 只有在既没拿到流、也没落任何结论时才是真失败（否则是模型解析兜底为「转人工」）
+    if (!res.ok && !agentResult.value) {
+      ElMessage.error(res.message || 'Agent 审核失败，请稍后再试')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || 'Agent 审核失败')
+  } finally {
+    agentRunning.value = false
+    activeAgentStream.value = null
+  }
+}
+
+// 供「停止」按钮：中止读流；runModerationAgent 侧会以 cancelled 静默收尾
+function stopModerationAgent() {
+  activeAgentStream.value?.cancel()
+}
+
+/* ============ Agent 策展（W5 · P0-4）============ */
+// 仅「待审」状态可被策展：与后端 ai_agent_run_curation 的状态白名单（pending|manual|draft）一致。
+function curationEligibleRow(row) {
+  return !!row && CURATION_ELIGIBLE.includes(row.status)
+}
+
+// 桌面表格勾选回调：只采纳可策展行；超上限时受控回写取消勾选，避免前端选了后端却被截断。
+function onSelectionChange(rows) {
+  const eligible = (rows || []).filter(curationEligibleRow)
+  if (eligible.length > CURATION_MAX) {
+    const keep = eligible.slice(0, CURATION_MAX)
+    const dropped = eligible.slice(CURATION_MAX)
+    ElMessage.warning(`单次最多策展 ${CURATION_MAX} 件，已自动取消多选的 ${dropped.length} 件`)
+    nextTick(() => {
+      const table = reviewTableRef.value
+      if (!table) return
+      dropped.forEach((r) => table.toggleRowSelection(r, false))
+    })
+    selectedIds.value = keep.map((r) => r.id)
+    return
+  }
+  selectedIds.value = eligible.map((r) => r.id)
+}
+
+// 移动端卡片：逐条切换选中（窄屏没有表格 selection 列），并与桌面表格勾选态互相同步。
+function toggleCurationPick(row) {
+  if (!curationEligibleRow(row)) return
+  const idx = selectedIds.value.indexOf(row.id)
+  if (idx >= 0) {
+    selectedIds.value.splice(idx, 1)
+    reviewTableRef.value?.toggleRowSelection?.(row, false)
+    return
+  }
+  if (selectedIds.value.length >= CURATION_MAX) {
+    ElMessage.warning(`单次最多策展 ${CURATION_MAX} 件`)
+    return
+  }
+  selectedIds.value.push(row.id)
+  reviewTableRef.value?.toggleRowSelection?.(row, true)
+}
+
+function isCurationPicked(row) {
+  return !!row && selectedIds.value.includes(row.id)
+}
+
+// 重置策展时间线 / 方案 / 元信息；步序号归零，保证 v-for :key 不跨次复用。
+function resetCurationState() {
+  curationSteps.value = []
+  curationResult.value = null
+  curationStats.value = null
+  curationStepSeq = 0
+}
+
+// 方案按 slot 升序（后端已排序，这里再兜底一次，避免乱序展示）
+const curationPlan = computed(() => {
+  const plan = curationResult.value?.plan
+  if (!Array.isArray(plan)) return []
+  return [...plan].sort((a, b) => (a?.slot ?? 0) - (b?.slot ?? 0))
+})
+
+// Agent 策展只产出「建议方案」，绝不写库；是否采纳仍由管理员在列表中逐条人工处理。
+async function runCurationAgent() {
+  if (curationRunning.value) return
+  if (!selectedIds.value.length) {
+    ElMessage.warning('请先在列表勾选待策展的投稿')
+    return
+  }
+  // 先掐断可能残留的旧流，再清场，避免上一轮 thinking 追加到这一轮
+  activeCurationStream.value?.cancel()
+  resetCurationState()
+  curationDialogVisible.value = true
+  curationRunning.value = true
+
+  const stream = streamAiRequest(adminApi.aiAgentPath, adminApi.buildCurationBody(selectedIds.value), {
+    onThinking: (d) => {
+      if (!d || !d.text) return
+      curationSteps.value.push({ id: ++curationStepSeq, kind: 'thinking', phase: d.phase, text: d.text })
+    },
+    onToolCall: (d) => {
+      if (!d) return
+      curationSteps.value.push({
+        id: ++curationStepSeq,
+        kind: 'tool',
+        name: d.name,
+        label: d.label,
+        ok: d.ok,
+        ms: d.ms
+      })
+    },
+    onDone: (d) => {
+      if (d && d.result && typeof d.result === 'object') curationResult.value = d.result
+      if (d) curationStats.value = { rounds: d.rounds, tool_calls: d.tool_calls, model: d.model }
+    }
+  })
+  activeCurationStream.value = stream
+
+  try {
+    const res = await stream
+    if (res.cancelled) return // 用户停止 / 超时：静默收尾
+    if (res.needLogin) {
+      ElMessage.warning('登录状态已失效，请重新登录后再试')
+      return
+    }
+    // 只有在既没拿到流、也没落任何方案时才是真失败（否则是模型解析兜底为「解析失败」方案）
+    if (!res.ok && !curationResult.value) {
+      ElMessage.error(res.message || 'Agent 策展失败，请稍后再试')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || 'Agent 策展失败')
+  } finally {
+    curationRunning.value = false
+    activeCurationStream.value = null
+  }
+}
+
+// 供「停止」按钮：中止读流；runCurationAgent 侧以 cancelled 静默收尾
+function stopCurationAgent() {
+  activeCurationStream.value?.cancel()
+}
+
+// 关闭方案弹窗：若仍在流式则掐断，避免后台继续读流；保留勾选以便再次发起
+function closeCuration() {
+  if (curationRunning.value) activeCurationStream.value?.cancel()
+  curationDialogVisible.value = false
+}
+
 /* ============ 删除 ============ */
 function deleteHint(status) {
   if (status === 'approved') {
@@ -795,6 +1158,12 @@ function confirmDeleteCur() {
 
 onMounted(() => {
   loadData()
+})
+
+// 组件卸载时中止在途 Agent 流（审核 / 策展），避免读端悬着不释放
+onBeforeUnmount(() => {
+  activeAgentStream.value?.cancel()
+  activeCurationStream.value?.cancel()
 })
 </script>
 
@@ -1160,6 +1529,171 @@ onMounted(() => {
   color: var(--el-color-warning, #e6a23c);
 }
 
+/* Agent 审核（W5 · P0-3）：视觉上略强于普通 AI 结论，但仍显式声明「仅供建议」 */
+.agent-panel {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+
+.agent-badge {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.agent-running {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.agent-running-text {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.agent-verdict {
+  margin-top: 12px;
+}
+
+.agent-reasons {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.7;
+}
+
+.agent-notes {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  line-height: 1.7;
+}
+
+.agent-stats {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.agent-disclaimer {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--el-color-warning, #e6a23c);
+  line-height: 1.6;
+}
+
+/* Agent 策展（W5 · P0-4）：工具栏入口 + 方案卡片 + 移动端选择按钮 */
+.curate-btn {
+  margin-left: 0;
+}
+
+.curation-theme {
+  margin: 14px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.curation-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.curation-item {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+
+.curation-slot {
+  flex: 0 0 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.curation-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.curation-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.curation-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.curation-score {
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.curation-copy {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--text);
+  line-height: 1.7;
+}
+
+.curation-tags {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mob-pick {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  padding: 3px 9px;
+  font-size: 12px;
+  line-height: 1.6;
+  border-radius: 999px;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.mob-pick.is-on {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
 /* 人工操作区 */
 .review-actions {
   margin-top: 6px;
@@ -1371,6 +1905,17 @@ onMounted(() => {
   .img-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
+  }
+
+  /* AI 策展按钮独占一行，避免与搜索/重置挤在一起 */
+  .curate-btn {
+    flex: 1 1 100%;
+    margin-left: 0 !important;
+    width: 100%;
+  }
+
+  .curation-item {
+    padding: 8px 10px;
   }
 }
 </style>
