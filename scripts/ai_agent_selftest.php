@@ -294,6 +294,16 @@ check_true('源码无写库 SQL（INSERT/UPDATE/DELETE）', !$hasWrite);
 $requiresChatbotTools = (bool)preg_match('/\b(require|include)(_once)?\b[^;\n]*ai_tools_lib\.php/', $src);
 check_true('未 require chatbot 工具库 ai_tools_lib.php', !$requiresChatbotTools);
 
+// 9.4 SSE 收尾契约：流式入口正常返回后必须标记收尾。
+//     若缺失，sse_shutdown_guard() 会在成功 done 之后误判未收尾，
+//     在流尾部补发一对 error(server_error) + done(ok:false)，造成契约漂移。
+check_true('源码调用 sse_mark_closed() 收尾', str_contains($src, 'sse_mark_closed()'));
+foreach (['ai_agent_stream_moderation', 'ai_agent_stream_curation'] as $streamFn) {
+    $fnPos = strpos($src, 'function ' . $streamFn . '(');
+    $fnSeg = $fnPos !== false ? substr($src, $fnPos, 900) : '';
+    check_true($streamFn . ' 正常返回后标记收尾', str_contains($fnSeg, 'sse_mark_closed()'));
+}
+
 /* ================================================================== */
 l('[10] 管理端点契约扫描（api/admin/ai_agent.php）');
 /* ================================================================== */

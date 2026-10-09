@@ -1171,6 +1171,12 @@ function ai_agent_stream_moderation(int $submissionId): void {
     sse_boot();
     try {
         ai_agent_run_moderation($submissionId, 'sse_send');
+        // 正常返回即代表本轮已发出终结帧（成功 done，或内部已发 error+done）。
+        // 必须显式标记收尾，否则 sse_shutdown_guard() 会在请求结束时误判未收尾，
+        // 在流尾部补发一对 error server_error + done，造成契约漂移。
+        if (!sse_closed()) {
+            sse_mark_closed();
+        }
     } catch (Throwable $e) {
         error_log('[AI_AGENT_STREAM_MOD] ' . $e->getMessage());
         if (!sse_closed()) {
@@ -1186,6 +1192,10 @@ function ai_agent_stream_curation(array $submissionIds): void {
     sse_boot();
     try {
         ai_agent_run_curation($submissionIds, 'sse_send');
+        // 同 moderation：正常返回后必须标记收尾，避免 shutdown 守卫补发多余 error+done。
+        if (!sse_closed()) {
+            sse_mark_closed();
+        }
     } catch (Throwable $e) {
         error_log('[AI_AGENT_STREAM_CUR] ' . $e->getMessage());
         if (!sse_closed()) {
