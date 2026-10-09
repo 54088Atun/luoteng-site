@@ -253,6 +253,7 @@ include /www/server/panel/vhost/nginx/extension/test.luoteng.top/*.conf;
 | 6 | `endpoint` 为官方域名 | `deepseek.endpoint` 的域名是 `api.deepseek.com` | `cd /www/wwwroot/<站点> && php -r '$c=require "api/ai-keys.local.php"; echo parse_url($c["deepseek"]["endpoint"],PHP_URL_HOST);'` |
 | 7 | 两站密钥隔离 | 测试站与生产站密钥哈希不同 | `md5sum /www/wwwroot/luoteng.top/api/deepseek.key /www/wwwroot/luoteng.top.test/api/deepseek.key` |
 | 8 | ACME 续期可达 | 校验地址返回 404 或校验文件内容，**不得**返回 SPA 的 200 HTML | `curl -sI https://站点/.well-known/acme-challenge/probe \| head -1` |
+| 9 | 子域经 CDN（ESA）接入 | 三项同时满足：子域在 ESA 站点域名列表且代理加速、边缘证书 SAN 覆盖该主机名、回源 Host = 该子域。`curl -sI`（**不带** `-k`）返回 200 且 `Server: ESA`；边缘证书 subject 为 `CN=该子域` | `echo \| openssl s_client -connect 子域:443 -servername 子域 2>/dev/null \| openssl x509 -noout -subject` |
 
 补充说明：
 
@@ -266,5 +267,10 @@ include /www/server/panel/vhost/nginx/extension/test.luoteng.top/*.conf;
   判断依据：在项目根 `.well-known/acme-challenge/` 放一个探针文件并回读，**能读到内容**才算 `location` 的 root 指对了。可执行 `bash deploy/security/harden-nginx.sh --check-acme-dir` 自动完成该检查。
   本项目的可靠做法是 `extension` 里那条 `location ^~ /.well-known/acme-challenge/ { root <项目根>; try_files $uri =404; }`：root 显式指回项目根，不依赖 server 级 root 与 Lua 的组合，行为确定。
 - **两站主配置的 include 必须按域名分别写**：`include /www/server/panel/vhost/nginx/extension/<本站域名>/*.conf;`。写成 `extension/*/*.conf` 会把另一站点的规则（含指向另一站点的 ACME location root）拉进本 server 块，导致 duplicate location 或校验目录取错。
+- **子域接入 CDN（阿里云 ESA）必须「三件套」齐全，缺一即失守**：
+  1. **域名在站点列表**：该子域已加入 ESA 站点域名列表并开启「代理加速」；否则边缘无该主机名的路由，回落到主域站点或直接 530。
+  2. **边缘证书覆盖主机名**：ESA 边缘证书的 SAN 必须包含该子域（用源站 fullchain/privkey 上传，或申请覆盖该主域的免费证书）。**源站证书正确 ≠ 边缘证书正确**——本项目实测过源站 SAN 正常但公网经 CDN 回落到主域 `CN=www.luoteng.top`、浏览器报 `ERR_CERT_COMMON_NAME_INVALID`。此时**根因在边缘，不在源站**，改服务器 nginx/证书无用。
+  3. **回源 Host 正确**：回源 Host 必须是该子域、协议 HTTPS、端口 443；写成主域会导致源站 SNI 不匹配、握手失败。
+  典型症状对照：证书回落到主域 → 第 2 项没配；边缘直接 **HTTP 530**（`Server: ESA`）→ 第 1/3 项没配。核验务必用 `curl -sI https://子域`（**不带** `-k`，带 `-k` 会掩盖证书错误）。
 - **reload 后勿立即校验**：`nginx -s reload` 是平滑重启，存量连接仍由旧 worker 处理。改完配置立刻发起探测可能拿到旧结果（本项目实测出现过「首次 200、重测 404」）。判断配置是否生效需用新连接复测。
 
