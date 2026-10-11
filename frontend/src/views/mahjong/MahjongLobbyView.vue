@@ -215,6 +215,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
 import { useMahjongStore } from '@/stores/mahjong.js'
 import { useApi } from '@/composables/useApi.js'
+import { useToast } from '@/composables/useToast.js'
 import MahjongModal from './components/MahjongModal.vue'
 import SigninModal from './components/SigninModal.vue'
 import FriendModal from './components/FriendModal.vue'
@@ -226,6 +227,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const store = useMahjongStore()
 const { get } = useApi()
+const toast = useToast()
 
 const regions = [
   { type: 'guizhou', name: '贵阳捉鸡麻将', icon: '🐔', desc: '翻鸡定乾坤 · 冲锋鸡加倍 · 七对龙七对', diff: '★★★☆☆' },
@@ -308,7 +310,7 @@ function chooseMode(mode) {
 async function createRoom(roomType, settings) {
   const res = await store.createRoom(selectedRegion.value, roomType, settings)
   if (!res.ok) {
-    alert(res.error || '创建房间失败')
+    toast.error(res.error || '创建房间失败')
     return
   }
   router.push(`/games/mahjong/room/${res.room_id}?type=${selectedRegion.value}${roomType === 'match' ? '&mode=match' : ''}`)
@@ -320,11 +322,11 @@ async function createMatchRoom() {
 
 async function confirmCreatePrivateRoom() {
   if (!ruleForm.value.baseScore || ruleForm.value.baseScore < 1) {
-    alert('基础底分至少为 1')
+    toast.warning('基础底分至少为 1')
     return
   }
   if (ruleForm.value.drawPenalty < 0) {
-    alert('荒庄罚分不能为负数')
+    toast.warning('荒庄罚分不能为负数')
     return
   }
   const settings = {

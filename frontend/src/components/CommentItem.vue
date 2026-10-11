@@ -2,7 +2,7 @@
   <div :id="`comment-${comment.id}`" class="comment-item" :class="{ reply: !!comment.parent_id }">
     <div class="comment-header">
       <div class="comment-avatar">
-        <img v-if="comment.avatar" :src="comment.avatar" alt="" @error="onAvatarError" />
+        <img v-if="comment.avatar" :src="comment.avatar" alt="" decoding="async" @error="onAvatarError" />
         <span v-else>{{ initial }}</span>
       </div>
       <span class="comment-nickname">{{ comment.nickname || '匿名' }}</span>

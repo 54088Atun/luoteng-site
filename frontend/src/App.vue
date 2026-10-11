@@ -17,6 +17,7 @@
       <AuthModal />
       <AnnouncementModal />
       <MaintenanceNotice />
+      <ToastHost />
     </template>
   </template>
 </template>
@@ -32,6 +33,7 @@ import { useMaintenance } from '@/composables/useMaintenance.js'
 import AuthModal from '@/components/AuthModal.vue'
 import AnnouncementModal from '@/components/AnnouncementModal.vue'
 import MaintenanceNotice from '@/components/MaintenanceNotice.vue'
+import ToastHost from '@/components/ToastHost.vue'
 
 const route = useRoute()
 const router = useRouter()

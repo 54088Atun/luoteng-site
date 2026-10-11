@@ -89,7 +89,7 @@
               <router-link class="hot__link" :to="'/artwork/' + item.id" data-mnt-key="artwork">
                 <!-- 封面：排名与热度两个角标压在其上，缩略图不再单独占一行 -->
                 <span class="hot__cover">
-                  <img v-if="item.image" :src="item.image" :alt="item.title" loading="lazy" />
+                  <img v-if="item.image" :src="item.image" :srcset="thumbSrcset(item.image) || undefined" sizes="(max-width: 640px) 104px, 320px" :alt="item.title" loading="lazy" decoding="async" />
                   <span class="hot__rank">{{ padNo(item.rank - 1) }}</span>
                   <span class="hot__score">
                     <span class="hot__score-num">{{ item.score }}</span>
@@ -143,8 +143,11 @@
                   <img
                     v-if="firstImage(work)"
                     :src="firstImage(work)"
+                    :srcset="thumbSrcset(firstImage(work)) || undefined"
+                    sizes="112px"
                     :alt="work.title"
                     loading="lazy"
+                    decoding="async"
                   />
                 </span>
                 <span class="work__main">
@@ -216,6 +219,7 @@ import { ArrowRight, ArrowUpRight, Plus } from 'lucide-vue-next'
 import { useArtworkApi } from '@/api/artworks.js'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal.js'
 import { useMaintenance } from '@/composables/useMaintenance.js'
+import { thumbSrcset } from '@/utils/imageUrl.js'
 import BannerCarousel from '@/components/BannerCarousel.vue'
 
 const { getArtworks, getHotArtworks } = useArtworkApi()
@@ -347,6 +351,18 @@ const miniPages = [
    12 列不对称栅格 + 1px 细结构线 + 表格式目录行
    颜色 / 圆角 / 动效全部走全局语义 token，不写死色值
    ============================================================ */
+
+/* 首屏外区块延迟渲染：跳过屏外内容的样式/布局计算，降低主线程占用（TBT）。
+   contain-intrinsic-size 的 auto 关键字会记住上次渲染高度，避免滚动条跳动与 CLS。
+   仅用于首屏以下区块；hero / 图版区（含 LCP）不使用，避免延迟首屏渲染。 */
+#works {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 1100px;
+}
+#mini-pages {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 640px;
+}
 
 .home-page {
   /* 本页版式尺度（全局 token 未覆盖的排版度量） */

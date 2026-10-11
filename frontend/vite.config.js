@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
+import { visualizer } from 'rollup-plugin-visualizer'
 import { fileURLToPath, URL } from 'node:url'
 
 // https://vitejs.dev/config/
@@ -10,7 +11,21 @@ export default defineConfig(({ mode }) => {
   const proxyTarget = env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8080'
 
   return {
-    plugins: [vue(), isDev && vueDevTools()].filter(Boolean),
+    plugins: [
+      vue(),
+      isDev && vueDevTools(),
+      // 构建分析：仅在生产构建时生成包体可视化报告（dist/stats.html），
+      // 供 P0-22/P0-24 留证，不进入 dev 循环也不打入产物。
+      !isDev &&
+        visualizer({
+          filename: 'dist/stats.html',
+          title: 'luoteng-frontend 包体分析',
+          template: 'treemap',
+          gzipSize: true,
+          brotliSize: true,
+          open: false
+        })
+    ].filter(Boolean),
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url))

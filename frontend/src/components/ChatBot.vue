@@ -46,6 +46,22 @@
         </div>
 
         <form class="chat-input" @submit.prevent="onSend">
+          <button
+            v-if="voiceSupported"
+            type="button"
+            class="btn-mic"
+            :class="{ 'is-listening': voiceListening }"
+            :aria-pressed="voiceListening"
+            :aria-label="voiceListening ? '停止语音输入' : '语音输入'"
+            :disabled="busy"
+            @click="onVoice"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="2" width="6" height="12" rx="3" />
+              <path d="M5 10a7 7 0 0 0 14 0" />
+              <line x1="12" y1="19" x2="12" y2="22" />
+            </svg>
+          </button>
           <input
             v-model="draft"
             type="text"
@@ -78,15 +94,35 @@
 </template>
 
 <script setup>
-import { ref, reactive, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, nextTick, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useApi } from '@/composables/useApi.js'
 import { useAi } from '@/composables/useAi.js'
+import { useVoiceInput } from '@/composables/useVoiceInput.js'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 import AiStreamText from '@/components/AiStreamText.vue'
 import AiThinkingTrace from '@/components/AiThinkingTrace.vue'
 
 const { post } = useApi()
 const { streamChat } = useAi()
+
+// P0-9 语音输入（Web Speech API）：零后端成本；不支持的浏览器自动隐藏入口
+const {
+  supported: voiceSupported,
+  listening: voiceListening,
+  error: voiceError,
+  toggle: toggleVoice,
+  stop: stopVoice
+} = useVoiceInput('zh-CN')
+
+watch(voiceError, (msg) => {
+  if (msg) setStatus(msg, msg)
+})
+
+function onVoice() {
+  toggleVoice(draft.value, (text) => {
+    draft.value = text.slice(0, 500)
+  })
+}
 
 const WELCOME = '你好呀！我是小筒，陆筒工作室的智能客服。想了解作品、小游戏，还是怎么登录？随时问我～'
 const IDLE_STATUS = '在线，随时问我'
@@ -265,6 +301,7 @@ async function send(text) {
   const clean = String(text || '').trim()
   if (!clean || busy.value) return
   draft.value = ''
+  stopVoice() // 发送即停止语音识别，避免转写继续写入已清空的输入框
 
   messages.push(newMsg('user', clean))
 
@@ -569,6 +606,26 @@ onBeforeUnmount(() => {
 /* 生成中：同一位置换成「停止生成」，尺寸不变避免输入框跳动 */
 .btn-stop {
   font-size: 0.7rem;
+}
+
+/* 语音输入：次要样式，不与发送按钮抢视觉焦点；识别中转为红色呼吸提示 */
+.chat-input .btn-mic {
+  background: var(--bg);
+  color: var(--accent);
+  border: 1px solid var(--border);
+}
+.chat-input .btn-mic.is-listening {
+  background: var(--state-error, #dc2626);
+  border-color: var(--state-error, #dc2626);
+  color: #fff;
+  animation: mic-pulse 1.2s ease-in-out infinite;
+}
+@keyframes mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.35); }
+  50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-input .btn-mic.is-listening { animation: none; }
 }
 
 .sr-only {

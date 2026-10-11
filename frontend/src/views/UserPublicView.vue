@@ -14,7 +14,7 @@
       <!-- 作者信息卡 -->
       <section class="author-card fx-card">
         <div class="author-avatar">
-          <img v-if="avatarSrc" :src="avatarSrc" :alt="displayName" />
+          <img v-if="avatarSrc" :src="avatarSrc" :alt="displayName" decoding="async" />
           <span v-else class="author-avatar-fallback">{{ initial }}</span>
         </div>
         <div class="author-meta">
@@ -40,7 +40,7 @@
             class="av-card fx-card card-hover-lift"
           >
             <div class="av-card-img">
-              <img v-if="work.image_url" :src="work.image_url" :alt="work.title" loading="lazy" />
+              <img v-if="work.image_url" :src="work.image_url" :alt="work.title" loading="lazy" decoding="async" />
               <span v-else class="av-card-icon">🎨</span>
             </div>
             <div class="av-card-body">
@@ -68,7 +68,7 @@
             class="av-mini fx-card card-hover-lift"
           >
             <template v-if="isImageIcon(pg.icon)">
-              <img :src="pg.icon" :alt="pg.name" class="av-mini-icon" loading="lazy" />
+              <img :src="pg.icon" :alt="pg.name" class="av-mini-icon" loading="lazy" decoding="async" />
             </template>
             <span v-else class="av-mini-icon av-mini-icon--emoji">{{ pg.icon || '🔗' }}</span>
             <h3 class="av-mini-name">{{ pg.name }}</h3>

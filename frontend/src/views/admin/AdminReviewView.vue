@@ -274,6 +274,7 @@
                     :alt="`投稿图片 ${i + 1}`"
                     class="img-thumb"
                     loading="lazy"
+                    decoding="async"
                     @click="openImage(u)"
                   />
                 </div>
@@ -309,7 +310,7 @@
             <div v-if="payload.icon" class="d-row">
               <label class="d-label">图标</label>
               <div class="d-value">
-                <img v-if="isImageIcon(payload.icon)" :src="payload.icon" :alt="payload.name || '图标'" class="icon-preview-img" />
+                <img v-if="isImageIcon(payload.icon)" :src="payload.icon" :alt="payload.name || '图标'" class="icon-preview-img" decoding="async" />
                 <span v-else class="icon-preview-emoji">{{ payload.icon }}</span>
               </div>
             </div>

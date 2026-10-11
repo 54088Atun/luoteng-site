@@ -35,7 +35,7 @@
         <el-table-column label="图标" width="76" align="center">
           <template #default="{ row }">
             <span class="cell-icon">
-              <img v-if="isImageIcon(row.icon)" :src="row.icon" :alt="row.name" loading="lazy" />
+              <img v-if="isImageIcon(row.icon)" :src="row.icon" :alt="row.name" loading="lazy" decoding="async" />
               <template v-else>{{ row.icon || '🔗' }}</template>
             </span>
           </template>
@@ -98,7 +98,7 @@
           <article v-for="row in items" :key="row.id" class="mob-card">
             <div class="mob-head">
               <div class="mob-avatar ep-avatar">
-                <img v-if="isImageIcon(row.icon)" :src="row.icon" :alt="row.name" loading="lazy" />
+                <img v-if="isImageIcon(row.icon)" :src="row.icon" :alt="row.name" loading="lazy" decoding="async" />
                 <span v-else>{{ row.icon || '🔗' }}</span>
               </div>
               <div class="mob-main">
@@ -160,7 +160,7 @@
         <el-form-item label="图标" prop="icon">
           <div class="icon-edit">
             <div class="icon-preview" :class="{ 'is-img': isImageIcon(form.icon) }">
-              <img v-if="isImageIcon(form.icon)" :src="form.icon" alt="图标预览" />
+              <img v-if="isImageIcon(form.icon)" :src="form.icon" alt="图标预览" decoding="async" />
               <span v-else>{{ form.icon || '🔗' }}</span>
             </div>
             <div class="icon-edit-main">

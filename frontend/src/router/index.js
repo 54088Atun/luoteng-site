@@ -361,6 +361,13 @@ const routes = [
       }
     ]
   },
+  // 设计系统 token 页（P0-27）：懒加载，不进首屏包
+  {
+    path: '/design',
+    name: 'DesignSystem',
+    component: () => import('@/views/DesignSystemView.vue'),
+    meta: { title: '设计系统 - 陆筒工作室' }
+  },
   // 兜底：未匹配路由 → 趣味 404 页（F-10）
   {
     path: '/:pathMatch(.*)*',

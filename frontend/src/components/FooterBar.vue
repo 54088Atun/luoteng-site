@@ -20,7 +20,7 @@
             rel="noreferrer"
             target="_blank"
           >
-            <img v-if="beianIcon" :src="beianIcon" alt="备案图标" loading="lazy" @error="onIconError" />
+            <img v-if="beianIcon" :src="beianIcon" alt="备案图标" loading="lazy" decoding="async" @error="onIconError" />
             {{ beianText }}
           </a>
         </span>

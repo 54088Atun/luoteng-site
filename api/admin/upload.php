@@ -104,6 +104,12 @@ try {
     // 失败静默降级，图片原样保留，不影响上传流程
     if ($subdir === 'images') {
         @image_shrink_to_width($destPath, IMG_MAX_WIDTH, JPG_QUALITY);
+        // 生成 WebP 变体（同名 .webp），供前端 <picture> 优先加载；失败静默降级
+        @image_generate_webp($destPath, WEBP_QUALITY);
+        // 生成响应式缩略图各档（foo.640x.jpg / foo.1280x.jpg 及其 .webp），供列表按 srcset 选用
+        foreach (THUMB_WIDTHS as $tw) {
+            @image_generate_thumb($destPath, $tw, JPG_QUALITY);
+        }
     }
 
     $url = '/uploads/' . $subdir . '/' . $newName;

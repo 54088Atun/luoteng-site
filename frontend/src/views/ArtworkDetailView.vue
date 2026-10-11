@@ -1,5 +1,11 @@
 <template>
-  <div v-if="loading" class="loading-state">加载中...</div>
+  <div v-if="loading" class="detail-skeleton" aria-hidden="true">
+    <div class="sk-shimmer sk-hero" />
+    <div class="sk-shimmer sk-tag" />
+    <div class="sk-shimmer sk-h1" />
+    <div class="sk-shimmer sk-line" />
+    <div class="sk-shimmer sk-line short" />
+  </div>
   <div v-else-if="!artwork" class="error-state">
     <p>作品不存在或已下架</p>
     <router-link to="/gallery" class="back-link">返回作品集</router-link>
@@ -20,6 +26,8 @@
         :src="img.image_url"
         :class="{ active: i === currentIndex }"
         :alt="artwork.title"
+        :loading="i === 0 ? 'eager' : 'lazy'"
+        decoding="async"
         role="button"
         tabindex="0"
         :aria-label="`放大查看第 ${i + 1} 张图片`"
@@ -60,6 +68,7 @@
             class="lightbox__img"
             :src="images[lightboxIndex]?.image_url"
             :alt="artwork?.title || '作品图片'"
+            decoding="async"
           />
 
           <button ref="lightboxCloseRef" type="button" class="lightbox__close" aria-label="关闭（Esc）" @click="closeLightbox">✕</button>
@@ -78,7 +87,7 @@
                 :aria-label="`查看第 ${i + 1} 张`"
                 @click.stop="lightboxIndex = i"
               >
-                <img :src="img.image_url" :alt="`第 ${i + 1} 张缩略图`" />
+                <img :src="img.image_url" :alt="`第 ${i + 1} 张缩略图`" loading="lazy" decoding="async" />
               </button>
             </div>
           </template>
@@ -96,7 +105,7 @@
         class="author-chip"
       >
         <span class="author-avatar">
-          <img v-if="authorAvatarSrc" :src="authorAvatarSrc" :alt="artwork.author_name" />
+          <img v-if="authorAvatarSrc" :src="authorAvatarSrc" :alt="artwork.author_name" decoding="async" />
           <span v-else>{{ authorInitial }}</span>
         </span>
         <span class="author-name">{{ artwork.author_name || '作者' }}</span>
@@ -195,6 +204,7 @@ import { useAuthStore } from '@/stores/auth.js'
 import { useArtworkApi } from '@/api/artworks.js'
 import { useSocialApi } from '@/api/social.js'
 import { escapeHtml } from '@/utils/html.js'
+import { useToast } from '@/composables/useToast.js'
 import CommentItem from '@/components/CommentItem.vue'
 
 const route = useRoute()
@@ -202,6 +212,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const { getArtwork, getComments, postComment, deleteComment: apiDeleteComment } = useArtworkApi()
 const socialApi = useSocialApi()
+const toast = useToast()
 
 const artwork = ref(null)
 const loading = ref(false)
@@ -409,7 +420,7 @@ async function submitComment(parentId = null, content = null) {
     if (!parentId) commentContent.value = ''
     await loadComments()
   } else {
-    alert(res.msg || '评论失败')
+    toast.error(res.msg || '评论失败')
   }
 }
 
@@ -419,7 +430,7 @@ async function deleteComment(commentId) {
   if (res.ok) {
     await loadComments()
   } else {
-    alert(res.msg || '删除失败')
+    toast.error(res.msg || '删除失败')
   }
 }
 
@@ -437,7 +448,7 @@ async function toggleLike() {
       artwork.value.liked = !!res.liked
       artwork.value.like_count = res.like_count ?? artwork.value.like_count
     } else {
-      alert(res.msg || res.message || '操作失败')
+      toast.error(res.msg || res.message || '操作失败')
     }
   } finally {
     interacting.value = false
@@ -457,7 +468,7 @@ async function toggleFavorite() {
       artwork.value.favorited = !!res.favorited
       artwork.value.favorite_count = res.favorite_count ?? artwork.value.favorite_count
     } else {
-      alert(res.msg || res.message || '操作失败')
+      toast.error(res.msg || res.message || '操作失败')
     }
   } finally {
     interacting.value = false
@@ -466,6 +477,21 @@ async function toggleFavorite() {
 </script>
 
 <style scoped>
+.detail-skeleton { max-width: 900px; margin: 0 auto; padding: 1rem; }
+.sk-shimmer {
+  border-radius: var(--radius, 8px);
+  background: linear-gradient(90deg, var(--surface,#eee) 25%, var(--line,#e4e4e7) 37%, var(--surface,#eee) 63%);
+  background-size: 400% 100%;
+  animation: detail-sk 1.4s ease infinite;
+}
+.sk-hero { aspect-ratio: 16/9; width: 100%; margin-bottom: 1rem; }
+.sk-tag { width: 22%; height: 0.8rem; margin-bottom: 0.75rem; }
+.sk-h1 { width: 70%; height: 1.6rem; margin-bottom: 0.75rem; }
+.sk-line { width: 100%; height: 0.8rem; margin-bottom: 0.5rem; }
+.sk-line.short { width: 50%; }
+@keyframes detail-sk { 0%{background-position:100% 50%;} 100%{background-position:0 50%;} }
+@media (prefers-reduced-motion: reduce) { .sk-shimmer { animation: none; } }
+
 .loading-state,
 .error-state {
   text-align: center;

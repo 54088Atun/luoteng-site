@@ -59,7 +59,7 @@
         </button>
       </div>
 
-      <div v-if="loading" class="gallery-loading">加载中...</div>
+      <GallerySkeleton v-if="loading" :count="perPage" />
       <div v-else-if="artworks.length === 0" class="gallery-empty">
         {{ search ? '未找到匹配作品' : '暂无作品' }}
       </div>
@@ -72,11 +72,12 @@
           data-reveal
         >
           <div class="card-image">
-            <img
+            <SmartImage
               v-if="firstImage(work)"
               :src="firstImage(work)"
               :alt="work.title"
-              loading="lazy"
+              sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 320px"
+              style="height: 100%"
             />
             <span v-else class="card-icon">{{ icons[i % icons.length] }}</span>
           </div>
@@ -106,6 +107,8 @@
 import { ref, computed, onMounted } from 'vue'
 import { useArtworkApi } from '@/api/artworks.js'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal.js'
+import SmartImage from '@/components/SmartImage.vue'
+import GallerySkeleton from '@/components/GallerySkeleton.vue'
 
 const { getArtworks, getTaxonomy } = useArtworkApi()
 

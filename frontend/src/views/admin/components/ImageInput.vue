@@ -19,7 +19,7 @@
         上传
       </el-button>
     </el-upload>
-    <img v-if="previewUrl" :src="previewUrl" alt="预览" class="image-preview" />
+    <img v-if="previewUrl" :src="previewUrl" alt="预览" class="image-preview" decoding="async" />
   </div>
 </template>
 

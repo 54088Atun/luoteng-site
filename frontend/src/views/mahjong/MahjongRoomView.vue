@@ -35,6 +35,7 @@
               :src="normalizeAvatar(slotPlayer(pos - 1).avatar)"
               class="mj-player-img"
               alt=""
+              decoding="async"
             />
             <template v-else>{{ slotPlayer(pos - 1)?.is_bot ? '🤖' : '👤' }}</template>
           </div>
@@ -123,6 +124,7 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
 import { useMahjongStore } from '@/stores/mahjong.js'
+import { useToast } from '@/composables/useToast.js'
 import MahjongModal from './components/MahjongModal.vue'
 import InviteNotify from './components/InviteNotify.vue'
 import '@/styles/game-mahjong.css'
@@ -131,6 +133,7 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const store = useMahjongStore()
+const toast = useToast()
 
 const roomId = computed(() => route.params.roomId || '')
 const gameType = computed(() => route.query.type || 'guizhou')
@@ -195,7 +198,7 @@ function normalizeAvatar(src) {
 async function loadRoom() {
   const res = await store.syncRoom(roomId.value)
   if (!res.ok) {
-    alert(res.error || '房间不存在')
+    toast.error(res.error || '房间不存在')
     router.replace('/games/mahjong')
   }
 }
@@ -237,7 +240,7 @@ async function startGame() {
     store.ws.startGame()
   } else {
     const res = await store.startGameHttp(roomId.value)
-    if (!res.ok) alert(res.error || '开始游戏失败')
+    if (!res.ok) toast.error(res.error || '开始游戏失败')
   }
 }
 
@@ -250,20 +253,20 @@ async function addBot(pos) {
   }
   // WS 未就绪时回退 HTTP，并主动重拉房间状态
   const res = await store.addBotHttp(pos)
-  if (!res?.ok) alert(res?.error || '添加人机失败')
+  if (!res?.ok) toast.error(res?.error || '添加人机失败')
   else loadRoom()
 }
 
 async function addFriend(uid, nickname) {
   const res = await store.addFriendHttp(uid)
-  alert(res.message || (res.ok ? `已发送好友申请给 ${nickname}` : res.error || '请求失败'))
+  toast.info(res.message || (res.ok ? `已发送好友申请给 ${nickname}` : res.error || '请求失败'))
   loadRoom()
 }
 
 async function acceptFriend(uid, nickname) {
   const res = await store.acceptFriendHttp(uid)
   if (res.ok) {
-    alert(`已与 ${nickname} 成为好友`)
+    toast.success(`已与 ${nickname} 成为好友`)
     loadRoom()
   }
 }
@@ -288,7 +291,7 @@ async function loadInviteFriends() {
 async function inviteFriend(friendId, nickname) {
   const res = await store.sendInviteHttp(friendId, roomId.value)
   inviteVisible.value = false
-  alert(res.ok ? `已向 ${nickname} 发送邀请，等待对方回应...` : (res.error || '邀请失败'))
+  toast.info(res.ok ? `已向 ${nickname} 发送邀请，等待对方回应...` : (res.error || '邀请失败'))
 }
 
 function respondInvite(response, reason) {
@@ -299,7 +302,7 @@ function respondInvite(response, reason) {
 async function copyRoomCode() {
   try {
     await navigator.clipboard.writeText(roomId.value)
-    alert(`房间号已复制: ${roomId.value}，发给好友即可加入！`)
+    toast.success(`房间号已复制: ${roomId.value}，发给好友即可加入！`)
   } catch (e) {
     const input = document.createElement('input')
     input.value = roomId.value
@@ -307,7 +310,7 @@ async function copyRoomCode() {
     input.select()
     document.execCommand('copy')
     document.body.removeChild(input)
-    alert(`房间号已复制: ${roomId.value}，发给好友即可加入！`)
+    toast.success(`房间号已复制: ${roomId.value}，发给好友即可加入！`)
   }
 }
 

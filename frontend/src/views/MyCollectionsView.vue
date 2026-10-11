@@ -12,7 +12,7 @@
         <div v-if="likedArtworks.length" class="col-grid">
           <router-link v-for="w in likedArtworks" :key="'l' + w.id" :to="`/artwork/${w.id}`" class="wc-card">
             <div class="wc-img">
-              <img v-if="w.image_url" :src="w.image_url" :alt="w.title" loading="lazy" />
+              <img v-if="w.image_url" :src="w.image_url" :alt="w.title" loading="lazy" decoding="async" />
               <span v-else>🎨</span>
             </div>
             <div class="wc-body">
@@ -35,7 +35,7 @@
         <div v-if="favoritedArtworks.length" class="col-grid">
           <router-link v-for="w in favoritedArtworks" :key="'f' + w.id" :to="`/artwork/${w.id}`" class="wc-card">
             <div class="wc-img">
-              <img v-if="w.image_url" :src="w.image_url" :alt="w.title" loading="lazy" />
+              <img v-if="w.image_url" :src="w.image_url" :alt="w.title" loading="lazy" decoding="async" />
               <span v-else>🎨</span>
             </div>
             <div class="wc-body">
@@ -64,7 +64,7 @@
             rel="noopener noreferrer"
             class="mini-card fx-card card-hover-lift"
           >
-            <img v-if="isImageIcon(pg.icon)" :src="pg.icon" :alt="pg.name" class="mini-icon" loading="lazy" />
+            <img v-if="isImageIcon(pg.icon)" :src="pg.icon" :alt="pg.name" class="mini-icon" loading="lazy" decoding="async" />
             <span v-else class="mini-icon mini-icon--emoji">{{ pg.icon || '🔗' }}</span>
             <h3 class="mini-name">{{ pg.name }}</h3>
             <p class="mini-desc">{{ pg.description }}</p>
@@ -79,7 +79,7 @@
         <div v-if="commentedArtworks.length" class="col-grid">
           <router-link v-for="w in commentedArtworks" :key="'c' + w.id" :to="`/artwork/${w.id}`" class="wc-card">
             <div class="wc-img">
-              <img v-if="w.image_url" :src="w.image_url" :alt="w.title" loading="lazy" />
+              <img v-if="w.image_url" :src="w.image_url" :alt="w.title" loading="lazy" decoding="async" />
               <span v-else>🎨</span>
             </div>
             <div class="wc-body">

@@ -12,7 +12,7 @@
       <!-- 品牌 -->
       <header class="mnt-brand">
         <div class="mnt-logo">
-          <img src="/images/logo2D.png" alt="陆筒工作室" />
+          <img src="/images/logo2D.png" alt="陆筒工作室" decoding="async" />
         </div>
         <div class="mnt-brand-text">
           <strong>陆筒工作室</strong>

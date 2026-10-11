@@ -101,7 +101,7 @@
           <!-- 本地预览缩略图 -->
           <div v-if="pending.length" class="thumb-grid">
             <div v-for="it in pending" :key="it.uid" class="thumb" :class="{ 'is-fail': it.state === 'fail' }">
-              <img :src="it.preview" :alt="'待上传图片 ' + it.name" />
+              <img :src="it.preview" :alt="'待上传图片 ' + it.name" decoding="async" />
               <span v-if="it.state === 'wait'" class="thumb-badge">待上传</span>
               <span v-else-if="it.state === 'uploading'" class="thumb-badge is-up">上传中</span>
               <span v-else-if="it.state === 'fail'" class="thumb-badge is-fail">失败</span>
@@ -184,6 +184,25 @@
             placeholder="简单介绍一下这幅作品（创作思路、背景故事等）"
             @input="markEdited"
           ></textarea>
+          <!-- P0-9 语音输入：不支持的浏览器自动隐藏 -->
+          <div v-if="voiceSupported" class="field-voice">
+            <span v-if="voiceError" class="voice-err">{{ voiceError }}</span>
+            <button
+              type="button"
+              class="btn-voice"
+              :class="{ 'is-listening': voiceListening }"
+              :aria-pressed="voiceListening"
+              :aria-label="voiceListening ? '停止语音输入' : '语音输入简介'"
+              @click="onVoiceDesc"
+            >
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="2" width="6" height="12" rx="3" />
+                <path d="M5 10a7 7 0 0 0 14 0" />
+                <line x1="12" y1="19" x2="12" y2="22" />
+              </svg>
+              <span>{{ voiceListening ? '正在聆听…' : '语音输入' }}</span>
+            </button>
+          </div>
         </div>
 
         <div class="field">
@@ -247,7 +266,7 @@
             <label class="field-label">当前图标</label>
           </div>
           <div class="icon-preview">
-            <img v-if="isImageIcon(miniForm.icon)" :src="miniForm.icon" alt="页面图标预览" />
+            <img v-if="isImageIcon(miniForm.icon)" :src="miniForm.icon" alt="页面图标预览" decoding="async" />
             <span v-else class="icon-preview-emoji">{{ miniForm.icon || '🔗' }}</span>
           </div>
 
@@ -341,12 +360,28 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
 import { useSubmissionsApi } from '@/api/submissions.js'
 import { useArtworkApi } from '@/api/artworks.js'
+import { useVoiceInput } from '@/composables/useVoiceInput.js'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const api = useSubmissionsApi()
 const { getTaxonomy } = useArtworkApi()
+
+// P0-9 语音输入（Web Speech API）：把语音实时转写进作品简介，零后端成本
+const {
+  supported: voiceSupported,
+  listening: voiceListening,
+  error: voiceError,
+  toggle: toggleVoice
+} = useVoiceInput('zh-CN')
+
+function onVoiceDesc() {
+  toggleVoice(artForm.value.description, (text) => {
+    artForm.value.description = text.slice(0, 2000)
+    markEdited()
+  })
+}
 
 // 打开登录弹窗（与 NavBar 同机制）
 function goLogin() {
@@ -1033,6 +1068,43 @@ async function handleSubmit() {
   justify-content: space-between;
   gap: 1rem;
   margin-bottom: 0.45rem;
+}
+
+/* P0-9 语音输入：文本域下方的次要按钮，不干扰主表单版式 */
+.field-voice {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+.voice-err {
+  font-size: 0.75rem;
+  color: var(--state-error, #dc2626);
+}
+.btn-voice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.78rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--accent);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-voice:hover {
+  border-color: var(--accent);
+}
+.btn-voice.is-listening {
+  background: var(--state-error, #dc2626);
+  border-color: var(--state-error, #dc2626);
+  color: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-voice { transition: none; }
 }
 
 .field-label {

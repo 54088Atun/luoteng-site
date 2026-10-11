@@ -1,0 +1,168 @@
+/**
+ * AI 域类型定义（P0-19）
+ *
+ * 对齐后端契约：
+ *  - SSE 事件白名单（冻结 6 个）：meta / thinking / tool_call / delta / error / done
+ *  - 结构化审核/Agent 判定：{ verdict, confidence, reasons[] }
+ *  - Function Calling 工具集（冻结 5 个）：search_artworks / get_artwork_detail /
+ *    list_rankings / get_announcements / check_mahjong_room_status
+ *  - RAG 检索溯源来源（作品/公告）
+ *
+ * 说明：本文件为纯类型声明（isolatedModules + noEmit），不产生运行时代码。
+ * 现有 .js 可渐进导入类型（allowJs + checkJs:false，不强制迁移）。
+ */
+
+/* ------------------------------------------------------------------ */
+/* SSE 流式契约                                                        */
+/* ------------------------------------------------------------------ */
+
+/** SSE 事件名（白名单，后端冻结） */
+export type SseEventName =
+  | 'meta'
+  | 'thinking'
+  | 'tool_call'
+  | 'delta'
+  | 'error'
+  | 'done'
+
+/** 单个 SSE 帧（解析后） */
+export interface SseFrame {
+  event: SseEventName | string
+  data: unknown
+  raw: string
+}
+
+/** `meta` 帧：连接建立时的会话元信息 */
+export interface SseMeta {
+  cached?: boolean
+  scene?: string
+  /** 实际使用的供应商（多供应商降级后的值） */
+  provider?: string
+  model?: string
+}
+
+/** `thinking` 帧：检索/思考阶段 */
+export interface SseThinking {
+  /** 人话阶段描述，如「正在检索知识库」 */
+  label?: string
+  ms?: number
+}
+
+/** `tool_call` 帧：一次工具调用 */
+export interface SseToolCall {
+  /** 工具名（见 AiToolName 白名单），仅进 title 不做主文案 */
+  name: string
+  /** 人话摘要，如「检索作品 · 命中 3 条」 */
+  label?: string
+  ok?: boolean
+  ms?: number
+  /** 工具返回来源（RAG 溯源用，可选） */
+  sources?: AiSource[]
+}
+
+/** `delta` 帧：正文增量 */
+export interface SseDelta {
+  text: string
+}
+
+/** `error` 帧：可操作错误 */
+export interface SseError {
+  code: string
+  message: string
+  retry_after?: number
+}
+
+/** `done` 帧：结束汇总 */
+export interface SseDone {
+  rounds?: number
+  tool_calls?: number
+  result?: string
+}
+
+/* ------------------------------------------------------------------ */
+/* 结构化判定（审核 / Agent）                                          */
+/* ------------------------------------------------------------------ */
+
+/** 审核结论白名单 */
+export type ModerationVerdict = 'approve' | 'reject' | 'manual'
+
+/** 投稿审核结构化输出（moderation_lib.php） */
+export interface ModerationResult {
+  verdict: ModerationVerdict
+  /** ≤20 字原因 */
+  reason: string
+  tags: string[]
+}
+
+/** Agent 审核结论白名单 */
+export type AgentVerdict = 'approved' | 'rejected' | 'manual'
+
+/** Agent 结构化输出（ai_agent_lib.php） */
+export interface AgentResult {
+  verdict: AgentVerdict
+  /** 0~1 */
+  confidence: number
+  /** 逐条可读理由，单条限 120 字 */
+  reasons: string[]
+  notes?: string
+}
+
+/* ------------------------------------------------------------------ */
+/* Function Calling 工具集（冻结 5 个）                                */
+/* ------------------------------------------------------------------ */
+
+export type AiToolName =
+  | 'search_artworks'
+  | 'get_artwork_detail'
+  | 'list_rankings'
+  | 'get_announcements'
+  | 'check_mahjong_room_status'
+
+/* ------------------------------------------------------------------ */
+/* RAG 检索溯源                                                        */
+/* ------------------------------------------------------------------ */
+
+/** 来源类型 */
+export type AiSourceKind = 'artwork' | 'announcement' | 'faq' | 'page'
+
+/** 一条检索来源（供 AiSourceList 展示，可点击跳转） */
+export interface AiSource {
+  kind: AiSourceKind
+  /** 展示标题，如作品名/公告标题 */
+  title: string
+  /** 跳转目标：站内路由路径或 URL */
+  href?: string
+  /** 作品 ID / 公告 ID，便于精确跳转 */
+  id?: number | string
+  /** 命中片段摘要（可选，≤120 字） */
+  snippet?: string
+}
+
+/* ------------------------------------------------------------------ */
+/* AI 消息模型（前端会话状态机用）                                     */
+/* ------------------------------------------------------------------ */
+
+export type AiMessageRole = 'user' | 'assistant' | 'system'
+
+/** 一条 AI 对话消息 */
+export interface AiMessage {
+  id: string
+  role: AiMessageRole
+  text: string
+  streaming?: boolean
+  /** 思考/工具轨迹（assistant 消息） */
+  steps?: AgentStep[]
+  /** 检索来源（RAG 溯源） */
+  sources?: AiSource[]
+  createdAt: number
+}
+
+/** Agent 执行轨迹的一步（P1-2 时间线） */
+export interface AgentStep {
+  type: 'thinking' | 'tool_call' | 'delta' | 'error'
+  label?: string
+  tool?: AiToolName | string
+  ok?: boolean
+  ms?: number
+  sources?: AiSource[]
+}

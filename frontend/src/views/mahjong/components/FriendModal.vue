@@ -52,11 +52,13 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { useMahjongStore } from '@/stores/mahjong.js'
+import { useToast } from '@/composables/useToast.js'
 import MahjongModal from './MahjongModal.vue'
 
 const props = defineProps({ modelValue: Boolean })
 const emit = defineEmits(['update:modelValue', 'update-count'])
 const store = useMahjongStore()
+const toast = useToast()
 
 const localVisible = computed({
   get: () => props.modelValue,
@@ -83,7 +85,7 @@ async function load() {
 
 async function sendRequest(targetUid) {
   const data = await store.addFriendHttp(targetUid)
-  alert(data.message || (data.ok ? '已发送' : data.error))
+  toast.info(data.message || (data.ok ? '已发送' : data.error))
   if (data.ok) {
     await searchFriends()
     await load()
@@ -92,7 +94,7 @@ async function sendRequest(targetUid) {
 
 async function acceptFriend(requesterUid) {
   const data = await store.acceptFriendHttp(requesterUid)
-  alert(data.message || data.error)
+  toast.info(data.message || data.error)
   if (data.ok) await load()
 }
 

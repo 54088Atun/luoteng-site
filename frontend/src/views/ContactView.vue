@@ -42,6 +42,7 @@
               v-if="captchaMode === 'image' && captchaUrl"
               :src="captchaUrl"
               alt="验证码"
+              decoding="async"
               @click.stop="loadCaptcha"
             />
             <span v-else-if="captchaMode === 'math' && captchaQuestion">{{ captchaQuestion }}</span>

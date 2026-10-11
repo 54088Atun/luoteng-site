@@ -20,7 +20,7 @@
           <div class="head-wrap">
             <div class="head-identity">
               <div class="profile-avatar" title="点击更换头像" @click="selectAvatar">
-                <img v-if="avatarSrc" :src="avatarSrc" alt="头像" />
+                <img v-if="avatarSrc" :src="avatarSrc" alt="头像" decoding="async" />
                 <span v-else class="avatar-initial">{{ initial }}</span>
                 <div class="avatar-overlay">更换头像</div>
               </div>
@@ -218,7 +218,7 @@
                   @keydown.space.prevent="toggleExpand(row)"
                 >
                   <div class="sub-cover">
-                    <img v-if="isImg(row.cover)" :src="row.cover" :alt="row.title" loading="lazy" />
+                    <img v-if="isImg(row.cover)" :src="row.cover" :alt="row.title" loading="lazy" decoding="async" />
                     <span v-else-if="row.cover" class="cover-emoji">{{ row.cover }}</span>
                     <span v-else class="cover-emoji">🎨</span>
                   </div>

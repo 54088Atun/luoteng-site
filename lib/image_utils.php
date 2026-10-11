@@ -11,6 +11,10 @@
 const IMG_MAX_WIDTH = 1600;   // 作品图最大宽度（等比缩宽）
 const AVATAR_SIZE   = 400;    // 头像统一尺寸（居中裁剪为正方形）
 const JPG_QUALITY   = 80;     // JPG 压缩质量（视觉几乎无损失）
+const WEBP_QUALITY  = 75;     // WebP 变体质量（同质量下体积比 JPG 小 25~35%）
+const THUMB_WIDTH   = 640;    // 缩略图最大宽度（列表/卡片用，进一步降字节）
+// 响应式变体宽度档位：卡片用 640；全宽 Banner 用 1280（移动端 DPR≈2.6 对全宽图需 ~1024px）
+const THUMB_WIDTHS  = [640, 1280];
 
 /**
  * 按 MIME 类型加载图片资源
@@ -118,6 +122,95 @@ function image_shrink_to_width(string $path, int $maxWidth = IMG_MAX_WIDTH, int 
 
     @unlink($tmp);
     return 'skipped';
+}
+
+/**
+ * 生成 WebP 变体（同名追加 .webp，如 foo.jpg → foo.jpg.webp）
+ * 前端可由原图 URL 直接派生 webpUrl = src + '.webp'，<picture> 优先加载、缺失则回退原图。
+ * 策略：仅当 webp 比原图更小才落盘，避免无意义劣化；GIF 动图跳过。
+ * @return string 'ok'|'skipped'|'failed'
+ */
+function image_generate_webp(string $path, int $quality = WEBP_QUALITY): string {
+    if (!function_exists('imagewebp')) return 'failed';
+
+    $info = @getimagesize($path);
+    if (!$info) return 'skipped';
+    $type = (int)$info[2];
+    if ($type === IMAGETYPE_GIF || $type === IMAGETYPE_WEBP) return 'skipped'; // 动图/已是 webp 不处理
+
+    $src = img_load($path, $type);
+    if (!$src) return 'failed';
+
+    $webpPath = $path . '.webp';
+    $tmp = $webpPath . '.tmp_' . getmypid() . '_' . bin2hex(random_bytes(4));
+    // 保留透明通道
+    imagepalettetotruecolor($src);
+    imagealphablending($src, true);
+    imagesavealpha($src, true);
+    $ok = @imagewebp($src, $tmp, $quality);
+    imagedestroy($src);
+
+    if (!$ok) { @unlink($tmp); return 'failed'; }
+
+    clearstatcache(true, $path);
+    clearstatcache(true, $tmp);
+    $origSize = @filesize($path);
+    $newSize  = @filesize($tmp);
+
+    // webp 必须显著更小才保留（至少省 10%），否则无意义
+    if ($newSize !== false && $origSize !== false && $newSize < $origSize * 0.9) {
+        if (@rename($tmp, $webpPath)) return 'ok';
+        @unlink($tmp);
+        return 'failed';
+    }
+    @unlink($tmp);
+    return 'skipped';
+}
+
+/**
+ * 生成缩略图变体（降宽），命名 foo.jpg → foo.640x.jpg，并顺带生成其 WebP。
+ * 供列表/卡片按 srcset 选用，避免 1600px 原图在小卡片里直出。
+ * 原图本身已不大于目标宽度时直接复制一份（保证缩略图 URL 始终可解析，避免 srcset 命中 404）。
+ * @return string 'ok'|'skipped'|'failed'
+ */
+function image_generate_thumb(string $path, int $width = THUMB_WIDTH, int $quality = JPG_QUALITY): string {
+    if (!function_exists('imagecreatetruecolor')) return 'failed';
+
+    $info = @getimagesize($path);
+    if (!$info) return 'skipped';
+    $w = (int)$info[0];
+    $h = (int)$info[1];
+    $type = (int)$info[2];
+    if ($type === IMAGETYPE_GIF) return 'skipped';
+
+    $pi = pathinfo($path);
+    $thumb = $pi['dirname'] . '/' . $pi['filename'] . '.' . $width . 'x.' . $pi['extension'];
+    if (is_file($thumb)) return 'skipped'; // 幂等
+
+    // 原图不大于目标宽度：复制占位，保证缩略图 URL 永远可用
+    if ($w <= $width) {
+        if (!@copy($path, $thumb)) return 'failed';
+        @chmod($thumb, 0644);
+        image_generate_webp($thumb, WEBP_QUALITY);
+        return 'ok';
+    }
+
+    $src = img_load($path, $type);
+    if (!$src) return 'failed';
+
+    $tw = $width;
+    $th = (int)round($h * $width / $w);
+    $dst = img_new_canvas($tw, $th, $type);
+    imagecopyresampled($dst, $src, 0, 0, 0, 0, $tw, $th, $w, $h);
+    $ok = img_save($dst, $thumb, $type, $quality);
+
+    imagedestroy($src);
+    imagedestroy($dst);
+
+    if (!$ok) return 'failed';
+    @chmod($thumb, 0644);
+    image_generate_webp($thumb, WEBP_QUALITY);
+    return 'ok';
 }
 
 /**

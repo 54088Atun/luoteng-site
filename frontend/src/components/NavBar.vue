@@ -3,7 +3,7 @@
     <div v-if="menuOpen" class="nav-backdrop" @click="closeMenu"></div>
 
     <router-link to="/" class="nav-logo">
-      <img :src="logoSrc" :alt="siteName" width="28" height="28" />
+      <img :src="logoSrc" :alt="siteName" width="28" height="28" decoding="async" />
       <span class="nav-logo__meta">
         <span class="nav-logo__name">{{ siteName }}</span>
         <small>LUTO STUDIO</small>
@@ -21,7 +21,7 @@
         aria-label="个人中心"
         @click="closeMenu"
       >
-        <img v-if="avatarSrc" class="m-avatar" :src="avatarSrc" alt="" @error="onAvatarError" />
+        <img v-if="avatarSrc" class="m-avatar" :src="avatarSrc" alt="" decoding="async" @error="onAvatarError" />
         <span v-else class="m-avatar-fallback">{{ displayName.charAt(0).toUpperCase() }}</span>
       </router-link>
 
@@ -53,7 +53,7 @@
           <template v-if="auth.isLoggedIn">
             <router-link to="/profile" class="pa-user" @click="closeMenu">
               <span class="nav-avatar-wrap">
-                <img v-if="avatarSrc" class="nav-avatar" :src="avatarSrc" alt="" @error="onAvatarError" />
+                <img v-if="avatarSrc" class="nav-avatar" :src="avatarSrc" alt="" decoding="async" @error="onAvatarError" />
                 <span class="nav-avatar-fallback">{{ displayName.charAt(0).toUpperCase() }}</span>
               </span>
               <span class="pa-meta">

@@ -49,11 +49,13 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { useMahjongStore } from '@/stores/mahjong.js'
+import { useToast } from '@/composables/useToast.js'
 import MahjongModal from './MahjongModal.vue'
 
 const props = defineProps({ modelValue: Boolean })
 const emit = defineEmits(['update:modelValue'])
 const store = useMahjongStore()
+const toast = useToast()
 
 const localVisible = computed({
   get: () => props.modelValue,
@@ -105,14 +107,14 @@ async function doSignin() {
   const res = await store.post(`${store.API_BASE}/signin.php`, { action: 'sign' })
   const data = res.data || res
   if (data.error === 'already_signed') {
-    alert('今日已签到！')
+    toast.info('今日已签到！')
     return
   }
   if (!data.ok) {
-    alert(data.error || '签到失败')
+    toast.error(data.error || '签到失败')
     return
   }
-  alert(`签到成功！获得 ${data.reward} 豆`)
+  toast.success(`签到成功！获得 ${data.reward} 豆`)
   await loadSigninData()
   await store.loadBeans()
 }
@@ -121,10 +123,10 @@ async function claimMilestone(days) {
   const res = await store.post(`${store.API_BASE}/signin.php`, { action: 'claim_bonus', milestone: days })
   const data = res.data || res
   if (!data.ok) {
-    alert(data.error || '领取失败')
+    toast.error(data.error || '领取失败')
     return
   }
-  alert(`领取成功！获得 ${data.beans} 豆`)
+  toast.success(`领取成功！获得 ${data.beans} 豆`)
   await loadSigninData()
   await store.loadBeans()
 }

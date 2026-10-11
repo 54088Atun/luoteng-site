@@ -18,12 +18,17 @@
         :aria-hidden="i !== idx"
       >
         <img
+          v-if="shouldLoad(i)"
           :src="b.image"
+          :srcset="thumbSrcset(b.image) || undefined"
+          sizes="100vw"
           :alt="b.title || '轮播图'"
           :loading="i === 0 ? 'eager' : 'lazy'"
           :fetchpriority="i === 0 ? 'high' : 'auto'"
+          decoding="async"
           :style="imageStyle(b)"
         />
+        <div v-else class="banner-ph" aria-hidden="true"></div>
         <div v-if="b.title || b.subtitle" class="banner-caption">
           <div v-if="b.title" class="banner-title">{{ b.title }}</div>
           <div v-if="b.subtitle" class="banner-subtitle">{{ b.subtitle }}</div>
@@ -63,6 +68,7 @@
 <script setup>
 import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { useSiteApi } from '@/api/site.js'
+import { thumbSrcset } from '@/utils/imageUrl.js'
 
 const { getBanners } = useSiteApi()
 const banners = ref([])
@@ -80,6 +86,24 @@ watch(
       total: banners.value.length,
       banner: banners.value[idx.value] || null
     })
+  },
+  { immediate: true }
+)
+
+// 轮播图按需加载：仅加载当前帧、下一帧与首帧（首帧常为 LCP），
+// 避免 visibility:hidden 堆叠的隐藏帧被全部下载（实测 4 张全下 ≈400KB）。
+// 已加载的索引累加保留，防止切换时旧帧丢图造成闪烁。
+const loadedIdx = ref(new Set([0]))
+function shouldLoad(i) { return loadedIdx.value.has(i) }
+watch(
+  [idx, banners],
+  () => {
+    const n = banners.value.length
+    if (!n) return
+    const s = new Set(loadedIdx.value)
+    s.add(idx.value)
+    s.add((idx.value + 1) % n)
+    loadedIdx.value = s
   },
   { immediate: true }
 )
@@ -196,6 +220,12 @@ onUnmounted(pause)
   visibility: visible;
   pointer-events: auto;
   z-index: 1;
+}
+
+/* 未加载帧的占位：保持块级宽度，高度由当前帧（grid 同格）决定，不产生布局位移 */
+.banner-ph {
+  display: block;
+  width: 100%;
 }
 
 /* 有固定比例帧：图片绝对填充，按 object-fit/position 展示 */

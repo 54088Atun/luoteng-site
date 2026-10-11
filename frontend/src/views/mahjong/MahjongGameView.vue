@@ -65,7 +65,7 @@
             :class="{ me: (pos - 1) === store.myPos }"
           >
             <div class="mj-settle-avatar">
-              <img v-if="store.getPlayerByPosition(pos - 1)?.avatar" :src="normalizeAvatar(store.getPlayerByPosition(pos - 1).avatar)" alt="" />
+              <img v-if="store.getPlayerByPosition(pos - 1)?.avatar" :src="normalizeAvatar(store.getPlayerByPosition(pos - 1).avatar)" alt="" decoding="async" />
               <span v-else>🀄</span>
             </div>
             <div class="mj-settle-name">

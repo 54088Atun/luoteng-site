@@ -27,7 +27,7 @@
           data-reveal
         >
           <template v-if="isImageIcon(pg.icon)">
-            <img :src="pg.icon" :alt="pg.name" class="page-icon-img" loading="lazy" />
+            <img :src="pg.icon" :alt="pg.name" class="page-icon-img" loading="lazy" decoding="async" />
           </template>
           <div v-else class="page-icon">{{ pg.icon || '🔗' }}</div>
           <h3>{{ pg.name }}</h3>
@@ -44,7 +44,7 @@
           data-reveal
         >
           <template v-if="isImageIcon(pg.icon)">
-            <img :src="pg.icon" :alt="pg.name" class="page-icon-img" loading="lazy" />
+            <img :src="pg.icon" :alt="pg.name" class="page-icon-img" loading="lazy" decoding="async" />
           </template>
           <div v-else class="page-icon">{{ pg.icon || '🔗' }}</div>
           <h3>{{ pg.name }}</h3>

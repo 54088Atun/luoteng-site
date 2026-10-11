@@ -8,7 +8,7 @@
         <li><a href="#" @click.prevent="showSettings">⚙️ 设置</a></li>
       </ul>
       <div v-if="auth.isLoggedIn && auth.user" class="game-user">
-        <img v-if="userAvatar" class="user-avatar" :src="userAvatar" alt="头像" />
+        <img v-if="userAvatar" class="user-avatar" :src="userAvatar" alt="头像" decoding="async" />
         <span v-else class="user-avatar-placeholder">{{ userInitial }}</span>
         <span>{{ displayName }}</span>
       </div>
@@ -160,6 +160,7 @@ import { useAuthStore } from '@/stores/auth.js'
 import { useGameStorage } from '@/composables/useGameStorage.js'
 import { GAMES, MAHJONG, GAME_IDS } from '@/constants/games.js'
 import { useLeaderboardApi, currentMonthKey } from '@/api/leaderboard.js'
+import { useToast } from '@/composables/useToast.js'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -168,6 +169,7 @@ const { getMonthly } = useLeaderboardApi()
 const {
   getSettings, saveSettings, setPlayerName, getHighScore, getAllScores, clearAll, formatNumber
 } = useGameStorage()
+const toast = useToast()
 
 const currentFilter = ref('')
 const leaderboardVisible = ref(false)
@@ -343,7 +345,7 @@ function clearAllData() {
   if (!confirm('确定要清除所有游戏数据吗？此操作不可恢复！')) return
   clearAll()
   syncSettingsFromStore()
-  alert('数据已清除')
+  toast.success('数据已清除')
 }
 
 function lbStep() {
