@@ -21,7 +21,8 @@
  *   event: tool_call   {"name":string,"label":string,"ok":bool,"ms":int}  — 工具胶囊；label 已本地化
  *   event: delta       {"text":string}                                   — 正文增量，前端按序累加
  *   event: error       {"code":string,"msg":string,"retry_after"?:int}    — 可恢复错误
- *   event: done        {"ok":bool,"fallback":bool,...}                    — 收尾帧，必定是最后一帧
+ *   event: done        {"ok":bool,"fallback":bool,"sources":array,...}     — 收尾帧，必定是最后一帧
+ *                        sources: [{kind:"artwork"|"announcement",title,href,snippet}]，P0-7 回答依据
  *
  * 约定：
  *   1. 无论成功、降级还是失败，响应体都以此序列收尾（error 可选，done 必有）——
@@ -381,6 +382,7 @@ function chat_stream_consume_line(string $line, array &$state): void {
 /* ------------------------------------------------------------------ */
 
 $toolCallCount   = 0;   // 已执行的工具次数（catch 里也要用，先在 try 外初始化）
+$sourcesAll      = [];  // P0-7：各轮工具命中的「回答依据」累计（去重后随收尾帧下发）
 $promptCharsSum  = 0;   // 各轮提示词字符数之和
 $streamedText    = '';  // 已流给访客的正文合计
 $upstreamRounds  = 0;
@@ -632,6 +634,11 @@ try {
             $r = ai_tools_dispatch($name, $args, ['user_id' => $uid]);
             $toolCallCount++;
 
+            // P0-7：从工具结果抽取「回答依据」（作品/公告的标题级索引），供前端溯源展示
+            foreach (ai_tool_sources($name, $r) as $src) {
+                $sourcesAll[] = $src;
+            }
+
             // 前端工具胶囊（P0-18）：只给「做了什么、命中多少条」，不含被检出的正文
             chat_stream_send('tool_call', [
                 'name'  => $name,
@@ -675,6 +682,18 @@ try {
         chat_stream_send('delta', ['text' => $fallbackText]);
     }
 
+    // P0-7：来源按 href+title 去重并限量，避免多轮工具把同一个作品重复列出、
+    // 或长会话堆成一大片；只保留下发所需字段。
+    $sourcesOut = [];
+    $seenSource = [];
+    foreach ($sourcesAll as $src) {
+        $key = (string)($src['href'] ?? '') . '|' . (string)($src['title'] ?? '');
+        if (isset($seenSource[$key])) continue;
+        $seenSource[$key] = true;
+        $sourcesOut[] = $src;
+        if (count($sourcesOut) >= 6) break;
+    }
+
     chat_stream_send('done', [
         'ok'            => true,
         'fallback'      => $fallback,
@@ -685,6 +704,7 @@ try {
         'prompt_tokens' => $aggPromptTokens,
         'reply_tokens'  => $aggReplyTokens,
         'cached_tokens' => $aggCachedTokens,
+        'sources'       => $sourcesOut,   // P0-7：回答依据（可能为空数组）
     ]);
     chat_stream_mark_closed();
 

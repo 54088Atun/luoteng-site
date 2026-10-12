@@ -305,6 +305,69 @@ function ai_tools_summary_line(string $name, array $args, array $result): string
     return $label . ' · 完成';
 }
 
+/**
+ * 从工具结果里抽取「回答依据」来源（P0-7 前端溯源）。
+ *
+ * 只提取**标题级**信息（标题 / 链接 / 一行摘要），不回显工具返回的正文——
+ * 与 ai_tools_result_text 的边界一致：来源列表只作可点击索引，不给注入内容展示位。
+ * 返回结构对齐前端 AiSourceList 的 { kind, title, href, snippet }。
+ *
+ * 仅对「内容型」工具有意义：search_artworks / get_artwork_detail（作品）、
+ * get_announcements（公告）；榜单、房间状态等不产出来源。
+ *
+ * @return list<array{kind:string,title:string,href:string,snippet:string}>
+ */
+function ai_tool_sources(string $name, array $result): array {
+    if (empty($result['ok'])) return [];
+    $p = $result['payload'] ?? null;
+    if (!is_array($p)) return [];
+
+    $out = [];
+
+    if ($name === 'search_artworks' || $name === 'get_artwork_detail') {
+        // search_artworks → payload.items[]；get_artwork_detail → payload.item（单件）
+        if (isset($p['items']) && is_array($p['items'])) {
+            $items = $p['items'];
+        } elseif (isset($p['item']) && is_array($p['item'])) {
+            $items = [$p['item']];
+        } else {
+            $items = [];
+        }
+        foreach ($items as $it) {
+            if (!is_array($it)) continue;
+            $title = ai_tool_clean((string)($it['title'] ?? ''), 40);
+            if ($title === '') continue;
+            $id   = (int)($it['id'] ?? 0);
+            $bits = [];
+            if (!empty($it['category'])) $bits[] = (string)$it['category'];
+            $tags = is_array($it['tags'] ?? null) ? array_map('strval', $it['tags']) : [];
+            if ($tags !== []) $bits[] = implode('·', array_slice($tags, 0, 3));
+            $out[] = [
+                'kind'    => 'artwork',
+                'title'   => $title,
+                'href'    => $id > 0 ? '/artwork/' . $id : '',
+                'snippet' => implode(' · ', $bits),
+            ];
+        }
+    } elseif ($name === 'get_announcements') {
+        $items = is_array($p['items'] ?? null) ? $p['items'] : [];
+        foreach (array_slice($items, 0, 3) as $it) {
+            if (!is_array($it)) continue;
+            $title = ai_tool_clean((string)($it['title'] ?? ''), 40);
+            if ($title === '') continue;
+            // 公告无独立路由（首页弹层展示），故不给 href，仅作标题索引
+            $out[] = [
+                'kind'    => 'announcement',
+                'title'   => $title,
+                'href'    => '',
+                'snippet' => ai_tool_clean((string)($it['date'] ?? ''), 12),
+            ];
+        }
+    }
+
+    return $out;
+}
+
 /** 毫秒时间戳（本文件不依赖 ai_usage_lib，避免工具层被度量模块耦合） */
 function ai_tools_now_ms(): int {
     return (int)round(microtime(true) * 1000);

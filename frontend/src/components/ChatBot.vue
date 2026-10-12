@@ -35,6 +35,8 @@
                   <AiGeneratedBadge v-if="m.ai" variant="block" note="回复" />
                 </template>
               </div>
+              <!-- P0-7 检索溯源：回答依据（作品/公告），可点击跳转 -->
+              <AiSourceList v-if="m.sources && m.sources.length" :sources="m.sources" />
             </div>
           </div>
 
@@ -99,6 +101,7 @@ import { useApi } from '@/composables/useApi.js'
 import { useAi } from '@/composables/useAi.js'
 import { useVoiceInput } from '@/composables/useVoiceInput.js'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
+import AiSourceList from '@/components/AiSourceList.vue'
 import AiStreamText from '@/components/AiStreamText.vue'
 import AiThinkingTrace from '@/components/AiThinkingTrace.vue'
 
@@ -148,6 +151,8 @@ function newMsg(role, content, extra = {}) {
     // ai=true 表示该条回复由模型生成；欢迎语与 FAQ 兜底均属人工撰写，不挂 AI 标识
     ai: false,
     steps: [],
+    // P0-7 检索溯源：本条回答的依据（作品/公告），随收尾帧下发
+    sources: [],
     streaming: false,
     stopped: false,
     ...extra
@@ -288,6 +293,10 @@ function finishMessage(bot, res) {
 
   const done = res.done || {}
   bot.ai = !done.fallback
+  // P0-7：回答依据（工具命中的作品/公告），后端在收尾帧下发
+  if (Array.isArray(done.sources) && done.sources.length) {
+    bot.sources = done.sources
+  }
   if (!bot.content) {
     // 正常路径下 done 之前必有 delta（含 FAQ 兜底帧），这里是防御性兜底
     bot.content = '抱歉，我好像走神了，再问一次试试？'
