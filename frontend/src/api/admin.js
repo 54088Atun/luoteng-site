@@ -398,6 +398,16 @@ export function useAdminApi() {
       return post('/admin/submissions.php', { action: 're_ai', id })
     },
 
+    // P0-8：人工采纳 AI 图片理解产出的简介/标签，写入投稿 payload（唯一写路径=人工点击）
+    applySubmissionMeta(id, meta = {}) {
+      return post('/admin/submissions.php', {
+        action: 'apply_meta',
+        id: Number(id) || 0,
+        description: meta.description || '',
+        tags: Array.isArray(meta.tags) ? meta.tags : []
+      })
+    },
+
     deleteSubmission(id) {
       return request('/admin/submissions.php?id=' + id, { method: 'DELETE' })
     },

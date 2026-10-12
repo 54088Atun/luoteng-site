@@ -333,6 +333,50 @@
             <p v-if="preScreenWarn" class="pre-notes pre-warn">{{ preScreenWarn }}</p>
           </section>
 
+          <!-- P0-8：投稿图片 → 简介/标签建议（OCR + LLM 兜底链；仅建议，人工采纳） -->
+          <section v-if="cur.type === 'artwork'" class="ai-panel meta-panel">
+            <h4 class="ai-title">
+              AI 图片理解
+              <span class="agent-badge">建议</span>
+            </h4>
+            <p class="meta-hint">
+              依据「图片识别文字 + 投稿元数据」生成简介与标签。当前未配置视觉模型，AI 无法直接“看图”；
+              图片中若无可识别文字，线索有限，结果会偏保守。
+            </p>
+            <div class="meta-actions">
+              <el-button
+                size="small"
+                type="primary"
+                plain
+                :loading="metaRunning"
+                :disabled="auth.isObserver"
+                @click="runImageMeta"
+              >生成简介 / 标签</el-button>
+              <el-button v-if="metaRunning" size="small" @click="stopImageMeta">停止</el-button>
+            </div>
+
+            <div v-if="metaRaw || metaRunning" class="meta-suggestion">
+              <AiGeneratedBadge v-if="metaDesc || metaTags.length" variant="block" note="建议" />
+              <template v-if="metaDesc || metaTags.length">
+                <p v-if="metaDesc" class="meta-desc">{{ metaDesc }}</p>
+                <div v-if="metaTags.length" class="d-tags meta-tags">
+                  <el-tag v-for="t in metaTags" :key="t" size="small" effect="plain" type="warning">#{{ t }}</el-tag>
+                </div>
+              </template>
+              <p v-else class="meta-raw">{{ metaRaw || '生成中…' }}</p>
+              <p v-if="!ocrText" class="meta-hint">该投稿图片未识别到文字（或 OCR 尚未回填），本次结果主要依据元数据。</p>
+              <div class="meta-actions">
+                <el-button
+                  size="small"
+                  type="primary"
+                  :disabled="metaRunning || (!metaDesc && !metaTags.length)"
+                  @click="adoptImageMeta"
+                >采纳到投稿</el-button>
+                <el-button size="small" text :disabled="metaRunning" @click="resetMetaState">放弃</el-button>
+              </div>
+            </div>
+          </section>
+
           <!-- AI 结论面板 -->
           <section class="ai-panel">
             <h4 class="ai-title">AI 判定结论</h4>
@@ -530,6 +574,7 @@ import { useAdminApi } from '@/api/admin.js'
 import { useAuthStore } from '@/stores/auth.js'
 import { streamAiRequest } from '@/composables/useAi.js'
 import AiThinkingTrace from '@/components/AiThinkingTrace.vue'
+import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 
 const adminApi = useAdminApi()
 const auth = useAuthStore()
@@ -647,6 +692,121 @@ const preScreenWarn = computed(() => {
   if (v === 'normal') return '预筛通过不代表安全，仍需人工看图确认。'
   return ''
 })
+
+/* ---- P0-8：投稿图片 → 简介/标签建议（OCR + LLM 兜底链；仅建议，人工采纳）---- */
+const metaRunning = ref(false)
+const metaRaw = ref('')      // 模型原始两行输出（流式累积）
+const metaDesc = ref('')     // 解析出的简介
+const metaTags = ref([])     // 解析出的标签
+const activeMetaStream = ref(null)
+
+// 图片识别文字：OCR worker 回填的摘要（≤120 字），无则为空
+const ocrText = computed(() => {
+  const ocr = preScreen.value?.ocr
+  if (!ocr || typeof ocr !== 'object') return ''
+  return String(ocr.summary || '').trim()
+})
+
+// 组装「线索」文本交给后端 —— 只用站内已有信息，不额外抓取
+function buildImageEvidence() {
+  const p = payload.value || {}
+  const lines = []
+  if (p.title) lines.push('标题：' + p.title)
+  if (p.category) lines.push('类别：' + p.category)
+  if (Array.isArray(p.tags) && p.tags.length) lines.push('作者标签：' + p.tags.join('、'))
+  if (p.description) lines.push('作者简介：' + p.description)
+  const n = Array.isArray(p.image_urls) ? p.image_urls.length : 0
+  lines.push('图片数量：' + n)
+  lines.push('图片识别文字：' + (ocrText.value || '（未识别到文字，或 OCR 尚未回填）'))
+  return lines.join('\n')
+}
+
+function resetMetaState() {
+  metaRaw.value = ''
+  metaDesc.value = ''
+  metaTags.value = []
+}
+
+/** 解析模型输出：容忍「描述：/简介：」与「标签：」两类前缀 */
+function parseMetaOutput(text) {
+  const t = String(text || '')
+  const descM = t.match(/(?:描述|简介)[：:]\s*([^\n]+)/)
+  const tagM = t.match(/标签[：:]\s*([^\n]+)/)
+  metaDesc.value = descM ? descM[1].trim().slice(0, 120) : ''
+  const rawTags = tagM ? tagM[1] : ''
+  metaTags.value = rawTags
+    .split(/[、,，;；\s]+/)
+    .map((s) => s.replace(/^#/, '').trim())
+    .filter(Boolean)
+    .slice(0, 8)
+}
+
+async function runImageMeta() {
+  if (!curId.value || metaRunning.value) return
+  activeMetaStream.value?.cancel()
+  resetMetaState()
+  metaRunning.value = true
+
+  const stream = streamAiRequest(
+    '/admin/ai_writer.php',
+    { action: 'image_meta', text: buildImageEvidence(), context: '投稿图片理解' },
+    {
+      // 边生成边显示：先铺增量，不必盯转圈
+      onDelta: (d) => {
+        if (typeof d.text === 'string') metaRaw.value += d.text
+      }
+    }
+  )
+  activeMetaStream.value = stream
+
+  try {
+    const res = await stream
+    if (res.cancelled) return // 用户停止 / 超时：静默收尾
+    if (res.needLogin) {
+      ElMessage.warning('登录状态已失效，请重新登录后再试')
+      return
+    }
+    const out = (res.done && typeof res.done.text === 'string' ? res.done.text : '') || res.text || ''
+    if (res.ok && out.trim()) {
+      metaRaw.value = out
+      parseMetaOutput(out)
+    } else {
+      // 失败时清掉半截增量，避免把不完整结果留给人工「采纳」
+      metaRaw.value = ''
+      ElMessage.error(res.message || 'AI 生成失败')
+    }
+  } catch (e) {
+    metaRaw.value = ''
+    ElMessage.error(e?.message || 'AI 服务异常')
+  } finally {
+    metaRunning.value = false
+    activeMetaStream.value = null
+  }
+}
+
+function stopImageMeta() {
+  activeMetaStream.value?.cancel()
+}
+
+// 采纳：把建议写入投稿 payload（后端记 admin_log；AI 自身不写库）
+async function adoptImageMeta() {
+  if (!metaDesc.value && !metaTags.value.length) return
+  try {
+    const res = await adminApi.applySubmissionMeta(curId.value, {
+      description: metaDesc.value,
+      tags: metaTags.value
+    })
+    if (res && res.ok) {
+      ElMessage.success('已采纳到投稿')
+      resetMetaState()
+      await loadDetail(curId.value) // 回读确认，避免只信本地状态
+    } else {
+      ElMessage.error(res?.msg || res?.message || '采纳失败')
+    }
+  } catch (e) {
+    ElMessage.error('采纳失败')
+  }
+}
 
 // 头像路径归一（兼容裸文件名 / uploads/avatars/... 相对路径三种存储）
 const curAvatarSrc = computed(() => {
@@ -789,6 +949,9 @@ function openReview(row) {
   // 换一件投稿前先掐断上一条 Agent 流并清空结论，避免事件/结论串台
   activeAgentStream.value?.cancel()
   resetAgentState()
+  // P0-8：同理，掐断在途的「AI 图片理解」流并清空建议
+  activeMetaStream.value?.cancel()
+  resetMetaState()
   curId.value = row.id
   cur.value = null
   rejectReason.value = ''
@@ -1544,6 +1707,48 @@ onBeforeUnmount(() => {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* P0-8：AI 图片理解面板 */
+.meta-hint {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text-dim);
+}
+
+.meta-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.meta-suggestion {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 55%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.meta-desc {
+  margin: 6px 0;
+  font-size: 0.88rem;
+  line-height: 1.7;
+  color: var(--text);
+}
+
+.meta-tags {
+  margin: 6px 0;
+}
+
+.meta-raw {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: var(--text);
+  white-space: pre-wrap;
 }
 
 .agent-running {
