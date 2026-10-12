@@ -98,7 +98,7 @@
             <p class="drop-tip">支持 jpg / png / gif / webp，单张 ≤ 8MB，最多 6 张；提交前请先上传完毕</p>
             <!-- 端侧预检（P0-15）：结果在浏览器本地算出，图片未上传 -->
             <p v-if="localReport" class="local-check" role="status">
-              <span class="local-check__tag">端侧预检 · 图片未上传</span>{{ localReport }}
+              <span class="local-check__tag">端侧预检 · 图片未上传</span> {{ localReport }}
             </p>
           </div>
 
@@ -610,13 +610,13 @@ function onPickArtImages(e) {
   }
 
   let skipped = 0
-  const added = []
+  let addedCount = 0
   take.forEach((file) => {
     if (!IMAGE_MIME.includes(file.type) || file.size > MAX_IMAGE_SIZE) {
       skipped += 1
       return
     }
-    const item = {
+    pending.value.push({
       uid: ++uidSeq,
       name: file.name,
       file,
@@ -624,11 +624,13 @@ function onPickArtImages(e) {
       state: 'wait',
       // 端侧预检结果（P0-15）：选图后在浏览器本地算出，图片不经过网络
       local: null
-    }
-    pending.value.push(item)
-    added.push(item)
+    })
+    addedCount += 1
   })
-  if (added.length) runLocalCheck(added)
+  // 关键：push 进去的是**原始对象**，而 `pending.value[i]` 才是响应式代理。
+  // 必须用 slice 取回代理引用再赋值，否则 `it.local = …` 绕过代理、不触发更新
+  // （表现为：缩略图正常但预检结果永远不显示）。
+  if (addedCount) runLocalCheck(pending.value.slice(-addedCount))
   if (skipped > 0) {
     const base = `已跳过 ${skipped} 个不符合要求的文件（支持 jpg/png/gif/webp，≤ 8MB）`
     imgTip.value = imgTip.value ? `${imgTip.value}；${base}` : base
