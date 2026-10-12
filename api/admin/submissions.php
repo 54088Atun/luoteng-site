@@ -101,6 +101,39 @@ if ($method === 'POST') {
         }
         json_out(['ok' => true, 'status' => $res['status'], 'reason' => $res['reason'], 'msg' => 'AI 复核完成']);
     }
+    // P0-8：把「AI 图片理解」产出的简介/标签**人工采纳**写入投稿 payload。
+    // 这是唯一由管理员显式点击触发的写路径；AI 自身不写库（LLM06 无过度代理）。
+    if ($action === 'apply_meta') {
+        if ($id <= 0) json_out(['ok' => false, 'msg' => 'ID无效'], 400);
+        $desc = trim((string)($data['description'] ?? ''));
+        $tagsRaw = $data['tags'] ?? [];
+        if (!is_array($tagsRaw)) $tagsRaw = [];
+        // 归一：去空、去重、限长限量，避免把脏数据写进 payload
+        $tags = [];
+        foreach ($tagsRaw as $t) {
+            $t = trim((string)$t);
+            if ($t === '') continue;
+            $t = mb_substr($t, 0, 20, 'UTF-8');
+            if (!in_array($t, $tags, true)) $tags[] = $t;
+            if (count($tags) >= 8) break;
+        }
+        if ($desc === '' && $tags === []) json_out(['ok' => false, 'msg' => '没有可采纳的内容'], 400);
+
+        $stmt = $pdo->prepare('SELECT payload FROM submissions WHERE id = ?');
+        $stmt->execute([$id]);
+        $payloadRaw = $stmt->fetchColumn();
+        if ($payloadRaw === false) json_out(['ok' => false, 'msg' => '投稿不存在'], 404);
+        $payload = json_decode((string)$payloadRaw, true);
+        if (!is_array($payload)) $payload = [];
+        if ($desc !== '') $payload['description'] = mb_substr($desc, 0, 300, 'UTF-8');
+        if ($tags !== []) $payload['tags'] = $tags;
+
+        $pdo->prepare('UPDATE submissions SET payload = ? WHERE id = ?')
+            ->execute([json_encode($payload, JSON_UNESCAPED_UNICODE), $id]);
+        admin_log('review_submission', json_encode(['id' => $id, 'apply_meta' => true]));
+        json_out(['ok' => true, 'msg' => '已采纳 AI 建议到投稿']);
+    }
+
     json_out(['ok' => false, 'msg' => '未知操作'], 400);
 }
 

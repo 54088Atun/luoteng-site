@@ -22,7 +22,7 @@
 
 CREATE TABLE IF NOT EXISTS ai_usage (
   id             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  scene          VARCHAR(32)  NOT NULL DEFAULT 'generic' COMMENT '调用场景：chatbot / sign / unlock / luck / countdown / rain / secret / polish / expand / simplify / translate_en / translate_ja / extract_tags / moderation / generic',
+  scene          VARCHAR(32)  NOT NULL DEFAULT 'generic' COMMENT '调用场景：chatbot / sign / unlock / luck / countdown / rain / secret / polish / expand / simplify / translate_en / translate_ja / extract_tags / image_meta / moderation / generic',
   user_id        INT UNSIGNED DEFAULT NULL COMMENT '触发用户；未登录为 NULL',
   provider       VARCHAR(16)  NOT NULL DEFAULT 'deepseek' COMMENT '服务商',
   model          VARCHAR(48)  NOT NULL DEFAULT '' COMMENT '模型名',

@@ -2,7 +2,7 @@
 /**
  * AI 文案助手（AI-02）—— SSE 流式
  * POST /api/admin/ai_writer.php
- * 参数: { action: 'polish'|'expand'|'simplify'|'translate_en'|'translate_ja'|'extract_tags', text: string, context?: string }
+ * 参数: { action: 'polish'|'expand'|'simplify'|'translate_en'|'translate_ja'|'extract_tags'|'image_meta', text: string, context?: string }
  * 响应: text/event-stream，事件名仅限 delta / error / done（契约见 api/sse_stream_lib.php）
  * 需管理员登录，结果由管理员确认后再发布（前端不自动替换，需点击采纳）。
  *
@@ -65,7 +65,7 @@ $action = $body['action'] ?? '';
 $text = trim((string)($body['text'] ?? ''));
 $context = trim((string)($body['context'] ?? ''));
 
-$allowed = ['polish', 'expand', 'simplify', 'translate_en', 'translate_ja', 'extract_tags'];
+$allowed = ['polish', 'expand', 'simplify', 'translate_en', 'translate_ja', 'extract_tags', 'image_meta'];
 if (!in_array($action, $allowed, true)) {
     sse_fail('bad_request', '不支持的操作', ['status' => 400]);
     exit;
@@ -109,19 +109,30 @@ $instructions = [
     'translate_en'  => '请把下面的文案翻译成地道、自然的英文：保持原意、语气与分段/换行结构，不增删事实，不生硬直译。只输出译文正文。',
     'translate_ja'  => '请把下面的文案翻译成地道、自然的日文：保持原意、语气与分段/换行结构，不增删事实，不生硬直译。只输出译文正文。',
     'extract_tags'  => "请从下面的作品文案中提取标签与摘要：标签 3~6 个，每个 2~5 个汉字或常见英文词，避免作品名、避免“插画/作品/设计”这类空泛词；摘要为一句不超过 30 字的中文。必须严格按以下两行输出：\n标签：标签A、标签B、标签C\n摘要：一句话摘要",
+    // P0-8：投稿图片 → 简介/标签建议。输入是「线索」（图片 OCR 摘要 + 投稿元数据），
+    // 不是原文；无视觉模型时严禁臆测画面，线索不足要如实说明。
+    'image_meta'    => "下面是一个投稿作品的可用线索（图片识别文字、标题、类别、作者标签/简介等）。请据此生成：①一条不超过 60 字的中文简介（描述作品内容或主旨）；②标签 3~6 个，每个 2~5 个汉字或常见英文词，避免作品名、避免“插画/作品/设计”这类空泛词。\n【硬性约束】只能依据给定线索推断，不得编造线索中不存在的画面元素；若线索不足以判断画面内容（例如未识别到任何文字），请如实写出保守简介并说明“图片文字线索有限”。",
 ];
 
 $contextLine = $context !== '' ? "使用场景：{$context}\n" : '';
+// P0-8：image_meta 的输入是「线索」而非原文，输出规则也要求固定两行 —— 这两处按动作区分，
+// 其它动作（润色/扩写/翻译…）不受影响。
+$subjectLabel = $action === 'image_meta' ? '线索' : '原文';
+$outputRule = $action === 'image_meta'
+    ? '只输出「描述：」与「标签：」两行，不要任何解释、前后缀或 Markdown 标记。'
+    : '只输出修改后的文案本身，不要任何解释、前后缀或 Markdown 标记。';
 $prompt = $instructions[$action] . "\n"
     . $contextLine
-    . "只输出修改后的文案本身，不要任何解释、前后缀或 Markdown 标记。\n\n"
-    . "原文：\n" . $text;
+    . $outputRule . "\n\n"
+    . $subjectLabel . "：\n" . $text;
 
 // 按动作选择助手人设：翻译类用对应语言的译者，抽取类用结构化写作助手
 $systemLine = match ($action) {
     'translate_en' => '你是一名中译英专业译者，译文自然地道、忠实原意，只返回译文正文。',
     'translate_ja' => '你是一名中译日专业译者，译文自然地道、忠实原意，只返回译文正文。',
     'extract_tags' => '你是内容编辑助手，负责从文案中提取结构化标签与摘要，必须严格遵循用户要求的输出格式。',
+    // P0-8：明确「不得编造未提供的信息」，避免无视觉模型时凭空生成画面描述
+    'image_meta'   => '你是内容编辑助手，负责依据给定线索为作品生成简介与标签，绝不编造线索中未提供的信息，严格遵循输出格式。',
     default        => '你是一个中文文案编辑助手，擅长让文字更通顺、更有吸引力。只返回修改后的正文。',
 };
 
