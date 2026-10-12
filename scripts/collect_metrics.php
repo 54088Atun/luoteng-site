@@ -64,7 +64,7 @@ $out = [
     'cache_ctx_cached_tokens'=> one($pdo, 'SELECT COALESCE(SUM(prompt_cached_tokens),0) FROM ai_usage WHERE cache_hit=0'),
     'cache_ctx_hit_rate_pct' => one($pdo, 'SELECT ROUND(COALESCE(SUM(prompt_cached_tokens),0)*100.0/NULLIF(SUM(prompt_tokens),0),2) FROM ai_usage WHERE cache_hit=0'),
     // —— 流量 ——
-    'visit_logs_7d'          => one($pdo, 'SELECT COUNT(*) FROM visit_logs WHERE created_at >= (NOW() - INTERVAL 7 DAY)'),
+    'visit_logs_7d'          => one($pdo, 'SELECT COUNT(*) FROM visit_logs WHERE visited_at >= (NOW() - INTERVAL 7 DAY)'),
     'artwork_views_total'    => one($pdo, 'SELECT COUNT(*) FROM artwork_views'),
     // —— 审核耗时对照（实验一）——
     'review_latency'         => '见下方说明：SELECT reviewed_at-created_at 样本需按 ai_result 是否为空分组导出',
