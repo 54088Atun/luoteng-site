@@ -96,12 +96,17 @@
               <span v-else-if="imgTip" class="upload-hint">{{ imgTip }}</span>
             </div>
             <p class="drop-tip">支持 jpg / png / gif / webp，单张 ≤ 8MB，最多 6 张；提交前请先上传完毕</p>
+            <!-- 端侧预检（P0-15）：结果在浏览器本地算出，图片未上传 -->
+            <p v-if="localReport" class="local-check" role="status">
+              <span class="local-check__tag">端侧预检 · 图片未上传</span>{{ localReport }}
+            </p>
           </div>
 
           <!-- 本地预览缩略图 -->
           <div v-if="pending.length" class="thumb-grid">
-            <div v-for="it in pending" :key="it.uid" class="thumb" :class="{ 'is-fail': it.state === 'fail' }">
+            <div v-for="it in pending" :key="it.uid" class="thumb" :class="{ 'is-fail': it.state === 'fail' }" :title="it.local ? (it.local.tip || '端侧预检通过') : ''">
               <img :src="it.preview" :alt="'待上传图片 ' + it.name" decoding="async" />
+              <span v-if="it.local && it.local.level === 'warn'" class="thumb-local" aria-label="端侧预检有提示" :title="it.local.tip">!</span>
               <span v-if="it.state === 'wait'" class="thumb-badge">待上传</span>
               <span v-else-if="it.state === 'uploading'" class="thumb-badge is-up">上传中</span>
               <span v-else-if="it.state === 'fail'" class="thumb-badge is-fail">失败</span>
@@ -361,6 +366,7 @@ import { useAuthStore } from '@/stores/auth.js'
 import { useSubmissionsApi } from '@/api/submissions.js'
 import { useArtworkApi } from '@/api/artworks.js'
 import { useVoiceInput } from '@/composables/useVoiceInput.js'
+import { analyzeImageFile } from '@/utils/imageLocalCheck.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -467,6 +473,28 @@ const uploading = ref(false)
 const uploadTotal = ref(0)
 const uploadDoneCount = ref(0)
 const imgTip = ref('')
+
+// —— 端侧预检（P0-15）：选图后在浏览器本地评估尺寸/长宽比/清晰度，图片不上传 ——
+// 属于「隐私敏感 + 高频低价」任务，按端云分工留在端侧；生成/规划才交给云端。
+async function runLocalCheck(items) {
+  for (const it of items) {
+    if (it.local) continue
+    try {
+      it.local = await analyzeImageFile(it.file)
+    } catch (e) {
+      it.local = { level: 'warn', tip: '本地预检失败（不影响上传）' }
+    }
+  }
+}
+
+const localReport = computed(() => {
+  const done = pending.value.filter((it) => it.local)
+  if (!done.length) return ''
+  const warn = done.filter((it) => it.local.level === 'warn')
+  if (!warn.length) return `${done.length} 张已完成本地预检：尺寸与清晰度正常`
+  const detail = warn.slice(0, 2).map((it) => it.local.tip).filter(Boolean).join('；')
+  return `${done.length} 张本地预检：${warn.length} 张需留意 — ${detail}`
+})
 
 const iconUploading = ref(false)
 const iconTip = ref('')
@@ -582,19 +610,25 @@ function onPickArtImages(e) {
   }
 
   let skipped = 0
+  const added = []
   take.forEach((file) => {
     if (!IMAGE_MIME.includes(file.type) || file.size > MAX_IMAGE_SIZE) {
       skipped += 1
       return
     }
-    pending.value.push({
+    const item = {
       uid: ++uidSeq,
       name: file.name,
       file,
       preview: URL.createObjectURL(file),
-      state: 'wait'
-    })
+      state: 'wait',
+      // 端侧预检结果（P0-15）：选图后在浏览器本地算出，图片不经过网络
+      local: null
+    }
+    pending.value.push(item)
+    added.push(item)
   })
+  if (added.length) runLocalCheck(added)
   if (skipped > 0) {
     const base = `已跳过 ${skipped} 个不符合要求的文件（支持 jpg/png/gif/webp，≤ 8MB）`
     imgTip.value = imgTip.value ? `${imgTip.value}；${base}` : base
@@ -1330,6 +1364,38 @@ async function handleSubmit() {
   overflow: hidden;
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--bg) 60%, var(--surface));
+}
+
+/* 端侧预检（P0-15）：结果在浏览器本地算得，用强调色而非报错色，
+   避免被误读为「不合格」——它是提示，不阻断提交。 */
+.local-check {
+  margin: 0.45rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+.local-check__tag {
+  display: inline-block;
+  margin-right: 0.45rem;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 0.72rem;
+}
+.thumb-local {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #12100e;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
 }
 
 .thumb img {
