@@ -44,6 +44,12 @@ function toggle() {
 
 const toolCount = computed(() => props.steps.filter((s) => s.kind === 'tool').length)
 
+/** 步骤耗时：≥1s 用秒（1 位小数），否则毫秒；无值返回空串 */
+function fmtMs(ms) {
+  if (ms == null) return ''
+  return ms >= 1000 ? (ms / 1000).toFixed(1) + 's' : ms + 'ms'
+}
+
 const headText = computed(() => {
   const parts = [`思考过程 · ${props.steps.length} 步`]
   if (toolCount.value > 0) parts.push(`· ${toolCount.value} 次数据查询`)
@@ -76,6 +82,7 @@ const headText = computed(() => {
         <template v-else>
           <span class="trace-phase">{{ PHASE_LABELS[s.phase] || '思考' }}</span>
           <span class="trace-text">{{ s.text }}</span>
+          <span v-if="fmtMs(s.ms)" class="trace-ms">{{ fmtMs(s.ms) }}</span>
         </template>
       </li>
     </ul>
@@ -179,6 +186,14 @@ const headText = computed(() => {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* 思考步骤耗时（P0-29②）：等宽字体、次级色，不与正文抢视觉 */
+.trace-ms {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  opacity: 0.7;
 }
 
 @media (prefers-reduced-motion: reduce) {

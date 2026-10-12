@@ -13,7 +13,8 @@
           <button class="chat-close" aria-label="关闭" @click="open = false">×</button>
         </div>
 
-        <div ref="bodyRef" class="chat-body">
+        <div class="chat-body-wrap">
+          <div ref="bodyRef" class="chat-body" @scroll="onBodyScroll">
           <div v-for="(m, i) in messages" :key="i" class="msg-row" :class="m.role">
             <div class="msg-col">
               <AiThinkingTrace
@@ -30,7 +31,17 @@
                     <span></span><span></span><span></span>
                   </span>
                   <AiStreamText v-else :text="m.content" :streaming="m.streaming" />
-                  <span v-if="m.stopped" class="msg-flag">已停止生成</span>
+                  <span v-if="m.stopped && !m.failed" class="msg-flag">已停止生成</span>
+                  <!-- 错误边界：失败/空停止时给「重试」入口，而不是只留一句报错 -->
+                  <button
+                    v-if="m.failed && !m.streaming"
+                    type="button"
+                    class="btn-retry"
+                    :disabled="busy"
+                    @click="retry(m)"
+                  >
+                    <span aria-hidden="true">↻</span> 重试
+                  </button>
                   <!-- 合规：仅模型生成内容挂 AI 标识；FAQ 兜底为人工撰写文案，不挂 -->
                   <AiGeneratedBadge v-if="m.ai" variant="block" note="回复" />
                 </template>
@@ -45,6 +56,11 @@
               {{ q }}
             </button>
           </div>
+          </div>
+          <!-- 用户上滑查看历史时暂停跟随：出现「回到最新」，避免正文被自动滚动拽走 -->
+          <button v-if="!following" type="button" class="jump-latest" @click="jumpToLatest">
+            <span aria-hidden="true">↓</span> 回到最新
+          </button>
         </div>
 
         <form class="chat-input" @submit.prevent="onSend">
@@ -139,10 +155,14 @@ const status = ref(IDLE_STATUS)
 // 读屏播报（与头部状态行分开，避免同一句话被念两遍）
 const announce = ref('')
 const bodyRef = ref(null)
+// 是否跟随自动滚动到底：用户上滑查看历史时置 false，暂停跟随
+const following = ref(true)
 
 // 当前流式请求的 Promise（挂 cancel()），用于「停止生成」与卸载清理
 let activeStream = null
 let stepSeq = 0
+// 步骤计时基准：记录上一步开始的时刻，用于换算「步骤耗时」（P0-29②）
+let stepClockAt = 0
 
 function newMsg(role, content, extra = {}) {
   return {
@@ -155,6 +175,8 @@ function newMsg(role, content, extra = {}) {
     sources: [],
     streaming: false,
     stopped: false,
+    // 失败可重试（错误边界：给出可操作的重试入口，而非只显示一句报错）
+    failed: false,
     ...extra
   }
 }
@@ -176,7 +198,11 @@ function setStatus(text, say) {
 
 function toggle() {
   open.value = !open.value
-  if (open.value) scrollToBottom()
+  // 打开面板时强制回到最新（此前可能因上滑处于暂停跟随态）
+  if (open.value) {
+    following.value = true
+    scrollToBottom(true)
+  }
 }
 
 function onSend() {
@@ -201,8 +227,19 @@ function pushStep(bot, step) {
   ) {
     return
   }
-  bot.steps.push({ id: ++stepSeq, ...step })
+  // 收束「上一步」耗时：本步开始 − 上一步开始。
+  // 工具步自带后端耗时（step.ms），不覆盖；思考步无耗时，交由这里补。
+  const now = performance.now()
+  if (last && last.ms == null) last.ms = Math.round(now - stepClockAt)
+  stepClockAt = now
+  bot.steps.push({ id: ++stepSeq, ms: null, ...step })
   scrollToBottom()
+}
+
+/** 收尾：把最后一步的耗时也补上（否则末步永远显示不出耗时） */
+function sealSteps(bot) {
+  const last = bot.steps[bot.steps.length - 1]
+  if (last && last.ms == null) last.ms = Math.round(performance.now() - stepClockAt)
 }
 
 /** 发起一次流式对话，并把回调里的碎片写进 bot */
@@ -264,14 +301,32 @@ async function fallbackNonStream(message, history, bot) {
   }
 }
 
+/** 错误码 → 给访客看的一句话。绝不把裸错误码渲染到界面（P0-29③） */
+const ERROR_TEXT = {
+  rate_limited: '问得有点快，稍等片刻再试一次～',
+  upstream_error: 'AI 服务暂时不可用，请稍后重试～',
+  not_configured: 'AI 服务暂未开通，稍后再试试～',
+  server_error: 'AI 服务开小差了，请稍后重试～'
+}
+
+/** 统一取可读文案：后端已给的可读 message 优先，其次错误码映射，最后兜默认 */
+function friendlyError(res) {
+  if (res && res.message) return res.message
+  const code = (res && res.errorCode) || ''
+  return ERROR_TEXT[code] || '网络开小差了，稍后再试试吧～'
+}
+
 function finishMessage(bot, res) {
   bot.streaming = false
+  sealSteps(bot)
 
   if (res && res.cancelled) {
     bot.stopped = true
     if (!bot.content) {
       bot.content = '（已停止生成）'
       bot.ai = false
+      // 空结果被停止：给一个重试入口，否则用户只能重新打字
+      bot.failed = true
     }
     setStatus(IDLE_STATUS, '已停止生成')
     scrollToBottom()
@@ -279,14 +334,13 @@ function finishMessage(bot, res) {
   }
 
   if (!res || !res.ok) {
-    const msg =
-      res?.message ||
-      (res?.errorCode === 'rate_limited' ? '问得有点快，请稍等片刻再问～' : '') ||
-      '网络开小差了，稍后再试试吧～'
+    const msg = friendlyError(res)
     // 失败时保留已收到的片段（如果有），没有就给一句可读的兜底
     if (!bot.content) bot.content = msg
     bot.ai = false
-    setStatus(IDLE_STATUS, '回答失败，请稍后再试')
+    // 错误边界：标记为「可重试」，气泡内给出重试按钮（不暴露裸错误码）
+    bot.failed = true
+    setStatus(IDLE_STATUS, '回答失败，可重试')
     scrollToBottom()
     return
   }
@@ -306,13 +360,16 @@ function finishMessage(bot, res) {
   scrollToBottom()
 }
 
-async function send(text) {
+async function send(text, opts = {}) {
   const clean = String(text || '').trim()
   if (!clean || busy.value) return
-  draft.value = ''
-  stopVoice() // 发送即停止语音识别，避免转写继续写入已清空的输入框
 
-  messages.push(newMsg('user', clean))
+  // 重试路径传 pushUser:false：用户气泡已在，不重复插入
+  if (opts.pushUser !== false) {
+    draft.value = ''
+    stopVoice() // 发送即停止语音识别，避免转写继续写入已清空的输入框
+    messages.push(newMsg('user', clean))
+  }
 
   // 只携带最近 6 轮上下文：不含欢迎语、不含正在流式的空占位气泡
   const history = messages
@@ -326,8 +383,11 @@ async function send(text) {
   const bot = messages[messages.length - 1]
 
   busy.value = true
+  // 新的一轮：恢复跟随并重置步骤计时基准
+  following.value = true
+  stepClockAt = performance.now()
   setStatus('正在思考…', '小筒正在思考')
-  scrollToBottom()
+  scrollToBottom(true)
 
   let res
   try {
@@ -344,12 +404,46 @@ async function send(text) {
   busy.value = false
 }
 
-function scrollToBottom() {
+/**
+ * 错误重试：删掉失败的回复气泡，用上一条用户消息重发一轮（不重复插入用户气泡）。
+ */
+function retry(bot) {
+  if (busy.value) return
+  const idx = messages.indexOf(bot)
+  if (idx <= 0) return
+  const prev = messages[idx - 1]
+  if (!prev || prev.role !== 'user') return
+  const text = prev.content
+  messages.splice(idx, 1)
+  send(text, { pushUser: false })
+}
+
+/**
+ * 滚到底部。
+ * @param {boolean} force 强制跟随（新提问 / 手动点「回到最新」）——
+ *   用户上滑查看历史时（following=false）不强制，避免把正在阅读的内容拽走。
+ */
+function scrollToBottom(force = false) {
+  if (!force && !following.value) return
   nextTick(() => {
-    if (bodyRef.value) {
-      bodyRef.value.scrollTop = bodyRef.value.scrollHeight
-    }
+    const el = bodyRef.value
+    if (!el) return
+    el.scrollTop = el.scrollHeight
+    if (force) following.value = true
   })
+}
+
+/** 滚动位置判定：距底部 <32px 视为「在跟随」，否则暂停跟随并提示有新内容 */
+function onBodyScroll() {
+  const el = bodyRef.value
+  if (!el) return
+  const distance = el.scrollHeight - el.scrollTop - el.clientHeight
+  following.value = distance < 32
+}
+
+function jumpToLatest() {
+  following.value = true
+  scrollToBottom(true)
 }
 
 onMounted(() => {
@@ -456,14 +550,51 @@ onBeforeUnmount(() => {
   padding: 0 4px;
 }
 
+/* 包裹层：让「回到最新」悬浮在滚动区之上，不随正文滚走 */
+.chat-body-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .chat-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
   background: var(--bg);
+}
+
+/* 上滑暂停跟随时出现；点击回到最新并恢复跟随 */
+.jump-latest {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 0.74rem;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  z-index: 2;
+}
+
+.jump-latest:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
 }
 
 .msg-row {
@@ -521,6 +652,33 @@ onBeforeUnmount(() => {
   margin-top: 0.5em;
   font-size: 0.7rem;
   color: var(--text-dim);
+}
+
+/* 错误边界：失败气泡内的重试入口 */
+.btn-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 0.5em;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--accent);
+  font-size: 0.74rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.btn-retry:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+.btn-retry:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .typing {
