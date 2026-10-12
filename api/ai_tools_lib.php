@@ -373,6 +373,23 @@ function ai_tools_now_ms(): int {
     return (int)round(microtime(true) * 1000);
 }
 
+/**
+ * 取站点摘要里的作品清单。
+ *
+ * ⚠️ 形状兼容（本函数存在的唯一原因）：
+ *   site_digest_build() 把作品列表**直接**放在 $digest['artworks']（是一个列表），
+ *   而 site_digest_artworks() 的原始返回值是 ['items'=>[], 'stats'=>[]]。
+ *   此前的实现只认 ['items']，于是 $digest['artworks']['items'] 恒为 null，
+ *   检索工具**永远返回 0 条**（静默失效：不报错，只是没结果）。
+ *   这里同时兼容两种形状，避免再次踩到同一坑。
+ */
+function ai_tools_digest_artworks(array $digest): array {
+    $a = $digest['artworks'] ?? null;
+    if (!is_array($a)) return [];
+    if (isset($a['items']) && is_array($a['items'])) return $a['items'];
+    return $a;
+}
+
 /* ------------------------------------------------------------------ */
 /* 3. 参数钳制小工具                                                    */
 /* ------------------------------------------------------------------ */
@@ -417,7 +434,7 @@ function ai_tool_search_artworks(array $args, array $result): array {
     $limit = $result['args']['limit'];
 
     $digest = site_digest();
-    $items  = is_array($digest['artworks']['items'] ?? null) ? $digest['artworks']['items'] : [];
+    $items  = ai_tools_digest_artworks($digest);
 
     $kw  = mb_strtolower($result['args']['keyword']);
     $cat = $result['args']['category'];
@@ -564,7 +581,7 @@ function ai_tool_list_rankings(array $args, array $result): array {
 
     if ($type === 'artwork') {
         $digest = site_digest();
-        $items  = is_array($digest['artworks']['items'] ?? null) ? $digest['artworks']['items'] : [];
+        $items  = ai_tools_digest_artworks($digest);
         usort($items, static fn($a, $b) => (int)($b['likes'] ?? 0) <=> (int)($a['likes'] ?? 0));
 
         $out = [];
