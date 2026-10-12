@@ -570,8 +570,10 @@
 <script setup>
 import { reactive, ref, computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { storeToRefs } from 'pinia'
 import { useAdminApi } from '@/api/admin.js'
 import { useAuthStore } from '@/stores/auth.js'
+import { useAiSessionStore } from '@/stores/aiSession.js'
 import { streamAiRequest } from '@/composables/useAi.js'
 import AiThinkingTrace from '@/components/AiThinkingTrace.vue'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
@@ -693,12 +695,15 @@ const preScreenWarn = computed(() => {
   return ''
 })
 
-/* ---- P0-8：投稿图片 → 简介/标签建议（OCR + LLM 兜底链；仅建议，人工采纳）---- */
-const metaRunning = ref(false)
+/* ---- P0-8：投稿图片 → 简介/标签建议（OCR + LLM 兜底链；仅建议，人工采纳）----
+ * P1-15：流式状态机与错误边界改用 aiSession store，本组件不再自带 running/error 散点状态。
+ */
+const aiSession = useAiSessionStore()
+// storeToRefs 才能拿到「持续响应」的引用；直接赋 aiSession.busy 只会快照成布尔值
+const { busy: metaRunning } = storeToRefs(aiSession)
 const metaRaw = ref('')      // 模型原始两行输出（流式累积）
 const metaDesc = ref('')     // 解析出的简介
 const metaTags = ref([])     // 解析出的标签
-const activeMetaStream = ref(null)
 
 // 图片识别文字：OCR worker 回填的摘要（≤120 字），无则为空
 const ocrText = computed(() => {
@@ -743,49 +748,37 @@ function parseMetaOutput(text) {
 
 async function runImageMeta() {
   if (!curId.value || metaRunning.value) return
-  activeMetaStream.value?.cancel()
   resetMetaState()
-  metaRunning.value = true
 
-  const stream = streamAiRequest(
-    '/admin/ai_writer.php',
-    { action: 'image_meta', text: buildImageEvidence(), context: '投稿图片理解' },
-    {
-      // 边生成边显示：先铺增量，不必盯转圈
-      onDelta: (d) => {
-        if (typeof d.text === 'string') metaRaw.value += d.text
-      }
+  const res = await aiSession.runStream({
+    path: '/admin/ai_writer.php',
+    body: { action: 'image_meta', text: buildImageEvidence(), context: '投稿图片理解' },
+    scene: 'image_meta',
+    // 边生成边显示：先铺增量，不必盯转圈
+    onDelta: (d) => {
+      if (typeof d.text === 'string') metaRaw.value += d.text
     }
-  )
-  activeMetaStream.value = stream
+  })
 
-  try {
-    const res = await stream
-    if (res.cancelled) return // 用户停止 / 超时：静默收尾
-    if (res.needLogin) {
-      ElMessage.warning('登录状态已失效，请重新登录后再试')
-      return
-    }
-    const out = (res.done && typeof res.done.text === 'string' ? res.done.text : '') || res.text || ''
-    if (res.ok && out.trim()) {
-      metaRaw.value = out
-      parseMetaOutput(out)
-    } else {
-      // 失败时清掉半截增量，避免把不完整结果留给人工「采纳」
-      metaRaw.value = ''
-      ElMessage.error(res.message || 'AI 生成失败')
-    }
-  } catch (e) {
-    metaRaw.value = ''
-    ElMessage.error(e?.message || 'AI 服务异常')
-  } finally {
-    metaRunning.value = false
-    activeMetaStream.value = null
+  if (res.busy) {
+    ElMessage.info(res.message || '上一个 AI 请求还在进行中')
+    return
   }
+  if (res.cancelled) return // 用户停止 / 超时：静默收尾
+
+  const out = (res.done && typeof res.done.text === 'string' ? res.done.text : '') || res.text || ''
+  if (res.ok && out.trim()) {
+    metaRaw.value = out
+    parseMetaOutput(out)
+    return
+  }
+  // 失败时清掉半截增量，避免把不完整结果留给人工「采纳」
+  metaRaw.value = ''
+  ElMessage.error(aiSession.describeError(res))
 }
 
 function stopImageMeta() {
-  activeMetaStream.value?.cancel()
+  aiSession.cancel()
 }
 
 // 采纳：把建议写入投稿 payload（后端记 admin_log；AI 自身不写库）
@@ -950,7 +943,7 @@ function openReview(row) {
   activeAgentStream.value?.cancel()
   resetAgentState()
   // P0-8：同理，掐断在途的「AI 图片理解」流并清空建议
-  activeMetaStream.value?.cancel()
+  aiSession.cancel()
   resetMetaState()
   curId.value = row.id
   cur.value = null

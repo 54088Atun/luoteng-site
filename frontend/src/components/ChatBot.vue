@@ -112,9 +112,10 @@
 </template>
 
 <script setup>
-import { ref, reactive, nextTick, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, nextTick, watch, onMounted, onBeforeUnmount } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useApi } from '@/composables/useApi.js'
-import { useAi } from '@/composables/useAi.js'
+import { useAiSessionStore } from '@/stores/aiSession.js'
 import { useVoiceInput } from '@/composables/useVoiceInput.js'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 import AiSourceList from '@/components/AiSourceList.vue'
@@ -122,7 +123,11 @@ import AiStreamText from '@/components/AiStreamText.vue'
 import AiThinkingTrace from '@/components/AiThinkingTrace.vue'
 
 const { post } = useApi()
-const { streamChat } = useAi()
+// P1-15：AI 会话 / 流式状态机 / 错误边界统一由 store 持有（此前散落在本组件内）
+const ai = useAiSessionStore()
+// 必须走 storeToRefs：直接写 `const busy = ai.busy` 只会快照一个布尔值，之后不再响应；
+// 而 `ai.messages` 是**已解包的数组**（Pinia 会解包 state ref），写 `.value` 反而会 undefined。
+const { messages, busy } = storeToRefs(ai)
 
 // P0-9 语音输入（Web Speech API）：零后端成本；不支持的浏览器自动隐藏入口
 const {
@@ -148,8 +153,7 @@ const IDLE_STATUS = '在线，随时问我'
 
 const open = ref(false)
 const draft = ref('')
-// 正在生成中（禁用输入 + 显示「停止生成」）
-const busy = ref(false)
+// 正在生成中（禁用输入 + 显示「停止生成」）—— busy 由上方 storeToRefs 提供
 // 头部状态行
 const status = ref(IDLE_STATUS)
 // 读屏播报（与头部状态行分开，避免同一句话被念两遍）
@@ -158,8 +162,7 @@ const bodyRef = ref(null)
 // 是否跟随自动滚动到底：用户上滑查看历史时置 false，暂停跟随
 const following = ref(true)
 
-// 当前流式请求的 Promise（挂 cancel()），用于「停止生成」与卸载清理
-let activeStream = null
+// 当前流式请求句柄由 aiSession store 持有（「停止生成」走 ai.cancel()）
 let stepSeq = 0
 // 步骤计时基准：记录上一步开始的时刻，用于换算「步骤耗时」（P0-29②）
 let stepClockAt = 0
@@ -181,7 +184,8 @@ function newMsg(role, content, extra = {}) {
   }
 }
 
-const messages = reactive([newMsg('assistant', WELCOME)])
+// 会话消息由 store 持有（P1-15）；先播种欢迎语
+ai.clearMessages(newMsg('assistant', WELCOME))
 
 const quickQuestions = [
   '作品集怎么看？',
@@ -210,9 +214,7 @@ function onSend() {
 }
 
 function stop() {
-  if (activeStream && typeof activeStream.cancel === 'function') {
-    activeStream.cancel()
-  }
+  ai.cancel()
 }
 
 /** 追加一条轨迹（思考 / 工具）；相邻重复的思考文案不叠加 */
@@ -242,11 +244,15 @@ function sealSteps(bot) {
   if (last && last.ms == null) last.ms = Math.round(performance.now() - stepClockAt)
 }
 
-/** 发起一次流式对话，并把回调里的碎片写进 bot */
-async function streamOnce(message, history, bot) {
-  const promise = streamChat({
+/**
+ * 发起一次流式对话：状态机与错误边界交给 aiSession store（P1-15），
+ * 本组件只负责把回调里的碎片写进对应气泡。
+ */
+function streamOnce(message, history, bot) {
+  return ai.runChat({
     message,
     history,
+    scene: 'chatbot',
     onThinking: (d) => {
       pushStep(bot, { kind: 'thinking', phase: d.phase || 'analyze', text: d.text || '' })
       if (d.phase === 'tool') setStatus('正在查询站点数据…', '小筒正在查询站点数据')
@@ -269,13 +275,6 @@ async function streamOnce(message, history, bot) {
       scrollToBottom()
     }
   })
-
-  activeStream = promise
-  try {
-    return await promise
-  } finally {
-    activeStream = null
-  }
 }
 
 /**
@@ -301,20 +300,8 @@ async function fallbackNonStream(message, history, bot) {
   }
 }
 
-/** 错误码 → 给访客看的一句话。绝不把裸错误码渲染到界面（P0-29③） */
-const ERROR_TEXT = {
-  rate_limited: '问得有点快，稍等片刻再试一次～',
-  upstream_error: 'AI 服务暂时不可用，请稍后重试～',
-  not_configured: 'AI 服务暂未开通，稍后再试试～',
-  server_error: 'AI 服务开小差了，请稍后重试～'
-}
-
-/** 统一取可读文案：后端已给的可读 message 优先，其次错误码映射，最后兜默认 */
-function friendlyError(res) {
-  if (res && res.message) return res.message
-  const code = (res && res.errorCode) || ''
-  return ERROR_TEXT[code] || '网络开小差了，稍后再试试吧～'
-}
+// 错误文案统一由 aiSession store 的 describeError() 提供（P1-15）：
+// 同一类错误（限流 / 未登录 / 上游异常）在前后台表现一致，且绝不暴露裸错误码。
 
 function finishMessage(bot, res) {
   bot.streaming = false
@@ -334,7 +321,7 @@ function finishMessage(bot, res) {
   }
 
   if (!res || !res.ok) {
-    const msg = friendlyError(res)
+    const msg = ai.describeError(res)
     // 失败时保留已收到的片段（如果有），没有就给一句可读的兜底
     if (!bot.content) bot.content = msg
     bot.ai = false
@@ -368,21 +355,18 @@ async function send(text, opts = {}) {
   if (opts.pushUser !== false) {
     draft.value = ''
     stopVoice() // 发送即停止语音识别，避免转写继续写入已清空的输入框
-    messages.push(newMsg('user', clean))
+    messages.value.push(newMsg('user', clean))
   }
 
   // 只携带最近 6 轮上下文：不含欢迎语、不含正在流式的空占位气泡
-  const history = messages
+  const history = messages.value
     .filter((m) => m.content && m.content !== WELCOME && !m.streaming)
     .slice(-12, -1)
     .map((m) => ({ role: m.role, content: m.content }))
 
-  messages.push(newMsg('assistant', '', { streaming: true }))
-  // 必须从 messages 里取回：reactive 深包装发生在读取时，
-  // 直接用 push 进去的原始对象改属性不会触发更新
-  const bot = messages[messages.length - 1]
-
-  busy.value = true
+  // 追加占位气泡：store.appendMessage 返回的是「响应式代理引用」，
+  // 直接改 push 进去的原始对象不会触发更新，必须用返回值承接流式碎片。
+  const bot = ai.appendMessage(newMsg('assistant', '', { streaming: true }))
   // 新的一轮：恢复跟随并重置步骤计时基准
   following.value = true
   stepClockAt = performance.now()
@@ -401,7 +385,6 @@ async function send(text, opts = {}) {
   }
 
   finishMessage(bot, res)
-  busy.value = false
 }
 
 /**
@@ -409,12 +392,12 @@ async function send(text, opts = {}) {
  */
 function retry(bot) {
   if (busy.value) return
-  const idx = messages.indexOf(bot)
+  const idx = messages.value.indexOf(bot)
   if (idx <= 0) return
-  const prev = messages[idx - 1]
+  const prev = messages.value[idx - 1]
   if (!prev || prev.role !== 'user') return
   const text = prev.content
-  messages.splice(idx, 1)
+  messages.value.splice(idx, 1)
   send(text, { pushUser: false })
 }
 
