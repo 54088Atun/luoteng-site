@@ -54,7 +54,15 @@ $out = [
     'ai_usage_by_scene'      => col($pdo, 'SELECT scene, COUNT(*) FROM ai_usage GROUP BY scene'),
     'ai_usage_success_rate'  => one($pdo, 'SELECT ROUND(SUM(CASE WHEN ok=1 THEN 1 ELSE 0 END)*100.0/COUNT(*),2) FROM ai_usage WHERE created_at >= (NOW() - INTERVAL 30 DAY)'),
     'ai_usage_avg_latency_ms'=> one($pdo, 'SELECT ROUND(AVG(latency_ms),0) FROM ai_usage WHERE created_at >= (NOW() - INTERVAL 30 DAY)'),
-    'ai_usage_cache_hits'    => one($pdo, "SELECT COUNT(*) FROM ai_usage WHERE scene IS NOT NULL"), // 占位：缓存命中口径见说明
+    // —— 缓存工程化（P0-16 可量化口径）——
+    // L1 响应缓存（ai_cache_lib.php，弱个性化短文案）：命中即**未调用上游**，token 记 0
+    'cache_l1_hits'          => one($pdo, 'SELECT COALESCE(SUM(cache_hit),0) FROM ai_usage'),
+    'cache_l1_hit_rate_pct'  => one($pdo, 'SELECT ROUND(COALESCE(SUM(cache_hit),0)*100.0/NULLIF(COUNT(*),0),2) FROM ai_usage'),
+    // 上下文缓存（DeepSeek prompt cache）：命中部分按约 1/10 计价，真实输入成本看未命中部分
+    // 统计口径必须排除 cache_hit=1 的行（那些 token 为 NULL，会拉低均值而失真）
+    'cache_ctx_prompt_tokens'=> one($pdo, 'SELECT COALESCE(SUM(prompt_tokens),0) FROM ai_usage WHERE cache_hit=0'),
+    'cache_ctx_cached_tokens'=> one($pdo, 'SELECT COALESCE(SUM(prompt_cached_tokens),0) FROM ai_usage WHERE cache_hit=0'),
+    'cache_ctx_hit_rate_pct' => one($pdo, 'SELECT ROUND(COALESCE(SUM(prompt_cached_tokens),0)*100.0/NULLIF(SUM(prompt_tokens),0),2) FROM ai_usage WHERE cache_hit=0'),
     // —— 流量 ——
     'visit_logs_7d'          => one($pdo, 'SELECT COUNT(*) FROM visit_logs WHERE created_at >= (NOW() - INTERVAL 7 DAY)'),
     'artwork_views_total'    => one($pdo, 'SELECT COUNT(*) FROM artwork_views'),
