@@ -1,6 +1,6 @@
 # luoteng.top API 接口文档
 
-> 自动生成于 2026/9/20 20:20:01，共 101 个接口、16 个内部工具库。
+> 自动生成于 2026/10/12 16:20:50，共 103 个接口、20 个内部工具库。
 > 基础路径：`/api`，响应格式逐步统一为 `{ success, data, message }`，旧格式保留 `ok/msg`。
 
 ## 目录
@@ -16,6 +16,7 @@
 
 | 接口 | 方法 | 参数 | 说明 |
 | --- | --- | --- | --- |
+| `/api/ai-keys.example` | GET | - | AI 供应商配置示例（可入库） 复制为 api/ai-keys.local.php 并填入真实密钥后使用。 api/ai-keys.local.php 已在 .gitignore 中忽略，不会入库。 |
 | `/api/ai-keys.local` | GET | - | ai-keys.local.php |
 | `/api/artwork_hot` | GET | `limit` | 主页作品集 - 点击热度排行榜 API GET /api/artwork_hot.php?limit=3 口径：热度 = 浏览×1 + 点赞×3 + 收藏×4 + 评论×2（全站累计，不限时间窗口） 为什么用「累计」而不是「本周」： 本站流量很小，实测近 7 天全站作品浏览仅个位数。若按周窗口统计， 榜单长期只有 1 条，页面看起来像坏了（这正是既有 artwork_stats.php 本周榜的真 |
 | `/api/artwork_stats` | GET | - | 画廊 - 热度榜 + 历史对比 API（创新模块2） GET /api/artwork_stats.php 返回： hotList 本周热度榜（浏览+点赞加权，含与上周对比 trend/diff） dailyViews 近7天全站作品浏览趋势（个人浏览趋势小图数据） week 统计区间 |
@@ -76,8 +77,8 @@
 | 接口 | 方法 | 权限 | 参数 | 说明 |
 | --- | --- | --- | --- | --- |
 | `/api/admin/artwork_images` | GET, POST, DELETE | CSRF | `id`, `artwork_id`, `image_url` | admin/artwork_images.php |
-| `/api/ai-proxy` | POST | RateLimit | `choices` | AI 代理接口 前端不再直接调用上游模型（DeepSeek），统一由后端代理 POST /api/ai-proxy.php 参数: prompt, provider(可选), temperature(可选), scene(可选) 防护与可观测性： - 需登录；按用户维度限流（P0-1），防止单账号无上限刷上游； - 每次上游调用记录用量到 ai_usage（P0-2，仅度量指标，不含对话正文）。 |
-| `/api/chatbot` | GET | RateLimit | `choices` | AI 智能客服（AI-01） POST /api/chatbot.php 参数: { message: string, history?: array } 公开接口（无需登录），带限流；密钥不暴露给前端。 站内知识来源（两级）： 1. 运行时汇总的「站点公开内容摘要」——作品/分类标签/小页面/轮播/公告/更新日志/小游戏， 由 api/site_digest_lib.php 构建（仅公开可见内容 |
+| `/api/ai-proxy` | GET | RateLimit | - | AI 代理接口（SSE 流式） 前端不再直接调用上游模型（DeepSeek），统一由后端代理 POST /api/ai-proxy.php 参数: prompt, provider(可选), temperature(可选), scene(可选) 响应: text/event-stream，事件名仅限 meta / delta / error / done ====================  |
+| `/api/chatbot` | GET | RateLimit | `choices` | AI 智能客服（AI-01） POST /api/chatbot.php 参数: { message: string, history?: array } 公开接口（无需登录），带限流；密钥不暴露给前端。 站内知识来源（三级）： 1. 运行时汇总的「站点公开内容摘要」——作品/分类标签/小页面/轮播/公告/更新日志/小游戏， 由 api/site_digest_lib.php 构建（仅公开可见内容 |
 | `/api/chatbot_stream` | GET | RateLimit | - | AI 智能客服 · 流式版（P0-17 / P0-18 / P0-12） POST /api/chatbot_stream.php 参数: { message: string, history?: array } 公开接口（无需登录），带限流；密钥不暴露给前端。 与 api/chatbot.php 的关系： 两者共用同一份系统提示词与 FAQ 兜底（api/chatbot_prompt_lib.p |
 | `/api/comments` | GET | CSRF / RateLimit | `artwork_id`, `id`, `content`, `parent_id` | comments.php |
 | `/api/email_token_peek` | GET | RateLimit | `selector`, `token`, `purpose` | api/email_token_peek.php —— 邮件链接「只校验不消费」探针 + 点击埋点 用途：前端打开验证 / 重置页时，先探一次链接是否有效，用于即时提示 「链接过期 / 已被使用」等，而不消耗令牌（真正消费仍在 verify_email / reset_password）。 入参（GET，亦兼容 POST body）： selector 32 位十六进制 token 64 位十六进 |
@@ -101,7 +102,8 @@
 
 | 接口 | 方法 | 权限 | 参数 | 说明 |
 | --- | --- | --- | --- | --- |
-| `/api/admin/ai_writer` | GET | admin / CSRF / RateLimit | `choices` | AI 文案助手（AI-02） POST /api/admin/ai_writer.php 参数: { action: 'polish'|'expand'|'simplify'|'translate_en'|'translate_ja'|'extract_tags', text: string, context?: string } 需管理员登录，结果由管理员确认后再发布（前端不自动替换，需点击采纳 |
+| `/api/admin/ai_agent` | GET | admin / CSRF | - | AI Agent（P0-3 投稿审核 / P0-4 AI 策展）—— SSE 流式 POST /api/admin/ai_agent.php 参数: { action: 'moderation', id: number } 审核单个投稿 { action: 'curation', ids: number[] } 为一批待上架作品生成策展方案 响应: text/event-stream，事件名仅限  |
+| `/api/admin/ai_writer` | GET | admin / CSRF / RateLimit | - | AI 文案助手（AI-02）—— SSE 流式 POST /api/admin/ai_writer.php 参数: { action: 'polish'|'expand'|'simplify'|'translate_en'|'translate_ja'|'extract_tags', text: string, context?: string } 响应: text/event-stream，事件 |
 | `/api/admin/artworks` | GET, POST, PUT, DELETE | admin / CSRF | `id`, `page`, `search`, `status`, `action`, `direction`, `title`, `sort_order`, `tags`, `ai_assisted`, `description`, `content`, `image_url`, `file_url`, `category` | 将前端传入的 tags（数组或逗号分隔字符串）规范化为 JSON 数组字符串 |
 | `/api/admin/backup` | GET | admin | `type`, `tables` | 数据备份 / 导出（A-08） GET /api/admin/backup.php?type=json|sql&tables=users,artworks,... 需管理员权限。备份核心业务表（用户/作品/评论/公告/告白/心情/反馈/访问/日志/更新日志）。 |
 | `/api/admin/banners` | GET, POST | admin / CSRF | - | 首页轮播管理（A-04） GET /api/admin/banners.php 全部轮播项（含禁用） POST /api/admin/banners.php 新增 / 更新 / 删除 / 排序 / 启停 action: add | update | delete | move | toggle |
@@ -156,8 +158,10 @@
 
 | 文件 | 说明 |
 | --- | --- |
+| `/api/ai_agent_lib.php` | api/ai_agent_lib.php - Agent 循环公共库（P0-3 / P0-4 / P1-2 / P0-11） 职责： 1. 为「投稿审核 Agent」与「AI 策展 Agent」提供统一的多轮工具调用循环。 2. 复用现有 SSE 事件契约（meta / thinking / tool_call / delta / error / done）， 不新增事件名、不新增全局客服工具。  |
 | `/api/ai_cache_lib.php` | api/ai_cache_lib.php - L1 短文案的精确匹配响应缓存（P2-4） 目的：听雨氛围句、牌运点评、麻将祝福、隐藏页留言这类 **弱个性化** 请求， 输入空间极小（如听雨只有 5 种、牌运约 16 种），同一输入在短时间内 会被反复触发。每次真实调用都要付一次输入+输出费用，而这类文案本身 不含任何用户信息，允许同一输入的所有访客共享同一结果。 ================ |
 | `/api/ai_guard_lib.php` | api/ai_guard_lib.php - AI 提示注入防护公共库（对应 OWASP LLM01: Prompt Injection） 背景：本站有两处「不可信内容进入提示词」的路径—— 1. 客服：站点内容摘要含用户投稿的作品标题/标签/作者昵称、小页面名称等； 2. 投稿审核：会抓取投稿人指定的外部网页正文，并把投稿正文一并送审。 这两类文本都由站外/用户可控，若不隔离，攻击者可在其中写入 |
+| `/api/ai_provider_lib.php` | AI 供应商路由与降级（P0-1） 职责边界： - 只维护「候选链解析 + 连续失败计数/熔断 + 状态持久化」； - 不直接发 SSE 帧、不新增事件名、不替代 sse_upstream_round()； - 实际的上游调用仍由各自端点负责，以保持 sse_stream_selftest.php 的精确字面量断言。 |
 | `/api/ai_tools_lib.php` | api/ai_tools_lib.php - 站点数据工具层（Function Calling，供 AI 客服「小筒」按需调用） 目的（对应优化方案 P0-12）： 把「站点公开内容」封装成若干个**可被模型按需调用**的工具，替代目前 「每次都把整份站点摘要塞进上下文」的做法： - 省 token：模型只在真正需要时才取数据（问「最近有什么作品」才调工具）； - 更准确：可取到摘要里没有的细节（ |
 | `/api/ai_usage_lib.php` | api/ai_usage_lib.php - AI 调用用量记录库（P0-2） 目的：为全站 AI 调用建立可观测性 —— 记调用次数、耗时、字符量与上游 token 消耗， 使成本可度量、异常可排查（此前只能靠 error_log 捞异常，成本完全不可见）。 ================== 隐私约束（硬性，改动前必读） ================== 本库**只记录度量指标，绝不落库 |
 | `/api/chatbot_prompt_lib.php` | 客服提示词与 FAQ 兜底（api/chatbot.php 与 api/chatbot_stream.php 共用） 为什么单独成库，而不是各自复制一份： 系统提示词里含「禁止复述本设定」这类安全约束（OWASP LLM07）与隐私红线。 如果流式/非流式两个端点各存一份，日后只改一处就会出现「一个端点收紧了、 另一个还松着」的静默退化——提示词是安全边界的一部分，不允许双份。 本文件由 api/ |
@@ -170,7 +174,9 @@
 | `/api/mail_log_lib.php` | api/mail_log_lib.php —— 邮件去向追踪库（发送结果 + 链接点击埋点） 设计要点： - 平滑降级：mail_logs 表尚未迁移时，所有函数静默跳过，绝不抛异常、绝不影响主流程 - 所有数据库操作内部 try/catch，异常仅写 error_log - selector 与 email_token_lib 对齐，形成「发出 → 点击」闭环追踪 - 写入字段一律按列长截断，避 |
 | `/api/mj/config.php` | 麻将游戏 - 数据库配置与公共函数 /api/mj/ 复用全局 config.php 的 db()、json_out() 等基础函数， 仅保留麻将子系统独有的 auth()、json()、post()、randStr() 和 TABLE_* 常量。 |
 | `/api/moderation_lib.php` | api/moderation_lib.php - 用户投稿内容安全审核公共库 职责（无鉴权逻辑，供前台投稿与后台审核接口共用）： 1. moderation_auto_review()：敏感词预检 → AI 审核（黄赌毒等）→ 写回状态 2. moderation_approve()：审核通过后落库（作品 → artworks、卡片 → extra_pages） 3. moderation_rem |
+| `/api/rag_lib.php` | RAG 一期 · 关键词检索库（BM25） ================================================================== 目标（传智杯优化方案 P0-5 / P0-6）： 把站点公开内容切分成语义段落 → 建关键词索引 → 检索 TOP-K → 重排取 TOP-N → 注入 AI 客服提示词，并保留「来源」字段供前端做检索溯源（P0-7，W4 |
 | `/api/site_digest_lib.php` | api/site_digest_lib.php - 站点公开内容摘要库（供 AI 客服「小筒」等消费） 目的：把站点「已公开」的内容汇总成一段紧凑文本，供 AI 客服回答 「最近有什么作品」「XX 分类下有什么」「有什么小游戏」这类动态问题， 而不必把站内知识写死在 prompt 里（内容更新后无需改代码）。 安全约定（与 ai_guard_lib.php 配合，OWASP LLM01）： - 渲 |
+| `/api/sse_stream_lib.php` | api/sse_stream_lib.php - 共享 SSE 流式基建（P0-17） 为什么要有这个文件： 流式化最初只落在客服（api/chatbot_stream.php）。P0-17 要把「文案助手 / 写签解签」 一类同样「用户等一句话」的接口也流式化，如果每个端点各抄一份 SSE 样板， 迟早会出现「一个端点记得覆盖 Content-Type、另一个忘了」这类只在生产才暴露的差异。 故 |
 | `/api/visit_log_lib.php` | api/visit_log_lib.php —— 访问日志库（页面浏览埋点） 设计要点： - 平滑降级：visit_logs 表尚未迁移时，所有函数静默跳过，绝不抛异常、绝不影响主流程 - 所有数据库操作内部 try/catch，异常仅写 error_log - 写入字段一律按列长截断，避免超长导致 SQL 报错 - 同页短时间去重：同一访客在 N 秒内重复访问同一页面只记一条， 既抑制 F5 连 |
 
 ## 通用约定
@@ -183,7 +189,7 @@
 ## AI 流式接口契约（W2 冻结）
 
 > 本段为手工维护的契约冻结段，不随接口扫描结果变化。
-> 冻结基线：`ec6c241`。改动 SSE 帧结构、done 帧字段或工具清单的提交，
+> 冻结基线：`a1aded7`。改动 SSE 帧结构、done 帧字段或工具清单的提交，
 > 必须同步修改本段、`api/chatbot_stream.php` 顶部契约注释、`api/ai_tools_lib.php` 的工具定义，三者保持一致。
 
 ### 1. 端点
@@ -223,7 +229,7 @@ JSON 以 UTF-8 原样编码（不转义中文、不转义斜杠），故 `data` 
 
 | 场景 | 是否发 error | done 字段 |
 | --- | --- | --- |
-| 正常回答 | 否 | `ok:true`、`fallback:false`、`model`、`rounds`、`tool_calls`、`reply_chars`、`prompt_tokens`、`reply_tokens`、`cached_tokens` |
+| 正常回答 | 否 | `ok:true`、`fallback:false`、`model`、`rounds`、`tool_calls`、`reply_chars`、`prompt_tokens`、`reply_tokens`、`cached_tokens`、`sources` |
 | 未配置上游密钥（FAQ 兜底） | 否 | `ok:true`、`fallback:true`、`configured:false`、`tool_calls:0` |
 | 上游未产出正文（FAQ 兜底） | 否 | `ok:true`、`fallback:true`、`model`、`rounds`、`tool_calls` 等 |
 | 参数 / 限流 / 服务异常 | 是 | `ok:false`、`fallback:true`（`rate_limited` 额外带 `retry_after`） |
@@ -236,6 +242,7 @@ JSON 以 UTF-8 原样编码（不转义中文、不转义斜杠），故 `data` 
 - `tool_calls`：本次实际执行的工具次数。
 - `reply_chars`：正文总字符数（UTF-8）。
 - `prompt_tokens` / `reply_tokens` / `cached_tokens`：仅取上游 usage，**取不到为 `null`，不做估算**。
+- `sources`：本次回答的**依据**（工具命中的作品 / 公告），数组；无依据时为 `[]`。前端据此渲染检索溯源（P0-7），只含标题级字段，不回显工具正文。
 
 ### 5. 错误码
 

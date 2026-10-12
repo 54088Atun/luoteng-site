@@ -258,7 +258,7 @@ $doneKeys = keys_of($doneBlock);
 $sec4 = region($frozen, '### 4. 收尾序列与 done 的三种形态', '### 5.');
 
 l('    成功帧字段: ' . implode(', ', $doneKeys));
-check_true('成功帧字段数量为 9', count($doneKeys) === 9, '实际 ' . count($doneKeys));
+check_true('成功帧字段数量为 10', count($doneKeys) === 10, '实际 ' . count($doneKeys));
 
 $okRow = '';
 if (preg_match('/^\| 正常回答 \|.*$/mu', $sec4, $m)) $okRow = $m[0];

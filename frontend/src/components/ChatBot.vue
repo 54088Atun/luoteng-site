@@ -1,7 +1,7 @@
 <template>
   <div class="chatbot">
     <transition name="chat-panel">
-      <div v-if="open" class="chat-panel" role="dialog" aria-label="智能客服小筒">
+      <div v-if="open" class="chat-panel" role="dialog" aria-label="AI 导览 Agent 小筒">
         <div class="chat-header">
           <div class="chat-title">
             <span class="chat-avatar" aria-hidden="true">🀥</span>
@@ -86,7 +86,7 @@
       </div>
     </transition>
 
-    <button class="chat-fab" :class="{ active: open }" aria-label="智能客服" @click="toggle">
+    <button class="chat-fab" :class="{ active: open }" aria-label="AI 导览 Agent" @click="toggle">
       <svg v-if="!open" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
       </svg>
@@ -127,7 +127,7 @@ function onVoice() {
   })
 }
 
-const WELCOME = '你好呀！我是小筒，陆筒工作室的智能客服。想了解作品、小游戏，还是怎么登录？随时问我～'
+const WELCOME = '你好呀！我是小筒，陆筒工作室的 AI 导览 Agent。想了解作品、小游戏，还是怎么登录？随时问我～'
 const IDLE_STATUS = '在线，随时问我'
 
 const open = ref(false)

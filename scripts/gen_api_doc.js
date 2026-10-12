@@ -213,7 +213,7 @@ lines.push('');
  *   3. api/ai_tools_lib.php 的 ai_tools_definitions()。
  * 同时更新下面的 FROZEN_VERSION 为本次提交短 hash。
  */
-const FROZEN_VERSION = 'ec6c241';
+const FROZEN_VERSION = 'a1aded7';
 
 const frozen = [
   '## AI 流式接口契约（W2 冻结）',
@@ -259,7 +259,7 @@ const frozen = [
   '',
   '| 场景 | 是否发 error | done 字段 |',
   '| --- | --- | --- |',
-  '| 正常回答 | 否 | `ok:true`、`fallback:false`、`model`、`rounds`、`tool_calls`、`reply_chars`、`prompt_tokens`、`reply_tokens`、`cached_tokens` |',
+  '| 正常回答 | 否 | `ok:true`、`fallback:false`、`model`、`rounds`、`tool_calls`、`reply_chars`、`prompt_tokens`、`reply_tokens`、`cached_tokens`、`sources` |',
   '| 未配置上游密钥（FAQ 兜底） | 否 | `ok:true`、`fallback:true`、`configured:false`、`tool_calls:0` |',
   '| 上游未产出正文（FAQ 兜底） | 否 | `ok:true`、`fallback:true`、`model`、`rounds`、`tool_calls` 等 |',
   '| 参数 / 限流 / 服务异常 | 是 | `ok:false`、`fallback:true`（`rate_limited` 额外带 `retry_after`） |',
@@ -272,6 +272,7 @@ const frozen = [
   '- `tool_calls`：本次实际执行的工具次数。',
   '- `reply_chars`：正文总字符数（UTF-8）。',
   '- `prompt_tokens` / `reply_tokens` / `cached_tokens`：仅取上游 usage，**取不到为 `null`，不做估算**。',
+  '- `sources`：本次回答的**依据**（工具命中的作品 / 公告），数组；无依据时为 `[]`。前端据此渲染检索溯源（P0-7），只含标题级字段，不回显工具正文。',
   '',
   '### 5. 错误码',
   '',

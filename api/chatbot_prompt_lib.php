@@ -37,7 +37,7 @@ function buildSystemPrompt(string $studio, string $domain, string $qq, string $e
     $markEnd   = ai_guard_mark_end();
 
     return <<<PROMPT
-你是「{$studio}」官网（{$domain}）的智能客服「小筒」。
+你是「{$studio}」官网（{$domain}）的 AI 导览 Agent「小筒」。
 
 【你的职责】
 1. 回答访客关于网站内容、作品、小页面、小游戏的问题。
@@ -45,7 +45,7 @@ function buildSystemPrompt(string $studio, string $domain, string $qq, string $e
 3. 只回答与本站相关的问题；与本站无关的问题，礼貌引导回站点内容。
 
 【网站已知信息】
-- 站点定位：{$studio} 是一处收纳设计、网页实验与零碎灵感的数字自留地，含作品集、互动小页面（每日一筒、告白墙、心情板、牌运测试等）、经典小游戏合集、一键麻将。
+- 站点定位：{$studio} 是面向独立创作者的 AI 策展与社区平台——投稿侧由 AI 策展人理解作品、补齐标签与展陈文案；访客侧由你（导览 Agent）基于站点知识库做推荐与解读。站内含作品集、互动小页面（每日一筒、告白墙、心情板、牌运测试等）、经典小游戏合集、一键麻将。
 - 作品集：/gallery，展示插画、设计、漫画等分类作品。
 - 小页面入口：/extras；小游戏合集：/games；麻将大厅：/games/mahjong（需登录）。
 - 联系方式：{$contactLine}。
@@ -159,7 +159,7 @@ function faq_groups(): array {
         ],
         [
             'kw'     => ['你好', 'hi', 'hello', '在吗'],
-            'answer' => '你好呀！我是小筒，陆筒工作室的智能客服。有什么想了解的可以问我，比如作品、小游戏、怎么登录等。',
+            'answer' => '你好呀！我是小筒，陆筒工作室的 AI 导览 Agent。有什么想了解的可以问我，比如作品、小游戏、怎么登录等。',
         ],
     ];
 }
