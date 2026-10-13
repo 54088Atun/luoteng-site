@@ -48,7 +48,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { useMahjongStore } from '@/stores/mahjong.js'
+import { useMahjongStore } from '@/stores/mahjong'
 import { useToast } from '@/composables/useToast.js'
 import MahjongModal from './MahjongModal.vue'
 

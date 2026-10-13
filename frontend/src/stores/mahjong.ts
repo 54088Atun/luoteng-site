@@ -7,16 +7,105 @@ import { reportError } from '@/utils/errorMonitor.js'
 
 const API_BASE = '/mj'
 
+/* ------------------------------------------------------------------ */
+/* 类型（P1-13 已 TS 化）                                              */
+/* ------------------------------------------------------------------ */
+
+/** 玩家：后端 syncRoom / state_sync 下发；此处只约束本 store 直接读写的字段，其余用索引签名放行 */
+export interface MahjongPlayer {
+  uid: number
+  position?: number
+  nickname?: string
+  is_online?: boolean
+  [k: string]: unknown
+}
+
+/** 副露（碰/杠/吃） */
+export interface MahjongMeld {
+  type?: string
+  tiles?: number[]
+  [k: string]: unknown
+}
+
+/**
+ * 对局状态。
+ * 说明（诚实的取舍）：后端 state 形状较大且会随玩法演进，前端**只约束自己真正读写的字段**，
+ * 其余以索引签名放行；`normalizeClientState()` 内部按 `Record<string, unknown>` 做归一后
+ * **在出口断言**为本类型，避免为每个新增字段改类型。
+ */
+export interface MahjongGameState {
+  hands?: number[][]
+  melds?: MahjongMeld[][]
+  discards?: number[][]
+  tingPlayers?: number[]
+  tingTiles?: number[][]
+  lockedHands?: unknown[]
+  rushChickens?: unknown[][]
+  gangChickens?: unknown[][]
+  firstDiscardTracked?: boolean[]
+  invalidGangs?: unknown[]
+  currentPlayer?: number
+  dealerIndex?: number
+  drawIndex?: number
+  turnCount?: number
+  roundNo?: number
+  deck?: number[]
+  settled?: boolean
+  turnDrawn?: boolean
+  lastDiscard?: { tile?: number; player?: number } | null
+  lastDrawnTile?: Record<string, unknown> | null
+  lastGang?: Record<string, unknown> | null
+  canSelfDrawHu?: { player?: number; tile?: number } | null
+  mustDiscardTile?: { player?: number; tile?: number } | null
+  activeActions?: MahjongActiveAction[] | null
+  [k: string]: unknown
+}
+
+/** 可响应的动作（碰/杠/胡） */
+export interface MahjongActiveAction {
+  type?: string
+  player?: number
+  tile?: number
+  [k: string]: unknown
+}
+
+/** 界面动作按钮 */
+export interface MahjongActionButton {
+  type: string
+  label: string
+  class: string
+  tile?: number
+}
+
+/** 邀请通知 */
+export interface MahjongInvite {
+  id?: number | string
+  invite_id?: number | string
+  room_id?: string
+  roomId?: string
+  remaining_seconds?: number
+  [k: string]: unknown
+}
+
+/** 麻将 JWT 签发结果 */
+export interface MjJwtResult {
+  ok: boolean
+  fromCache?: boolean
+  error?: string
+}
+
+type MjTimerId = number | null
+
 export const useMahjongStore = defineStore('mahjong', () => {
   const { get, post } = useApi()
   const router = useRouter()
 
   // ===== WebSocket =====
-  const ws = ref(null)
+  const ws = ref<InstanceType<typeof MahjongWSClient> | null>(null)
   const connected = ref(false)
   const authed = ref(false)
   const reconnecting = ref(false)
-  const wsError = ref(null)
+  const wsError = ref<string | null>(null)
 
   // ===== 房间 =====
   const roomId = ref('')
@@ -25,22 +114,22 @@ export const useMahjongStore = defineStore('mahjong', () => {
   const roomStatus = ref('')
   const ownerUid = ref(0)
   const myUid = ref(0)
-  const players = ref([])
+  const players = ref<MahjongPlayer[]>([])
 
   // ===== 对局状态 =====
-  const gameState = ref(null)
+  const gameState = ref<MahjongGameState | null>(null)
   const selectedTileIdx = ref(-1)
-  const pendingAction = ref(null)
+  const pendingAction = ref<string | null>(null)
   const turnDeadline = ref(0)
-  const turnTimerId = ref(null)
+  const turnTimerId = ref<MjTimerId>(null)
 
   // ===== 用户资产 =====
-  const beans = ref(null)
+  const beans = ref<number | null>(null)
 
   // ===== 邀请通知 =====
-  const currentInvite = ref(null)
+  const currentInvite = ref<MahjongInvite | null>(null)
   const inviteCountdown = ref(0)
-  const inviteTimerId = ref(null)
+  const inviteTimerId = ref<MjTimerId>(null)
 
   // ===== 结算 =====
   const showSettlement = ref(false)
@@ -48,8 +137,10 @@ export const useMahjongStore = defineStore('mahjong', () => {
   // ===== 计算属性 =====
   const myPos = computed(() => {
     for (let i = 0; i < players.value.length; i++) {
-      if (players.value[i].uid === myUid.value) {
-        return players.value[i].position !== undefined ? players.value[i].position : i
+      // 取局部常量：这样才能让 `position !== undefined` 的收窄生效（否则计算属性会退化成 number | undefined）
+      const p = players.value[i]
+      if (p.uid === myUid.value) {
+        return p.position !== undefined ? p.position : i
       }
     }
     return -1
@@ -83,7 +174,7 @@ export const useMahjongStore = defineStore('mahjong', () => {
     return !!gameState.value?.settled || roomStatus.value === 'finished'
   })
 
-  function getPlayerByPosition(pos) {
+  function getPlayerByPosition(pos: number): MahjongPlayer | null {
     if (!players.value || !players.value.length) return null
     for (let i = 0; i < players.value.length; i++) {
       const pPos = players.value[i].position !== undefined ? players.value[i].position : i
@@ -92,14 +183,14 @@ export const useMahjongStore = defineStore('mahjong', () => {
     return players.value[pos] || null
   }
 
-  function getPlayerName(pos) {
+  function getPlayerName(pos: number): string {
     const p = getPlayerByPosition(pos)
     if (p?.nickname) return p.nickname
     const windNames = ['东家', '南家', '西家', '北家']
     return windNames[pos] || `玩家${pos + 1}`
   }
 
-  function isPlayerTingReported(pos) {
+  function isPlayerTingReported(pos: number): boolean {
     return (gameState.value?.tingPlayers || []).includes(pos)
   }
 
@@ -109,9 +200,9 @@ export const useMahjongStore = defineStore('mahjong', () => {
    * 主站登录不会自动产生 mj_jwt，进入房间前必须签发一次，
    * 否则 WS 认证 401 会把玩家误判为未登录。
    */
-  let jwtPromise = null
+  let jwtPromise: Promise<MjJwtResult> | null = null
   let wsAuthRetried = false
-  async function ensureMjJwt(force = false) {
+  async function ensureMjJwt(force: boolean = false): Promise<MjJwtResult> {
     if (typeof window === 'undefined') return { ok: false }
     try {
       const existing = window.localStorage.getItem('mj_jwt')
@@ -131,7 +222,7 @@ export const useMahjongStore = defineStore('mahjong', () => {
         }
         return { ok: false, error: data.error || '获取麻将凭证失败' }
       } catch (e) {
-        return { ok: false, error: e?.message || '获取麻将凭证失败' }
+        return { ok: false, error: (e as Error)?.message || '获取麻将凭证失败' }
       } finally {
         jwtPromise = null
       }
@@ -139,12 +230,12 @@ export const useMahjongStore = defineStore('mahjong', () => {
     return jwtPromise
   }
 
-  async function loadBeans() {
+  async function loadBeans(): Promise<void> {
     const res = await get(`${API_BASE}/getBeans.php`)
     beans.value = typeof res.data?.beans === 'number' ? res.data.beans : null
   }
 
-  async function syncRoom(id) {
+  async function syncRoom(id?: string) {
     const res = await get(`${API_BASE}/syncRoom.php?room_id=${encodeURIComponent(id || roomId.value)}`)
     if (!res.success || !res.data?.ok) {
       const msg = res.data?.error || res.message || '房间不存在'
@@ -153,35 +244,35 @@ export const useMahjongStore = defineStore('mahjong', () => {
     }
     myUid.value = res.data.you?.uid || myUid.value
     ownerUid.value = res.data.room?.owner_uid || ownerUid.value
-    players.value = res.data.players || []
+    players.value = (res.data.players || []) as MahjongPlayer[]
     roomStatus.value = res.data.room?.status || ''
     return { ok: true, data: res.data }
   }
 
-  async function joinRoom(id) {
+  async function joinRoom(id: string) {
     const formData = new FormData()
     formData.append('room_id', id)
     const res = await post(`${API_BASE}/joinRoom.php`, formData)
     return res.data || res
   }
 
-  async function leaveRoomHttp(id) {
+  async function leaveRoomHttp(id?: string): Promise<void> {
     const formData = new FormData()
     formData.append('room_id', id || roomId.value)
     await post(`${API_BASE}/leaveRoom.php`, formData)
   }
 
-  async function startGameHttp(id) {
+  async function startGameHttp(id?: string) {
     const formData = new FormData()
     formData.append('room_id', id || roomId.value)
     const res = await post(`${API_BASE}/startGame.php`, formData)
     return res.data || res
   }
 
-  async function addBotHttp(pos) {
+  async function addBotHttp(pos: number) {
     const formData = new FormData()
     formData.append('room_id', roomId.value)
-    formData.append('position', pos)
+    formData.append('position', String(pos))
     const res = await post(`${API_BASE}/addBot.php`, formData)
     return res.data || res
   }
@@ -191,18 +282,18 @@ export const useMahjongStore = defineStore('mahjong', () => {
     return res.data || res
   }
 
-  async function addFriendHttp(targetUid) {
+  async function addFriendHttp(targetUid: number) {
     const formData = new FormData()
     formData.append('action', 'request')
-    formData.append('target_uid', targetUid)
+    formData.append('target_uid', String(targetUid))
     const res = await post(`${API_BASE}/friends.php`, formData)
     return res.data || res
   }
 
-  async function acceptFriendHttp(requesterUid) {
+  async function acceptFriendHttp(requesterUid: number) {
     const formData = new FormData()
     formData.append('action', 'accept')
-    formData.append('requester_uid', requesterUid)
+    formData.append('requester_uid', String(requesterUid))
     const res = await post(`${API_BASE}/friends.php`, formData)
     return res.data || res
   }
@@ -212,26 +303,26 @@ export const useMahjongStore = defineStore('mahjong', () => {
     return res.data || res
   }
 
-  async function respondInviteHttpRaw(inviteId, response, reason) {
+  async function respondInviteHttpRaw(inviteId: number | string | undefined, response: string, reason?: string) {
     const formData = new FormData()
     formData.append('action', 'respond')
     formData.append('response', response)
-    formData.append('invite_id', inviteId)
+    formData.append('invite_id', String(inviteId))
     if (reason) formData.append('reason', reason)
     const res = await post(`${API_BASE}/invite.php`, formData)
     return res.data || res
   }
 
-  async function sendInviteHttp(friendId, id) {
+  async function sendInviteHttp(friendId: number, id?: string) {
     const formData = new FormData()
     formData.append('action', 'send')
-    formData.append('invitee_uid', friendId)
+    formData.append('invitee_uid', String(friendId))
     formData.append('room_id', id || roomId.value)
     const res = await post(`${API_BASE}/invite.php`, formData)
     return res.data || res
   }
 
-  async function createRoom(type, roomType, settings) {
+  async function createRoom(type: string, roomType: string, settings: unknown) {
     const formData = new FormData()
     formData.append('game_type', type)
     formData.append('room_type', roomType)
@@ -241,7 +332,7 @@ export const useMahjongStore = defineStore('mahjong', () => {
   }
 
   // ===== WebSocket =====
-  function connectWS(id, options = {}) {
+  function connectWS(id?: string, options: Record<string, unknown> = {}) {
     if (ws.value) {
       ws.value.close()
       ws.value = null
@@ -262,11 +353,11 @@ export const useMahjongStore = defineStore('mahjong', () => {
       connected.value = true
       wsError.value = null
     })
-    client.on('auth', (msg) => {
+    client.on('auth', (msg: Record<string, unknown>) => {
       authed.value = true
-      myUid.value = msg.uid || myUid.value
+      myUid.value = Number(msg.uid) || myUid.value
     })
-    client.on('close', (info) => {
+    client.on('close', (info: { code?: number } | undefined) => {
       connected.value = false
       authed.value = false
       reconnecting.value = client.autoReconnect && !client.intentionalClose
@@ -274,7 +365,7 @@ export const useMahjongStore = defineStore('mahjong', () => {
         wsError.value = `连接断开 (${info.code})`
       }
     })
-    client.on('error', (err) => {
+    client.on('error', (err: { message?: string; code?: number }) => {
       wsError.value = err.message || 'WebSocket 错误'
       if (err.code === 401) {
         const currentPath = router.currentRoute.value.fullPath
@@ -294,16 +385,16 @@ export const useMahjongStore = defineStore('mahjong', () => {
         }
       }
     })
-    client.on('state_sync', (msg) => onStateSync(msg))
-    client.on('player_offline', (msg) => markPlayerOnline(msg.uid, false))
-    client.on('player_online', (msg) => markPlayerOnline(msg.uid, true))
-    client.on('invite_notify', (msg) => showInviteNotify(msg))
-    client.on('invite_response', (msg) => onInviteResponse(msg))
+    client.on('state_sync', (msg: Record<string, unknown>) => onStateSync(msg))
+    client.on('player_offline', (msg: { uid?: unknown }) => markPlayerOnline(Number(msg.uid), false))
+    client.on('player_online', (msg: { uid?: unknown }) => markPlayerOnline(Number(msg.uid), true))
+    client.on('invite_notify', (msg: Record<string, unknown>) => showInviteNotify(msg as MahjongInvite))
+    client.on('invite_response', (msg: Record<string, unknown>) => onInviteResponse(msg))
 
     return client
   }
 
-  function disconnectWS() {
+  function disconnectWS(): void {
     if (ws.value) {
       ws.value.close()
       ws.value = null
@@ -316,15 +407,22 @@ export const useMahjongStore = defineStore('mahjong', () => {
   }
 
   // ===== 状态同步 =====
-  function normalizeClientState(raw) {
+  /**
+   * 归一化后端下发的对局状态。
+   * 实现口径：内部按 `Record<string, unknown>` 逐字段兜底（与原 JS 行为一致），
+   * 出口再断言为 `MahjongGameState` —— 这样既能给出调用侧类型，又不必为后端每个新字段改类型。
+   */
+  function normalizeClientState(raw: unknown): MahjongGameState | null {
     if (!raw || typeof raw !== 'object') return null
     const playerCount = 4
-    const state = { ...raw }
+    const state = { ...(raw as Record<string, unknown>) }
 
-    ;['hands', 'melds', 'discards'].forEach((field) => {
+    const gridFields = ['hands', 'melds', 'discards'] as const
+    gridFields.forEach((field) => {
       if (!Array.isArray(state[field])) state[field] = []
+      const grid = state[field] as unknown[][]
       for (let i = 0; i < playerCount; i++) {
-        if (!Array.isArray(state[field][i])) state[field][i] = []
+        if (!Array.isArray(grid[i])) grid[i] = []
       }
     })
 
@@ -349,15 +447,15 @@ export const useMahjongStore = defineStore('mahjong', () => {
     if (!state.mustDiscardTile || typeof state.mustDiscardTile !== 'object') state.mustDiscardTile = null
     if (!state.activeActions || !Array.isArray(state.activeActions)) state.activeActions = null
 
-    return state
+    return state as MahjongGameState
   }
 
-  function onStateSync(msg) {
+  function onStateSync(msg: Record<string, unknown>): void {
     if (msg.state) gameState.value = normalizeClientState(msg.state)
-    if (msg.players) players.value = msg.players
-    if (msg.owner_uid) ownerUid.value = msg.owner_uid
-    if (msg.status) roomStatus.value = msg.status
-    if (msg.room_type) roomMode.value = msg.room_type
+    if (msg.players) players.value = msg.players as MahjongPlayer[]
+    if (msg.owner_uid) ownerUid.value = Number(msg.owner_uid)
+    if (msg.status) roomStatus.value = String(msg.status)
+    if (msg.room_type) roomMode.value = String(msg.room_type)
 
     pendingAction.value = null
     selectedTileIdx.value = -1
@@ -377,7 +475,7 @@ export const useMahjongStore = defineStore('mahjong', () => {
     startTurnTimer()
   }
 
-  function markPlayerOnline(uid, online) {
+  function markPlayerOnline(uid: number, online: boolean): void {
     if (!players.value || !players.value.length) return
     let changed = false
     for (let i = 0; i < players.value.length; i++) {
@@ -391,20 +489,20 @@ export const useMahjongStore = defineStore('mahjong', () => {
   }
 
   // ===== 回合倒计时 =====
-  function startTurnTimer() {
+  function startTurnTimer(): void {
     stopTurnTimer()
     turnDeadline.value = Date.now() + 20000
     turnTimerId.value = window.setInterval(updateTimer, 200)
   }
 
-  function stopTurnTimer() {
+  function stopTurnTimer(): void {
     if (turnTimerId.value) {
       window.clearInterval(turnTimerId.value)
       turnTimerId.value = null
     }
   }
 
-  function updateTimer() {
+  function updateTimer(): void {
     const cp = gameState.value?.currentPlayer
     const isMyTurnNow = cp === myPos.value && gameState.value?.turnDrawn && !isSettled.value && roomStatus.value === 'playing'
     const ms = Math.max(0, turnDeadline.value - Date.now())
@@ -417,7 +515,7 @@ export const useMahjongStore = defineStore('mahjong', () => {
     }
   }
 
-  function autoDiscard() {
+  function autoDiscard(): void {
     const hand = gameState.value?.hands?.[myPos.value]
     if (!hand || !hand.length) return
     const idx = selectedTileIdx.value >= 0 ? selectedTileIdx.value : hand.length - 1
@@ -427,12 +525,14 @@ export const useMahjongStore = defineStore('mahjong', () => {
   }
 
   // ===== 自动操作与按钮显示 =====
-  function findBuGangTile() {
+  function findBuGangTile(): number | null {
     if (!gameState.value) return null
     const hand = gameState.value.hands?.[myPos.value] || []
     const melds = gameState.value.melds?.[myPos.value] || []
-    const handCount = {}
-    hand.forEach((t) => { handCount[t] = (handCount[t] || 0) + 1 })
+    const handCount: Record<number, number> = {}
+    hand.forEach((t: number) => {
+      handCount[t] = (handCount[t] || 0) + 1
+    })
     for (const m of melds) {
       if (m.type === 'pong' && m.tiles?.length === 3 && handCount[m.tiles[0]]) {
         return m.tiles[0]
@@ -441,10 +541,10 @@ export const useMahjongStore = defineStore('mahjong', () => {
     return null
   }
 
-  const activeAction = computed(() => {
+  const activeAction = computed<MahjongActiveAction | null>(() => {
     const actions = gameState.value?.activeActions
     if (!actions?.length) return null
-    return actions.find((a) => a.player === myPos.value) || null
+    return (actions.find((a) => a.player === myPos.value) as MahjongActiveAction | undefined) || null
   })
 
   const canTing = computed(() => {
@@ -458,8 +558,8 @@ export const useMahjongStore = defineStore('mahjong', () => {
     return isMyTurnNow ? findBuGangTile() : null
   })
 
-  const actionButtons = computed(() => {
-    const buttons = []
+  const actionButtons = computed<MahjongActionButton[]>(() => {
+    const buttons: MahjongActionButton[] = []
     if (!gameState.value || isSettled.value) return buttons
 
     // 自摸胡
@@ -491,12 +591,17 @@ export const useMahjongStore = defineStore('mahjong', () => {
     return buttons
   })
 
-  function handleAutoActions() {
+  function handleAutoActions(): void {
     if (!gameState.value || isSettled.value) return
 
     // 报听后必须自动打出摸到的非胡牌
     const mustDiscard = gameState.value.mustDiscardTile
-    if (mustDiscard?.player === myPos.value && gameState.value.currentPlayer === myPos.value && !pendingAction.value) {
+    if (
+      mustDiscard &&
+      mustDiscard.player === myPos.value &&
+      gameState.value.currentPlayer === myPos.value &&
+      !pendingAction.value
+    ) {
       pendingAction.value = 'discard'
       ws.value?.discard(mustDiscard.tile)
       return
@@ -509,15 +614,16 @@ export const useMahjongStore = defineStore('mahjong', () => {
     }
   }
 
-  function doAction(action, tile = 0) {
+  function doAction(action: string, tile: number = 0): void {
     if (!ws.value) return
     let finalAction = action
     let finalTile = tile
 
-    if (action === 'hu' && gameState.value?.canSelfDrawHu?.player === myPos.value) {
-      finalTile = gameState.value.canSelfDrawHu.tile
+    const selfHu = gameState.value?.canSelfDrawHu
+    if (action === 'hu' && selfHu?.player === myPos.value) {
+      finalTile = selfHu.tile as number
     } else if (gameState.value?.lastDiscard && ['peng', 'gang', 'hu'].includes(action)) {
-      finalTile = gameState.value.lastDiscard.tile
+      finalTile = gameState.value.lastDiscard.tile as number
     }
 
     if (action === 'gang' && gameState.value?.currentPlayer === myPos.value && gameState.value?.turnDrawn) {
@@ -533,14 +639,14 @@ export const useMahjongStore = defineStore('mahjong', () => {
   }
 
   // ===== 邀请 =====
-  function showInviteNotify(invite) {
+  function showInviteNotify(invite: MahjongInvite): void {
     if (currentInvite.value) return
     currentInvite.value = invite
     inviteCountdown.value = invite.remaining_seconds || 60
     startInviteCountdown()
   }
 
-  function startInviteCountdown() {
+  function startInviteCountdown(): void {
     stopInviteCountdown()
     inviteTimerId.value = window.setInterval(() => {
       inviteCountdown.value--
@@ -550,20 +656,20 @@ export const useMahjongStore = defineStore('mahjong', () => {
     }, 1000)
   }
 
-  function stopInviteCountdown() {
+  function stopInviteCountdown(): void {
     if (inviteTimerId.value) {
       window.clearInterval(inviteTimerId.value)
       inviteTimerId.value = null
     }
   }
 
-  function closeInviteNotify() {
+  function closeInviteNotify(): void {
     stopInviteCountdown()
     currentInvite.value = null
     inviteCountdown.value = 0
   }
 
-  async function respondInvite(response, reason) {
+  async function respondInvite(response: string, reason?: string): Promise<void> {
     if (!currentInvite.value) return
     const inviteRoomId = currentInvite.value.room_id || currentInvite.value.roomId
     const inviteId = currentInvite.value.id || currentInvite.value.invite_id
@@ -572,12 +678,12 @@ export const useMahjongStore = defineStore('mahjong', () => {
       const ackTimer = window.setTimeout(() => {
         respondInviteHttp(inviteId, response, reason, inviteRoomId)
       }, 5000)
-      const onAck = (msg) => {
+      const onAck = (msg: Record<string, unknown>) => {
         if (msg.type !== 'respond_invite' || msg.invite_id !== inviteId) return
-        ws.value.off('respond_invite', onAck)
+        ws.value?.off('respond_invite', onAck)
         window.clearTimeout(ackTimer)
         if (!msg.ok) {
-          wsError.value = msg.error || '操作失败'
+          wsError.value = String(msg.error || '操作失败')
           closeInviteNotify()
           return
         }
@@ -595,7 +701,12 @@ export const useMahjongStore = defineStore('mahjong', () => {
     await respondInviteHttp(inviteId, response, reason, inviteRoomId)
   }
 
-  async function respondInviteHttp(inviteId, response, reason, inviteRoomId) {
+  async function respondInviteHttp(
+    inviteId: number | string | undefined,
+    response: string,
+    reason?: string,
+    inviteRoomId?: string
+  ): Promise<void> {
     const data = await respondInviteHttpRaw(inviteId, response, reason)
     if (data.ok && response === 'accept') {
       await acceptAndRedirect(inviteRoomId)
@@ -607,11 +718,11 @@ export const useMahjongStore = defineStore('mahjong', () => {
     }
   }
 
-  async function acceptAndRedirect(inviteRoomId) {
+  async function acceptAndRedirect(inviteRoomId?: string): Promise<void> {
     if (roomId.value) {
       await leaveRoomHttp(roomId.value)
     }
-    const res = await joinRoom(inviteRoomId)
+    const res = await joinRoom(String(inviteRoomId || ''))
     closeInviteNotify()
     if (res.ok) {
       router.push(`/games/mahjong/room/${inviteRoomId}?type=guizhou`)
@@ -620,7 +731,7 @@ export const useMahjongStore = defineStore('mahjong', () => {
     }
   }
 
-  function onInviteResponse(msg) {
+  function onInviteResponse(msg: Record<string, unknown>): void {
     if (msg.response === 'rejected') {
       const reason = msg.reject_reason || '未说明理由'
       wsError.value = `"${msg.invitee_nickname}" 拒绝了你的邀请：${reason}`
@@ -629,27 +740,27 @@ export const useMahjongStore = defineStore('mahjong', () => {
     }
   }
 
-  async function loadPendingInvites() {
+  async function loadPendingInvites(): Promise<void> {
     if (currentInvite.value) return
     const data = await checkInvites()
     if (data.ok && data.invites?.length) {
-      showInviteNotify(data.invites[0])
+      showInviteNotify(data.invites[0] as MahjongInvite)
     }
   }
 
   // ===== 工具 =====
-  function formatTile(tile) {
+  function formatTile(tile: number): string | number {
     if (!tile) return '--'
     const suit = Math.floor(tile / 100)
     const num = tile % 100
-    const suits = { 1: '条', 2: '筒', 3: '万', 4: '字' }
-    const texts = { 1: '一', 2: '二', 3: '三', 4: '四', 5: '五', 6: '六', 7: '七', 8: '八', 9: '九' }
-    const zi = { 1: '东', 2: '南', 3: '西', 4: '北', 5: '白', 6: '发', 7: '中' }
+    const suits: Record<number, string> = { 1: '条', 2: '筒', 3: '万', 4: '字' }
+    const texts: Record<number, string> = { 1: '一', 2: '二', 3: '三', 4: '四', 5: '五', 6: '六', 7: '七', 8: '八', 9: '九' }
+    const zi: Record<number, string> = { 1: '东', 2: '南', 3: '西', 4: '北', 5: '白', 6: '发', 7: '中' }
     if (suit === 4) return zi[num] || num
     return (texts[num] || num) + suits[suit]
   }
 
-  function resetRoom() {
+  function resetRoom(): void {
     disconnectWS()
     roomId.value = ''
     gameType.value = 'guizhou'

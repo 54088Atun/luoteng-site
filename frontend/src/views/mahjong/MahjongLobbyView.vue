@@ -213,7 +213,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { useMahjongStore } from '@/stores/mahjong.js'
+import { useMahjongStore } from '@/stores/mahjong'
 import { useApi } from '@/composables/useApi.js'
 import { useToast } from '@/composables/useToast.js'
 import MahjongModal from './components/MahjongModal.vue'

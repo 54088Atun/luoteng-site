@@ -123,7 +123,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { useMahjongStore } from '@/stores/mahjong.js'
+import { useMahjongStore } from '@/stores/mahjong'
 import { useToast } from '@/composables/useToast.js'
 import MahjongModal from './components/MahjongModal.vue'
 import InviteNotify from './components/InviteNotify.vue'
