@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 /**
  * RAG 检索溯源列表（P0-21 / P0-7 前端侧）
  *
@@ -8,12 +8,14 @@
  * 安全：只展示后端给的标题/摘要这类「已被判定为来源」的字段，
  * 不把工具返回的原始正文回显到界面（避免给注入内容一个展示位，OWASP LLM01）。
  * 标题走文本插值自动转义，零 XSS。
+ *
+ * P1-13：props 已类型化（`AiSource` 见 types/ai.ts）。
  */
 import { computed } from 'vue'
+import type { AiSource } from '@/types/ai'
 
-const props = defineProps({
-  // 来源列表（AiSource[]），空数组则不渲染
-  sources: { type: Array, default: () => [] }
+const props = withDefaults(defineProps<{ sources?: AiSource[] }>(), {
+  sources: () => []
 })
 
 const items = computed(() =>
@@ -28,13 +30,13 @@ const items = computed(() =>
 )
 
 // 来源类型 → 人话标签
-const kindLabel = {
+const kindLabel: Record<string, string> = {
   artwork: '作品',
   announcement: '公告',
   faq: '问答',
   page: '页面'
 }
-const labelOf = (k) => kindLabel[k] || '来源'
+const labelOf = (k: string): string => kindLabel[k] || '来源'
 </script>
 
 <template>

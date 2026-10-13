@@ -186,6 +186,33 @@ export type AiUiBlock =
 export const AI_UI_BLOCK_TYPES = ['artwork_cards', 'ranking_list', 'announcement_list'] as const
 
 /* ------------------------------------------------------------------ */
+/* 思考轨迹（AiThinkingTrace 消费，P1-13 补齐）                        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 思考轨迹中的一步。
+ * 注意与 `AgentStep` 的区别：那个是**落库/日志**用的模型（`type` + `tool`），
+ * 本类型是**渲染时间线**用的形状（`kind` + `phase`/`text`/`name`），二者字段名不同，
+ * 由 ChatBot 在收到 SSE 帧时转换（勿混用）。
+ */
+export interface AiTraceStep {
+  id: string | number
+  kind: 'thinking' | 'tool'
+  /** kind='thinking'：阶段键（映射为「理解问题/查询数据/整理回答」） */
+  phase?: string
+  /** kind='thinking'：本步文案 */
+  text?: string
+  /** kind='tool'：工具名（进 title，不做主文案） */
+  name?: string
+  /** kind='tool'：人话摘要，如「检索作品 · 命中 3 条」 */
+  label?: string
+  /** kind='tool'：是否成功 */
+  ok?: boolean
+  /** 耗时（毫秒）；两类步骤共用 */
+  ms?: number | null
+}
+
+/* ------------------------------------------------------------------ */
 /* AI 消息模型（前端会话状态机用）                                     */
 /* ------------------------------------------------------------------ */
 

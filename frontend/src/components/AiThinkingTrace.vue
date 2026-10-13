@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 /**
  * 思考轨迹（P0-18 前端侧）
  *
@@ -9,18 +9,27 @@
  *   - 生成中默认展开，实时追加；
  *   - 生成结束自动收起（答案已经在下面了，过程留着会挤走正文），
  *     但用户手动点过之后就尊重用户的选择，不再自动收起。
+ *
+ * P1-13：props 已类型化（`AiTraceStep` 见 types/ai.ts）。
  */
 import { computed, ref, watch } from 'vue'
 import AiToolCallChip from '@/components/AiToolCallChip.vue'
+import type { AiTraceStep } from '@/types/ai'
 
-const props = defineProps({
-  // 有序时间线：{ id, kind:'thinking', phase, text } | { id, kind:'tool', name, label, ok, ms }
-  steps: { type: Array, default: () => [] },
-  // 是否仍在生成中
-  active: { type: Boolean, default: false }
-})
+const props = withDefaults(
+  defineProps<{
+    /** 有序时间线（思考步 + 工具步） */
+    steps?: AiTraceStep[]
+    /** 是否仍在生成中 */
+    active?: boolean
+  }>(),
+  {
+    steps: () => [],
+    active: false
+  }
+)
 
-const PHASE_LABELS = {
+const PHASE_LABELS: Record<string, string> = {
   analyze: '理解问题',
   tool: '查询数据',
   answer: '整理回答'
@@ -37,7 +46,7 @@ watch(
   }
 )
 
-function toggle() {
+function toggle(): void {
   touched.value = true
   expanded.value = !expanded.value
 }
@@ -45,7 +54,7 @@ function toggle() {
 const toolCount = computed(() => props.steps.filter((s) => s.kind === 'tool').length)
 
 /** 步骤耗时：≥1s 用秒（1 位小数），否则毫秒；无值返回空串 */
-function fmtMs(ms) {
+function fmtMs(ms?: number | null): string {
   if (ms == null) return ''
   return ms >= 1000 ? (ms / 1000).toFixed(1) + 's' : ms + 'ms'
 }
@@ -77,10 +86,10 @@ const headText = computed(() => {
           :name="s.name"
           :label="s.label"
           :ok="s.ok"
-          :ms="s.ms"
+          :ms="s.ms ?? undefined"
         />
         <template v-else>
-          <span class="trace-phase">{{ PHASE_LABELS[s.phase] || '思考' }}</span>
+          <span class="trace-phase">{{ PHASE_LABELS[s.phase ?? ''] || '思考' }}</span>
           <span class="trace-text">{{ s.text }}</span>
           <span v-if="fmtMs(s.ms)" class="trace-ms">{{ fmtMs(s.ms) }}</span>
         </template>
