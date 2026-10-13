@@ -204,7 +204,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useArtworkApi } from '@/api/artworks.js'
 import { useSocialApi } from '@/api/social.js'
 import { escapeHtml } from '@/utils/html.js'
-import { useToast } from '@/composables/useToast.js'
+import { useToast } from '@/composables/useToast'
 import CommentItem from '@/components/CommentItem.vue'
 
 const route = useRoute()

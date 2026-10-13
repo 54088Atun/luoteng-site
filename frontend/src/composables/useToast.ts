@@ -12,9 +12,9 @@ import { useToastStore } from '@/stores/toast'
 export function useToast() {
   const store = useToastStore()
   return {
-    info: (m, d) => store.info(m, d),
-    success: (m, d) => store.success(m, d),
-    warning: (m, d) => store.warning(m, d),
-    error: (m, d) => store.error(m, d)
+    info: (m: unknown, d?: number) => store.info(m, d),
+    success: (m: unknown, d?: number) => store.success(m, d),
+    warning: (m: unknown, d?: number) => store.warning(m, d),
+    error: (m: unknown, d?: number) => store.error(m, d)
   }
 }

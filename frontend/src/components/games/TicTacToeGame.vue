@@ -68,7 +68,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useLeaderboardApi } from '@/api/leaderboard.js'
-import { useGameStorage } from '@/composables/useGameStorage.js'
+import { useGameStorage } from '@/composables/useGameStorage'
 
 const { submitScore } = useLeaderboardApi()
 const { addScore } = useGameStorage()

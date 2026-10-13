@@ -52,7 +52,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { useMahjongStore } from '@/stores/mahjong'
-import { useToast } from '@/composables/useToast.js'
+import { useToast } from '@/composables/useToast'
 import MahjongModal from './MahjongModal.vue'
 
 const props = defineProps({ modelValue: Boolean })

@@ -32,7 +32,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, type Ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { useSiteStatus } from '@/composables/useSiteStatus.js'
+import { useSiteStatus } from '@/composables/useSiteStatus'
 
 // 备案信息法规要求展示，故本地兜底：后台配置未返回/留空时仍显示默认值
 const DEFAULT_ICP = '黔ICP备2025046386号-2'

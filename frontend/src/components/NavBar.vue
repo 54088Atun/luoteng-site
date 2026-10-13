@@ -113,7 +113,7 @@
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { useSiteStatus } from '@/composables/useSiteStatus.js'
+import { useSiteStatus } from '@/composables/useSiteStatus'
 import { useSiteApi } from '@/api/site.js'
 import ThemeToggle from './ThemeToggle.vue'
 import AccentToggle from './AccentToggle.vue'

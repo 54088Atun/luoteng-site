@@ -1,12 +1,12 @@
 import { watchEffect } from 'vue'
-import { useSiteStatus } from '@/composables/useSiteStatus.js'
+import { useSiteStatus } from '@/composables/useSiteStatus'
 
 /**
  * 站点全局 meta 同步（A-01）
  * 根据后台配置动态更新 favicon / description / keywords / theme-color。
  * 页面标题仍由 router 守卫按路由 meta.title 设置，这里不覆盖。
  */
-export function useSiteMeta() {
+export function useSiteMeta(): void {
   const { config } = useSiteStatus()
 
   watchEffect(() => {
@@ -15,7 +15,7 @@ export function useSiteMeta() {
 
     // Favicon
     const favicon = cfg.favicon || cfg.logo_2d || '/favicon.ico'
-    let link = document.querySelector("link[rel~='icon']")
+    let link = document.querySelector<HTMLLinkElement>("link[rel~='icon']")
     if (!link) {
       link = document.createElement('link')
       link.rel = 'icon'
@@ -34,8 +34,8 @@ export function useSiteMeta() {
   })
 }
 
-function setMeta(name, content) {
-  let el = document.querySelector(`meta[name="${name}"]`)
+function setMeta(name: string, content: string): void {
+  let el = document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)
   if (!el) {
     el = document.createElement('meta')
     el.setAttribute('name', name)

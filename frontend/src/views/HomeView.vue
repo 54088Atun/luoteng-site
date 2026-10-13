@@ -217,7 +217,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { ArrowRight, ArrowUpRight, Plus } from 'lucide-vue-next'
 import { useArtworkApi } from '@/api/artworks.js'
-import { useScrollRevealGroup } from '@/composables/useScrollReveal.js'
+import { useScrollRevealGroup } from '@/composables/useScrollReveal'
 import { useMaintenance } from '@/composables/useMaintenance.js'
 import { thumbSrcset } from '@/utils/imageUrl.js'
 import BannerCarousel from '@/components/BannerCarousel.vue'
