@@ -130,6 +130,19 @@ $wsWorker->onWorkerStart = function (Worker $worker) use ($roomManager, $botTrig
         $roomManager->cleanEmptyRooms();
     });
 
+    // 定时任务：每 45 秒探活数据库连接。
+    // 长驻进程里的 PDO 会被 MySQL 按 wait_timeout 回收（MySQL 重启/长时间空闲），
+    // 一旦失效后续所有查询持续报 2006 "server has gone away"，
+    // 麻将 join_room 会直接 500、连接永远"未在任何房间"。
+    // db() 内部在空闲≥30s 时会自动探活并按需重连，这里定期触发以保证连接始终可用。
+    \Workerman\Timer::add(45, function () {
+        try {
+            db()->query('SELECT 1');
+        } catch (\Throwable $e) {
+            error_log('[WS] 数据库探活失败: ' . $e->getMessage());
+        }
+    });
+
     // 定时任务：每 30 秒检测心跳超时连接（90 秒无消息则关闭）
     \Workerman\Timer::add(30, function () use ($roomManager) {
         $roomManager->closeIdleConnections(90);

@@ -135,15 +135,41 @@ if (isset($_SESSION['user_id'])) {
 
 function db(): PDO {
     static $pdo = null;
+    static $lastUsed = 0;
+
     if ($pdo === null) {
-        $dsn = 'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=' . DB_CHARSET;
-        $pdo = new PDO($dsn, DB_USER, DB_PASS, [
-            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES   => false,
-        ]);
+        $pdo = db_connect();
+        $lastUsed = time();
+        return $pdo;
     }
+
+    // 长驻进程（Workerman WS worker 等）里 static $pdo 会被长期复用，
+    // 而 MySQL 会按 wait_timeout 回收空闲连接（表现为 2006 "MySQL server has gone away"），
+    // 之后所有查询持续失败，例如麻将 join_room 直接 500、连接永远"未在任何房间"。
+    // 故空闲较久时先探活，失败即重连；HTTP（每请求新进程）几乎不触发该分支。
+    $now = time();
+    if ($now - $lastUsed >= 30) {
+        try {
+            $pdo->query('SELECT 1');
+        } catch (\PDOException $e) {
+            $pdo = db_connect();
+        }
+    }
+    $lastUsed = $now;
+
     return $pdo;
+}
+
+/**
+ * 建立一个新的数据库连接（供 db() 首次连接与探活失败后重连使用）
+ */
+function db_connect(): PDO {
+    $dsn = 'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=' . DB_CHARSET;
+    return new PDO($dsn, DB_USER, DB_PASS, [
+        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES   => false,
+    ]);
 }
 
 /**
