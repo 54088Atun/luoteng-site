@@ -244,14 +244,49 @@ async function startGame() {
   }
 }
 
+/**
+ * 等待 WS 的 `add_bot` 回执（后端会回 `{type:'add_bot', ok:true|…}`）。
+ *
+ * 背景（冒烟测试发现的缺陷）：原实现对 WS 分支「发出去就 return」，
+ * 既不校验回执也不看 `_send` 是否因为连接未就绪而**静默入队**，
+ * 于是一旦 WS 侧失败，用户看到的就是「点了没反应」——无提示、无兜底。
+ */
+function waitForAddBotAck(ws, timeoutMs = 1500) {
+  return new Promise((resolve) => {
+    let settled = false
+    const finish = (result) => {
+      if (settled) return
+      settled = true
+      ws.off('add_bot', onAck)
+      clearTimeout(timer)
+      resolve(result)
+    }
+    const onAck = (msg) => finish(msg && msg.ok ? 'ok' : 'error')
+    const timer = setTimeout(() => finish('timeout'), timeoutMs)
+    ws.on('add_bot', onAck)
+  })
+}
+
 async function addBot(pos) {
-  // 优先走 WS 广播：后端会向房间内全员推送最新 state_sync，
-  // 房主界面即时显示新 AI 并解锁「开始游戏」（无需手动刷新）
+  // 优先走 WS 广播：后端会向房间内全员推送最新 state_sync，房主界面即时显示新 AI 并解锁「开始游戏」。
+  // 但必须有回执 + 超时兜底，不能像以前那样发完就 return（否则静默失败＝用户眼里「点了没反应」）。
   if (store.ws?.connected && store.ws?.authed) {
+    // 先挂监听再发送，避免回执早于监听到达而漏掉
+    const ackPromise = waitForAddBotAck(store.ws)
     store.ws.addBot(pos)
-    return
+    const ack = await ackPromise
+    if (ack === 'ok') {
+      toast.success('已添加人机')
+      return
+    }
+    if (ack === 'error') {
+      toast.error('添加人机失败：服务端未接受该座位')
+      return
+    }
+    // 超时：不能排除消息被 `_send` 静默入队（连接非 OPEN 时），回落 HTTP 保证功能可用
+    toast.info('实时通道无响应，改用备用方式添加…')
   }
-  // WS 未就绪时回退 HTTP，并主动重拉房间状态
+  // WS 未就绪（或上面超时）时回退 HTTP，并主动重拉房间状态
   const res = await store.addBotHttp(pos)
   if (!res?.ok) toast.error(res?.error || '添加人机失败')
   else loadRoom()
