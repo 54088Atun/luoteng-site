@@ -1,9 +1,9 @@
 <script setup>
 /**
  * Toast 宿主组件（P0-28）：在 App.vue 挂载一次，全站可见。
- * 固定右上角堆叠，消费 stores/toast.js。
+ * 固定右上角堆叠，消费 stores/toast.ts（P1-13 已 TS 化）。
  */
-import { useToastStore } from '@/stores/toast.js'
+import { useToastStore } from '@/stores/toast'
 
 const toast = useToastStore()
 </script>

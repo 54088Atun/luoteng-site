@@ -15,7 +15,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { Moon, Sun, Monitor } from 'lucide-vue-next'
-import { useThemeStore } from '@/stores/theme.js'
+import { useThemeStore } from '@/stores/theme'
 
 const theme = useThemeStore()
 const rotating = ref(false)

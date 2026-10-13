@@ -9,7 +9,7 @@ import magnet from './directives/magnet.js'
 import { bindElementPlusApp } from './plugins/elementPlus.js'
 import { initErrorMonitor } from '@/utils/errorMonitor.js'
 import { initVisitTracking } from '@/utils/visitor.js'
-import { useThemeStore } from '@/stores/theme.js'
+import { useThemeStore } from '@/stores/theme'
 
 const app = createApp(App)
 

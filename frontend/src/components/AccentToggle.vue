@@ -19,7 +19,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { useThemeStore } from '@/stores/theme.js'
+import { useThemeStore } from '@/stores/theme'
 
 const theme = useThemeStore()
 

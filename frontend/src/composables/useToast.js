@@ -1,4 +1,4 @@
-import { useToastStore } from '@/stores/toast.js'
+import { useToastStore } from '@/stores/toast'
 
 /**
  * 全局 Toast 调用入口（P0-28 交互统一）
