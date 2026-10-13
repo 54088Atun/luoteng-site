@@ -207,8 +207,8 @@ export const useMahjongStore = defineStore('mahjong', () => {
     try {
       const existing = window.localStorage.getItem('mj_jwt')
       if (!force && existing) return { ok: true, fromCache: true }
-    } catch (e) {
-      // ignore
+    } catch {
+      // ignore（localStorage 不可用时按未缓存处理，不影响后续签发）
     }
     if (jwtPromise) return jwtPromise
     jwtPromise = (async () => {
