@@ -268,7 +268,7 @@
 import { reactive, ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAdminApi } from '@/api/admin.js'
-import { useAuthStore } from '@/stores/auth.js'
+import { useAuthStore } from '@/stores/auth'
 
 const adminApi = useAdminApi()
 const auth = useAuthStore()

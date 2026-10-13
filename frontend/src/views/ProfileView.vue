@@ -480,7 +480,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth.js'
+import { useAuthStore } from '@/stores/auth'
 import { useProfileApi } from '@/api/profile.js'
 import { useAuthApi } from '@/api/auth.js'
 import { useSubmissionsApi } from '@/api/submissions.js'

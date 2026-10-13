@@ -190,7 +190,7 @@
 <script setup>
 import { reactive, ref, computed, onMounted, nextTick, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { useAuthStore } from '@/stores/auth.js'
+import { useAuthStore } from '@/stores/auth'
 import { useAdminApi } from '@/api/admin.js'
 import { ADMIN_MODULES } from '@/constants/adminPerms.js'
 

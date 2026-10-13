@@ -149,7 +149,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth.js'
+import { useAuthStore } from '@/stores/auth'
 import { useAi } from '@/composables/useAi.js'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 

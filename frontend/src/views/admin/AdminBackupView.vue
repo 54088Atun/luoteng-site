@@ -42,7 +42,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useAdminApi } from '@/api/admin.js'
-import { useAuthStore } from '@/stores/auth.js'
+import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const { backupUrl } = useAdminApi()

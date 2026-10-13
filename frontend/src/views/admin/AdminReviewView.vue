@@ -572,7 +572,7 @@ import { reactive, ref, computed, nextTick, onBeforeUnmount, onMounted } from 'v
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { storeToRefs } from 'pinia'
 import { useAdminApi } from '@/api/admin.js'
-import { useAuthStore } from '@/stores/auth.js'
+import { useAuthStore } from '@/stores/auth'
 import { useAiSessionStore } from '@/stores/aiSession'
 import { streamAiRequest } from '@/composables/useAi.js'
 import AiThinkingTrace from '@/components/AiThinkingTrace.vue'

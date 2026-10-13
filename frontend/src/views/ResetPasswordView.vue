@@ -89,7 +89,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthApi } from '@/api/auth.js'
-import { useAuthStore } from '@/stores/auth.js'
+import { useAuthStore } from '@/stores/auth'
 
 // 与 useApi 一致的基础路径（公开的链接预校验接口直接用原生 fetch）
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'

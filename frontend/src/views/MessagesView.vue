@@ -92,7 +92,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth.js'
+import { useAuthStore } from '@/stores/auth'
 import { useNotificationsApi } from '@/api/notifications.js'
 
 const PAGE_SIZE = 10

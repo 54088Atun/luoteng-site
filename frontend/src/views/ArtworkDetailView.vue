@@ -200,7 +200,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth.js'
+import { useAuthStore } from '@/stores/auth'
 import { useArtworkApi } from '@/api/artworks.js'
 import { useSocialApi } from '@/api/social.js'
 import { escapeHtml } from '@/utils/html.js'

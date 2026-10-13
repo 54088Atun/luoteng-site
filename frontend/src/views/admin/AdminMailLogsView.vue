@@ -254,7 +254,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Download, Delete, Message, Promotion, CircleClose, Pointer, TrendCharts } from '@element-plus/icons-vue'
 import { useAdminApi } from '@/api/admin.js'
-import { useAuthStore } from '@/stores/auth.js'
+import { useAuthStore } from '@/stores/auth'
 import LogPurgeDialog from '@/components/admin/LogPurgeDialog.vue'
 import {
   mailPurposeLabel as purposeLabel,

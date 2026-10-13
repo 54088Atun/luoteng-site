@@ -150,7 +150,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Download, Delete } from '@element-plus/icons-vue'
 import { useAdminApi } from '@/api/admin'
-import { useAuthStore } from '@/stores/auth.js'
+import { useAuthStore } from '@/stores/auth'
 import LogPurgeDialog from '@/components/admin/LogPurgeDialog.vue'
 
 const adminApi = useAdminApi()

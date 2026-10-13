@@ -100,7 +100,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth.js'
+import { useAuthStore } from '@/stores/auth'
 import { useMahjongStore } from '@/stores/mahjong.js'
 import { useMahjongCanvas } from '@/composables/useMahjongCanvas.js'
 import '@/styles/game-mahjong.css'

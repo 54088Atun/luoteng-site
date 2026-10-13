@@ -212,7 +212,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth.js'
+import { useAuthStore } from '@/stores/auth'
 import { useMahjongStore } from '@/stores/mahjong.js'
 import { useApi } from '@/composables/useApi.js'
 import { useToast } from '@/composables/useToast.js'

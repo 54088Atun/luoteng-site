@@ -156,7 +156,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth.js'
+import { useAuthStore } from '@/stores/auth'
 import { useGameStorage } from '@/composables/useGameStorage.js'
 import { GAMES, MAHJONG, GAME_IDS } from '@/constants/games.js'
 import { useLeaderboardApi, currentMonthKey } from '@/api/leaderboard.js'

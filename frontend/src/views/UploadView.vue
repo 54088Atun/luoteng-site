@@ -362,7 +362,7 @@
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth.js'
+import { useAuthStore } from '@/stores/auth'
 import { useSubmissionsApi } from '@/api/submissions.js'
 import { useArtworkApi } from '@/api/artworks.js'
 import { useVoiceInput } from '@/composables/useVoiceInput.js'
