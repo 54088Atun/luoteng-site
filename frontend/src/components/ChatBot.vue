@@ -1,5 +1,5 @@
 <template>
-  <div class="chatbot">
+  <div class="chatbot" :style="fabStyle">
     <transition name="chat-panel">
       <div v-if="open" class="chat-panel" role="dialog" aria-label="AI 导览 Agent 小筒">
         <div class="chat-header">
@@ -129,7 +129,16 @@
       </div>
     </transition>
 
-    <button class="chat-fab" :class="{ active: open }" aria-label="AI 导览 Agent" @click="toggle">
+    <button
+      class="chat-fab"
+      :class="{ active: open, 'is-dragging': fabDragging }"
+      aria-label="AI 导览 Agent 小筒（可拖动）"
+      @click="onFabClick"
+      @pointerdown="onFabDown"
+      @pointermove="onFabMove"
+      @pointerup="onFabUp"
+      @pointercancel="onFabUp"
+    >
       <svg v-if="!open" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
       </svg>
@@ -139,7 +148,7 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useApi } from '@/composables/useApi.js'
 import { useAiSessionStore } from '@/stores/aiSession'
@@ -254,6 +263,93 @@ function toggle() {
     following.value = true
     scrollToBottom(true)
   }
+}
+
+/* ---- 悬浮球可拖动（默认右下角，可拖到任意位置，位置本地记忆）----
+ * 交互约定：
+ *   - 拖动超过阈值（5px）判定为「拖动」，抬手不触发展开；小于阈值仍视为点击；
+ *   - 位置记为相对默认角落的位移（x/y ≤ 0，因为默认锚定右下），并夹取在视口内；
+ *   - 面板与悬浮球同处 .chatbot 容器，位移作用在容器上 → 面板跟着球走。
+ */
+const FAB_STORAGE_KEY = 'luto-chat-fab-pos'
+const FAB_SIZE = 52
+const FAB_MARGIN = 20
+const DRAG_THRESHOLD = 5
+
+const fabOffset = reactive({ x: 0, y: 0 })
+const fabDragging = ref(false)
+// 本次指针交互是否发生了实际位移（决定抬手后要不要吞掉这次 click）
+let fabDragMoved = false
+let fabPointerId = null
+let fabStart = { px: 0, py: 0, x: 0, y: 0 }
+
+const fabStyle = computed(() => `transform: translate(${fabOffset.x}px, ${fabOffset.y}px)`)
+
+/** 夹取位移，保证悬浮球始终完整留在视口内 */
+function clampFab() {
+  const maxLeft = -(window.innerWidth - FAB_SIZE - FAB_MARGIN * 2)
+  const maxUp = -(window.innerHeight - FAB_SIZE - FAB_MARGIN * 2)
+  fabOffset.x = Math.min(0, Math.max(maxLeft, fabOffset.x))
+  fabOffset.y = Math.min(0, Math.max(maxUp, fabOffset.y))
+}
+
+function onFabDown(e) {
+  fabDragging.value = true
+  fabDragMoved = false
+  fabPointerId = e.pointerId
+  fabStart = { px: e.clientX, py: e.clientY, x: fabOffset.x, y: fabOffset.y }
+  // 捕获指针：拖出按钮范围也能继续收到 move/up
+  e.currentTarget?.setPointerCapture?.(e.pointerId)
+}
+
+function onFabMove(e) {
+  if (!fabDragging.value || e.pointerId !== fabPointerId) return
+  const dx = e.clientX - fabStart.px
+  const dy = e.clientY - fabStart.py
+  if (!fabDragMoved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return
+  fabDragMoved = true
+  fabOffset.x = fabStart.x + dx
+  fabOffset.y = fabStart.y + dy
+  clampFab()
+}
+
+function onFabUp(e) {
+  if (!fabDragging.value) return
+  fabDragging.value = false
+  e?.currentTarget?.releasePointerCapture?.(e.pointerId)
+  fabPointerId = null
+  if (fabDragMoved) {
+    try {
+      localStorage.setItem(FAB_STORAGE_KEY, JSON.stringify({ x: fabOffset.x, y: fabOffset.y }))
+    } catch (err) {
+      /* 隐私模式等场景写不了 localStorage：仅不记忆位置，不影响拖动 */
+    }
+  }
+}
+
+function onFabClick() {
+  // 拖动后的抬手会照常派发 click，这里吞掉，避免「拖一下就把面板打开了」
+  if (fabDragMoved) {
+    fabDragMoved = false
+    return
+  }
+  toggle()
+}
+
+function loadFabPos() {
+  try {
+    const raw = localStorage.getItem(FAB_STORAGE_KEY)
+    if (raw) {
+      const p = JSON.parse(raw)
+      if (Number.isFinite(p?.x) && Number.isFinite(p?.y)) {
+        fabOffset.x = p.x
+        fabOffset.y = p.y
+      }
+    }
+  } catch (err) {
+    /* 解析失败按默认位置处理 */
+  }
+  clampFab()
 }
 
 function onSend() {
@@ -546,10 +642,13 @@ function jumpToLatest() {
 }
 
 onMounted(() => {
-  // 占位，避免 SSR 问题；未来可在此做未读提示
+  // 恢复上次拖动的悬浮球位置（按当前视口夹取，避免换屏幕尺寸后跑出可视区）
+  loadFabPos()
+  window.addEventListener('resize', clampFab)
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', clampFab)
   // 面板卸载时中止未完成的流，避免连接悬着不放
   stop()
 })
@@ -618,9 +717,17 @@ onBeforeUnmount(() => {
   font-family: inherit;
 }
 
+.chat-fab.is-dragging {
+  cursor: grabbing;
+}
+
 .chat-fab {
   width: 52px;
   height: 52px;
+  /* 可拖动（P1）：触摸拖拽时不触发页面滚动；拖拽中给 grabbing 光标；避免拖出文本选区 */
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
   border-radius: 50%;
   border: none;
   background: var(--accent);
