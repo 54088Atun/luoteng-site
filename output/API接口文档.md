@@ -1,6 +1,6 @@
 # luoteng.top API 接口文档
 
-> 自动生成于 2026/10/12 16:20:50，共 103 个接口、20 个内部工具库。
+> 自动生成于 2026/10/13 10:33:09，共 103 个接口、20 个内部工具库。
 > 基础路径：`/api`，响应格式逐步统一为 `{ success, data, message }`，旧格式保留 `ok/msg`。
 
 ## 目录
@@ -103,7 +103,7 @@
 | 接口 | 方法 | 权限 | 参数 | 说明 |
 | --- | --- | --- | --- | --- |
 | `/api/admin/ai_agent` | GET | admin / CSRF | - | AI Agent（P0-3 投稿审核 / P0-4 AI 策展）—— SSE 流式 POST /api/admin/ai_agent.php 参数: { action: 'moderation', id: number } 审核单个投稿 { action: 'curation', ids: number[] } 为一批待上架作品生成策展方案 响应: text/event-stream，事件名仅限  |
-| `/api/admin/ai_writer` | GET | admin / CSRF / RateLimit | - | AI 文案助手（AI-02）—— SSE 流式 POST /api/admin/ai_writer.php 参数: { action: 'polish'|'expand'|'simplify'|'translate_en'|'translate_ja'|'extract_tags', text: string, context?: string } 响应: text/event-stream，事件 |
+| `/api/admin/ai_writer` | GET | admin / CSRF / RateLimit | - | AI 文案助手（AI-02）—— SSE 流式 POST /api/admin/ai_writer.php 参数: { action: 'polish'|'expand'|'simplify'|'translate_en'|'translate_ja'|'extract_tags'|'image_meta', text: string, context?: string } 响应: text/ev |
 | `/api/admin/artworks` | GET, POST, PUT, DELETE | admin / CSRF | `id`, `page`, `search`, `status`, `action`, `direction`, `title`, `sort_order`, `tags`, `ai_assisted`, `description`, `content`, `image_url`, `file_url`, `category` | 将前端传入的 tags（数组或逗号分隔字符串）规范化为 JSON 数组字符串 |
 | `/api/admin/backup` | GET | admin | `type`, `tables` | 数据备份 / 导出（A-08） GET /api/admin/backup.php?type=json|sql&tables=users,artworks,... 需管理员权限。备份核心业务表（用户/作品/评论/公告/告白/心情/反馈/访问/日志/更新日志）。 |
 | `/api/admin/banners` | GET, POST | admin / CSRF | - | 首页轮播管理（A-04） GET /api/admin/banners.php 全部轮播项（含禁用） POST /api/admin/banners.php 新增 / 更新 / 删除 / 排序 / 启停 action: add | update | delete | move | toggle |
@@ -121,7 +121,7 @@
 | `/api/admin/nav_config` | GET, POST | admin / CSRF | - | 前台导航菜单管理（A-02） GET /api/admin/nav_config.php 读取全部导航项（含默认兜底） POST /api/admin/nav_config.php 新增 / 更新 / 删除 / 排序 action: add | update | delete | move |
 | `/api/admin/site_config` | GET, POST | admin / CSRF | - | 站点全局配置管理（A-01） GET /api/admin/site_config.php 读取当前配置（含默认值 + 自定义覆盖） POST /api/admin/site_config.php 保存自定义配置 |
 | `/api/admin/site_status` | GET, POST | super_admin / CSRF | `closed`, `closed_at` | admin/site_status.php |
-| `/api/admin/submissions` | GET, POST, DELETE | admin / CSRF | `id`, `type`, `status`, `q`, `page`, `per_page`, `action`, `verdict`, `reason` | api/admin/submissions.php - 后台投稿审核管理（作品 + 外链小页面） 权限： GET → require_backend() （观察者只读可见） POST/PATCH/DELETE → require_admin() + verify_csrf()（模块 review） 支持： GET 列表（type / status / q 筛选分页）+ 状态统计 + 单条详情 PA |
+| `/api/admin/submissions` | GET, POST, DELETE | admin / CSRF | `id`, `type`, `status`, `q`, `page`, `per_page`, `action`, `description`, `tags`, `verdict`, `reason` | api/admin/submissions.php - 后台投稿审核管理（作品 + 外链小页面） 权限： GET → require_backend() （观察者只读可见） POST/PATCH/DELETE → require_admin() + verify_csrf()（模块 review） 支持： GET 列表（type / status / q 筛选分页）+ 状态统计 + 单条详情 PA |
 | `/api/admin/taxonomy` | GET, POST | admin / CSRF | `type` | 作品分类管理（A-03） GET /api/admin/taxonomy.php?type=categories 分类列表（含使用计数） GET /api/admin/taxonomy.php?type=tags 标签列表（规范池 ∪ 作品实际使用） POST /api/admin/taxonomy.php 新增/重命名/删除分类 action: add | rename | delete POS |
 | `/api/admin/upload` | POST | admin / CSRF | `artwork_id` | 统一上传响应（阶段 B） 同时返回 {success,data,message} 新格式与 {ok,msg,code} 旧格式，兼容老后台 JS。 |
 | `/api/admin/users` | GET, POST | super_admin / CSRF | `search`, `role`, `email_status`, `page`, `action`, `user_id`, `username`, `nickname`, `phone`, `email`, `perms` | admin/users.php |
@@ -189,7 +189,7 @@
 ## AI 流式接口契约（W2 冻结）
 
 > 本段为手工维护的契约冻结段，不随接口扫描结果变化。
-> 冻结基线：`a1aded7`。改动 SSE 帧结构、done 帧字段或工具清单的提交，
+> 冻结基线：`4c6a5cc`。改动 SSE 帧结构、done 帧字段或工具清单的提交，
 > 必须同步修改本段、`api/chatbot_stream.php` 顶部契约注释、`api/ai_tools_lib.php` 的工具定义，三者保持一致。
 
 ### 1. 端点
@@ -229,7 +229,7 @@ JSON 以 UTF-8 原样编码（不转义中文、不转义斜杠），故 `data` 
 
 | 场景 | 是否发 error | done 字段 |
 | --- | --- | --- |
-| 正常回答 | 否 | `ok:true`、`fallback:false`、`model`、`rounds`、`tool_calls`、`reply_chars`、`prompt_tokens`、`reply_tokens`、`cached_tokens`、`sources` |
+| 正常回答 | 否 | `ok:true`、`fallback:false`、`model`、`rounds`、`tool_calls`、`reply_chars`、`prompt_tokens`、`reply_tokens`、`cached_tokens`、`sources`、`ui` |
 | 未配置上游密钥（FAQ 兜底） | 否 | `ok:true`、`fallback:true`、`configured:false`、`tool_calls:0` |
 | 上游未产出正文（FAQ 兜底） | 否 | `ok:true`、`fallback:true`、`model`、`rounds`、`tool_calls` 等 |
 | 参数 / 限流 / 服务异常 | 是 | `ok:false`、`fallback:true`（`rate_limited` 额外带 `retry_after`） |
@@ -243,6 +243,7 @@ JSON 以 UTF-8 原样编码（不转义中文、不转义斜杠），故 `data` 
 - `reply_chars`：正文总字符数（UTF-8）。
 - `prompt_tokens` / `reply_tokens` / `cached_tokens`：仅取上游 usage，**取不到为 `null`，不做估算**。
 - `sources`：本次回答的**依据**（工具命中的作品 / 公告），数组；无依据时为 `[]`。前端据此渲染检索溯源（P0-7），只含标题级字段，不回显工具正文。
+- `ui`：**生成式 UI 块**（P1-11），数组；无内容时为 `[]`。元素形如 `{ type, title, items }`，`type` 白名单为 `artwork_cards` / `ranking_list` / `announcement_list`，由后端 `api/ai_tools_lib.php` 的 `ai_tool_ui_blocks()` 从**工具结果**转换而来。前端**只按白名单 type 渲染**（组件 `AiUiBlocks.vue`），未知 type 一律忽略；只含已公开的标题级字段（标题 / 分类 / 标签 / 热度 / 站内链接），不含正文与用户隐私。
 
 ### 5. 错误码
 

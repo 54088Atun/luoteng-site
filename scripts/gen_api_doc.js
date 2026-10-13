@@ -213,7 +213,7 @@ lines.push('');
  *   3. api/ai_tools_lib.php 的 ai_tools_definitions()。
  * 同时更新下面的 FROZEN_VERSION 为本次提交短 hash。
  */
-const FROZEN_VERSION = 'a1aded7';
+const FROZEN_VERSION = '4c6a5cc';
 
 const frozen = [
   '## AI 流式接口契约（W2 冻结）',
