@@ -390,6 +390,11 @@ export const useMahjongStore = defineStore('mahjong', () => {
     client.on('player_online', (msg: { uid?: unknown }) => markPlayerOnline(Number(msg.uid), true))
     client.on('invite_notify', (msg: Record<string, unknown>) => showInviteNotify(msg as MahjongInvite))
     client.on('invite_response', (msg: Record<string, unknown>) => onInviteResponse(msg))
+    // join_room 自动重发一次仍失败：记录原因（房间页据此弹 toast）。
+    // 此前该失败是静默的，表现为"人在房间页，但出牌/碰杠/添加人机全报『未在任何房间』"
+    client.on('join_failed', (msg: { message?: string }) => {
+      wsError.value = msg?.message ? `加入房间失败：${msg.message}` : '加入房间失败，请刷新页面重试'
+    })
 
     return client
   }

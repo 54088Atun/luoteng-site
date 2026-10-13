@@ -40,6 +40,11 @@ export function setJWT(token) {
   }
 }
 
+/** join_room 失败后的最大自动重发次数（重发一次即可覆盖瞬时故障，避免无限重试） */
+const MAX_JOIN_RETRY = 1
+/** 重发 join_room 前的等待（毫秒），给服务端一点缓冲 */
+const JOIN_RETRY_DELAY = 800
+
 /**
  * 麻将 WebSocket 客户端封装
  * 职责：自动连接、JWT 认证、心跳保活、断线重连、消息队列、事件订阅。
@@ -68,6 +73,12 @@ export class MahjongWSClient {
     this._reconnectAttempts = 0
     this._heartbeatTimer = null
     this._pongTimer = null
+
+    /** 已确认入房的房间号：收到与 roomId 一致的 state_sync 才置为 roomId */
+    this.joinedRoomId = null
+    /** join_room 连续失败次数（入房成功即清零） */
+    this._joinRetries = 0
+    this._joinRetryTimer = null
 
     this.connect()
   }
@@ -127,6 +138,10 @@ export class MahjongWSClient {
   _onOpen() {
     this.connected = true
     this._reconnectAttempts = 0
+    // 新连接尚未入房，重置入房状态与重试计数，等待 auth 后重新 join
+    this.joinedRoomId = null
+    this._joinRetries = 0
+    this._clearJoinRetry()
     this._startHeartbeat()
     this._emit('open', {})
 
@@ -166,6 +181,13 @@ export class MahjongWSClient {
         this.state = msg.state || null
         this.players = msg.players || []
         if (msg.status) this.status = msg.status
+        // 收到与目标房间一致的脱敏房态 = 服务端已确认入房（join 成功无独立回执，
+        // 成功发 state_sync、失败只回 error）；据此清零重试计数
+        if (msg.room_id && msg.room_id === this.roomId) {
+          this.joinedRoomId = this.roomId
+          this._joinRetries = 0
+          this._clearJoinRetry()
+        }
         this._emit('state_sync', msg)
         break
       case 'player_joined':
@@ -182,6 +204,12 @@ export class MahjongWSClient {
         this._emit(msg.type, msg)
         break
       case 'error':
+        // 已认证、有目标房间、却仍未入房 → 这条 error 基本就是 join_room 被拒。
+        // 此前这里是静默失败，表现为「人在房间页，但出牌/碰杠/添加人机全部报『未在任何房间』」。
+        if (this.authed && this.roomId && this.joinedRoomId !== this.roomId) {
+          this._handleJoinFailure(msg)
+          break
+        }
         this._emit('error', { code: msg.code, message: msg.message, detail: msg.detail })
         break
       default:
@@ -192,6 +220,9 @@ export class MahjongWSClient {
   _onClose(ev) {
     this.connected = false
     this.authed = false
+    this.joinedRoomId = null
+    this._joinRetries = 0
+    this._clearJoinRetry()
     this._stopHeartbeat()
     const info = { code: ev ? ev.code : null, reason: ev ? ev.reason : '' }
     this._emit('close', info)
@@ -252,6 +283,32 @@ export class MahjongWSClient {
     }
   }
 
+  _clearJoinRetry() {
+    if (this._joinRetryTimer) {
+      clearTimeout(this._joinRetryTimer)
+      this._joinRetryTimer = null
+    }
+  }
+
+  /**
+   * 处理 join_room 失败：先自动重发一次；仍失败则抛 join_failed 让界面明确提示。
+   * 判定依据：服务端 join 成功会下发 state_sync，失败只回 error，且客户端已被认证。
+   */
+  _handleJoinFailure(msg) {
+    const message = (msg && msg.message) || '加入房间失败'
+    if (this._joinRetries < MAX_JOIN_RETRY) {
+      this._joinRetries++
+      this._emit('join_retry', { message, attempt: this._joinRetries })
+      this._clearJoinRetry()
+      this._joinRetryTimer = setTimeout(() => {
+        this._joinRetryTimer = null
+        if (this.connected && this.roomId) this.joinRoom(this.roomId)
+      }, JOIN_RETRY_DELAY)
+      return
+    }
+    this._emit('join_failed', { message, code: msg ? msg.code : undefined })
+  }
+
   _send(msg) {
     if (this.connected && this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(msg))
@@ -272,6 +329,9 @@ export class MahjongWSClient {
   close(intentional) {
     this.intentionalClose = intentional !== false
     this.autoReconnect = false
+    this.joinedRoomId = null
+    this._joinRetries = 0
+    this._clearJoinRetry()
     this._stopHeartbeat()
     if (this._reconnectTimer) {
       clearTimeout(this._reconnectTimer)
@@ -307,6 +367,8 @@ export class MahjongWSClient {
   joinRoom(roomId) {
     if (roomId) this.roomId = roomId
     if (!this.roomId) return
+    // 每次（重新）发起加入都先视为未入房，等 state_sync 回来才算确认
+    this.joinedRoomId = null
     this._send({ type: 'join_room', room_id: this.roomId })
   }
 

@@ -206,7 +206,13 @@ async function loadRoom() {
 function connect() {
   store.gameType = gameType.value
   store.roomMode = isMatch.value ? 'match' : 'private'
-  store.connectWS(roomId.value)
+  const client = store.connectWS(roomId.value)
+  // 加入房间失败（自动重发一次仍失败）时给出明确提示：此前该失败是静默的，
+  // 表现为"人在房间页，但出牌/碰杠/添加人机全部报『未在任何房间』"
+  client?.on('join_failed', (msg) => {
+    toast.error(msg?.message ? `加入房间失败：${msg.message}` : '加入房间失败，请刷新页面重试')
+  })
+  return client
 }
 
 function startMatchTimer() {
