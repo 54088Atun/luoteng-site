@@ -65,7 +65,17 @@
           </button>
         </div>
 
-        <form class="chat-input" @submit.prevent="onSend">
+        <!-- P1-12 多模态输入：拖拽 / 粘贴 / 选择图片提问（图片**仅在端侧分析，不上传**） -->
+        <div v-if="attached" class="attach-row">
+          <img :src="attached.preview" alt="" class="attach-thumb" />
+          <div class="attach-meta">
+            <p class="attach-name">{{ attached.name }}</p>
+            <p class="attach-note">{{ attachNote }}</p>
+          </div>
+          <button type="button" class="attach-remove" aria-label="移除图片" @click="removeAttach">×</button>
+        </div>
+
+        <form class="chat-input" @submit.prevent="onSend" @dragover.prevent @drop.prevent="onDrop">
           <button
             v-if="voiceSupported"
             type="button"
@@ -82,17 +92,32 @@
               <line x1="12" y1="19" x2="12" y2="22" />
             </svg>
           </button>
+          <button v-if="!busy" type="button" class="btn-img" aria-label="选择图片提问" @click="pickImage">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <circle cx="8.5" cy="8.5" r="1.5" />
+              <path d="m21 15-5-5L5 21" />
+            </svg>
+          </button>
           <input
             v-model="draft"
             type="text"
-            placeholder="问问小筒…"
+            placeholder="问问小筒…（可拖入图片）"
             maxlength="500"
             :disabled="busy"
+            @paste="onPaste"
+          />
+          <input
+            ref="fileInput"
+            class="file-hidden"
+            type="file"
+            accept="image/*"
+            @change="onFileChange"
           />
           <button v-if="busy" type="button" class="btn-stop" aria-label="停止生成" @click="stop">
             <span aria-hidden="true">■</span>
           </button>
-          <button v-else type="submit" :disabled="!draft.trim()" aria-label="发送">
+          <button v-else type="submit" :disabled="!draft.trim() && !attached" aria-label="发送">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4 20-7z" />
             </svg>
@@ -114,11 +139,12 @@
 </template>
 
 <script setup>
-import { ref, nextTick, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useApi } from '@/composables/useApi.js'
 import { useAiSessionStore } from '@/stores/aiSession'
 import { useVoiceInput } from '@/composables/useVoiceInput.js'
+import { analyzeImageFile } from '@/utils/imageLocalCheck.js'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 import AiSourceList from '@/components/AiSourceList.vue'
 import AiUiBlocks from '@/components/AiUiBlocks.vue'
@@ -156,6 +182,22 @@ const IDLE_STATUS = '在线，随时问我'
 
 const open = ref(false)
 const draft = ref('')
+
+/* ---- P1-12 多模态输入：拖拽 / 粘贴 / 选择图片提问 ----
+ * 边界（重要）：图片**只在端侧分析**（尺寸 / 比例 / 清晰度，复用 P0-15 的 imageLocalCheck），
+ * 图片本身**不上传**、不交给视觉模型（本站未接视觉供应商）；分析结论作为「线索」并入提问文字。
+ */
+const attached = ref(null)        // { name, preview, local }
+const fileInput = ref(null)
+const attachChecking = ref(false)
+
+const attachNote = computed(() => {
+  if (attachChecking.value) return '端侧分析中…'
+  const d = attached.value?.local
+  if (!d) return '仅在本机分析，不上传'
+  const sharp = d.level === 'ok' ? '清晰度正常' : '清晰度偏低'
+  return `${d.width}×${d.height} · ${sharp} · （仅本机分析，不上传）`
+})
 // 正在生成中（禁用输入 + 显示「停止生成」）—— busy 由上方 storeToRefs 提供
 // 头部状态行
 const status = ref(IDLE_STATUS)
@@ -216,6 +258,67 @@ function toggle() {
 
 function onSend() {
   send(draft.value)
+}
+
+/* ---- P1-12 图片附件的取用与清理 ---- */
+
+function pickImage() {
+  fileInput.value?.click()
+}
+
+function onFileChange(e) {
+  const f = e?.target?.files?.[0]
+  acceptImage(f)
+  if (e?.target) e.target.value = '' // 允许重复选同一张图
+}
+
+function onDrop(e) {
+  acceptImage(e?.dataTransfer?.files?.[0])
+}
+
+function onPaste(e) {
+  const items = Array.from(e?.clipboardData?.items || [])
+  const img = items.find((i) => String(i.type || '').startsWith('image/'))
+  if (img) acceptImage(img.getAsFile())
+}
+
+function removeAttach() {
+  if (attached.value?.preview) URL.revokeObjectURL(attached.value.preview)
+  attached.value = null
+}
+
+/** 接收图片并在**端侧**分析；图片不落服务器 */
+async function acceptImage(file) {
+  if (!file || !String(file.type || '').startsWith('image/')) return
+  if (file.size > 6 * 1024 * 1024) {
+    setStatus(IDLE_STATUS, '图片超过 6MB，换一张小一点的好不好～')
+    return
+  }
+  if (attached.value) removeAttach()
+  attached.value = { name: file.name || '粘贴的图片', preview: URL.createObjectURL(file), local: null }
+  attachChecking.value = true
+  try {
+    attached.value.local = await analyzeImageFile(file)
+  } catch (e) {
+    attached.value.local = null
+  } finally {
+    attachChecking.value = false
+  }
+}
+
+/**
+ * 把图片线索并入提问文字。
+ * 口径：只带**端侧可得的客观结论**（尺寸 / 比例 / 清晰度），不臆测画面内容。
+ */
+function attachLine(question) {
+  const a = attached.value
+  if (!a) return ''
+  const d = a.local
+  const info = d
+    ? `${d.width}×${d.height}，比例 ${d.ratio}，清晰度${d.level === 'ok' ? '正常' : '偏低'}`
+    : '端侧分析不可用'
+  const line = `（附图片：${a.name}｜端侧分析：${info}）`
+  return question ? '\n' + line : line
 }
 
 function stop() {
@@ -357,14 +460,18 @@ function finishMessage(bot, res) {
 }
 
 async function send(text, opts = {}) {
-  const clean = String(text || '').trim()
-  if (!clean || busy.value) return
+  // P1-12：带图提问 → 端侧线索并入文字（图片不上传）
+  const raw = String(text || '').trim()
+  const clean = raw + attachLine(raw)
+  if (!clean.trim() || busy.value) return
 
   // 重试路径传 pushUser:false：用户气泡已在，不重复插入
   if (opts.pushUser !== false) {
     draft.value = ''
     stopVoice() // 发送即停止语音识别，避免转写继续写入已清空的输入框
     messages.value.push(newMsg('user', clean))
+    // 附件随本条消息一次性使用，避免下一条被重复带上
+    if (attached.value) removeAttach()
   }
 
   // 只携带最近 6 轮上下文：不含欢迎语、不含正在流式的空占位气泡
@@ -449,6 +556,60 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* P1-12 图片附件（拖拽/粘贴/选择） */
+.attach-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 10px 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--border, rgba(0, 0, 0, 0.1));
+  border-radius: 8px;
+  background: var(--surface-2, rgba(0, 0, 0, 0.03));
+}
+
+.attach-thumb {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.attach-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.attach-name {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text, #222);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.attach-note {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--text-dim, #777);
+}
+
+.attach-remove {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--text-dim, #888);
+}
+
+.file-hidden {
+  display: none;
+}
 .chatbot {
   position: fixed;
   right: 20px;
