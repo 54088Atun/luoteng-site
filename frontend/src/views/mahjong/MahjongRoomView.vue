@@ -254,16 +254,21 @@ async function startGame() {
 function waitForAddBotAck(ws, timeoutMs = 1500) {
   return new Promise((resolve) => {
     let settled = false
-    const finish = (result) => {
+    const finish = (result, detail) => {
       if (settled) return
       settled = true
       ws.off('add_bot', onAck)
+      ws.off('error', onErr)
       clearTimeout(timer)
-      resolve(result)
+      resolve({ result, detail })
     }
-    const onAck = (msg) => finish(msg && msg.ok ? 'ok' : 'error')
+    const onAck = (msg) => finish(msg && msg.ok ? 'ok' : 'error', '服务端未接受该座位')
+    // 关键：后端失败时会回 `error` 帧（如「只有房主可以添加人机」）。
+    // 原来只监听 add_bot 会把错误回执**吞掉**，表现就是「点了没反应」且查不到原因。
+    const onErr = (msg) => finish('error', (msg && msg.message) || '实时通道返回错误')
     const timer = setTimeout(() => finish('timeout'), timeoutMs)
     ws.on('add_bot', onAck)
+    ws.on('error', onErr)
   })
 }
 
@@ -274,13 +279,14 @@ async function addBot(pos) {
     // 先挂监听再发送，避免回执早于监听到达而漏掉
     const ackPromise = waitForAddBotAck(store.ws)
     store.ws.addBot(pos)
-    const ack = await ackPromise
-    if (ack === 'ok') {
+    const { result, detail } = await ackPromise
+    if (result === 'ok') {
       toast.success('已添加人机')
       return
     }
-    if (ack === 'error') {
-      toast.error('添加人机失败：服务端未接受该座位')
+    if (result === 'error') {
+      // 把服务端给的真实原因显示出来（而不是笼统一句失败）
+      toast.error(`添加人机失败：${detail}`)
       return
     }
     // 超时：不能排除消息被 `_send` 静默入队（连接非 OPEN 时），回落 HTTP 保证功能可用
