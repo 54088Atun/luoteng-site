@@ -12,7 +12,7 @@
   </button>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { Moon, Sun, Monitor } from 'lucide-vue-next'
 import { useThemeStore } from '@/stores/theme'

@@ -1,9 +1,9 @@
-<script setup>
-import { computed } from 'vue'
+<script setup lang="ts">
+import { computed, type Component } from 'vue'
 import { Mail } from 'lucide-vue-next'
 
 // 按需注册图标，后续用到新增图标时在这里补充即可
-const iconMap = { Mail }
+const iconMap: Record<string, Component> = { Mail }
 
 const props = defineProps({
   name: {

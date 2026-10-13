@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 /**
  * 工具调用胶囊（P0-18）
  *
@@ -22,7 +22,7 @@ const text = computed(() => props.label || props.name || '查询站点数据')
 const stateText = computed(() => (props.ok ? '调用成功' : '调用失败，已忽略'))
 
 const title = computed(() => {
-  const parts = []
+  const parts: string[] = []
   if (props.name) parts.push(`工具：${props.name}`)
   parts.push(stateText.value)
   if (props.ms > 0) parts.push(`耗时 ${props.ms}ms`)

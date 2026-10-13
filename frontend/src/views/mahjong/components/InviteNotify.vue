@@ -14,10 +14,15 @@
   </div>
 </template>
 
-<script setup>
-defineProps({
-  invite: { type: Object, required: true },
-  countdown: { type: Number, default: 0 }
-})
-defineEmits(['accept', 'reject'])
+<script setup lang="ts">
+// 只用到的字段显式声明；调用方传入的完整邀请对象结构上兼容即可
+// countdown 保持原默认值 0（原为 props 默认值，TS 化后用 withDefaults 表达）
+withDefaults(
+  defineProps<{
+    invite: { inviter_nickname?: string; room_id?: string; roomId?: string }
+    countdown?: number
+  }>(),
+  { countdown: 0 }
+)
+defineEmits<{ accept: []; reject: [] }>()
 </script>

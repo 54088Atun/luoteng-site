@@ -29,8 +29,8 @@
   </footer>
 </template>
 
-<script setup>
-import { computed, ref, watch } from 'vue'
+<script setup lang="ts">
+import { computed, ref, watch, type Ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSiteStatus } from '@/composables/useSiteStatus.js'
 
@@ -39,7 +39,15 @@ const DEFAULT_ICP = '黔ICP备2025046386号-2'
 const DEFAULT_BEIAN_TEXT = '贵公网安备52012102005239号'
 const DEFAULT_BEIAN_ICON = '/images/beian.png'
 
-const { config } = useSiteStatus()
+// useSiteStatus 尚未 TS 化（config 推断为 ref(null)）；此处按其实际消费字段收窄
+interface SiteConfig {
+  sub_title?: string
+  footer_tagline?: string
+  icp?: string
+  beian_text?: string
+  beian_icon?: string
+}
+const { config } = useSiteStatus() as { config: Ref<SiteConfig | null> }
 const route = useRoute()
 
 // 主页为编辑式全宽版式（1440 版心），页脚与之对齐；其余页面沿用原有内边距

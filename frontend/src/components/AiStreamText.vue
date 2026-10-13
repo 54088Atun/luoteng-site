@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 /**
  * 流式正文片段（P0-17 前端侧）
  *

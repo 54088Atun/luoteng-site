@@ -27,7 +27,7 @@
   </transition>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { useMaintenance } from '@/composables/useMaintenance.js'
 
 const mnt = useMaintenance()

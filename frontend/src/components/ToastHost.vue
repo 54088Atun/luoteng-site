@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 /**
  * Toast 宿主组件（P0-28）：在 App.vue 挂载一次，全站可见。
  * 固定右上角堆叠，消费 stores/toast.ts（P1-13 已 TS 化）。

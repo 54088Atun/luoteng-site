@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 /**
  * AI 生成内容显式标识
  *
