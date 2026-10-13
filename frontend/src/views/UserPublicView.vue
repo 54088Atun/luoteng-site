@@ -1,5 +1,5 @@
 <template>
-  <div class="author-view" v-if="loaded">
+  <div v-if="loaded" class="author-view">
     <!-- 加载骨架 -->
     <div v-if="loading" class="av-loading">加载中...</div>
 

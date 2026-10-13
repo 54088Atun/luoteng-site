@@ -53,19 +53,24 @@
  *
  * 数据来源：后端 `ai_tool_ui_blocks()`（工具结果 → UI 块），随 `done.ui` 下发。
  * 只渲染**白名单 type**：后端将来新增块类型时，老前端静默忽略，而不是渲染出空白或报错。
+ *
+ * ⚠️ P1-13 备注：本组件**暂不改为 `lang="ts"`**。原因是本仓 eslint 未接入
+ * `@typescript-eslint/parser`（未安装），`.vue` 内的 TS 语法会直接使 `npm run lint` 报解析错误。
+ * 待补上 TS 解析器与 eslint 覆盖配置后，再统一迁移组件 props 类型（已在 P1-13 交付文档登记）。
  */
 import { computed } from 'vue'
 import { AI_UI_BLOCK_TYPES } from '@/types/ai'
 
 const props = defineProps({
-  /** 结构化 UI 块数组（done.ui） */
+  /** 结构化 UI 块数组（done.ui）：形状见 types/ai.ts 的 AiUiBlock */
   blocks: { type: Array, default: () => [] }
 })
 
 const KNOWN = AI_UI_BLOCK_TYPES
 
+/** 只渲染白名单类型且 items 非空的块 */
 const blocks = computed(() =>
-  (Array.isArray(props.blocks) ? props.blocks : []).filter(
+  props.blocks.filter(
     (b) => b && KNOWN.includes(String(b.type)) && Array.isArray(b.items) && b.items.length > 0
   )
 )

@@ -97,6 +97,7 @@ const STREAM_TIMEOUT_MS = 180000
  * @param {Function} [opts.onDelta]     ({text})                正文增量
  * @param {Function} [opts.onError]     ({code, msg, ...})      服务端错误帧
  * @param {Function} [opts.onDone]      (done)                  收尾帧（含 fallback / 用量）
+ * @param {number}   [opts.timeoutMs]   覆盖默认超时上限（STREAM_TIMEOUT_MS）
  * @returns {Promise<object> & {cancel: Function}}
  *   resolve: { ok, cancelled, streamUnavailable, httpStatus, message, errorCode, done, text }
  *   streamUnavailable=true 表示「这个端点根本没给出 SSE」（网络异常、405、致命错误

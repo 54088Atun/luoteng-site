@@ -25,8 +25,8 @@
     </p>
 
     <div class="nf-actions">
-      <router-link to="/" class="btn nf-primary" v-magnet>回到首页</router-link>
-      <router-link to="/games" class="btn nf-ghost" v-magnet>去游戏中心</router-link>
+      <router-link v-magnet to="/" class="btn nf-primary">回到首页</router-link>
+      <router-link v-magnet to="/games" class="btn nf-ghost">去游戏中心</router-link>
     </div>
 
     <router-link to="/" class="nf-back">← 返回陆筒工作室</router-link>

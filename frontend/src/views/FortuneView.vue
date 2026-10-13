@@ -35,7 +35,7 @@
           <p class="result-date">今日签 · {{ drawn.date }}</p>
           <div class="result-emoji" aria-hidden="true">{{ drawn.emoji }}</div>
           <span class="lvl" :class="`lvl-${drawn.level}`">{{ drawn.label }}</span>
-          <p class="result-line" v-for="(line, i) in drawn.text.split('\n')" :key="i">{{ line }}</p>
+          <p v-for="(line, i) in drawn.text.split('\n')" :key="i" class="result-line">{{ line }}</p>
 
           <!-- AI 现写签文时才挂标识：signDone 为真代表这段文本由模型生成 -->
           <AiGeneratedBadge v-if="signDone" variant="block" note="现写" />

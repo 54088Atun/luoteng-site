@@ -16,7 +16,7 @@
         <el-table-column prop="sort_order" label="排序" width="80" />
         <el-table-column prop="name" label="分类名称" min-width="160" />
         <el-table-column prop="count" label="作品数" width="100" />
-        <el-table-column label="操作" width="220" v-if="!auth.isObserver">
+        <el-table-column v-if="!auth.isObserver" label="操作" width="220">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="openRename(row)">重命名</el-button>
             <el-button link type="danger" size="small" @click="confirmDelete(row)">删除</el-button>

@@ -37,7 +37,7 @@
                   <span class="head-name">{{ displayName }}</span>
                   <span v-if="roleText" class="role-tag">{{ roleText }}</span>
                 </div>
-                <div class="head-handle" v-if="profile.username">@{{ profile.username }}</div>
+                <div v-if="profile.username" class="head-handle">@{{ profile.username }}</div>
               </div>
             </div>
 

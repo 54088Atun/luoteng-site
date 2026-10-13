@@ -117,7 +117,7 @@
 import { ref, nextTick, watch, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useApi } from '@/composables/useApi.js'
-import { useAiSessionStore } from '@/stores/aiSession.js'
+import { useAiSessionStore } from '@/stores/aiSession'
 import { useVoiceInput } from '@/composables/useVoiceInput.js'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 import AiSourceList from '@/components/AiSourceList.vue'
