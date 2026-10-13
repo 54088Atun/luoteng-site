@@ -274,7 +274,10 @@ function waitForAddBotAck(ws, timeoutMs = 1500) {
 
 async function addBot(pos) {
   // 优先走 WS 广播：后端会向房间内全员推送最新 state_sync，房主界面即时显示新 AI 并解锁「开始游戏」。
-  // 但必须有回执 + 超时兜底，不能像以前那样发完就 return（否则静默失败＝用户眼里「点了没反应」）。
+  // WS 侧**报错或超时都回落 HTTP**：实测 WS 连接虽已认证，但服务端认为「未在任何房间」
+  // （见 handleAddBot 的 roomId 判定），此时房间内所有 WS 动作都会失败；
+  // 而 HTTP 路径带会话是好的 —— 先保证功能可用，再把 WS 的原因作为提示带出来，便于定位。
+  let wsReason = ''
   if (store.ws?.connected && store.ws?.authed) {
     // 先挂监听再发送，避免回执早于监听到达而漏掉
     const ackPromise = waitForAddBotAck(store.ws)
@@ -284,18 +287,15 @@ async function addBot(pos) {
       toast.success('已添加人机')
       return
     }
-    if (result === 'error') {
-      // 把服务端给的真实原因显示出来（而不是笼统一句失败）
-      toast.error(`添加人机失败：${detail}`)
-      return
-    }
-    // 超时：不能排除消息被 `_send` 静默入队（连接非 OPEN 时），回落 HTTP 保证功能可用
-    toast.info('实时通道无响应，改用备用方式添加…')
+    wsReason = result === 'timeout' ? '实时通道无响应' : detail
   }
-  // WS 未就绪（或上面超时）时回退 HTTP，并主动重拉房间状态
   const res = await store.addBotHttp(pos)
-  if (!res?.ok) toast.error(res?.error || '添加人机失败')
-  else loadRoom()
+  if (!res?.ok) {
+    toast.error(res?.error || `添加人机失败${wsReason ? `（实时通道：${wsReason}）` : ''}`)
+    return
+  }
+  loadRoom()
+  if (wsReason) toast.info(`已通过备用方式添加人机（实时通道：${wsReason}）`)
 }
 
 async function addFriend(uid, nickname) {
