@@ -1,0 +1,106 @@
+[
+    {
+        "name": "search_artworks",
+        "description": "按关键词、分类或标签检索站点已发布的作品，返回标题、分类、标签、作者昵称与点赞评论数。访客询问「有什么作品」「XX 分类下有什么」「XX 标签的作品」时调用。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "keyword": {
+                    "type": "string",
+                    "description": "关键词，匹配作品标题、分类或标签；留空表示不限"
+                },
+                "category": {
+                    "type": "string",
+                    "description": "限定分类名称，如「插画」；留空表示不限"
+                },
+                "tag": {
+                    "type": "string",
+                    "description": "限定标签，如「治愈」；留空表示不限"
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "返回条数，默认 6，最多 20"
+                }
+            },
+            "required": []
+        }
+    },
+    {
+        "name": "get_artwork_detail",
+        "description": "按作品 id 取单件作品的详情（标题、描述、分类、标签、作者昵称、点赞数、评论数、发布日期）。已知作品 id 或访客追问某件作品细节时调用。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "description": "作品 id（正整数）"
+                }
+            },
+            "required": [
+                "id"
+            ]
+        }
+    },
+    {
+        "name": "list_rankings",
+        "description": "查看榜单。type=game 取某款游戏的当月分数榜（需同时给 key，如 snake、2048、mahjong）；type=artwork 取作品热度榜（按点赞数）。访客问「排行榜」「谁的分数最高」「哪件作品最受欢迎」时调用。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "description": "榜单类型",
+                    "enum": [
+                        "game",
+                        "artwork"
+                    ]
+                },
+                "key": {
+                    "type": "string",
+                    "description": "type=game 时的游戏 key（snake \/ tetris \/ tictactoe \/ chess \/ mahjong \/ 2048 \/ bubbles 等）"
+                },
+                "month": {
+                    "type": "string",
+                    "description": "type=game 时的月份，格式 YYYY-MM；留空取当月"
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "返回条数，默认 6，最多 20"
+                }
+            },
+            "required": [
+                "type"
+            ]
+        }
+    },
+    {
+        "name": "get_announcements",
+        "description": "获取站点当前生效的公告（标题、正文摘要、发布时间）。访客问「有什么公告」「最近更新了什么」「站点通知」时调用。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "limit": {
+                    "type": "integer",
+                    "description": "返回条数，默认 5，最多 20"
+                }
+            },
+            "required": []
+        }
+    },
+    {
+        "name": "check_mahjong_room_status",
+        "description": "查询一键麻将某个房间的当前状态（是否在等待、几人、上限几人、房间类型）。需访客已登录。仅返回聚合信息，不返回其他玩家的身份。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "room_id": {
+                    "type": "string",
+                    "description": "房间号，6 位左右的字母数字组合"
+                }
+            },
+            "required": [
+                "room_id"
+            ]
+        }
+    }
+]
