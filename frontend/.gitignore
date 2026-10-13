@@ -9,6 +9,8 @@ lerna-debug.log*
 
 node_modules
 .DS_Store
+# 本地 npm 缓存（沙箱下用 --cache ./.npm-cache 重定向，勿入库）
+.npm-cache
 # dist 为本地构建产物，不入库（部署时本地构建后上传服务器）
 dist
 dist-ssr
