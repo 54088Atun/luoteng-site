@@ -368,6 +368,91 @@ function ai_tool_sources(string $name, array $result): array {
     return $out;
 }
 
+/**
+ * P1-11 生成式 UI：把工具结果转成**结构化 UI 块**（而不是只回一段文字）。
+ *
+ * 与 ai_tool_sources() 的分工：
+ *   - sources：标题级「依据」索引，供 P0-7 溯源展示；
+ *   - ui_blocks：可供前端**渲染成卡片 / 列表**的数据（作品卡片、热度榜、公告列表）。
+ *
+ * 安全边界：只透出**已公开**的标题级字段（标题 / 分类 / 标签 / 热度 / 站内链接），
+ * 不含正文、邮箱、用户信息；每块限量，避免客服弹窗里堆成一片。
+ * 前端只按 type 白名单渲染，未知 type 一律忽略（老前端遇新块不崩）。
+ */
+function ai_tool_ui_blocks(string $name, array $result): array {
+    if (empty($result['ok'])) return [];
+    $p = $result['payload'] ?? null;
+    if (!is_array($p)) return [];
+
+    // 作品卡片：search_artworks → payload.items[]；get_artwork_detail → payload.item（单件）
+    if ($name === 'search_artworks' || $name === 'get_artwork_detail') {
+        if (isset($p['items']) && is_array($p['items'])) {
+            $raw = $p['items'];
+        } elseif (isset($p['item']) && is_array($p['item'])) {
+            $raw = [$p['item']];
+        } else {
+            $raw = [];
+        }
+        $items = [];
+        foreach ($raw as $it) {
+            if (!is_array($it)) continue;
+            $title = ai_tool_clean((string)($it['title'] ?? ''), 40);
+            if ($title === '') continue;
+            $id   = (int)($it['id'] ?? 0);
+            $tags = is_array($it['tags'] ?? null) ? array_map('strval', $it['tags']) : [];
+            $items[] = [
+                'id'       => $id,
+                'title'    => $title,
+                'category' => ai_tool_clean((string)($it['category'] ?? ''), 16),
+                'tags'     => array_slice($tags, 0, 3),
+                'likes'    => (int)($it['likes'] ?? 0),
+                'url'      => $id > 0 ? '/artwork/' . $id : '',
+            ];
+            if (count($items) >= 6) break;
+        }
+        return $items === [] ? [] : [['type' => 'artwork_cards', 'title' => '相关作品', 'items' => $items]];
+    }
+
+    // 热度排行
+    if ($name === 'list_rankings') {
+        $raw = is_array($p['items'] ?? null) ? $p['items'] : [];
+        $items = [];
+        foreach ($raw as $it) {
+            if (!is_array($it)) continue;
+            $title = ai_tool_clean((string)($it['title'] ?? ''), 40);
+            if ($title === '') continue;
+            $id = (int)($it['id'] ?? 0);
+            $items[] = [
+                'rank'  => (int)($it['rank'] ?? (count($items) + 1)),
+                'title' => $title,
+                'likes' => (int)($it['likes'] ?? 0),
+                'url'   => $id > 0 ? '/artwork/' . $id : '',
+            ];
+            if (count($items) >= 6) break;
+        }
+        return $items === [] ? [] : [['type' => 'ranking_list', 'title' => '热度排行', 'items' => $items]];
+    }
+
+    // 公告列表（公告无独立路由，只给标题与日期）
+    if ($name === 'get_announcements') {
+        $raw = is_array($p['items'] ?? null) ? $p['items'] : [];
+        $items = [];
+        foreach ($raw as $it) {
+            if (!is_array($it)) continue;
+            $title = ai_tool_clean((string)($it['title'] ?? ''), 40);
+            if ($title === '') continue;
+            $items[] = [
+                'title' => $title,
+                'date'  => ai_tool_clean((string)($it['date'] ?? ''), 12),
+            ];
+            if (count($items) >= 5) break;
+        }
+        return $items === [] ? [] : [['type' => 'announcement_list', 'title' => '站点公告', 'items' => $items]];
+    }
+
+    return [];
+}
+
 /** 毫秒时间戳（本文件不依赖 ai_usage_lib，避免工具层被度量模块耦合） */
 function ai_tools_now_ms(): int {
     return (int)round(microtime(true) * 1000);

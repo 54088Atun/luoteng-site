@@ -258,7 +258,7 @@ $doneKeys = keys_of($doneBlock);
 $sec4 = region($frozen, '### 4. 收尾序列与 done 的三种形态', '### 5.');
 
 l('    成功帧字段: ' . implode(', ', $doneKeys));
-check_true('成功帧字段数量为 10', count($doneKeys) === 10, '实际 ' . count($doneKeys));
+check_true('成功帧字段数量为 11', count($doneKeys) === 11, '实际 ' . count($doneKeys));
 
 $okRow = '';
 if (preg_match('/^\| 正常回答 \|.*$/mu', $sec4, $m)) $okRow = $m[0];
@@ -402,6 +402,13 @@ l('[9] chatbot_stream.php 顶部契约注释');
 check_true('源文件顶部标注 SSE 事件契约（W2 冻结）', str_contains($stream, 'SSE 事件契约（W2 冻结'));
 check_true('顶部注释声明改动需同步文档', str_contains($stream, 'output/API接口文档.md'));
 check_true('ai_tools_lib.php 顶部标注数据边界', str_contains($tools, '数据边界'));
+// P1-11 生成式 UI：块由工具结果转换，前端只按白名单 type 渲染 —— 两端白名单必须一致
+check_true('ai_tools_lib.php 提供 ai_tool_ui_blocks()', str_contains($tools, 'function ai_tool_ui_blocks('));
+check_true(
+    'UI 块类型白名单齐备（artwork_cards / ranking_list / announcement_list）',
+    str_contains($tools, "'artwork_cards'") && str_contains($tools, "'ranking_list'") && str_contains($tools, "'announcement_list'")
+);
+check_true('done 帧契约注释含 ui 字段', str_contains($stream, '"ui":array') || str_contains($stream, 'ui:'));
 
 /* ---------- 汇总 ---------- */
 

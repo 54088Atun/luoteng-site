@@ -46,6 +46,8 @@
                   <AiGeneratedBadge v-if="m.ai" variant="block" note="回复" />
                 </template>
               </div>
+              <!-- P1-11 生成式 UI：把工具结果渲染成卡片/列表（而非纯文本） -->
+              <AiUiBlocks v-if="m.ui && m.ui.length" :blocks="m.ui" />
               <!-- P0-7 检索溯源：回答依据（作品/公告），可点击跳转 -->
               <AiSourceList v-if="m.sources && m.sources.length" :sources="m.sources" />
             </div>
@@ -119,6 +121,7 @@ import { useAiSessionStore } from '@/stores/aiSession.js'
 import { useVoiceInput } from '@/composables/useVoiceInput.js'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 import AiSourceList from '@/components/AiSourceList.vue'
+import AiUiBlocks from '@/components/AiUiBlocks.vue'
 import AiStreamText from '@/components/AiStreamText.vue'
 import AiThinkingTrace from '@/components/AiThinkingTrace.vue'
 
@@ -176,6 +179,8 @@ function newMsg(role, content, extra = {}) {
     steps: [],
     // P0-7 检索溯源：本条回答的依据（作品/公告），随收尾帧下发
     sources: [],
+    // P1-11 生成式 UI：结构化块（作品卡片/热度榜/公告列表），随收尾帧下发
+    ui: [],
     streaming: false,
     stopped: false,
     // 失败可重试（错误边界：给出可操作的重试入口，而非只显示一句报错）
@@ -337,6 +342,10 @@ function finishMessage(bot, res) {
   // P0-7：回答依据（工具命中的作品/公告），后端在收尾帧下发
   if (Array.isArray(done.sources) && done.sources.length) {
     bot.sources = done.sources
+  }
+  // P1-11：生成式 UI 块（与 sources 同一来源，改由结构化卡片渲染）
+  if (Array.isArray(done.ui) && done.ui.length) {
+    bot.ui = done.ui
   }
   if (!bot.content) {
     // 正常路径下 done 之前必有 delta（含 FAQ 兜底帧），这里是防御性兜底

@@ -74,9 +74,16 @@ export interface SseError {
 
 /** `done` 帧：结束汇总 */
 export interface SseDone {
+  ok?: boolean
+  fallback?: boolean
+  model?: string
   rounds?: number
   tool_calls?: number
   result?: string
+  /** P0-7 回答依据（工具命中的作品/公告，标题级） */
+  sources?: AiSource[]
+  /** P1-11 生成式 UI 块（作品卡片 / 热度榜 / 公告列表） */
+  ui?: AiUiBlock[]
 }
 
 /* ------------------------------------------------------------------ */
@@ -139,6 +146,46 @@ export interface AiSource {
 }
 
 /* ------------------------------------------------------------------ */
+/* 生成式 UI 块（P1-11）                                               */
+/* ------------------------------------------------------------------ */
+
+/** 作品卡片项（只含已公开的标题级字段，不含正文） */
+export interface AiUiArtworkItem {
+  id: number
+  title: string
+  category?: string
+  /** 最多 3 个 */
+  tags?: string[]
+  likes?: number
+  /** 站内路由，如 /artwork/12 */
+  url?: string
+}
+
+export interface AiUiRankingItem {
+  rank: number
+  title: string
+  likes?: number
+  url?: string
+}
+
+export interface AiUiAnnouncementItem {
+  title: string
+  date?: string
+}
+
+/**
+ * 生成式 UI 块。
+ * 前端**只按 type 白名单渲染**，未知 type 一律忽略（老前端遇新块不崩）。
+ */
+export type AiUiBlock =
+  | { type: 'artwork_cards'; title?: string; items: AiUiArtworkItem[] }
+  | { type: 'ranking_list'; title?: string; items: AiUiRankingItem[] }
+  | { type: 'announcement_list'; title?: string; items: AiUiAnnouncementItem[] }
+
+/** 已知 UI 块类型（运行时白名单，与后端 ai_tool_ui_blocks() 对齐） */
+export const AI_UI_BLOCK_TYPES = ['artwork_cards', 'ranking_list', 'announcement_list'] as const
+
+/* ------------------------------------------------------------------ */
 /* AI 消息模型（前端会话状态机用）                                     */
 /* ------------------------------------------------------------------ */
 
@@ -154,6 +201,8 @@ export interface AiMessage {
   steps?: AgentStep[]
   /** 检索来源（RAG 溯源） */
   sources?: AiSource[]
+  /** 生成式 UI 块（P1-11） */
+  ui?: AiUiBlock[]
   createdAt: number
 }
 
