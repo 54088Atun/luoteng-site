@@ -100,7 +100,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useSocialApi } from '@/api/social.js'
+import { useSocialApi } from '@/api/social'
 
 const socialApi = useSocialApi()
 

@@ -1,15 +1,20 @@
 import { useApi } from '@/composables/useApi.js'
 
+/** 消息列表查询参数 */
+export interface NotificationsListParams {
+  page?: number
+  per_page?: number
+  kind?: 'announcement' | 'submission' | ''
+}
+
 // 站内消息（公告 / 投稿审核通知）API
 export function useNotificationsApi() {
   const { get, post } = useApi()
 
   /**
    * 消息分页列表
-   * @param {{page?:number, per_page?:number, kind?:'announcement'|'submission'|''}} [params]
-   * @returns {Promise<{success, items?:Array, total?:number}>}
    */
-  function list(params = {}) {
+  function list(params: NotificationsListParams = {}) {
     const { page = 1, per_page = 15, kind = '' } = params
     const qs = new URLSearchParams({ action: 'list', page: String(page), per_page: String(per_page) })
     if (kind) qs.set('kind', kind)
@@ -22,7 +27,7 @@ export function useNotificationsApi() {
   }
 
   /** 单条标记已读 */
-  function markRead(id) {
+  function markRead(id: string | number) {
     return post('/notifications.php', { action: 'read', id })
   }
 

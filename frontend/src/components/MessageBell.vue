@@ -58,7 +58,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { useNotificationsApi } from '@/api/notifications.js'
+import { useNotificationsApi } from '@/api/notifications'
 
 const auth = useAuthStore()
 const router = useRouter()

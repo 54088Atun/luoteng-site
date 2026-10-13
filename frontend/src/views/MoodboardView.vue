@@ -62,7 +62,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { useMoodsApi } from '@/api/moods.js'
+import { useMoodsApi } from '@/api/moods'
 
 const auth = useAuthStore()
 const route = useRoute()

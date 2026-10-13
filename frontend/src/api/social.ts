@@ -5,12 +5,12 @@ export function useSocialApi() {
   const { get, post } = useApi()
 
   /** 切换点赞/收藏 @returns {ok, liked|favorited, like_count|favorite_count} */
-  function toggle(action, targetType, targetId) {
+  function toggle(action: string, targetType: string, targetId: string | number) {
     return post('/user_interactions.php', { action, target_type: targetType, target_id: String(targetId) })
   }
 
   /** 批量查询我的状态 @returns {states: {[id]: {liked, favorited}}} */
-  function states(targetType, ids) {
+  function states(targetType: string, ids: string | number | Array<string | number>) {
     const list = (Array.isArray(ids) ? ids : [ids]).map(String)
     if (!list.length) return Promise.resolve({ ok: true, states: {} })
     const qs = new URLSearchParams()
@@ -20,7 +20,7 @@ export function useSocialApi() {
   }
 
   /** 作者公开页 @returns {user, artworks[], minis[]} */
-  function author(userId) {
+  function author(userId: string | number) {
     return get('/user_public.php?id=' + Number(userId))
   }
 

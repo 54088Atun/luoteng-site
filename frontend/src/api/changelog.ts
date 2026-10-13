@@ -7,11 +7,11 @@ export function useChangelogApi() {
     return get('/changelog.php')
   }
 
-  function create(payload) {
+  function create(payload: Record<string, unknown>) {
     return post('/changelog.php', payload)
   }
 
-  function remove(id) {
+  function remove(id: string | number) {
     return del(`/changelog.php?id=${id}`)
   }
 

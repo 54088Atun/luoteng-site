@@ -98,7 +98,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useGameCanvas } from '@/composables/useGameCanvas.js'
 import { useGameStorage } from '@/composables/useGameStorage'
-import { useLeaderboardApi } from '@/api/leaderboard.js'
+import { useLeaderboardApi } from '@/api/leaderboard'
 
 const { getHighScore, saveHighScore, addScore, getSettings, saveSettings } = useGameStorage()
 const { submitScore } = useLeaderboardApi()

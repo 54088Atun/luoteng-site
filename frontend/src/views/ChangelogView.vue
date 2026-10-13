@@ -29,7 +29,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useChangelogApi } from '@/api/changelog.js'
+import { useChangelogApi } from '@/api/changelog'
 
 const { fetchList } = useChangelogApi()
 

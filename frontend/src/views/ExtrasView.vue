@@ -67,7 +67,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useSiteApi } from '@/api/site.js'
+import { useSiteApi } from '@/api/site'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal'
 
 const gridRef = ref(null)

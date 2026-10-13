@@ -363,7 +363,7 @@
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { useSubmissionsApi } from '@/api/submissions.js'
+import { useSubmissionsApi } from '@/api/submissions'
 import { useArtworkApi } from '@/api/artworks.js'
 import { useVoiceInput } from '@/composables/useVoiceInput'
 import { analyzeImageFile } from '@/utils/imageLocalCheck.js'

@@ -481,9 +481,9 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { useProfileApi } from '@/api/profile.js'
+import { useProfileApi } from '@/api/profile'
 import { useAuthApi } from '@/api/auth.js'
-import { useSubmissionsApi } from '@/api/submissions.js'
+import { useSubmissionsApi } from '@/api/submissions'
 
 const auth = useAuthStore()
 const route = useRoute()

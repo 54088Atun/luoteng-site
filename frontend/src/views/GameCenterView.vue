@@ -159,7 +159,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useGameStorage } from '@/composables/useGameStorage'
 import { GAMES, MAHJONG, GAME_IDS } from '@/constants/games.js'
-import { useLeaderboardApi, currentMonthKey } from '@/api/leaderboard.js'
+import { useLeaderboardApi, currentMonthKey } from '@/api/leaderboard'
 import { useToast } from '@/composables/useToast'
 
 const auth = useAuthStore()

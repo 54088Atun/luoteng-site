@@ -1,5 +1,5 @@
 import { ref, onMounted } from 'vue'
-import { useSiteApi } from '@/api/site.js'
+import { useSiteApi } from '@/api/site'
 
 /**
  * 站点配置（后台可配）。

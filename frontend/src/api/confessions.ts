@@ -8,15 +8,15 @@ export function useConfessionsApi() {
       return get(`/get_confessions.php?offset=${offset}&limit=${limit}`)
     },
 
-    post(content, nickname = '') {
+    post(content: string, nickname = '') {
       return post('/post_confession.php', { content, nickname })
     },
 
-    remove(id) {
+    remove(id: string | number) {
       return del('/delete_confession.php', { body: { id } })
     },
 
-    toggleLike(targetId, targetType = 'confession') {
+    toggleLike(targetId: string | number, targetType = 'confession') {
       return post('/toggle_like.php', { target_type: targetType, target_id: targetId })
     }
   }

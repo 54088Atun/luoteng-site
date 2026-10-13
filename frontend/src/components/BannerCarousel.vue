@@ -67,7 +67,7 @@
 
 <script setup>
 import { ref, watch, onMounted, onUnmounted } from 'vue'
-import { useSiteApi } from '@/api/site.js'
+import { useSiteApi } from '@/api/site'
 import { thumbSrcset } from '@/utils/imageUrl.js'
 
 const { getBanners } = useSiteApi()

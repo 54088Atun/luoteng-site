@@ -88,7 +88,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { useSocialApi } from '@/api/social.js'
+import { useSocialApi } from '@/api/social'
 
 const route = useRoute()
 const socialApi = useSocialApi()
