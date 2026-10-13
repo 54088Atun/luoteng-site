@@ -37,7 +37,15 @@ Worker::$onMasterReload = function () {
 };
 
 // === 创建 WebSocket Worker ===
-$wsWorker = new Worker('websocket://0.0.0.0:8282');
+// 监听端口：默认 8282（生产实例）。
+// 测试环境用环境变量 MJ_WS_PORT 指定独立端口（如 8283），使其拥有与自身同库的
+// WS 实例 —— 各站 nginx 的 /ws 必须指向「与本站 API 同库同服」的那个端口，
+// 否则会出现"房间不存在"（测试库建的房，WS 却查生产库）。
+$wsPort = (int)(getenv('MJ_WS_PORT') ?: 8282);
+if ($wsPort <= 0 || $wsPort > 65535) {
+    $wsPort = 8282;
+}
+$wsWorker = new Worker("websocket://0.0.0.0:{$wsPort}");
 
 // 单进程（count=1），确保 RoomManager 内存状态一致
 $wsWorker->count = 1;
@@ -114,13 +122,14 @@ $wsWorker->onClose = function (TcpConnection $rawConnection) use ($roomManager) 
 };
 
 // === Worker 启动回调 ===
-$wsWorker->onWorkerStart = function (Worker $worker) use ($roomManager, $botTrigger) {
+$wsWorker->onWorkerStart = function (Worker $worker) use ($roomManager, $botTrigger, $wsPort) {
     // 预载"对局中"房间：进程重启后玩家重连可恢复未结束的对局
     $roomManager->preloadPlayingRooms();
 
     echo sprintf(
-        "[%s] WebSocket 服务已启动，监听 websocket://0.0.0.0:8282 (PID: %d)，恢复对局 %d 间\n",
+        "[%s] WebSocket 服务已启动，监听 websocket://0.0.0.0:%d (PID: %d)，恢复对局 %d 间\n",
         date('Y-m-d H:i:s'),
+        $wsPort,
         getmypid(),
         count($roomManager->getRestoredRoomIds())
     );
