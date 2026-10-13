@@ -147,13 +147,28 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+/**
+ * AI 导览 Agent 小筒（P1-13 已 TS 化）
+ *
+ * 本组件是 AI 交互的主门面：会话 / 流式 / 思考轨迹 / 检索溯源 / 生成式 UI /
+ * 多模态输入 / 语音 / 悬浮球拖动都集中在此。
+ *
+ * 类型边界（迁移时踩到的两处，值得记住）：
+ *   1. store 的 `AiSessionMessage` **有意保持宽松**（`{role, content, [extra]: unknown}`，
+ *      「元素结构由消费方定义」），故本文件在**消费侧**收紧为 `ChatMessage`；
+ *   2. SSE 回调载荷是 `Record<string, unknown>`，赋给具体字段前一律 `String()/Number()` 收窄，
+ *      否则 `unknown` 不能直接写进有类型的字段。
+ */
 import { ref, reactive, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue'
+import type { Ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useApi } from '@/composables/useApi.js'
 import { useAiSessionStore } from '@/stores/aiSession'
+import type { AiSessionMessage, AiStreamResult } from '@/stores/aiSession'
 import { useVoiceInput } from '@/composables/useVoiceInput.js'
 import { analyzeImageFile } from '@/utils/imageLocalCheck.js'
+import type { AiSource, AiTraceStep, AiUiBlock } from '@/types/ai'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 import AiSourceList from '@/components/AiSourceList.vue'
 import AiUiBlocks from '@/components/AiUiBlocks.vue'
@@ -163,9 +178,33 @@ import AiThinkingTrace from '@/components/AiThinkingTrace.vue'
 const { post } = useApi()
 // P1-15：AI 会话 / 流式状态机 / 错误边界统一由 store 持有（此前散落在本组件内）
 const ai = useAiSessionStore()
-// 必须走 storeToRefs：直接写 `const busy = ai.busy` 只会快照一个布尔值，之后不再响应；
-// 而 `ai.messages` 是**已解包的数组**（Pinia 会解包 state ref），写 `.value` 反而会 undefined。
-const { messages, busy } = storeToRefs(ai)
+
+/** 本组件消费的消息形状（store 侧有意宽松，故在消费侧收紧） */
+interface ChatMessage extends AiSessionMessage {
+  /** 该条回复是否由模型生成；欢迎语与 FAQ 兜底属人工撰写，不挂 AI 标识 */
+  ai: boolean
+  steps: AiTraceStep[]
+  sources: AiSource[]
+  ui: AiUiBlock[]
+  streaming: boolean
+  stopped: boolean
+  failed: boolean
+}
+
+/** 端侧图片分析结果：直接取 P0-15 `imageLocalCheck` 的真实返回类型，避免重复定义 */
+type ImageAnalysis = Awaited<ReturnType<typeof analyzeImageFile>>
+
+interface ChatAttachment {
+  name: string
+  preview: string
+  local: ImageAnalysis | null
+}
+
+// 必须走 storeToRefs：直接写 `const busy = ai.busy` 只会快照一个布尔值，之后不再响应。
+const { busy, messages: rawMessages } = storeToRefs(ai)
+// `messages` 在 store 里是**已解包的数组**（Pinia 解包 state ref），元素结构由消费方定义，
+// 故此处按本组件的 `ChatMessage` 收紧；其余代码与模板照旧用 `messages.value`。
+const messages = rawMessages as unknown as Ref<ChatMessage[]>
 
 // P0-9 语音输入（Web Speech API）：零后端成本；不支持的浏览器自动隐藏入口
 const {
@@ -196,8 +235,8 @@ const draft = ref('')
  * 边界（重要）：图片**只在端侧分析**（尺寸 / 比例 / 清晰度，复用 P0-15 的 imageLocalCheck），
  * 图片本身**不上传**、不交给视觉模型（本站未接视觉供应商）；分析结论作为「线索」并入提问文字。
  */
-const attached = ref(null)        // { name, preview, local }
-const fileInput = ref(null)
+const attached = ref<ChatAttachment | null>(null)
+const fileInput = ref<HTMLInputElement | null>(null)
 const attachChecking = ref(false)
 
 const attachNote = computed(() => {
@@ -212,7 +251,7 @@ const attachNote = computed(() => {
 const status = ref(IDLE_STATUS)
 // 读屏播报（与头部状态行分开，避免同一句话被念两遍）
 const announce = ref('')
-const bodyRef = ref(null)
+const bodyRef = ref<HTMLElement | null>(null)
 // 是否跟随自动滚动到底：用户上滑查看历史时置 false，暂停跟随
 const following = ref(true)
 
@@ -221,7 +260,7 @@ let stepSeq = 0
 // 步骤计时基准：记录上一步开始的时刻，用于换算「步骤耗时」（P0-29②）
 let stepClockAt = 0
 
-function newMsg(role, content, extra = {}) {
+function newMsg(role: 'user' | 'assistant', content: string, extra: Partial<ChatMessage> = {}): ChatMessage {
   return {
     role,
     content,
@@ -250,7 +289,7 @@ const quickQuestions = [
   '怎么登录注册？'
 ]
 
-function setStatus(text, say) {
+function setStatus(text: string, say?: string): void {
   status.value = text
   // say 省略表示只改头部文案，不重复播报
   if (say !== undefined) announce.value = say
@@ -280,29 +319,29 @@ const fabOffset = reactive({ x: 0, y: 0 })
 const fabDragging = ref(false)
 // 本次指针交互是否发生了实际位移（决定抬手后要不要吞掉这次 click）
 let fabDragMoved = false
-let fabPointerId = null
+let fabPointerId: number | null = null
 let fabStart = { px: 0, py: 0, x: 0, y: 0 }
 
 const fabStyle = computed(() => `transform: translate(${fabOffset.x}px, ${fabOffset.y}px)`)
 
 /** 夹取位移，保证悬浮球始终完整留在视口内 */
-function clampFab() {
+function clampFab(): void {
   const maxLeft = -(window.innerWidth - FAB_SIZE - FAB_MARGIN * 2)
   const maxUp = -(window.innerHeight - FAB_SIZE - FAB_MARGIN * 2)
   fabOffset.x = Math.min(0, Math.max(maxLeft, fabOffset.x))
   fabOffset.y = Math.min(0, Math.max(maxUp, fabOffset.y))
 }
 
-function onFabDown(e) {
+function onFabDown(e: PointerEvent): void {
   fabDragging.value = true
   fabDragMoved = false
   fabPointerId = e.pointerId
   fabStart = { px: e.clientX, py: e.clientY, x: fabOffset.x, y: fabOffset.y }
   // 捕获指针：拖出按钮范围也能继续收到 move/up
-  e.currentTarget?.setPointerCapture?.(e.pointerId)
+  ;(e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId)
 }
 
-function onFabMove(e) {
+function onFabMove(e: PointerEvent): void {
   if (!fabDragging.value || e.pointerId !== fabPointerId) return
   const dx = e.clientX - fabStart.px
   const dy = e.clientY - fabStart.py
@@ -313,10 +352,12 @@ function onFabMove(e) {
   clampFab()
 }
 
-function onFabUp(e) {
+function onFabUp(e?: PointerEvent): void {
   if (!fabDragging.value) return
   fabDragging.value = false
-  e?.currentTarget?.releasePointerCapture?.(e.pointerId)
+  if (e) {
+    ;(e.currentTarget as HTMLElement | null)?.releasePointerCapture?.(e.pointerId)
+  }
   fabPointerId = null
   if (fabDragMoved) {
     try {
@@ -327,7 +368,7 @@ function onFabUp(e) {
   }
 }
 
-function onFabClick() {
+function onFabClick(): void {
   // 拖动后的抬手会照常派发 click，这里吞掉，避免「拖一下就把面板打开了」
   if (fabDragMoved) {
     fabDragMoved = false
@@ -336,7 +377,7 @@ function onFabClick() {
   toggle()
 }
 
-function loadFabPos() {
+function loadFabPos(): void {
   try {
     const raw = localStorage.getItem(FAB_STORAGE_KEY)
     if (raw) {
@@ -358,33 +399,33 @@ function onSend() {
 
 /* ---- P1-12 图片附件的取用与清理 ---- */
 
-function pickImage() {
+function pickImage(): void {
   fileInput.value?.click()
 }
 
-function onFileChange(e) {
-  const f = e?.target?.files?.[0]
-  acceptImage(f)
-  if (e?.target) e.target.value = '' // 允许重复选同一张图
+function onFileChange(e: Event): void {
+  const input = e.target as HTMLInputElement | null
+  acceptImage(input?.files?.[0])
+  if (input) input.value = '' // 允许重复选同一张图
 }
 
-function onDrop(e) {
+function onDrop(e: DragEvent): void {
   acceptImage(e?.dataTransfer?.files?.[0])
 }
 
-function onPaste(e) {
+function onPaste(e: ClipboardEvent): void {
   const items = Array.from(e?.clipboardData?.items || [])
   const img = items.find((i) => String(i.type || '').startsWith('image/'))
   if (img) acceptImage(img.getAsFile())
 }
 
-function removeAttach() {
+function removeAttach(): void {
   if (attached.value?.preview) URL.revokeObjectURL(attached.value.preview)
   attached.value = null
 }
 
 /** 接收图片并在**端侧**分析；图片不落服务器 */
-async function acceptImage(file) {
+async function acceptImage(file?: File | null): Promise<void> {
   if (!file || !String(file.type || '').startsWith('image/')) return
   if (file.size > 6 * 1024 * 1024) {
     setStatus(IDLE_STATUS, '图片超过 6MB，换一张小一点的好不好～')
@@ -406,7 +447,7 @@ async function acceptImage(file) {
  * 把图片线索并入提问文字。
  * 口径：只带**端侧可得的客观结论**（尺寸 / 比例 / 清晰度），不臆测画面内容。
  */
-function attachLine(question) {
+function attachLine(question: string): string {
   const a = attached.value
   if (!a) return ''
   const d = a.local
@@ -417,12 +458,12 @@ function attachLine(question) {
   return question ? '\n' + line : line
 }
 
-function stop() {
+function stop(): void {
   ai.cancel()
 }
 
 /** 追加一条轨迹（思考 / 工具）；相邻重复的思考文案不叠加 */
-function pushStep(bot, step) {
+function pushStep(bot: ChatMessage, step: Omit<AiTraceStep, 'id'>): void {
   const last = bot.steps[bot.steps.length - 1]
   if (
     step.kind === 'thinking' &&
@@ -443,7 +484,7 @@ function pushStep(bot, step) {
 }
 
 /** 收尾：把最后一步的耗时也补上（否则末步永远显示不出耗时） */
-function sealSteps(bot) {
+function sealSteps(bot: ChatMessage): void {
   const last = bot.steps[bot.steps.length - 1]
   if (last && last.ms == null) last.ms = Math.round(performance.now() - stepClockAt)
 }
@@ -452,22 +493,28 @@ function sealSteps(bot) {
  * 发起一次流式对话：状态机与错误边界交给 aiSession store（P1-15），
  * 本组件只负责把回调里的碎片写进对应气泡。
  */
-function streamOnce(message, history, bot) {
+function streamOnce(
+  message: string,
+  history: Array<{ role: string; content: string }>,
+  bot: ChatMessage
+): Promise<AiStreamResult> {
   return ai.runChat({
     message,
     history,
     scene: 'chatbot',
     onThinking: (d) => {
-      pushStep(bot, { kind: 'thinking', phase: d.phase || 'analyze', text: d.text || '' })
-      if (d.phase === 'tool') setStatus('正在查询站点数据…', '小筒正在查询站点数据')
-      else if (d.phase === 'answer') setStatus('正在整理回答…', '小筒正在整理回答')
+      // SSE 载荷是 Record<string, unknown>，写进有类型的字段前先收窄
+      const phase = String(d.phase || 'analyze')
+      pushStep(bot, { kind: 'thinking', phase, text: String(d.text || '') })
+      if (phase === 'tool') setStatus('正在查询站点数据…', '小筒正在查询站点数据')
+      else if (phase === 'answer') setStatus('正在整理回答…', '小筒正在整理回答')
     },
     onToolCall: (d) => {
       // 只用人话摘要（label）+ 成败 + 耗时，不回显工具返回的原始数据
       pushStep(bot, {
         kind: 'tool',
-        name: d.name || '',
-        label: d.label || '',
+        name: String(d.name || ''),
+        label: String(d.label || ''),
         ok: d.ok !== false,
         ms: Number(d.ms) || 0
       })
@@ -486,7 +533,11 @@ function streamOnce(message, history, bot) {
  * 退回非流式端点，功能不丢，只是没有逐字与轨迹。
  * 注意：服务端明确回 error 帧（如限流）时不走这里——重试只会再撞一次墙。
  */
-async function fallbackNonStream(message, history, bot) {
+async function fallbackNonStream(
+  message: string,
+  history: Array<{ role: string; content: string }>,
+  bot: ChatMessage
+): Promise<AiStreamResult & { degraded?: boolean }> {
   setStatus('正在思考…')
   try {
     const res = await post('/chatbot.php', { message, history })
@@ -507,7 +558,7 @@ async function fallbackNonStream(message, history, bot) {
 // 错误文案统一由 aiSession store 的 describeError() 提供（P1-15）：
 // 同一类错误（限流 / 未登录 / 上游异常）在前后台表现一致，且绝不暴露裸错误码。
 
-function finishMessage(bot, res) {
+function finishMessage(bot: ChatMessage, res: AiStreamResult): void {
   bot.streaming = false
   sealSteps(bot)
 
@@ -555,7 +606,7 @@ function finishMessage(bot, res) {
   scrollToBottom()
 }
 
-async function send(text, opts = {}) {
+async function send(text?: string, opts: { pushUser?: boolean } = {}): Promise<void> {
   // P1-12：带图提问 → 端侧线索并入文字（图片不上传）
   const raw = String(text || '').trim()
   const clean = raw + attachLine(raw)
@@ -578,14 +629,15 @@ async function send(text, opts = {}) {
 
   // 追加占位气泡：store.appendMessage 返回的是「响应式代理引用」，
   // 直接改 push 进去的原始对象不会触发更新，必须用返回值承接流式碎片。
-  const bot = ai.appendMessage(newMsg('assistant', '', { streaming: true }))
+  // 类型上：store 有意返回宽松的 AiSessionMessage（元素结构由消费方定义），此处收紧为本组件的 ChatMessage。
+  const bot = ai.appendMessage(newMsg('assistant', '', { streaming: true })) as ChatMessage
   // 新的一轮：恢复跟随并重置步骤计时基准
   following.value = true
   stepClockAt = performance.now()
   setStatus('正在思考…', '小筒正在思考')
   scrollToBottom(true)
 
-  let res
+  let res: AiStreamResult & { degraded?: boolean }
   try {
     res = await streamOnce(clean, history, bot)
   } catch (e) {
@@ -602,7 +654,7 @@ async function send(text, opts = {}) {
 /**
  * 错误重试：删掉失败的回复气泡，用上一条用户消息重发一轮（不重复插入用户气泡）。
  */
-function retry(bot) {
+function retry(bot: ChatMessage): void {
   if (busy.value) return
   const idx = messages.value.indexOf(bot)
   if (idx <= 0) return
@@ -618,7 +670,7 @@ function retry(bot) {
  * @param {boolean} force 强制跟随（新提问 / 手动点「回到最新」）——
  *   用户上滑查看历史时（following=false）不强制，避免把正在阅读的内容拽走。
  */
-function scrollToBottom(force = false) {
+function scrollToBottom(force: boolean = false): void {
   if (!force && !following.value) return
   nextTick(() => {
     const el = bodyRef.value
@@ -629,14 +681,14 @@ function scrollToBottom(force = false) {
 }
 
 /** 滚动位置判定：距底部 <32px 视为「在跟随」，否则暂停跟随并提示有新内容 */
-function onBodyScroll() {
+function onBodyScroll(): void {
   const el = bodyRef.value
   if (!el) return
   const distance = el.scrollHeight - el.scrollTop - el.clientHeight
   following.value = distance < 32
 }
 
-function jumpToLatest() {
+function jumpToLatest(): void {
   following.value = true
   scrollToBottom(true)
 }
@@ -727,12 +779,12 @@ onBeforeUnmount(() => {
   /* 可拖动（P1）：触摸拖拽时不触发页面滚动；拖拽中给 grabbing 光标；避免拖出文本选区 */
   touch-action: none;
   user-select: none;
-  cursor: grab;
   border-radius: 50%;
   border: none;
   background: var(--accent);
   color: var(--accent-ink);
-  cursor: pointer;
+  /* 悬浮球可拖动，故用 grab（拖拽中由 .is-dragging 覆盖为 grabbing） */
+  cursor: grab;
   display: flex;
   align-items: center;
   justify-content: center;
