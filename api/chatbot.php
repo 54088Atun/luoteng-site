@@ -53,6 +53,12 @@ $history = $body['history'] ?? [];
 if (!is_array($history)) {
     $history = [];
 }
+
+// 会话号（P0-26 实验二）：前端随机不透明标识，用于把同一会话的多次调用聚合起来算「一轮解决率」。
+// 归一化（白名单过滤）在 ai_usage_lib 内统一做；这里设一次上下文，
+// 本请求内所有 ai_usage_record() 都会自动带上（含 tool_call 行与深层函数里的记录）。
+ai_usage_set_session($body['session_id'] ?? null);
+
 // 只保留最近 6 轮，控制 token。
 // 注意：这是客户端可控数据，真正的中和处理在 chatCompletion() 内进行（见该函数注释）。
 $history = array_slice($history, -12);

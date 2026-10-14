@@ -397,6 +397,8 @@ $uid             = null;
 // 只计上游耗时）。若异常发生在那之前，catch 里仍能算出一个合理的 latency_ms，
 // 而不是拿未定义变量当 0 减出天文数字写进库。
 $t0              = ai_usage_now_ms();
+// 会话号兜底初值：正常路径在 4.1 赋值；异常发生在那之前时 catch 里仍可安全引用
+$sessionId       = '';
 
 try {
     /* ---- 4.1 请求方式与参数校验（错误也走 SSE 契约） ---- */
@@ -430,6 +432,12 @@ try {
         chat_stream_fail('message_too_long', '问题过长，请控制在 500 字以内');
         exit;
     }
+
+    // 会话号（P0-26 实验二）：前端随机生成的**不透明**标识，只为把同一会话的多次调用聚合起来，
+    // 用于计算「客服一轮解决率」。归一化（白名单过滤）在 ai_usage_lib 内统一做；
+    // 这里设一次上下文，本请求内所有 ai_usage_record() 都会自动带上（含 tool_call 行）。
+    $sessionId = (string)($body['session_id'] ?? '');
+    ai_usage_set_session($sessionId);
 
     // 客户端可控数据；真正的中和在入上下文时进行（见 4.4）
     $history = $body['history'] ?? [];

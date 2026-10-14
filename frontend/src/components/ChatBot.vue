@@ -164,6 +164,7 @@ import { ref, reactive, computed, nextTick, watch, onMounted, onBeforeUnmount } 
 import type { Ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useApi } from '@/composables/useApi.js'
+import { chatSessionId } from '@/composables/useAi.js'
 import { useAiSessionStore } from '@/stores/aiSession'
 import type { AiSessionMessage, AiStreamResult } from '@/stores/aiSession'
 import { useVoiceInput } from '@/composables/useVoiceInput'
@@ -540,7 +541,7 @@ async function fallbackNonStream(
 ): Promise<AiStreamResult & { degraded?: boolean }> {
   setStatus('正在思考…')
   try {
-    const res = await post('/chatbot.php', { message, history })
+    const res = await post('/chatbot.php', { message, history, session_id: chatSessionId() })
     if (res && res.success) {
       const data = res.data || {}
       bot.content = data.reply || '抱歉，我好像走神了，再问一次试试？'

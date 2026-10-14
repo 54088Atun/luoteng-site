@@ -7,11 +7,15 @@
  *
  * ================== 隐私约束（硬性，改动前必读） ==================
  * 本库**只记录度量指标，绝不落库对话正文**：
- *   [记录] scene / user_id / provider / model / 字符数 / token 数 / 耗时 / 成败 / 错误码
+ *   [记录] scene / user_id / provider / model / 字符数 / token 数 / 耗时 / 成败 / 错误码 / 会话号
  *   [禁止] prompt 文本、回复文本、用户输入内容、任何可还原对话正文的字段
  * 原因：ai_usage 会长期留存，一旦落库正文即等同于建立「用户对话内容库」，
  *       与 site_digest_lib.php 的隐私边界、以及合规要求自相矛盾。
  * 新增字段前请自问：这个字段能否反推出用户说了什么？能，就不要加。
+ *
+ * 关于 session_id（2026-10-14 新增，P0-26 实验二）：它是前端随机生成的不透明标识，
+ * 仅为把同一会话的多次调用聚合起来（用于算「客服一轮解决率」）。它**不含**用户身份、
+ * 也不含任何输入内容；入库前经 ai_usage_normalize_session() 白名单过滤，防止有人把正文塞进来。
  * ==================================================================
  *
  * 容错约定：所有函数**绝不抛异常**。记录失败只写 error_log，
@@ -52,6 +56,30 @@ function ai_usage_scenes(): array {
 function ai_usage_normalize_scene(?string $scene): string {
     $s = strtolower(trim((string)$scene));
     return in_array($s, ai_usage_scenes(), true) ? $s : 'generic';
+}
+
+/**
+ * 归一化会话号（P0-26 实验二）。
+ *
+ * 只保留 [A-Za-z0-9_-]，其余字符丢弃并截断到 64。前端生成的是随机不透明标识
+ * （形如 2026-10-14-<uuid>），本身不承载任何内容；这层白名单是**防注入**——
+ * 避免有人把对话正文塞进这个字段，绕过「ai_usage 不落正文」的硬约束。
+ * 缺失或全非法字符 → 记空串（不影响其它字段记录）。
+ */
+function ai_usage_normalize_session(?string $s): string {
+    $s = preg_replace('/[^A-Za-z0-9_-]/', '', (string)$s);
+    return substr((string)$s, 0, 64);
+}
+
+/**
+ * 设置「当前请求的会话号」上下文。
+ *
+ * 与 user_id 的「不传则取当前会话登录用户」是同一套**上下文默认值**约定：
+ * 入口处调用一次，本请求内所有未显式传 session_id 的 ai_usage_record() 都会带上它。
+ * 这样深层函数（如 chatbot.php 里发起上游调用的那个）无需为其加参数就能记录会话号。
+ */
+function ai_usage_set_session(?string $s): void {
+    $GLOBALS['__ai_usage_session'] = ai_usage_normalize_session($s);
 }
 
 /**
@@ -119,6 +147,12 @@ function ai_usage_ensure_schema(PDO $pdo): void {
             "ALTER TABLE ai_usage
              ADD COLUMN tool_name VARCHAR(32) NOT NULL DEFAULT ''
              COMMENT '工具名（scene=tool_call 时），如 search_artworks' AFTER err_code");
+
+        // P0-26 实验二：会话号（前端随机不透明标识，用于聚合「客服一轮解决率」）
+        $addColumn($pdo, 'session_id',
+            "ALTER TABLE ai_usage
+             ADD COLUMN session_id VARCHAR(64) NOT NULL DEFAULT ''
+             COMMENT '会话号（前端随机标识，非用户身份、不含正文）；P0-26 实验二' AFTER tool_name");
     } catch (Throwable $e) {
         error_log('[AI_USAGE_SCHEMA] ' . $e->getMessage());
     }
@@ -141,6 +175,7 @@ function ai_usage_ensure_schema(PDO $pdo): void {
  *   ok           bool     成败
  *   err_code     string   失败归类
  *   tool_name    string   工具名（scene='tool_call' 时填，其它场景留空）
+ *   session_id   string   会话号（前端随机不透明标识，P0-26 实验二）；不传则记空串
  *   user_id      int|null 触发用户；不传则取当前会话登录用户（无则 NULL）
  * }
  */
@@ -164,12 +199,17 @@ function ai_usage_record(array $data): void {
             return ($v === null || $v === '') ? null : max(0, (int)$v);
         };
 
+        // 会话号：显式传入优先，否则取本请求的上下文默认值（见 ai_usage_set_session）
+        $sessionId = array_key_exists('session_id', $data)
+            ? ai_usage_normalize_session($data['session_id'])
+            : (string)($GLOBALS['__ai_usage_session'] ?? '');
+
         $stmt = $pdo->prepare(
             'INSERT INTO ai_usage
                (scene, user_id, provider, model, prompt_chars, reply_chars,
                 prompt_tokens, prompt_cached_tokens, reply_tokens, latency_ms, ok, err_code,
-                tool_name, prompt_version, cache_hit)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                tool_name, session_id, prompt_version, cache_hit)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute([
             $scene,
@@ -185,6 +225,7 @@ function ai_usage_record(array $data): void {
             !empty($data['ok']) ? 1 : 0,
             mb_substr((string)($data['err_code'] ?? ''), 0, 64),
             mb_substr((string)($data['tool_name'] ?? ''), 0, 32),
+            $sessionId,
             mb_substr((string)($data['prompt_version'] ?? ''), 0, 24),
             !empty($data['cache_hit']) ? 1 : 0,
         ]);

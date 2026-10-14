@@ -81,6 +81,34 @@ const STREAM_PATH = '/chatbot_stream.php'
 // 这里只兜「连接彻底卡死」，用户也可随时手动停止。
 const STREAM_TIMEOUT_MS = 180000
 
+/* ------------------------------------------------------------------ */
+/* 会话号（P0-26 实验二：客服一轮解决率）                                */
+/* ------------------------------------------------------------------ */
+
+// 为什么在前端生成：服务端没有「会话」概念（游客 user_id 为 NULL），而「一轮解决率」需要
+// 把同一会话的多次调用聚合起来。这里生成一个**随机不透明**标识（不含用户身份、不含任何正文），
+// 后端 ai_usage_record 入库前还会再做一次白名单过滤。
+// 存 sessionStorage：同一标签页刷新不换号、关标签页即结束；号内带日期前缀，避免跨天对话被并进同一会话。
+const SESSION_KEY = 'luto_chat_session_id'
+
+/** 取当前客服会话号（按需生成并缓存） */
+export function chatSessionId() {
+  try {
+    const today = new Date().toISOString().slice(0, 10)
+    const raw = sessionStorage.getItem(SESSION_KEY) || ''
+    if (raw.indexOf(today + '-') === 0) return raw
+    const rnd =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
+    const id = today + '-' + rnd
+    sessionStorage.setItem(SESSION_KEY, id)
+    return id
+  } catch (e) {
+    return ''
+  }
+}
+
 /**
  * 发起客服流式对话。
  *
@@ -141,7 +169,7 @@ export function streamChat(opts = {}) {
           // 让中间层（nginx / 代理）知道这是流式响应，别攒着发
           Accept: 'text/event-stream'
         },
-        body: JSON.stringify({ message, history }),
+        body: JSON.stringify({ message, history, session_id: chatSessionId() }),
         signal: controller.signal
       })
     } catch (e) {
