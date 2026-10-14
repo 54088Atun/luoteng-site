@@ -79,6 +79,8 @@
                 <p class="ai-cap"><span aria-hidden="true">✨</span> AI 解签</p>
                 <p class="ai-text">{{ aiText }}</p>
                 <AiGeneratedBadge variant="block" note="解读" />
+                <!-- P2-2：语音播报解签（浏览器原生 TTS，不支持的环境自动隐藏） -->
+                <SpeakButton :text="aiText" label="听解签" />
               </div>
             </Transition>
           </div>
@@ -117,6 +119,7 @@ import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAi } from '@/composables/useAi.js'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
+import SpeakButton from '@/components/SpeakButton.vue'
 
 const fortunes = [
   { level: 'mild', label: '平胡', emoji: '🀄', text: '今日平平，恰似一手平和，不多不少刚刚好。\n放慢半拍，喝杯热茶，别让小事乱了自己的阵脚。' },
