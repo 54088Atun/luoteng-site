@@ -242,6 +242,11 @@
 - [x] **无障碍**：图标 `aria-hidden="true"`，含义由可见文字承载；`title` 附「可能不准确」提示，兼顾误导风险（LLM09）。
 - [x] **改动文件**：`frontend/src/components/AiGeneratedBadge.vue`（新建）、`ChatBot.vue`、`FortuneView.vue`、`LuckMeterView.vue`、`MahjongCountdownView.vue`、`RainView.vue`、`SecretView.vue`、`frontend/dist`（构建产物）
 - [x] **验收**：构建通过；ESLint 0 error（2 个既有 warning 在未改动的 `FortuneView.vue:38`）；编译产物含全部 7 个 note 文案；对比度实测达标。
+- [x] **现状更新（2026-10-14，产品决定）**：前台标识改为**总开关**控制，**默认不展示**。
+  - 开关：`VITE_AI_LABEL_ENABLED`（`AiGeneratedBadge.vue` 内一元判断，未配置即不渲染）；置 `true` 重新构建即恢复全部挂载位，供合规展示与答辩/视频演示。
+  - **合规能力未丢失**：显式标识的实现与 7 处挂载位全部保留；后台 `ai_assisted` 粘性追溯与 `ai_usage` 日志不受影响。
+  - **线上验证（测试站）**：触发一次真实客服 AI 回复后核验 `.ai-badge` 元素数 = **0** 且面板文本不含「由 AI 生成」。
+  - **提醒**：演示视频分镜 5:10–5:50 含「生成内容标识」演示，录制前须先把该开关置 true 并重新构建。
 - [x] **后台 `ai_assisted` 追溯（已实施）**：文案助手「采纳」的文本会写入作品描述/内容、公告标题/内容，需在库中留痕。链路：
   `AiWriterBar` 采纳时 `emit('update:aiAssisted', true)` → 父视图以 `v-model:ai-assisted` 绑定到 `form.ai_assisted` → 随保存提交 → `api/admin/artworks.php`、`api/announcement.php` 落库。
   - **字段语义为「粘性标记」**：一旦置 1 不会被后续人工编辑清零（AI 参与过的文本可能只被部分改写，保留痕迹比误清更安全）。
