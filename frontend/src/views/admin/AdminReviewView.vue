@@ -364,7 +364,9 @@
                 </div>
               </template>
               <p v-else class="meta-raw">{{ metaRaw || '生成中…' }}</p>
-              <p v-if="!ocrText" class="meta-hint">该投稿图片未识别到文字（或 OCR 尚未回填），本次结果主要依据元数据。</p>
+              <p v-if="!imageUrlsForMeta.length" class="meta-hint">
+                未取得站内作品图片，本次结果仅依据元数据推断，画面相关内容请人工确认。
+              </p>
               <div class="meta-actions">
                 <el-button
                   size="small"
