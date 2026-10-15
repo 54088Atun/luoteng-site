@@ -497,6 +497,16 @@ if ($withDb) {
         foreach ($rows as $r) { if (($r['dhash'] ?? '') === $testDhash) $hit = true; }
         ok($hit, 'I5 收录后可被 load 读回（能被扫描命中）');
 
+        // I5b 集成锁：load() 必须把 submission_id / reason 一并带出。
+        // 少了这两个字段，scan() 的「排除本投稿自己的条目」与命中详情的「收录原因」会**静默失效**
+        // ——单测 H6 因为是自己造的数据，抓不到这个（2026-10-15 实际踩过）。
+        $one = null;
+        foreach ($rows as $r) { if (($r['dhash'] ?? '') === $testDhash) $one = $r; }
+        ok(is_array($one) && array_key_exists('submission_id', $one) && array_key_exists('reason', $one)
+            && (string)$one['reason'] === '自测',
+            'I5b load() 带出 submission_id 与 reason（否则排除自匹配会静默失效）',
+            is_array($one) ? implode(',', array_keys($one)) : 'null');
+
         $pdo->prepare('DELETE FROM image_prescreen_blocklist WHERE dhash = ?')->execute([$testDhash]);
         $rows = image_prescreen_blocklist_load($pdo);
         $still = false;

@@ -602,7 +602,11 @@ function image_prescreen_ensure_schema(PDO $pdo): void {
  */
 function image_prescreen_blocklist_load(PDO $pdo): array {
     try {
-        $rows = $pdo->query('SELECT file, dhash, sha256 FROM image_prescreen_blocklist ORDER BY id DESC LIMIT 2000')->fetchAll();
+        // 必须带上 submission_id 与 reason：
+        //   · submission_id —— image_prescreen_scan() 靠它排除「本投稿自己」的条目，缺了会静默失效
+        //   · reason        —— 命中详情里要展示「收录原因」，让审核员知道像的是哪类问题
+        // （2026-10-15 踩过：只查 file/dhash/sha256 时，排除自匹配的逻辑恒不成立）
+        $rows = $pdo->query('SELECT file, dhash, sha256, submission_id, reason FROM image_prescreen_blocklist ORDER BY id DESC LIMIT 2000')->fetchAll();
         return is_array($rows) ? $rows : [];
     } catch (Throwable $e) {
         return [];
