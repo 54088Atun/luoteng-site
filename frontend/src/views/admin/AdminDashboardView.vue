@@ -52,7 +52,25 @@
         </el-card>
       </div>
 
-      <p class="data-tip">访问统计口径：已登录用户在站内的浏览记录（recordVisit）；未登录访客暂不计入。</p>
+      <div class="charts-row">
+        <el-card class="chart-card" shadow="never">
+          <template #header>
+            <span class="chart-title-line">访客来源分布（近 30 日）</span>
+          </template>
+          <v-chart class="chart-box" :option="sourcesOption" autoresize />
+        </el-card>
+        <el-card class="chart-card" shadow="never">
+          <template #header>
+            <span class="chart-title-line">内容增长趋势（近 30 日）</span>
+          </template>
+          <v-chart class="chart-box" :option="contentTrendOption" autoresize />
+        </el-card>
+      </div>
+
+      <p class="data-tip">
+        访问统计口径：全站浏览流（visit_logs，含未登录访客）；PV 为页面浏览次数，UV 按访客标识去重。
+        <template v-if="!data.visits_ready">（visit_logs 表尚未迁移，访问统计暂不可用）</template>
+      </p>
 
       <!-- ================= 邮件与邮箱验证 =================
            依赖 mail_logs 表与 users.email_verified 列，任一未迁移时
@@ -119,6 +137,16 @@
               <span class="chart-title-line">近 30 日 token 趋势</span>
             </template>
             <v-chart class="chart-box" :option="aiTrendOption" autoresize />
+          </el-card>
+        </div>
+
+        <div v-if="aiHasData" class="charts-row">
+          <el-card class="chart-card" shadow="never">
+            <template #header>
+              <span class="chart-title-line">上游响应耗时分桶</span>
+              <span class="section-note">排除本地缓存命中，仅统计实际调用上游的请求</span>
+            </template>
+            <v-chart class="chart-box" :option="aiLatencyOption" autoresize />
           </el-card>
         </div>
         <el-empty v-else description="暂无 AI 调用记录" />
@@ -246,7 +274,12 @@
           <template #header><span>最近访问</span></template>
 
           <el-table v-if="data.recent_visits.length" :data="data.recent_visits" size="small" stripe class="desk-table">
-            <el-table-column prop="nickname" label="用户" />
+            <el-table-column label="用户">
+              <template #default="{ row }">
+                <span v-if="row.is_login">{{ row.nickname }}</span>
+                <span v-else style="color: var(--text-dim)">访客</span>
+              </template>
+            </el-table-column>
             <el-table-column prop="page_name" label="页面" />
             <el-table-column prop="visited_at" label="时间" />
           </el-table>
@@ -258,7 +291,7 @@
                 <div class="mob-avatar"><el-icon><View /></el-icon></div>
                 <div class="mob-main">
                   <p class="mob-name mob-name--single">{{ row.page_name || row.page_url || '—' }}</p>
-                  <p v-if="row.nickname" class="mob-sub">{{ row.nickname }}</p>
+                  <p class="mob-sub">{{ row.is_login ? row.nickname : '访客' }}</p>
                 </div>
               </div>
               <div class="mob-fields">
@@ -431,14 +464,21 @@ const data = reactive({
   ai_daily_30: [],
   ai_ready: false,
   ai_ctx_cache_ready: false,
-  ai_cache_hit_ready: false
+  ai_cache_hit_ready: false,
+  // 全站访问统计（visit_logs 含匿名访客）
+  visits_ready: false,
+  sources: [],
+  content_daily_30: [],
+  ai_latency_buckets: []
 })
 
 const animated = reactive({
   total_users: 0,
   admin_count: 0,
   total_visits: 0,
+  uv_total: 0,
   today_visits: 0,
+  uv_today: 0,
   total_artworks: 0,
   total_comments: 0
 })
@@ -456,8 +496,8 @@ function onNarrowChange(e) {
 const statList = computed(() => [
   { key: 'total_users', label: '用户总数', icon: User, delta: '' },
   { key: 'admin_count', label: '管理员', icon: UserFilled, delta: '' },
-  { key: 'total_visits', label: '总访问量', icon: View, delta: '' },
-  { key: 'today_visits', label: '今日访问', icon: Timer, delta: '' },
+  { key: 'total_visits', label: '总访问量(PV)', icon: View, delta: '' },
+  { key: 'uv_today', label: '今日访客(UV)', icon: Timer, delta: '' },
   {
     key: 'total_artworks',
     label: '作品总数',
@@ -771,13 +811,17 @@ const roleOption = computed(() => {
   }
 })
 
+// 近 30 日全站访问趋势：PV / UV 双序列。
+// 后端已按本地日期轴补齐 30 天，前端直接消费，不再前端补零（避免 UTC 跨天偏差）。
 const dailyOption = computed(() => {
-  const filled = fillLastNDays(data.daily_30, 30)
-  const dates = filled.map(v => v.date.substring(5))
-  const values = filled.map(v => v.cnt)
+  const rows = data.daily_30 || []
+  const dates = rows.map(v => String(v.date || '').substring(5))
+  const pv = rows.map(v => Number(v.pv) || 0)
+  const uv = rows.map(v => Number(v.uv) || 0)
   return {
     tooltip: { trigger: 'axis' },
-    grid: { left: '3%', right: '4%', bottom: '10%', top: '8%', containLabel: true },
+    legend: { top: 0, textStyle: { color: '#aaa', fontSize: narrow.value ? 10 : 12 }, itemWidth: 12, itemHeight: 8 },
+    grid: { left: '3%', right: '4%', bottom: '10%', top: '16%', containLabel: true },
     xAxis: {
       type: 'category',
       boundaryGap: false,
@@ -791,25 +835,37 @@ const dailyOption = computed(() => {
       axisLabel: { color: '#999', fontSize: narrow.value ? 10 : 12 },
       splitLine: { lineStyle: { color: '#2a2a2a' } }
     },
-    series: [{
-      type: 'line',
-      smooth: true,
-      symbol: 'circle',
-      symbolSize: narrow.value ? 6 : 8,
-      data: values,
-      lineStyle: { width: 3, color: '#27ae60' },
-      itemStyle: { color: '#3498db' },
-      areaStyle: {
-        color: {
-          type: 'linear',
-          x: 0, y: 0, x2: 0, y2: 1,
-          colorStops: [
-            { offset: 0, color: 'rgba(39,174,96,0.35)' },
-            { offset: 1, color: 'rgba(39,174,96,0.02)' }
-          ]
+    series: [
+      {
+        name: 'PV',
+        type: 'line',
+        smooth: true,
+        symbol: 'circle',
+        symbolSize: narrow.value ? 6 : 8,
+        data: pv,
+        lineStyle: { width: 3, color: '#3498db' },
+        itemStyle: { color: '#3498db' },
+        areaStyle: {
+          color: {
+            type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+            colorStops: [
+              { offset: 0, color: 'rgba(52,152,219,0.30)' },
+              { offset: 1, color: 'rgba(52,152,219,0.02)' }
+            ]
+          }
         }
+      },
+      {
+        name: 'UV',
+        type: 'line',
+        smooth: true,
+        symbol: 'circle',
+        symbolSize: narrow.value ? 6 : 8,
+        data: uv,
+        lineStyle: { width: 3, color: '#f39c12' },
+        itemStyle: { color: '#f39c12' }
       }
-    }]
+    ]
   }
 })
 
@@ -897,6 +953,121 @@ const hourlyOption = computed(() => {
             { offset: 1, color: '#8CB4C5' }
           ]
         }
+      }
+    }]
+  }
+})
+
+// 访客来源分布（近 30 日）：直接 / 站内 / 站外
+const sourcesOption = computed(() => {
+  const list = data.sources || []
+  const labelMap = { direct: '直接访问', internal: '站内跳转', external: '站外来源' }
+  const colorMap = { direct: '#3498db', internal: '#27ae60', external: '#f39c12' }
+  const data = list.map(r => ({
+    name: labelMap[r.src] || r.src,
+    value: Number(r.cnt) || 0,
+    itemStyle: { color: colorMap[r.src] }
+  }))
+  return {
+    tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+    legend: { bottom: 0, textStyle: { color: '#aaa', fontSize: narrow.value ? 11 : 12 } },
+    series: [{
+      type: 'pie',
+      radius: ['45%', '72%'],
+      center: ['50%', '44%'],
+      avoidLabelOverlap: false,
+      itemStyle: { borderRadius: 4, borderColor: 'transparent', borderWidth: 3 },
+      label: { color: '#ccc', fontSize: narrow.value ? 11 : 13 },
+      data
+    }]
+  }
+})
+
+// 内容增长趋势（近 30 日）：作品 / 评论 双折线
+const contentTrendOption = computed(() => {
+  const rows = data.content_daily_30 || []
+  const dates = rows.map(v => String(v.date || '').substring(5))
+  const artworks = rows.map(v => Number(v.artworks) || 0)
+  const comments = rows.map(v => Number(v.comments) || 0)
+  return {
+    tooltip: { trigger: 'axis' },
+    legend: { top: 0, textStyle: { color: '#aaa', fontSize: narrow.value ? 10 : 12 }, itemWidth: 12, itemHeight: 8 },
+    grid: { left: '3%', right: '4%', bottom: '10%', top: '16%', containLabel: true },
+    xAxis: {
+      type: 'category',
+      boundaryGap: false,
+      data: dates,
+      axisLine: { lineStyle: { color: '#444' } },
+      axisLabel: { color: '#999', fontSize: narrow.value ? 10 : 12, interval: narrow.value ? 6 : 'auto' }
+    },
+    yAxis: {
+      type: 'value',
+      minInterval: 1,
+      axisLabel: { color: '#999', fontSize: narrow.value ? 10 : 12 },
+      splitLine: { lineStyle: { color: '#2a2a2a' } }
+    },
+    series: [
+      {
+        name: '作品',
+        type: 'line',
+        smooth: true,
+        symbol: 'circle',
+        symbolSize: narrow.value ? 6 : 8,
+        data: artworks,
+        lineStyle: { width: 3, color: '#3498db' },
+        itemStyle: { color: '#3498db' }
+      },
+      {
+        name: '评论',
+        type: 'line',
+        smooth: true,
+        symbol: 'circle',
+        symbolSize: narrow.value ? 6 : 8,
+        data: comments,
+        lineStyle: { width: 3, color: '#27ae60' },
+        itemStyle: { color: '#27ae60' }
+      }
+    ]
+  }
+})
+
+// AI 上游耗时分桶（排除本地缓存命中）
+const aiLatencyOption = computed(() => {
+  const list = data.ai_latency_buckets || []
+  return {
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    grid: { left: '3%', right: '8%', bottom: '8%', top: '8%', containLabel: true },
+    xAxis: {
+      type: 'category',
+      data: list.map(v => v.label),
+      axisLine: { lineStyle: { color: '#444' } },
+      axisLabel: { color: '#ccc', fontSize: narrow.value ? 10 : 12 }
+    },
+    yAxis: {
+      type: 'value',
+      minInterval: 1,
+      axisLabel: { color: '#999', fontSize: narrow.value ? 10 : 12 },
+      splitLine: { lineStyle: { color: '#2a2a2a' } }
+    },
+    series: [{
+      type: 'bar',
+      data: list.map(v => Number(v.cnt) || 0),
+      barWidth: '55%',
+      itemStyle: {
+        borderRadius: [3, 3, 0, 0],
+        color: {
+          type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+          colorStops: [
+            { offset: 0, color: '#9b59b6' },
+            { offset: 1, color: '#8CB4C5' }
+          ]
+        }
+      },
+      label: {
+        show: true,
+        position: 'top',
+        color: '#aaa',
+        fontSize: narrow.value ? 10 : 12
       }
     }]
   }
