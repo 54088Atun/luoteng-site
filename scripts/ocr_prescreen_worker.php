@@ -120,6 +120,10 @@ function ocr_worker_merge(array $fresh, ?array $prev): array {
         // 都不足以断言「与历史违规图高度相似」。
         $fresh['verdict'] = 'suspicious';
         $fresh['level']   = 'low';
+        // summary 必须同步改写：image_prescreen_verdict() 在「本次无命中」时给的是
+        // 「正常：未发现可疑特征」，原样留着会让界面出现「可疑」配「正常」的自相矛盾
+        // （2026-10-15：排除黑名单自匹配后，这条路径在投稿 #14 上被真实触发）。
+        $fresh['summary'] = '可疑：保留了上次扫描的线索但本次未复现（' . count($kept) . ' 项），请以人工看图为准';
     }
     $fresh['notes'] = array_values(array_unique(array_merge(
         (array)($fresh['notes'] ?? []),
@@ -303,6 +307,8 @@ if (isset($argv) && in_array('--selftest', $argv, true)) {
     $check(($m2['hits'][0]['detail'] ?? '') !== '' && str_contains($m2['hits'][0]['detail'], '本次未复现'), 'S2b 保留线索并标注来源');
     $check($m2['level'] === 'low', 'S2c 不可复现的旧线索降为 low（不冒充 high）');
     $check(count($m2['notes']) >= 1 && str_contains(implode(' ', $m2['notes']), '请人工确认'), 'S2d 追加人工确认提示');
+    $check(str_contains((string)($m2['summary'] ?? ''), '可疑') && !str_contains((string)($m2['summary'] ?? ''), '正常'),
+        'S2f 降级时 summary 同步改写（避免「可疑」配「正常」自相矛盾）', (string)($m2['summary'] ?? ''));
     $m2b = ocr_worker_merge(image_prescreen_verdict($baseLocal, null), $m2);
     $check(substr_count((string)($m2b['hits'][0]['detail'] ?? ''), '本次未复现') === 1,
         'S2e 多次回填不叠加「未复现」后缀', 'detail=' . ($m2b['hits'][0]['detail'] ?? ''));
