@@ -210,3 +210,60 @@ function ai_provider_first_available(array $keys, ?string $requested = null): ?s
     $attempts = ai_provider_attempts($keys, $requested);
     return $attempts[0] ?? null;
 }
+
+/** 识图（多模态）候选的默认顺序：deepseek 通道已实测可读图（见 P0-8 文档 §三） */
+const AI_VISION_DEFAULT_PROVIDERS = ['deepseek'];
+
+/**
+ * P0-8：识图（多模态）候选序列 —— 返回「供应商 + **视觉模型**」的组合。
+ *
+ * 与 ai_provider_attempts() 的两点差异：
+ *   1. 识图常常要用**同一家的另一个模型**（如 qwen 用 qwen-vl-plus 而不是 qwen-plus），
+ *      故模型名优先取该供应商配置里的 `visionModel`，缺省回退 `model`；
+ *   2. 只把**显式列入识图顺序**的供应商当候选，避免把纯文本模型拿去收 image_url。
+ *
+ * 候选来源 `$keys['vision']['providers']`（缺省 AI_VISION_DEFAULT_PROVIDERS）：
+ * 按顺序保留已配密钥者 → 按熔断状态过滤 → 过滤后为空则 fail-open 回退到已配密钥的全量
+ * （语义与 ai_provider_attempts 一致，避免单供应商环境被熔断成「连试都不试」）。
+ *
+ * 返回空数组表示「一个可用的识图供应商都没有」，调用方应据此**退回纯文本兜底**，
+ * 而不是把图片理解整体报错。
+ *
+ * @param array $keys ai-keys.local.php 返回的数组
+ * @return list<array{provider:string,model:string}>
+ */
+function ai_provider_vision_attempts(array $keys): array {
+    $order = $keys['vision']['providers'] ?? AI_VISION_DEFAULT_PROVIDERS;
+    if (!is_array($order) || $order === []) {
+        $order = AI_VISION_DEFAULT_PROVIDERS;
+    }
+
+    $configured = [];
+    foreach ($order as $provider) {
+        if (is_string($provider) && $provider !== '' && !empty($keys[$provider]['apiKey'])) {
+            $configured[] = $provider;
+        }
+    }
+    if ($configured === []) {
+        return [];
+    }
+
+    $available = [];
+    foreach ($configured as $provider) {
+        if (!ai_provider_is_tripped($keys, $provider)) {
+            $available[] = $provider;
+        }
+    }
+    $use = $available !== [] ? $available : $configured;
+
+    $attempts = [];
+    foreach ($use as $provider) {
+        $cfg   = ai_provider_cfg($keys, $provider);
+        $model = trim((string)($cfg['visionModel'] ?? ''));
+        if ($model === '') {
+            $model = (string)($cfg['model'] ?? '');
+        }
+        $attempts[] = ['provider' => $provider, 'model' => $model];
+    }
+    return $attempts;
+}

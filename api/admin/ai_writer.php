@@ -149,7 +149,10 @@ if ($action === 'image_meta') {
         }
     }
 }
-$visionEnabled = $imageParts !== [];
+// P0-8：识图要用「视觉候选序列」（可指定 visionModel，例如 qwen 的 qwen-vl-plus）。
+// 若一个识图供应商都没配，则**不启用视觉**、退回纯文本兜底 —— 而不是让图片理解整体报错。
+$visionAttempts = $action === 'image_meta' ? ai_provider_vision_attempts($keys) : [];
+$visionEnabled  = $imageParts !== [] && $visionAttempts !== [];
 if ($visionEnabled) {
     $instructions['image_meta'] = $imageMetaVisionInstruction;
 }
@@ -204,11 +207,25 @@ try {
     $fallbackUsed = false;
     $lastException = null;
 
-    foreach ($chain as $idx => $candidate) {
+    // P0-8：识图走视觉候选序列（供应商 + visionModel），文本调用维持原候选链。
+    $attempts = [];
+    if ($visionEnabled) {
+        $attempts = $visionAttempts;
+    } else {
+        foreach ($chain as $candidate) {
+            $attempts[] = ['provider' => $candidate, 'model' => null];
+        }
+    }
+
+    foreach ($attempts as $idx => $attempt) {
         // P0-1：selftest 原本锁定 $keys['deepseek']；改为变量 $prov 后同步更新 selftest:349
-        $prov = $candidate;
+        $prov = (string)$attempt['provider'];
+        // 模型名必须在下面覆盖 $keys[$prov] 之前取出 —— ai_provider_cfg() 的返回里不含 visionModel
+        $visionModel = trim((string)($attempt['model'] ?? ''));
         $keys[$prov] = ai_provider_cfg($keys, $prov);
-        $model = (string)($keys[$prov]['model'] ?? 'deepseek-chat');
+        $model = $visionModel !== '' ? $visionModel : (string)($keys[$prov]['model'] ?? 'deepseek-chat');
+        // sse_upstream_round() 用 $cfg['model'] 作为 payload.model 的缺省值，故这里要落到配置上
+        $keys[$prov]['model'] = $model;
 
         try {
             $round = sse_upstream_round($keys[$prov], [
