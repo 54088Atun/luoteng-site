@@ -102,3 +102,14 @@ frontend/dist_bak_*/
 
 # 本地 npm 缓存（构建时可能生成）
 .npm-cache/
+
+# === 竞赛过程材料（任务清单 / 优化方案 / 周进展 / 性能留证）===
+# 不入库：属本地推演与过程记录，不是站点源码；本地留存于 D:\MyInformation\Job\MyServer\竞赛材料
+# 仓库 output/ 只保留对外交付物（技术文档、接口文档、实拍截图）
+/output/P0-*.md
+/output/P1-*.md
+/output/W*.md
+/output/*优化方案.md
+/output/*优化清单.md
+/output/luoteng_animation_optimization_checklist.md
+/output/lighthouse-*.report.*
