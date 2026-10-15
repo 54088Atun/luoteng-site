@@ -113,3 +113,7 @@ frontend/dist_bak_*/
 /output/*优化清单.md
 /output/luoteng_animation_optimization_checklist.md
 /output/lighthouse-*.report.*
+# 运营数据脚本（changelog 导入用；本地留存，不入库）
+/output/luoteng_*.sql
+# AI 评测报告（过程留证；本地留存，不入库）
+/docs/ai-eval-*.md
