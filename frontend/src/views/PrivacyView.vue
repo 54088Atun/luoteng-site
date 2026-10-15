@@ -194,8 +194,23 @@
             </tbody>
           </table>
         </div>
+        <p class="pv-lead">
+          就「是否会将你的内容用于模型训练」这一点，两家服务商的条款承诺<strong>并不相同</strong>。
+          本站于 <strong>2026-10-15</strong> 核对其官方公开条款，如实转述如下：
+        </p>
+        <ul class="pv-list">
+          <li>
+            <strong>阿里云百炼（通义千问）</strong>：官方承诺「<strong>绝不会将您的数据用于模型训练</strong>」，
+            同时载明会依据法律法规要求<strong>存储</strong>调用过程中产生的数据（该承诺适用于按量付费方式，本站即属此方式）。
+          </li>
+          <li>
+            <strong>DeepSeek</strong>：<strong>未作出「不用于训练」的承诺</strong>。其隐私政策载明，
+            在经安全加密技术处理和去标识化的前提下，<strong>可能会</strong>将服务所收集的输入及对应输出
+            用于其模型训练与服务优化；其给出的退出方式是在其自身产品内关闭相应开关。
+          </li>
+        </ul>
         <p class="pv-lead pv-lead--quiet">
-          上述 AI 与云服务商的具体数据用途与保留期<strong>以其各自条款为准</strong>，本站无法替其作出承诺；
+          以上仅为对服务商公开条款的如实转述，<strong>不构成本站的承诺</strong>；其具体数据用途与保留期以各服务商最新条款为准。
           如你对此有疑问，可通过「联系我们」告知，我们可以为你<strong>改用纯人工审核</strong>（即不将内容发送给 AI 服务商）。
         </p>
       </section>
