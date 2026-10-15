@@ -242,7 +242,18 @@ function ai_usage_record(array $data): void {
 function ai_usage_prompt_chars(array $messages): int {
     $n = 0;
     foreach ($messages as $m) {
-        $n += mb_strlen((string)($m['content'] ?? ''), 'UTF-8');
+        $content = $m['content'] ?? '';
+        // P0-8：多模态消息的 content 是 parts 数组（text + image_url）。
+        // 这里只累计文本字数 —— 把 base64 图片算进来会让「提示词字数」这个口径彻底失真。
+        if (is_array($content)) {
+            foreach ($content as $part) {
+                if (is_array($part) && ($part['type'] ?? '') === 'text') {
+                    $n += mb_strlen((string)($part['text'] ?? ''), 'UTF-8');
+                }
+            }
+            continue;
+        }
+        $n += mb_strlen((string)$content, 'UTF-8');
     }
     return $n;
 }

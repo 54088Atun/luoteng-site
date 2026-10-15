@@ -30,6 +30,7 @@ require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../ai_usage_lib.php'; // P0-2 用量记录（仅度量指标，不含文案正文）
 require_once __DIR__ . '/../sse_stream_lib.php';
 require_once __DIR__ . '/../ai_provider_lib.php'; // P0-1：多供应商路由与降级
+require_once __DIR__ . '/../image_vision_lib.php'; // P0-8：站内图片 → 多模态部件（安全边界，独立成 lib 便于自测）
 
 // 越早越好：必须在任何输出之前覆盖 config.php 的 JSON 响应头
 sse_boot();
@@ -64,6 +65,12 @@ $body = get_post();
 $action = $body['action'] ?? '';
 $text = trim((string)($body['text'] ?? ''));
 $context = trim((string)($body['context'] ?? ''));
+
+// P0-8：可选的多模态输入（站内图片地址数组）。仅 image_meta 消费，其它动作忽略。
+$rawImageUrls = $body['image_urls'] ?? [];
+if (!is_array($rawImageUrls)) {
+    $rawImageUrls = [];
+}
 
 $allowed = ['polish', 'expand', 'simplify', 'translate_en', 'translate_ja', 'extract_tags', 'image_meta'];
 if (!in_array($action, $allowed, true)) {
@@ -109,10 +116,16 @@ $instructions = [
     'translate_en'  => '请把下面的文案翻译成地道、自然的英文：保持原意、语气与分段/换行结构，不增删事实，不生硬直译。只输出译文正文。',
     'translate_ja'  => '请把下面的文案翻译成地道、自然的日文：保持原意、语气与分段/换行结构，不增删事实，不生硬直译。只输出译文正文。',
     'extract_tags'  => "请从下面的作品文案中提取标签与摘要：标签 3~6 个，每个 2~5 个汉字或常见英文词，避免作品名、避免“插画/作品/设计”这类空泛词；摘要为一句不超过 30 字的中文。必须严格按以下两行输出：\n标签：标签A、标签B、标签C\n摘要：一句话摘要",
-    // P0-8：投稿图片 → 简介/标签建议。输入是「线索」（图片 OCR 摘要 + 投稿元数据），
-    // 不是原文；无视觉模型时严禁臆测画面，线索不足要如实说明。
+    // P0-8：投稿图片 → 简介/标签建议。**无图可用**时的保守版指令：只依据「线索」
+    // （图片 OCR 摘要 + 投稿元数据）推断，严禁臆测画面。有图可用时改用下方 $imageMetaVisionInstruction。
     'image_meta'    => "下面是一个投稿作品的可用线索（图片识别文字、标题、类别、作者标签/简介等）。请据此生成：①一条不超过 60 字的中文简介（描述作品内容或主旨）；②标签 3~6 个，每个 2~5 个汉字或常见英文词，避免作品名、避免“插画/作品/设计”这类空泛词。\n【硬性约束】只能依据给定线索推断，不得编造线索中不存在的画面元素；若线索不足以判断画面内容（例如未识别到任何文字），请如实写出保守简介并说明“图片文字线索有限”。",
 ];
+
+// P0-8（2026-10-15 升级）：能取到站内图片时的「真视觉」指令与人设。
+// 实测依据：站内 deepseek 通道按 OpenAI 多模态格式传 image_url 可正常读图
+// （94x94 蓝底白圆、560x160 随机数字图 9515-3871 均被准确读出），故不再走「只有文字线索」的保守路线。
+$imageMetaVisionInstruction = "下面给出一个投稿作品的**作品图片**与其线索（标题、类别、作者标签/简介、图片上的文字）。请先看图，再据此生成：①一条不超过 60 字的中文简介（描述画面内容或主旨）；②标签 3~6 个，每个 2~5 个汉字或常见英文词，避免作品名、避免“插画/作品/设计”这类空泛词。\n【硬性约束】只描述你**实际看到**的画面，不得编造图中不存在的元素；若图片确实无法辨认（严重模糊、纯色空白等），如实说明。";
+$imageMetaVisionSystem = '你是内容编辑助手，能看图并据实描述画面，为作品生成简介与标签；绝不编造图中不存在的内容，严格遵循输出格式。';
 
 $contextLine = $context !== '' ? "使用场景：{$context}\n" : '';
 // P0-8：image_meta 的输入是「线索」而非原文，输出规则也要求固定两行 —— 这两处按动作区分，
@@ -121,6 +134,26 @@ $subjectLabel = $action === 'image_meta' ? '线索' : '原文';
 $outputRule = $action === 'image_meta'
     ? '只输出「描述：」与「标签：」两行，不要任何解释、前后缀或 Markdown 标记。'
     : '只输出修改后的文案本身，不要任何解释、前后缀或 Markdown 标记。';
+
+// P0-8：尝试把站内图片转成多模态部件（最多 3 张）。取不到就退守原「只有线索」的保守路径，
+// 两种路径都不会编造画面 —— 区别只在于「能不能真看」。
+$imageParts = [];
+if ($action === 'image_meta') {
+    foreach (array_slice($rawImageUrls, 0, 3) as $rawUrl) {
+        if (!is_string($rawUrl)) {
+            continue;
+        }
+        $part = image_vision_part($rawUrl);
+        if ($part !== null) {
+            $imageParts[] = $part;
+        }
+    }
+}
+$visionEnabled = $imageParts !== [];
+if ($visionEnabled) {
+    $instructions['image_meta'] = $imageMetaVisionInstruction;
+}
+
 $prompt = $instructions[$action] . "\n"
     . $contextLine
     . $outputRule . "\n\n"
@@ -131,8 +164,10 @@ $systemLine = match ($action) {
     'translate_en' => '你是一名中译英专业译者，译文自然地道、忠实原意，只返回译文正文。',
     'translate_ja' => '你是一名中译日专业译者，译文自然地道、忠实原意，只返回译文正文。',
     'extract_tags' => '你是内容编辑助手，负责从文案中提取结构化标签与摘要，必须严格遵循用户要求的输出格式。',
-    // P0-8：明确「不得编造未提供的信息」，避免无视觉模型时凭空生成画面描述
-    'image_meta'   => '你是内容编辑助手，负责依据给定线索为作品生成简介与标签，绝不编造线索中未提供的信息，严格遵循输出格式。',
+    // P0-8：无图可用时明确「不得编造未提供的信息」；能取到站内图片时改用「能看图」的视觉人设
+    'image_meta'   => $visionEnabled
+        ? $imageMetaVisionSystem
+        : '你是内容编辑助手，负责依据给定线索为作品生成简介与标签，绝不编造线索中未提供的信息，严格遵循输出格式。',
     default        => '你是一个中文文案编辑助手，擅长让文字更通顺、更有吸引力。只返回修改后的正文。',
 };
 
@@ -143,9 +178,20 @@ $chain = ai_provider_attempts($keys);
 $prov = $chain[0] ?? 'deepseek';
 $model = (string)(ai_provider_cfg($keys, $prov)['model'] ?? 'deepseek-chat');
 
+// P0-8：有图时把 user 消息改为多模态 parts（文本 + 图片）；无图时保持纯字符串，
+// 使其它动作与「无图兜底」两条路径的消息结构与本改造前完全一致（契约零漂移）。
+$userContent = $prompt;
+if ($visionEnabled) {
+    $parts = [['type' => 'text', 'text' => $prompt]];
+    foreach ($imageParts as $imagePart) {
+        $parts[] = $imagePart;
+    }
+    $userContent = $parts;
+}
+
 $messages = [
     ['role' => 'system', 'content' => $systemLine],
-    ['role' => 'user', 'content' => $prompt],
+    ['role' => 'user', 'content' => $userContent],
 ];
 
 // P0-2：记录用量（scene 直接用 action，便于区分润色/扩写/翻译等各功能的消耗）。

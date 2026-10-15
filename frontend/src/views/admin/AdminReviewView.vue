@@ -333,15 +333,15 @@
             <p v-if="preScreenWarn" class="pre-notes pre-warn">{{ preScreenWarn }}</p>
           </section>
 
-          <!-- P0-8：投稿图片 → 简介/标签建议（OCR + LLM 兜底链；仅建议，人工采纳） -->
+          <!-- P0-8：投稿图片 → 简介/标签建议（真视觉输入；取不到图时退回 OCR+元数据；仅建议，人工采纳） -->
           <section v-if="cur.type === 'artwork'" class="ai-panel meta-panel">
             <h4 class="ai-title">
               AI 图片理解
               <span class="agent-badge">建议</span>
             </h4>
             <p class="meta-hint">
-              依据「图片识别文字 + 投稿元数据」生成简介与标签。当前未配置视觉模型，AI 无法直接“看图”；
-              图片中若无可识别文字，线索有限，结果会偏保守。
+              AI 直接读取作品图片，结合投稿元数据（标题 / 类别 / 作者标签 / 简介）生成简介与标签；
+              图片确实无法辨认时（严重模糊、纯色空白）会如实说明。结果仅为建议，需点「采纳到投稿」才写入。
             </p>
             <div class="meta-actions">
               <el-button
@@ -712,6 +712,16 @@ const ocrText = computed(() => {
   return String(ocr.summary || '').trim()
 })
 
+// P0-8：交给后端的作品图片地址（最多 3 张）。
+// 只挑站内 /uploads/ 相对路径 —— 后端同样只认这一类，且会读本地文件而不是抓远端，避免 SSRF。
+const imageUrlsForMeta = computed(() => {
+  const urls = payload.value?.image_urls
+  if (!Array.isArray(urls)) return []
+  return urls
+    .filter((u) => typeof u === 'string' && u.startsWith('/uploads/'))
+    .slice(0, 3)
+})
+
 // 组装「线索」文本交给后端 —— 只用站内已有信息，不额外抓取
 function buildImageEvidence() {
   const p = payload.value || {}
@@ -752,7 +762,13 @@ async function runImageMeta() {
 
   const res = await aiSession.runStream({
     path: '/admin/ai_writer.php',
-    body: { action: 'image_meta', text: buildImageEvidence(), context: '投稿图片理解' },
+    // P0-8：把作品图片一并交给后端（后端只接受站内 /uploads/ 地址并读本地文件，不做远端抓取）
+    body: {
+      action: 'image_meta',
+      text: buildImageEvidence(),
+      context: '投稿图片理解',
+      image_urls: imageUrlsForMeta.value
+    },
     scene: 'image_meta',
     // 边生成边显示：先铺增量，不必盯转圈
     onDelta: (d) => {
