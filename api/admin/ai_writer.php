@@ -149,7 +149,7 @@ if ($action === 'image_meta') {
         }
     }
 }
-// P0-8：识图要用「视觉候选序列」（可指定 visionModel，例如 qwen 的 qwen-vl-plus）。
+// P0-8：识图要用「视觉候选序列」（可指定 visionModel，例如 qwen 的 qwen3-vl-plus）。
 // 若一个识图供应商都没配，则**不启用视觉**、退回纯文本兜底 —— 而不是让图片理解整体报错。
 $visionAttempts = $action === 'image_meta' ? ai_provider_vision_attempts($keys) : [];
 $visionEnabled  = $imageParts !== [] && $visionAttempts !== [];

@@ -218,7 +218,7 @@ const AI_VISION_DEFAULT_PROVIDERS = ['deepseek'];
  * P0-8：识图（多模态）候选序列 —— 返回「供应商 + **视觉模型**」的组合。
  *
  * 与 ai_provider_attempts() 的两点差异：
- *   1. 识图常常要用**同一家的另一个模型**（如 qwen 用 qwen-vl-plus 而不是 qwen-plus），
+ *   1. 识图常常要用**同一家的另一个模型**（如 qwen 用 qwen3-vl-plus 而不是 qwen-plus），
  *      故模型名优先取该供应商配置里的 `visionModel`，缺省回退 `model`；
  *   2. 只把**显式列入识图顺序**的供应商当候选，避免把纯文本模型拿去收 image_url。
  *

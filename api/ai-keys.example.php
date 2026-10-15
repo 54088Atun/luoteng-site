@@ -50,6 +50,9 @@ return [
         'endpoint'  => 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
         'model'     => 'qwen-plus',
         // 文本任务用 model；识图任务用 visionModel（同一密钥、同一 endpoint）
-        'visionModel' => 'qwen-vl-plus',
+        // ⚠ 模型名必须先用 GET <endpoint 基址>/models 核对你账号实际可用的清单：
+        //   2026-10-15 实测阿里云百炼账号下有 qwen3-vl-plus / qwen-vl-ocr，**没有** qwen-vl-plus
+        //   （填错不会报错给用户，只会静默回落到下一个候选）。
+        'visionModel' => 'qwen3-vl-plus',
     ],
 ];

@@ -43,7 +43,9 @@ return [
     //     'apiKey'      => '',
     //     'endpoint'    => 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
     //     'model'       => 'qwen-plus',      // 文本任务用的模型
-    //     'visionModel' => 'qwen-vl-plus',   // 识图任务用的视觉模型（同一密钥、同一 endpoint）
+    //     'visionModel' => 'qwen3-vl-plus',   // 识图任务用的视觉模型（同一密钥、同一 endpoint）
+    //     // ⚠ 模型名先用 GET <endpoint 基址>/models 核对：2026-10-15 实测百炼账号下有
+    //     //   qwen3-vl-plus / qwen-vl-ocr，**没有** qwen-vl-plus（填错只会静默回落到下一个候选）
     // ],
 
     'default' => 'deepseek',
