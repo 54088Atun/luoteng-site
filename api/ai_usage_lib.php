@@ -38,7 +38,7 @@ function ai_usage_scenes(): array {
         'sign', 'unlock', 'luck', 'countdown', 'rain', 'secret',
         // 后台文案助手（ai_writer.php 的各 action）
         'polish', 'expand', 'simplify', 'translate_en', 'translate_ja', 'extract_tags',
-        // P0-8：投稿图片 → 简介/标签建议（OCR + LLM 兜底链）
+        // P0-8：投稿图片 → 简介/标签建议（有图直读画面，无图退回 OCR + 元数据）
         'image_meta',
         // 投稿自动审核
         'moderation',

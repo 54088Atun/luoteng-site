@@ -697,7 +697,7 @@ const preScreenWarn = computed(() => {
   return ''
 })
 
-/* ---- P0-8：投稿图片 → 简介/标签建议（OCR + LLM 兜底链；仅建议，人工采纳）----
+/* ---- P0-8：投稿图片 → 简介/标签建议（有图直读画面，无图退回 OCR+元数据；仅建议，人工采纳）----
  * P1-15：流式状态机与错误边界改用 aiSession store，本组件不再自带 running/error 散点状态。
  */
 const aiSession = useAiSessionStore()

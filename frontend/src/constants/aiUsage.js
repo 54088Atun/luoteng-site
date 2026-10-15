@@ -22,7 +22,7 @@ export const AI_SCENE_LABELS = {
   translate_en: '译英',
   translate_ja: '译日',
   extract_tags: '标签提取',
-  // P0-8：投稿图片 → 简介/标签建议（OCR + LLM 兜底链）
+  // P0-8：投稿图片 → 简介/标签建议（有图直读画面，无图退回 OCR + 元数据）
   image_meta: '图片简介/标签',
   // 投稿自动审核
   moderation: '投稿审核',
