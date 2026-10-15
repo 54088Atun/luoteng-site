@@ -141,6 +141,15 @@
           <span class="act-icon" aria-hidden="true">{{ artwork.favorited ? '⭐' : '☆' }}</span>
           <span class="act-text">收藏 {{ artwork.favorite_count || 0 }}</span>
         </button>
+        <!-- 分享：本地 Canvas 生成分享卡片（含二维码），纯前端零外发 -->
+        <button
+          type="button"
+          class="act-btn"
+          @click="shareOpen = true"
+        >
+          <span class="act-icon" aria-hidden="true">↗</span>
+          <span class="act-text">分享</span>
+        </button>
         <a v-if="isLoggedIn && artwork.file_url" :href="artwork.file_url" class="btn-download" download>
           下载文件
         </a>
@@ -194,6 +203,17 @@
         <span class="fab-plus">+</span>
         <span class="fab-label">投稿</span>
       </router-link>
+
+      <!-- 作品分享卡片：Canvas 本地生成 -->
+      <ShareCardModal
+        v-if="shareOpen"
+        :artwork-id="artwork.id"
+        :title="artwork.title"
+        :author="artwork.author_name || '作者'"
+        :avatar="authorAvatarSrc"
+        :cover="images[0]?.image_url || ''"
+        @close="shareOpen = false"
+      />
     </div>
 </template>
 
@@ -206,6 +226,7 @@ import { useSocialApi } from '@/api/social'
 import { escapeHtml } from '@/utils/html.js'
 import { useToast } from '@/composables/useToast'
 import CommentItem from '@/components/CommentItem.vue'
+import ShareCardModal from '@/components/ShareCardModal.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -219,6 +240,7 @@ const loading = ref(false)
 const images = ref([])
 const currentIndex = ref(0)
 const interacting = ref(false)
+const shareOpen = ref(false)
 let carouselTimer = null
 
 /* ---------------- 图片放大查看 ---------------- */

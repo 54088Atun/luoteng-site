@@ -23,6 +23,11 @@ export function useAdminApi() {
       return get('/admin/dashboard.php')
     },
 
+    // 数据大屏（只读统计：visit_logs 全站浏览流 + 内容趋势 + AI 用量）
+    getBigScreen() {
+      return get('/admin/bigscreen.php')
+    },
+
     // 维护/闭站状态
     getMaintenance() {
       return get('/admin/maintenance.php')

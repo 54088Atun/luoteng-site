@@ -35,6 +35,7 @@ import BindEmailView from '@/views/BindEmailView.vue'
 const AdminLayout = () => import('@/layouts/AdminLayout.vue')
 const AdminLoginView = () => import('@/views/admin/AdminLoginView.vue')
 const AdminDashboardView = () => import('@/views/admin/AdminDashboardView.vue')
+const AdminBigScreenView = () => import('@/views/admin/AdminBigScreenView.vue')
 const AdminMaintenanceView = () => import('@/views/admin/AdminMaintenanceView.vue')
 const AdminAnnouncementView = () => import('@/views/admin/AdminAnnouncementView.vue')
 const AdminUsersView = () => import('@/views/admin/AdminUsersView.vue')
@@ -251,6 +252,12 @@ const routes = [
         name: 'AdminDashboard',
         component: AdminDashboardView,
         meta: { title: '数据概览 - 管理后台' }
+      },
+      {
+        path: 'bigscreen',
+        name: 'AdminBigScreen',
+        component: AdminBigScreenView,
+        meta: { title: '数据大屏 - 管理后台' }
       },
       {
         path: 'maintenance',

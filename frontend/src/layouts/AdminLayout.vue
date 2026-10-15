@@ -16,6 +16,10 @@
           <el-icon><DataLine /></el-icon>
           <span>数据概览</span>
         </el-menu-item>
+        <el-menu-item index="/admin/bigscreen">
+          <el-icon><DataAnalysis /></el-icon>
+          <span>数据大屏</span>
+        </el-menu-item>
 
         <!-- 内容管理 -->
         <el-sub-menu v-if="menuVisible(['artworks', 'categories', 'banners', 'media', 'comments', 'changelog', 'extras', 'review'])" index="grp-content">
@@ -135,7 +139,7 @@ import { useAuthStore } from '@/stores/auth'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import AccentToggle from '@/components/AccentToggle.vue'
 import {
-  DataLine, Picture, Bell, Setting
+  DataLine, DataAnalysis, Picture, Bell, Setting
 } from '@element-plus/icons-vue'
 
 const route = useRoute()
