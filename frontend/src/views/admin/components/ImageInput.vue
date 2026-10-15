@@ -56,8 +56,11 @@ async function handleChange(file) {
     const formData = new FormData()
     formData.append('file', raw)
     const res = await uploadFile(formData)
-    if (res.success && res.data?.url) {
-      emit('update:modelValue', res.data.url)
+    // /admin/upload.php 返回的是打平结构 { ok, success, msg, url, path, ... }，没有 data 层；
+    // useApi.normalizeResponse 发现 success 存在却没有 data，会把 data 置为 null，故只能读顶层 url。
+    // （全仓其余 4 处 uploadFile 调用同样读顶层 res.url，只有本文件与 AdminMediaView 读错了层级）
+    if (res.ok && res.url) {
+      emit('update:modelValue', res.url)
       ElMessage.success('上传成功')
     } else {
       ElMessage.error(res.message || '上传失败')

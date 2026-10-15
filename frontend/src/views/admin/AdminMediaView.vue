@@ -198,7 +198,8 @@ async function uploadMedia(options) {
     const formData = new FormData()
     formData.append('file', options.file)
     const res = await adminApi.uploadFile(formData)
-    if (res.success && res.data?.url) {
+    // 同 ImageInput：upload.php 的 url 在顶层，data 层被归一化为 null
+    if (res.ok && res.url) {
       ElMessage.success('上传成功')
       load()
     } else {
