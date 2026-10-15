@@ -59,11 +59,18 @@ check('文件不存在 → 拒绝', image_vision_part('/uploads/images/nope.png'
 check('空字符串 → 拒绝', image_vision_part('', $root) === null);
 check('纯空格 → 拒绝', image_vision_part('   ', $root) === null);
 
-echo "-- 1280x 缩略图优先（控制 base64 体积）--\n";
-$thumbBody = $tinyPng . str_repeat("\x00", 64); // 故意加料，便于区分取自哪一份
+echo "-- 原图 / 1280x 缩略图：取体积更小的那份 --\n";
+// 情形 1：缩略图更小 → 应取缩略图
+$thumbBody = "\x89PNG\r\n\x1a\n" . str_repeat("\x11", 8);         // 比原图小
 file_put_contents($root . '/uploads/images/a.1280x.png', $thumbBody);
-$thumbPart = image_vision_part('/uploads/images/a.png', $root);
-check('存在 1280x 时取缩略图而非原图', is_array($thumbPart) && strpos((string)($thumbPart['image_url']['url'] ?? ''), base64_encode($thumbBody)) !== false);
+$smallerPart = image_vision_part('/uploads/images/a.png', $root);
+check('缩略图更小时取缩略图', is_array($smallerPart) && strpos((string)($smallerPart['image_url']['url'] ?? ''), base64_encode($thumbBody)) !== false);
+
+// 情形 2：缩略图更大（实测 PNG 重编码会比原图更大）→ 应回退原图
+$bigThumb = $tinyPng . str_repeat("\x00", 512);
+file_put_contents($root . '/uploads/images/a.1280x.png', $bigThumb);
+$fallbackPart = image_vision_part('/uploads/images/a.png', $root);
+check('缩略图反而更大时回退原图', is_array($fallbackPart) && strpos((string)($fallbackPart['image_url']['url'] ?? ''), base64_encode($tinyPng)) !== false);
 
 echo "-- 超限体积 → 拒绝 --\n";
 file_put_contents($root . '/uploads/images/big.png', $tinyPng . str_repeat("\x00", IMAGE_VISION_MAX_BYTES));

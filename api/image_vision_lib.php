@@ -14,7 +14,7 @@
  *   - 扩展名白名单 jpg/jpeg/png/gif/webp
  *   - realpath 必须落在 <站点根>/uploads 之内（挡符号链接与编码绕过）
  *   - 单文件 ≤ 4MB
- *   - 优先取 1280x 缩略图（上传管线 THUMB_WIDTHS=[640,1280] 产物），控制 base64 体积
+ *   - 在「原图 / 1280x 缩略图」中取实际字节数更小的一份（缩略图不保证更小，详见函数内注释）
  */
 
 /** 单张图片的体积上限：base64 会放大约 1/3，4MB 原图约 5.3MB 请求体 */
@@ -64,10 +64,25 @@ function image_vision_part(string $url, ?string $siteRoot = null): ?array
         return null;
     }
 
+    // 候选：1280x 缩略图 + 原图，取**实际体积更小**的那份。
+    // 不能无条件信任缩略图：实测 PNG 场景下重编码的 1280x 反而比原图更大
+    // （1400x760 原图 35.6KB → 同图 1280x 缩略图 49.2KB），所以按字节数择优而不是按命名。
     $pi    = pathinfo($full);
     $thumb = $pi['dirname'] . '/' . $pi['filename'] . '.1280x.' . $pi['extension'];
-    $use   = is_file($thumb) ? $thumb : $full;
-    if (!is_file($use) || filesize($use) > IMAGE_VISION_MAX_BYTES) {
+    $use   = null;
+    foreach ([$thumb, $full] as $cand) {
+        if (!is_file($cand)) {
+            continue;
+        }
+        $size = filesize($cand);
+        if ($size > IMAGE_VISION_MAX_BYTES) {
+            continue;
+        }
+        if ($use === null || $size < filesize($use)) {
+            $use = $cand;
+        }
+    }
+    if ($use === null) {
         return null;
     }
 
