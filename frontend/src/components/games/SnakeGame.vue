@@ -110,7 +110,6 @@ const {
   resize
 } = useGameCanvas(canvasRef)
 
-const GRID = 20
 // 移动间隔基准（毫秒）：最初 150 过快，曾降为 750；现按反馈上调 1/3 → 560ms/格
 const BASE_SPEED = 560
 // 随长度加速：每多 1 节间隔减少 8ms（长 3 起步）

@@ -66,7 +66,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useLeaderboardApi } from '@/api/leaderboard'
 import { useGameStorage } from '@/composables/useGameStorage'
 

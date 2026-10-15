@@ -260,7 +260,7 @@ async function save() {
     } else {
       const backendErrors = res.data?.errors
       if (backendErrors && typeof backendErrors === 'object') {
-        Object.entries(backendErrors).forEach(([field, msg]) => {
+        Object.keys(backendErrors).forEach((field) => {
           formRef.value?.validateField(field).catch(() => {})
         })
       }

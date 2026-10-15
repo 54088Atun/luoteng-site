@@ -53,6 +53,8 @@
             >
               <span class="qn-item-icon" aria-hidden="true">{{ item.icon }}</span>
               <span class="qn-item-text">
+                <!-- 只渲染本组件内静态 NAV_ITEMS 的 name；highlight() 除插入固定 <mark> 标签外不引入任何外部输入 -->
+                <!-- eslint-disable-next-line vue/no-v-html -->
                 <span class="qn-item-name" v-html="highlight(item.name)"></span>
                 <span class="qn-item-en">{{ item.en }}</span>
               </span>

@@ -640,10 +640,6 @@ function isImg(v) {
   return typeof v === 'string' && (v.startsWith('/uploads/') || v.startsWith('http'))
 }
 
-function statusText(s) {
-  return STATUS_TEXT[s] || s || '未知'
-}
-
 /* 状态展示（approved 区分 上架中 / 已下架） */
 function statusLabel(row) {
   if (row.status === 'approved') return row.offline ? '已下架' : '已上架'

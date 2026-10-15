@@ -40,12 +40,16 @@
       <section class="mj-stats-section" aria-label="战绩周榜与变化趋势">
         <h3 class="mj-stats-title">战绩周榜</h3>
         <div v-if="statsLoading" class="mj-stats-loading">榜单加载中...</div>
+        <!-- HTML 由 renderMjStats() 用固定模板拼接，用户可控字段（昵称等）均已 escapeHtml() 转义 -->
+        <!-- eslint-disable-next-line vue/no-v-html -->
         <div v-else class="mj-stats-body" v-html="statsHtml"></div>
       </section>
 
       <section class="mj-stats-section" aria-label="牌谱数据分析">
         <h3 class="mj-stats-title">牌谱数据分析</h3>
         <div v-if="stats2Loading" class="mj-stats-loading">数据分析加载中...</div>
+        <!-- HTML 由 renderMjStats2() 用固定模板拼接，用户可控字段（昵称/番型）均已 escapeHtml() 转义 -->
+        <!-- eslint-disable-next-line vue/no-v-html -->
         <div v-else class="mj-stats-body" v-html="stats2Html"></div>
       </section>
     </main>

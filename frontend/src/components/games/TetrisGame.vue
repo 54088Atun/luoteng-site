@@ -162,7 +162,6 @@ const canvasRef = ref(null)
 const upcomingRef = ref(null)
 const {
   ctx,
-  dpr,
   beginFrame,
   onFrame,
   start: startLoop,

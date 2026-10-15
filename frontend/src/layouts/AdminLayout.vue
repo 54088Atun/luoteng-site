@@ -151,13 +151,6 @@ watch(
   }
 )
 
-// 后台子路由记录（/admin/* 的子记录），取匹配链末端的 default 组件
-const viewComponent = computed(() => {
-  const matched = route.matched
-  const last = matched[matched.length - 1]
-  return (last && last.components && last.components.default) || null
-})
-
 const activeMenu = computed(() => route.path)
 
 const roleDisplay = computed(() => {

@@ -43,8 +43,8 @@ const previewUrl = computed(() => {
   return val.startsWith('/') || val.startsWith('http') ? val : ''
 })
 
-async function handleChange(uploadFile) {
-  const raw = uploadFile.raw
+async function handleChange(file) {
+  const raw = file.raw
   if (!raw) return
   if (!raw.type.startsWith('image/')) {
     ElMessage.warning('请选择图片文件')
