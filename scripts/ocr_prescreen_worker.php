@@ -233,12 +233,20 @@ function ocr_worker_run(string $bin, string $png, string $langs, int $timeoutSec
 
     $out = '';
     $err = '';
+    $exitCode = null;
     $deadline = microtime(true) + $timeoutSec;
     while (true) {
         $out .= (string)stream_get_contents($pipes[1]);
         $err .= (string)stream_get_contents($pipes[2]);
         $status = proc_get_status($proc);
-        if (!$status['running']) break;
+        if (!$status['running']) {
+            // 退出码必须在这里取。进程结束后 proc_get_status() 已经回收了子进程，
+            // 之后 proc_close() 只会拿到 -1；旧实现拿 -1 当「非 0」判失败，
+            // 于是把「这张图本来就没有机器可读文字」误判成「识别失败」（2026-10-15 修正）。
+            $exitCode = (isset($status['exitcode']) && is_int($status['exitcode']) && $status['exitcode'] >= 0)
+                ? $status['exitcode'] : null;
+            break;
+        }
         if (microtime(true) > $deadline) {
             proc_terminate($proc, 9);
             while (proc_get_status($proc)['running']) { usleep(20000); }
@@ -255,11 +263,16 @@ function ocr_worker_run(string $bin, string $png, string $langs, int $timeoutSec
     }
     fclose($pipes[1]);
     fclose($pipes[2]);
-    $code = proc_close($proc);
+    $closeCode = proc_close($proc); // 兜底，通常为 -1（原因见上）
 
-    $text = trim(preg_replace('/[ \t]+/u', ' ', $out) ?? $out);
-    if ($code !== 0 && $text === '') {
-        return ['ok' => false, 'text' => '', 'error' => trim($err) !== '' ? trim($err) : ('tesseract 退出码 ' . $code)];
+    $text   = trim(preg_replace('/[ \t]+/u', ' ', $out) ?? $out);
+    $errTxt = trim($err);
+    $real   = $exitCode ?? ($closeCode >= 0 ? $closeCode : null);
+
+    // 判定口径：有文字即成功；没文字时只有「有明确错误证据」才算失败。
+    // 「退出码 0、stderr 干净、就是没文字」= 这张图确实没有机器可读文字，属正常结果，不该报失败。
+    if ($text === '' && (($real !== null && $real !== 0) || $errTxt !== '')) {
+        return ['ok' => false, 'text' => '', 'error' => $errTxt !== '' ? $errTxt : ('tesseract 退出码 ' . (string)$real)];
     }
     if (mb_strlen($text) > IMG_PRESCREEN_OCR_MAX) $text = mb_substr($text, 0, IMG_PRESCREEN_OCR_MAX);
     return ['ok' => true, 'text' => $text, 'error' => ''];
@@ -371,6 +384,24 @@ if (isset($argv) && in_array('--selftest', $argv, true)) {
         $check(false, 'S7* GD 不可用，无法验证图片归一化');
     }
 
+    // S8 子进程退出码语义（2026-10-15 修正的回归锁）
+    // 旧实现用 proc_close() 的返回值判失败，而子进程已被 proc_get_status() 回收、那里恒为 -1
+    // → 把「这张图本来就没有文字」误判成「识别失败」，还配上误导性的「检查 tesseract 安装」。
+    // 这里用 /bin/true 与 /bin/false 做**无输出**的对照：前者必须判成功，后者必须判失败。
+    $trueBin  = @is_executable('/bin/true')  ? '/bin/true'  : '';
+    $falseBin = @is_executable('/bin/false') ? '/bin/false' : '';
+    if ($trueBin !== '' && $falseBin !== '') {
+        $rOk = ocr_worker_run($trueBin, '/dev/null', 'eng', 5);
+        $check($rOk['ok'] === true && $rOk['text'] === '',
+            'S8a 无输出但退出码 0 → 成功（只是没识别到文字）', json_encode($rOk, JSON_UNESCAPED_UNICODE));
+        $rNg = ocr_worker_run($falseBin, '/dev/null', 'eng', 5);
+        $check($rNg['ok'] === false, 'S8b 无输出且退出码非 0 → 判失败', json_encode($rNg, JSON_UNESCAPED_UNICODE));
+        $check($rNg['error'] !== '' && strpos($rNg['error'], '退出码') !== false,
+            'S8c 失败原因带真实退出码（不再误导为语言包缺失）', (string)($rNg['error'] ?? ''));
+    } else {
+        ocr_worker_out('  SKIP  S8* 无 /bin/true 或 /bin/false（非 Linux），跳过退出码语义验证');
+    }
+
     $total = $pass + $fail;
     ocr_worker_out('');
     ocr_worker_out('结果: ' . $pass . '/' . $total . ' 通过，' . $fail . ' 失败');
@@ -464,15 +495,17 @@ foreach ($candidates as $c) {
         $notes[] = '未找到可识别的图片文件（可能已被删除或替换）。';
     } else {
         $errs = 0;
+        $errDetail = [];
         foreach (array_keys((array)($local['hashes'] ?? [])) as $file) {
             $path = __DIR__ . '/../uploads/images/' . $file;
-            if (!is_file($path)) { $errs++; continue; }
+            if (!is_file($path)) { $errs++; $errDetail[] = $file . ' 文件缺失'; continue; }
             $png = ocr_worker_prepare_png($path, $tmpDir);
-            if ($png === null) { $errs++; continue; }
+            if ($png === null) { $errs++; $errDetail[] = $file . ' 图片转码失败'; continue; }
             $r = ocr_worker_run($tess, $png, (string)$picked['arg'], $TIMEOUT);
             @unlink($png);
             if (!$r['ok']) {
                 $errs++;
+                $errDetail[] = $file . ' ' . $r['error'];
                 if ($VERBOSE) ocr_worker_out('    · ' . $file . ' 识别失败：' . $r['error']);
                 continue;
             }
@@ -482,9 +515,14 @@ foreach ($candidates as $c) {
         }
         if ($errs > 0) {
             $notes[] = '有 ' . $errs . ' 张图片识别失败，请人工看图。';
+            // 2026-10-15：不再硬编码「检查 tesseract 安装与语言包」——那句话把排查带偏过
+            // （真实原因是 proc_close 恒返回 -1，与 tesseract 无关）。一律带出实际原因，截断防超长。
+            $detail = mb_substr(implode('；', array_slice($errDetail, 0, 2)), 0, 120);
             if ($errs === count((array)($local['hashes'] ?? []))) {
                 $status = 'failed';
-                $notes[] = 'OCR 全部失败（检查 tesseract 安装与语言包）。';
+                $notes[] = 'OCR 全部失败：' . $detail;
+            } else {
+                $notes[] = '失败原因：' . $detail;
             }
         }
     }
