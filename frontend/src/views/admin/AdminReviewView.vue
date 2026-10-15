@@ -43,9 +43,10 @@
       />
       <el-button type="primary" @click="handleSearch">搜索</el-button>
       <el-button @click="handleReset">重置</el-button>
-      <!-- AI 策展入口（W5 · P0-4）：对观察者隐藏（后端 admin_gate 会 403），需先勾选待审投稿 -->
+      <!-- AI 策展入口（W5 · P0-4）：属「只读、只产建议」的 AI 操作，观察者（评审账号）也可体验。
+           写操作（通过/驳回/采纳）对观察者一律隐藏，且后端 admin_gate 会对写接口 403。
+           需先勾选待审投稿 -->
       <el-button
-        v-if="!auth.isObserver"
         type="primary"
         plain
         class="curate-btn"
@@ -66,9 +67,8 @@
         class="desk-table"
         @selection-change="onSelectionChange"
       >
-        <!-- 策展勾选（W5 · P0-4）：仅「待审」状态行可选，观察者无此列 -->
+        <!-- 策展勾选（W5 · P0-4）：仅「待审」状态行可选；观察者也可勾选以便体验策展 Agent（只读，不写库） -->
         <el-table-column
-          v-if="!auth.isObserver"
           type="selection"
           width="46"
           align="center"
@@ -160,9 +160,9 @@
                   </el-tag>
                 </div>
               </div>
-              <!-- 移动端策展选择（W5 · P0-4）：仅待审行可选，与桌面勾选态同步 -->
+              <!-- 移动端策展选择（W5 · P0-4）：仅待审行可选，与桌面勾选态同步；观察者也可选（只读体验） -->
               <button
-                v-if="!auth.isObserver && curationEligibleRow(row)"
+                v-if="curationEligibleRow(row)"
                 type="button"
                 class="mob-pick"
                 :class="{ 'is-on': isCurationPicked(row) }"
@@ -501,15 +501,22 @@
                   :disabled="acting !== '' && acting !== 'reai'"
                   @click="doRerunAi"
                 >重跑 AI</el-button>
-                <el-button
-                  type="primary"
-                  plain
-                  :loading="agentRunning"
-                  :disabled="acting !== '' || agentRunning"
-                  @click="runModerationAgent"
-                >Agent 审核</el-button>
               </template>
             </div>
+          </div>
+
+          <!-- AI 建议类操作（只读、仅产建议）：刻意放在 !auth.isObserver 之外 ——
+               评审专用账号需要「后台只读 + 可体验 Agent」同时成立。对应端点
+               api/admin/ai_agent.php 库内无写语句（只读）；写操作按钮仍在上方块内，
+               对观察者隐藏，且后端 admin_gate 会对写接口 403。 -->
+          <div class="ra-btns ra-btns--ai">
+            <el-button
+              type="primary"
+              plain
+              :loading="agentRunning"
+              :disabled="acting !== '' || agentRunning"
+              @click="runModerationAgent"
+            >Agent 审核</el-button>
           </div>
         </template>
       </div>
@@ -1966,6 +1973,11 @@ onBeforeUnmount(() => {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+/* AI 建议类操作行（观察者也可用）：与上方写操作区之间留出间距 */
+.ra-btns--ai {
+  margin-top: 10px;
 }
 
 .ra-btns .el-button + .el-button {
