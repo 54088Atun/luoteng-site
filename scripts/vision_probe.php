@@ -81,6 +81,10 @@ foreach ($attempts as $a) {
         'max_tokens' => 1500,
     ];
 
+    // 证书校验：与主程序同口径 —— 不设置 sslVerify 即为严格校验；
+    // 只有配置里**显式**设为 false 时才关闭（本地代理自签场景），且此处会打印实际模式，避免"悄悄不校验"。
+    $sslVerify = !isset($cfg['sslVerify']) || !empty($cfg['sslVerify']);
+
     $ch = curl_init((string)$cfg['endpoint']);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
@@ -90,8 +94,8 @@ foreach ($attempts as $a) {
             'Authorization: Bearer ' . $cfg['apiKey'],
         ],
         CURLOPT_TIMEOUT        => 60,
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_SSL_VERIFYHOST => 0,
+        CURLOPT_SSL_VERIFYPEER => $sslVerify,
+        CURLOPT_SSL_VERIFYHOST => $sslVerify ? 2 : 0,
         CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_UNICODE),
     ]);
     $t0   = microtime(true);
@@ -110,7 +114,7 @@ foreach ($attempts as $a) {
     }
 
     printf("── %s（请求 model=%s）\n", $a['provider'], $a['model']);
-    printf("   HTTP %d   %dms   回显 model=%s\n", $http, $ms, $echoed);
+    printf("   HTTP %d   %dms   回显 model=%s   证书校验=%s\n", $http, $ms, $echoed, $sslVerify ? '严格' : '已关闭（配置里显式设了 sslVerify=false）');
     printf("   回答: %s\n", $text === '' ? '(空)' : $text);
     printf("   判定: %s\n", $readBack ? 'PASS — 正确读出判别串，确实能看图' : 'FAIL — 未读出判别串');
     if ($readBack && $echoed !== '?' && $echoed !== $a['model']) {

@@ -27,6 +27,25 @@ return [
         'endpoint' => 'https://api.deepseek.com/chat/completions',
         'model'    => 'deepseek-chat',
     ],
+
+    // P0-8：**识图（多模态）专用候选顺序**，与「文本调用的 default」是两件事。
+    // 默认可留空（内置缺省即 ['deepseek']）—— deepseek 通道本身支持多模态输入，
+    // 2026-10-15 实测可读图（见 P0-8 文档 §三），无需额外密钥。
+    // 注意：只有列在这里的供应商才会被用于识图，避免把纯文本模型拿去收 image_url。
+    // 全部未配密钥时，图片理解自动退回「OCR 摘要 + 投稿元数据」的纯文本兜底，不会整体报错。
+    'vision' => [
+        'providers' => ['deepseek'],
+    ],
+
+    // 千问（DashScope，OpenAI 兼容模式）—— 如需改用千问视觉模型识图，取消本段注释并填入密钥，
+    // 同时把上面的 vision.providers 改为 ['qwen', 'deepseek']（qwen 首选、deepseek 兜底）。
+    // 'qwen' => [
+    //     'apiKey'      => '',
+    //     'endpoint'    => 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
+    //     'model'       => 'qwen-plus',      // 文本任务用的模型
+    //     'visionModel' => 'qwen-vl-plus',   // 识图任务用的视觉模型（同一密钥、同一 endpoint）
+    // ],
+
     'default' => 'deepseek',
     'timeout' => 10,
 ];

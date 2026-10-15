@@ -4,12 +4,16 @@
  *
  * 复制为 api/ai-keys.local.php 并填入真实密钥后使用。
  * api/ai-keys.local.php 已在 .gitignore 中忽略，不会入库。
+ *
+ * 【安全约束 · 勿删改】不要添加 sslVerify 键。不设置即为严格证书校验
+ * （CURLOPT_SSL_VERIFYPEER=true / VERIFYHOST=2）；显式设为 false 会关闭 HTTPS 证书校验、
+ * 等于允许中间人。deploy/security/inline-ai-key.php 与 rotate-ai-key.php 在写入配置时
+ * 都会剥离该键并告警 —— 本模板曾长期写着 sslVerify=false，与这条规则自相矛盾，2026-10-15 已移除。
+ * 仅本地联调遇到自签代理时可临时设 false，**绝不可带到服务器**。
  */
 return [
     'default' => 'deepseek',
     'timeout' => 30,
-    // 生产环境建议删除或设为 true
-    'sslVerify' => false,
 
     // P0-1：连续失败 N 次后熔断该供应商，并自动尝试下一备用供应商
     'failover' => [
@@ -32,7 +36,6 @@ return [
         'apiKey'    => 'sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
         'endpoint'  => 'https://api.deepseek.com/chat/completions',
         'model'     => 'deepseek-chat',
-        'sslVerify' => false,
         // 说明：deepseek 通道本身支持多模态输入（2026-10-15 实测可读图），故无需单列 visionModel
     ],
     'zhipu' => [
@@ -41,7 +44,6 @@ return [
         'model'     => 'glm-4',
         // 如需用智谱识图，填视觉模型名（如 glm-4v），并把 'zhipu' 加进上面的 vision.providers
         // 'visionModel' => 'glm-4v',
-        'sslVerify' => false,
     ],
     'qwen' => [
         'apiKey'    => 'sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
@@ -49,6 +51,5 @@ return [
         'model'     => 'qwen-plus',
         // 文本任务用 model；识图任务用 visionModel（同一密钥、同一 endpoint）
         'visionModel' => 'qwen-vl-plus',
-        'sslVerify' => false,
     ],
 ];
