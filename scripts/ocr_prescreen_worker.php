@@ -13,11 +13,16 @@
  *   - 找出「有图且 ocr 仍为 pending」的投稿；
  *   - 用 GD 把图统一转成 PNG（顺带放大过小的图，提升识别率），再交给 tesseract；
  *   - 识别文本与站内敏感词表比对，把命中词写进 ai_result.image_prescreen.ocr；
- *   - 重新调用 image_prescreen_verdict() 合并判定。
+ *   - 重新调用 image_prescreen_verdict() 合并判定；
+ *   - 顺带清理历史记录里残留的**自引用线索行**（投稿自己的驳回记录被重扫成「历史
+ *     违规图命中」，旧版 merge 会把它当新线索留下）；这类记录已不是 pending，
+ *     只剔线索、不重跑 OCR。
  *
  * 安全约束
  *   - **只增加线索，绝不降低既有风险结论**：若上次扫描已有命中而本次复扫没命中
- *     （图被替换/删除），保留原线索并标注，不静默降级为 normal；
+ *     （图被替换/删除），保留原线索并标注，不静默降级为 normal。
+ *     唯一例外是「自引用线索」——它只是本投稿自己的驳回记录被重扫，不是新证据，
+ *     留着会让人误以为又发现了另一张违规图，故剔除（该图的驳回历史另有 note 说明）。
  *   - 默认**预览模式**，加 --apply 才写库；
  *   - 单实例锁，避免 cron 重叠；
  *   - 只处理 uploads/images/ 下白名单命名的图片（复用库里的路径校验）；
@@ -83,16 +88,46 @@ function ocr_worker_hit_key(array $h): string {
 }
 
 /**
+ * 一条「历史命中线索」是否属于**本投稿自己的收录条目**（自引用）。
+ *
+ * 为什么需要它：投稿被人工驳回时，其图片指纹会连同 submission_id 一起写进黑名单；
+ * 旧版本的 merge 只看「本次是否复现」，于是把自己条目产生的那条线索当成历史线索
+ * 保留下来，界面上出现「与历史违规图片 <本投稿自己的图> 相似度约 100%（来自上次
+ * 扫描，本次未复现）」——读起来像是又发现了另一张违规图，实为自引用。
+ *
+ * 判别依据：线索行的 detail 由 image_prescreen_verdict() 生成，格式固定为
+ * 「与历史违规图片 <匹配到的黑名单文件名> 相似度约 N%…」，因此用本投稿自己的
+ * 黑名单文件名去比对 detail 即可。**不能拿 $h['file'] 比**——那是投稿自己的图名，
+ * 人人都有，会把别人的线索也误判成自引用。
+ *
+ * @param array $selfFiles 本投稿自己的黑名单文件名集合（值为 true）
+ */
+function ocr_worker_hit_is_self_ref(array $h, array $selfFiles): bool {
+    if ($selfFiles === [] || (string)($h['source'] ?? '') !== 'blocklist') return false;
+    $detail = (string)($h['detail'] ?? '');
+    if ($detail === '') return false;
+    foreach (array_keys($selfFiles) as $f) {
+        if ($f !== '' && strpos($detail, $f) !== false) return true;
+    }
+    return false;
+}
+
+/**
  * 合并「本次复扫结果」与「上次已存结果」。
  *
  * 关键语义：**不降级**。审核辅助工具最危险的失效方式是悄悄把风险标记拿掉
  * （图被换掉、或黑名单被清空后再跑一次），审核员看到「正常」就放松了。
  * 因此上次命中的线索若本次未复现，仍然保留并显式标注来源。
  *
- * @param array      $fresh 本次 image_prescreen_verdict() 的结果
- * @param array|null $prev  上次落库的 image_prescreen（无则 null）
+ * 唯一的例外是**自引用线索**（见 ocr_worker_hit_is_self_ref）：它不是「证据」，
+ * 只是投稿自己的驳回记录被重扫了一遍，留着只会误导审核员，故直接剔除；
+ * 相关信息仍由扫描阶段的 note（「该图曾因 X 被驳回」）如实保留。
+ *
+ * @param array      $fresh     本次 image_prescreen_verdict() 的结果
+ * @param array|null $prev      上次落库的 image_prescreen（无则 null）
+ * @param array      $selfFiles 本投稿自己的黑名单文件名集合（用于剔自引用，空数组=不剔）
  */
-function ocr_worker_merge(array $fresh, ?array $prev): array {
+function ocr_worker_merge(array $fresh, ?array $prev, array $selfFiles = []): array {
     if ($prev === null || !is_array($prev)) return $fresh;
 
     $seen = [];
@@ -103,6 +138,7 @@ function ocr_worker_merge(array $fresh, ?array $prev): array {
     $kept = [];
     foreach ((array)($prev['hits'] ?? []) as $h) {
         if (isset($seen[ocr_worker_hit_key($h)])) continue;
+        if (ocr_worker_hit_is_self_ref((array)$h, $selfFiles)) continue;
         $kept[] = [
             'source' => (string)($h['source'] ?? 'prev'),
             'file'   => (string)($h['file'] ?? ''),
@@ -324,6 +360,31 @@ if (isset($argv) && in_array('--selftest', $argv, true)) {
     $m3b = ocr_worker_merge($m3, $prev);
     $check(count($m3b['hits']) === 1, 'S3c 重复合并不堆叠（幂等）', 'hits=' . count($m3b['hits']));
 
+    // S9 自引用线索行剔除（2026-10-15）
+    // 旧版 merge 把自己黑名单条目产生的那条线索当历史线索保留，界面上出现
+    // 「与历史违规图片 <自己的图> 相似度约 100%（来自上次扫描，本次未复现）」——
+    // 读起来像又发现了另一张违规图。判别用 detail 里内嵌的匹配文件名。
+    $selfPrev = ['verdict' => 'suspicious', 'level' => 'low', 'notes' => [], 'hits' => [
+        ['source' => 'blocklist', 'file' => 'sub_14_mine.png', 'detail' => '与历史违规图片 sub_14_mine.png 相似度约 100%'],
+    ]];
+    $m6 = ocr_worker_merge(image_prescreen_verdict($baseLocal, null), $selfPrev, ['sub_14_mine.png' => true]);
+    $check($m6['hits'] === [], 'S9a 自引用线索行被剔除（不再出现在 hits 里）', 'hits=' . count((array)$m6['hits']));
+    $check($m6['verdict'] === 'normal', 'S9b 剔除后按本次复扫结论走（不残留「可疑」）', (string)$m6['verdict']);
+    $check(!str_contains(implode(' ', (array)($m6['notes'] ?? [])), '保留了上次扫描'),
+        'S9c 不追加「保留了上次线索」提示（已无保留项）', implode(' | ', (array)($m6['notes'] ?? [])));
+
+    // S9d 别人的条目必须继续保留：detail 里是他人文件名，与本投稿自己的名单不匹配
+    $otherPrev = ['verdict' => 'suspicious', 'level' => 'high', 'notes' => [], 'hits' => [
+        ['source' => 'blocklist', 'file' => 'sub_14_mine.png', 'detail' => '与历史违规图片 sub_9_other.png 相似度约 96%（收录原因：冒充他人）'],
+    ]];
+    $m6d = ocr_worker_merge(image_prescreen_verdict($baseLocal, null), $otherPrev, ['sub_14_mine.png' => true]);
+    $check(count((array)$m6d['hits']) === 1 && $m6d['verdict'] === 'suspicious',
+        'S9d 非自引用的旧线索仍保留（不误伤他人命中）', 'hits=' . count((array)$m6d['hits']));
+
+    // S9e 未传 selfFiles（默认空数组）→ 保持旧行为，避免影响其他调用方
+    $m6e = ocr_worker_merge(image_prescreen_verdict($baseLocal, null), $selfPrev);
+    $check(count((array)$m6e['hits']) === 1, 'S9e 未传 selfFiles → 保持原行为（向后兼容）', 'hits=' . count((array)$m6e['hits']));
+
     // S4 OCR 命中词进入判定（low + ocr 来源）
     $ocrHit = ocr_worker_ocr_block('done', ['色情', '赌博'], [], '这是一段文字 色情 赌博', 'tesseract 5.3.4 (chi_sim+eng)');
     $m4 = image_prescreen_verdict($baseLocal, $ocrHit);
@@ -449,6 +510,16 @@ try {
 image_prescreen_ensure_schema($pdo);
 $blocklist = image_prescreen_blocklist_load($pdo);
 
+// 每条投稿「自己的」黑名单文件名（按 submission_id 归组）。
+// 用途有二：① 复扫时排除自匹配（image_prescreen_scan 已按 id 排）；② 剔除历史记录里
+// 残留的自引用线索行（旧版 merge 的产物，见 ocr_worker_hit_is_self_ref）。
+$selfRefBySub = [];
+foreach ($blocklist as $e) {
+    $sid = (int)($e['submission_id'] ?? 0);
+    $sf  = trim((string)($e['file'] ?? ''));
+    if ($sid > 0 && $sf !== '') $selfRefBySub[$sid][$sf] = true;
+}
+
 $since = date('Y-m-d H:i:s', time() - $DAYS * 86400);
 $stmt = $pdo->prepare(
     'SELECT id, payload, ai_result FROM submissions
@@ -465,7 +536,17 @@ foreach ($stmt as $row) {
     if (!is_array($pre)) continue;
     if ((int)($pre['files'] ?? 0) <= 0) continue;               // 无图，无需 OCR
     $st = (string)($pre['ocr']['status'] ?? 'pending');
-    if ($st !== 'pending') continue;                             // 已处理过（done/failed/skipped）
+    if ($st !== 'pending') {
+        // 已处理过的记录一般跳过。唯一例外：旧版 merge 把「本投稿自己」的黑名单条目
+        // 当成新线索留下来（自引用线索行），这种记录要再收一次、把那一行剔掉，
+        // 否则它会一直挂在审核界面上；剔线索不需要重跑 OCR（见循环内的 $pruneOnly）。
+        $selfFiles = $selfRefBySub[(int)$row['id']] ?? [];
+        $leftover  = false;
+        foreach ((array)($pre['hits'] ?? []) as $ph) {
+            if (ocr_worker_hit_is_self_ref((array)$ph, $selfFiles)) { $leftover = true; break; }
+        }
+        if (!$leftover) continue;
+    }
     $candidates[] = ['id' => (int)$row['id'], 'payload' => (string)$row['payload'], 'ai_result' => $ar, 'pre' => $pre];
     if (count($candidates) >= $LIMIT) break;
 }
@@ -496,7 +577,14 @@ foreach ($candidates as $c) {
     $hitsAll = [];
     $status = 'done';
 
-    if ($fileN === 0) {
+    // 只剔自引用线索、不重跑 OCR：该记录此前已识别过（ocr 非 pending），
+    // 本次是它残留了旧版 merge 留下来的自引用线索行。
+    $pruneOnly = (string)($c['pre']['ocr']['status'] ?? 'pending') !== 'pending';
+    $ocrBlock  = null;
+    if ($pruneOnly) {
+        $ocrBlock = is_array($c['pre']['ocr'] ?? null) ? $c['pre']['ocr'] : ['status' => 'skipped'];
+        $status   = (string)($ocrBlock['status'] ?? 'skipped');
+    } elseif ($fileN === 0) {
         // 图被删除/替换：清掉 pending，否则会永远重复排队
         $status = 'skipped';
         $notes[] = '未找到可识别的图片文件（可能已被删除或替换）。';
@@ -534,10 +622,12 @@ foreach ($candidates as $c) {
         }
     }
 
-    if (mb_strlen(trim($textAll)) > IMG_PRESCREEN_OCR_MAX) $textAll = mb_substr(trim($textAll), 0, IMG_PRESCREEN_OCR_MAX);
-    $ocrBlock = ocr_worker_ocr_block($status, $hitsAll, $notes, $textAll, $engineName);
+    if (!$pruneOnly) {
+        if (mb_strlen(trim($textAll)) > IMG_PRESCREEN_OCR_MAX) $textAll = mb_substr(trim($textAll), 0, IMG_PRESCREEN_OCR_MAX);
+        $ocrBlock = ocr_worker_ocr_block($status, $hitsAll, $notes, $textAll, $engineName);
+    }
 
-    $merged = ocr_worker_merge(image_prescreen_verdict($local, $ocrBlock), $c['pre']);
+    $merged = ocr_worker_merge(image_prescreen_verdict($local, $ocrBlock), $c['pre'], $selfRefBySub[(int)$c['id']] ?? []);
 
     $line = sprintf(
         '[#%d] %s  图 %d  判定 %s(%s)  OCR %s%s',
@@ -549,6 +639,7 @@ foreach ($candidates as $c) {
         $status,
         $hitsAll !== [] ? '  命中词: ' . implode('、', array_slice(array_unique($hitsAll), 0, 5)) : ''
     );
+    if ($pruneOnly) $line .= '  [仅剔除自引用线索，未重跑 OCR]';
     ocr_worker_out($line);
     if ($VERBOSE && ($ocrBlock['summary'] ?? '') !== '') {
         ocr_worker_out('    摘要: ' . mb_substr((string)$ocrBlock['summary'], 0, 60));
