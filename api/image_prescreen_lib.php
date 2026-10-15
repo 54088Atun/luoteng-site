@@ -408,6 +408,8 @@ function image_prescreen_scan(array $payload, array $blocklist = [], int $selfSu
         $result['notes'][] = '压缩包内容未展开检查（仍由人工核验）';
     }
 
+    $selfTracked = []; // 本投稿自己的黑名单条目（收录原因），用于跳过自匹配但保留信息
+
     foreach (image_prescreen_collect_urls($payload) as $url) {
         $path = image_prescreen_local_path($url);
         if ($path === null) {
@@ -430,8 +432,10 @@ function image_prescreen_scan(array $payload, array $blocklist = [], int $selfSu
             // 背景：图片被驳回时其指纹会写进黑名单（条目里记着 submission_id），此后同一投稿
             // 再被重扫（worker 回填 / 重新打开）必然命中自己，产出「与历史违规图片相似度约 100%」
             // 这种自引用结论——判定结果虽不算错（本来就已驳回），但表述会让人误以为发现了另一张违规图。
+            // 处理：不计为可疑线索，但**保留信息**，改以 note 说明「该图曾因 X 被驳回」。
             // 注意：只在传入了自己的 id 时才排除；**他人重投同一张图必须继续被拦住**。
             if ($selfSubmissionId > 0 && (int)($entry['submission_id'] ?? 0) === $selfSubmissionId) {
+                $selfTracked[] = trim((string)($entry['reason'] ?? ''));
                 continue;
             }
             $esha = (string)($entry['sha256'] ?? '');
@@ -459,6 +463,12 @@ function image_prescreen_scan(array $payload, array $blocklist = [], int $selfSu
         if ($words !== []) {
             $result['meta_hits'][] = ['file' => $file, 'words' => $words];
         }
+    }
+
+    // 本投稿自己的历史收录（见上面循环里的排除逻辑）：不计为可疑线索，但要如实告知
+    if ($selfTracked !== []) {
+        $why = trim(implode('、', array_unique(array_filter($selfTracked))));
+        $result['notes'][] = '该图曾因' . ($why !== '' ? '「' . $why . '」' : '') . '被驳回（本投稿自身的历史记录，不计为新的可疑线索）。';
     }
 
     return $result;

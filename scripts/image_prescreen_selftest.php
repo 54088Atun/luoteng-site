@@ -459,6 +459,8 @@ if ($made) {
     $own = image_prescreen_run(['image_urls' => ['/uploads/images/' . $e2eName]], $selfHits, null, 14);
     ok($own['verdict'] === 'normal' && ($own['hits'] ?? []) === [],
         'H6 黑名单条目属于本投稿自己 → 不命中（消除自引用）', (string)($own['verdict'] ?? ''));
+    ok(strpos(implode(' ', (array)($own['notes'] ?? [])), '该图曾因「111」被驳回') !== false,
+        'H6b 自引用信息以 note 保留（不静默丢弃）', implode(' | ', (array)($own['notes'] ?? [])));
 
     $otherHits = [['file' => 'other_submission.jpg', 'dhash' => $dh, 'sha256' => '', 'submission_id' => 99, 'reason' => '冒充他人']];
     $other = image_prescreen_run(['image_urls' => ['/uploads/images/' . $e2eName]], $otherHits, null, 14);
