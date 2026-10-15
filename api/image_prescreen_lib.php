@@ -386,13 +386,14 @@ function image_prescreen_text_hits(string $text): array {
  * 这样 worker 回填 OCR 时无需重扫文件。
  *
  * @param array $payload   投稿 payload
- * @param array $blocklist 黑名单条目 [['file'=>,'dhash'=>,'sha256'=>], ...]
+ * @param array $blocklist 黑名单条目 [['file'=>,'dhash'=>,'sha256'=>,'submission_id'=>,'reason'=>], ...]
+ * @param int   $selfSubmissionId 当前投稿 ID；>0 时**排除黑名单里属于该投稿自己的条目**（见下方注释）
  * @return array{
  *   files:int, hashes:array<string,string>, hash_hits:array, meta_hits:array,
  *   unreadable:array, notes:array, scanned_at:string
  * }
  */
-function image_prescreen_scan(array $payload, array $blocklist = []): array {
+function image_prescreen_scan(array $payload, array $blocklist = [], int $selfSubmissionId = 0): array {
     $result = [
         'files' => 0,
         'hashes' => [],
@@ -425,16 +426,30 @@ function image_prescreen_scan(array $payload, array $blocklist = []): array {
         $result['hashes'][$file] = $dh;
 
         foreach ($blocklist as $entry) {
+            // 排除「本投稿自己」的收录条目（2026-10-15 修正）。
+            // 背景：图片被驳回时其指纹会写进黑名单（条目里记着 submission_id），此后同一投稿
+            // 再被重扫（worker 回填 / 重新打开）必然命中自己，产出「与历史违规图片相似度约 100%」
+            // 这种自引用结论——判定结果虽不算错（本来就已驳回），但表述会让人误以为发现了另一张违规图。
+            // 注意：只在传入了自己的 id 时才排除；**他人重投同一张图必须继续被拦住**。
+            if ($selfSubmissionId > 0 && (int)($entry['submission_id'] ?? 0) === $selfSubmissionId) {
+                continue;
+            }
             $esha = (string)($entry['sha256'] ?? '');
             $edh  = (string)($entry['dhash'] ?? '');
             if ($esha !== '' && $sha !== '' && hash_equals($esha, $sha)) {
-                $result['hash_hits'][] = ['file' => $file, 'match' => (string)($entry['file'] ?? ''), 'distance' => 0];
+                $result['hash_hits'][] = [
+                    'file' => $file, 'match' => (string)($entry['file'] ?? ''),
+                    'distance' => 0, 'reason' => (string)($entry['reason'] ?? ''),
+                ];
                 break;
             }
             if ($edh !== '') {
                 $d = image_prescreen_hamming($dh, $edh);
                 if ($d <= IMG_PRESCREEN_HAMMING) {
-                    $result['hash_hits'][] = ['file' => $file, 'match' => (string)($entry['file'] ?? ''), 'distance' => $d];
+                    $result['hash_hits'][] = [
+                        'file' => $file, 'match' => (string)($entry['file'] ?? ''),
+                        'distance' => $d, 'reason' => (string)($entry['reason'] ?? ''),
+                    ];
                     break;
                 }
             }
@@ -471,10 +486,13 @@ function image_prescreen_verdict(array $local, ?array $ocr = null): array {
         $level = 'high';
         $dist = (int)($h['distance'] ?? 0);
         $pct  = max(50, 100 - $dist * 2);
+        // 带上收录原因（即当时人工驳回的结论），让审核员知道「像」的是哪一类问题
+        $why  = trim((string)($h['reason'] ?? ''));
         $hits[] = [
             'source' => 'blocklist',
             'file'   => (string)($h['file'] ?? ''),
-            'detail' => '与历史违规图片 ' . (string)($h['match'] ?? '') . ' 相似度约 ' . $pct . '%',
+            'detail' => '与历史违规图片 ' . (string)($h['match'] ?? '') . ' 相似度约 ' . $pct . '%'
+                . ($why !== '' ? '（收录原因：' . $why . '）' : ''),
         ];
     }
 
@@ -535,9 +553,10 @@ function image_prescreen_verdict(array $local, ?array $ocr = null): array {
     ];
 }
 
-/** 便捷组合：扫描 + 判定（无 OCR 结果时 ocr.status = pending） */
-function image_prescreen_run(array $payload, array $blocklist = [], ?array $ocr = null): array {
-    return image_prescreen_verdict(image_prescreen_scan($payload, $blocklist), $ocr);
+/** 便捷组合：扫描 + 判定（无 OCR 结果时 ocr.status = pending）。
+ *  $selfSubmissionId 见 image_prescreen_scan()：>0 时排除黑名单里属于该投稿自己的条目。 */
+function image_prescreen_run(array $payload, array $blocklist = [], ?array $ocr = null, int $selfSubmissionId = 0): array {
+    return image_prescreen_verdict(image_prescreen_scan($payload, $blocklist, $selfSubmissionId), $ocr);
 }
 
 /* ================= 6. 黑名单（DB） ================= */

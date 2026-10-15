@@ -773,7 +773,8 @@ function moderation_auto_review(PDO $pdo, int $id): array {
     try {
         if (function_exists('image_prescreen_run')) {
             image_prescreen_ensure_schema($pdo);
-            $prescreen = image_prescreen_run($payload, image_prescreen_blocklist_load($pdo));
+            // 传当前投稿 ID：排除黑名单里属于「本投稿自己」的条目（重复扫描时会自匹配）
+            $prescreen = image_prescreen_run($payload, image_prescreen_blocklist_load($pdo), null, (int)$id);
         }
     } catch (Throwable $e) {
         // 预筛是加分项：任何异常都必须静默降级，绝不能影响审核主流程

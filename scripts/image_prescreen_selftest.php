@@ -451,6 +451,23 @@ if ($made) {
 
     $res2 = image_prescreen_run(['image_urls' => ['/uploads/images/' . $e2eName]], []);
     ok($res2['verdict'] === 'normal', 'H5 无黑名单 → normal');
+
+    // H6–H8 黑名单「自匹配」排除（2026-10-15）
+    // 投稿被驳回时其图片指纹会写进黑名单（条目里带 submission_id），此后同一投稿再被重扫
+    // 必然命中自己。这里锁住三条语义：自己的条目排除、他人的条目仍拦、未传 id 时行为不变。
+    $selfHits  = [['file' => $e2eName, 'dhash' => $dh, 'sha256' => '', 'submission_id' => 14, 'reason' => '111']];
+    $own = image_prescreen_run(['image_urls' => ['/uploads/images/' . $e2eName]], $selfHits, null, 14);
+    ok($own['verdict'] === 'normal' && ($own['hits'] ?? []) === [],
+        'H6 黑名单条目属于本投稿自己 → 不命中（消除自引用）', (string)($own['verdict'] ?? ''));
+
+    $otherHits = [['file' => 'other_submission.jpg', 'dhash' => $dh, 'sha256' => '', 'submission_id' => 99, 'reason' => '冒充他人']];
+    $other = image_prescreen_run(['image_urls' => ['/uploads/images/' . $e2eName]], $otherHits, null, 14);
+    ok($other['verdict'] === 'suspicious', 'H7 黑名单条目来自他人 → 仍命中（重投仍被拦）', (string)($other['verdict'] ?? ''));
+    ok(strpos((string)($other['hits'][0]['detail'] ?? ''), '收录原因') !== false,
+        'H7b 命中详情带上收录原因', (string)($other['hits'][0]['detail'] ?? ''));
+
+    $noId = image_prescreen_run(['image_urls' => ['/uploads/images/' . $e2eName]], $selfHits);
+    ok($noId['verdict'] === 'suspicious', 'H8 未传 selfSubmissionId(0) → 保持原行为（不排除）', (string)($noId['verdict'] ?? ''));
 } else {
     ok(false, 'H* 端到端用例无法执行（uploads/images 不可写）');
 }

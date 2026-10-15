@@ -686,6 +686,11 @@ const preScreenOcrHint = computed(() => {
   if (!ocr || typeof ocr !== 'object') return ''
   if (ocr.status === 'pending') return 'OCR 文字识别尚未回填，稍后可重新打开查看。'
   if (ocr.status === 'failed') return 'OCR 文字识别执行失败，请人工看图确认。'
+  // 跑过且 0 字：不是故障——图里可能确实没有机器可读的文字（照片 / 图形 / 纯画面）。
+  // 留空会让审核员误以为「没跑」或「识别失败」，故显式说明（2026-10-15）。
+  if (ocr.status === 'done' && Number(ocr.chars || 0) === 0 && !String(ocr.summary || '').trim()) {
+    return '图中未识别到可读文字（可能是照片或图形），请以人工看图为准。'
+  }
   return ''
 })
 // 「未检查」和「正常」都不能让审核员放松警惕

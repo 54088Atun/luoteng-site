@@ -480,7 +480,8 @@ foreach ($candidates as $c) {
     if (!is_array($payload)) $payload = [];
 
     // 复扫：拿到 latest 的 hash_hits / meta_hits（OCR 只补文字线索，不重算指纹）
-    $local  = image_prescreen_scan($payload, $blocklist);
+    // 传本投稿 ID：排除「自己」的黑名单条目 —— 否则重扫必然自匹配，报出「与历史违规图片相似度 100%」
+    $local  = image_prescreen_scan($payload, $blocklist, (int)$c['id']);
     $fileN  = (int)($local['files'] ?? 0);
 
     $notes = [];
