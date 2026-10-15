@@ -149,6 +149,23 @@ SITE_URL=https://test.luoteng.top /www/server/php/82/bin/php scripts/site_scan.p
 node scripts/gen_api_doc.js
 ```
 
+### 计划任务（站点行为依赖，重建时勿漏配）
+
+站内「内容与隐私说明」（`/privacy`）承诺的保存期限与自动清理**依赖下列计划任务**；
+换机或重建时必须一并配置，否则那些承诺会静默失效：
+
+| 频次 | 命令 | 作用 |
+|------|------|------|
+| `0 0 * * *` | `php scripts/purge_trash.php` | 投稿回收站超过 30 天彻底删除（含服务器物理文件） |
+| `0 5 * * *` | `php scripts/purge_email_tokens.php` | 邮箱验证 / 找回令牌过期 7 天后清理 |
+| `0 3 * * *` | `bash scripts/rotate_logs.sh` | 服务端日志按体积轮转（保留 5 份备份） |
+| `0 3 * * *` | `php scripts/backup_db.php` | 数据库定期备份 |
+| `*/10 * * * *` | `php scripts/health_check.php` | 站点健康检查 |
+| `*/10 * * * *` | `php scripts/ocr_prescreen_worker.php --apply` | 投稿图片 OCR 回填 |
+
+> 访问日志 / 后台操作日志 / 邮件发送日志的清理是**后台手动触发**（默认保留 90 天），
+> 目前**没有**计划任务——`/privacy` 里就是这么写的。若日后加了自动任务，请同步改那句话。
+
 ## 文档索引
 
 | 文档 | 内容 |
