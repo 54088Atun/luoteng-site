@@ -3,6 +3,12 @@
     <section class="hero">
       <h1>投稿中心</h1>
       <p>作品经 AI+人工审核后上架画廊；小页面审核通过后出现在「小小众页面」</p>
+      <!-- 内容外发告知（2026-10-15）：投稿人对「图片会不会离开本站」应有明确预期 -->
+      <p class="hero-privacy">
+        投稿的<strong>文字</strong>会进入 AI 安全审核；投稿的<strong>图片默认只在本站服务器本地检查</strong>，
+        仅在审核员点击「生成简介 / 标签」时才会上传至第三方 AI 服务商处理。
+        <router-link to="/privacy">查看内容与隐私说明</router-link>
+      </p>
       <router-link to="/" class="btn-home">返回首页</router-link>
     </section>
 
@@ -921,6 +927,31 @@ async function handleSubmit() {
   color: var(--text-dim);
   max-width: 560px;
   margin: 0 auto 2rem;
+}
+
+/* 内容外发告知：比主副标题更小、更紧，靠近主副标题而不是喧宾夺主。
+   选择器写 .hero .hero-privacy（而非 .hero-privacy）：后者特异性低于 .hero p，
+   会被主副标题与移动端媒体查询里的 .hero p 规则盖掉（故不需要 !important）。 */
+.hero .hero-privacy {
+  font-size: 0.86rem;
+  line-height: 1.75;
+  max-width: 620px;
+  margin: -0.8rem auto 1.8rem;
+  opacity: 0.9;
+}
+
+.hero .hero-privacy strong {
+  color: var(--text);
+}
+
+.hero .hero-privacy a {
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.hero .hero-privacy a:hover {
+  text-decoration: underline;
 }
 
 .btn-home {

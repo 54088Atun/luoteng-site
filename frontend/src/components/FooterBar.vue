@@ -12,6 +12,7 @@
       <div class="footer__bar">
         <span class="footer__copy">© {{ year }} {{ studioName }}</span>
         <span class="footer__meta">
+          <router-link to="/privacy">内容与隐私说明</router-link>
           <a v-if="icp" href="https://beian.miit.gov.cn/" rel="noreferrer" target="_blank">{{ icp }}</a>
           <a
             v-if="beianText"

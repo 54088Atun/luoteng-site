@@ -343,6 +343,11 @@
               AI 直接读取作品图片，结合投稿元数据（标题 / 类别 / 作者标签 / 简介）生成简介与标签；
               图片确实无法辨认时（严重模糊、纯色空白）会如实说明。结果仅为建议，需点「采纳到投稿」才写入。
             </p>
+            <!-- 外发告知（2026-10-15）：管理员是「把图片发出去」的操作者，必须知道这一步意味着什么 -->
+            <p class="meta-hint meta-hint--warn">
+              点击生成时，作品图片会随请求<strong>上传至第三方 AI 服务商</strong>处理（每次最多 3 张、单张不超过 4MB）。
+              如不接受此口径，请改用人工看图，不点即可，图片不会自动外发。
+            </p>
             <div class="meta-actions">
               <el-button
                 size="small"
@@ -1731,6 +1736,18 @@ onBeforeUnmount(() => {
   font-size: 12.5px;
   line-height: 1.7;
   color: var(--text-dim);
+}
+
+/* 外发告知：与普通说明文案区分开，避免管理员把它当可跳过的小字 */
+.meta-hint--warn {
+  padding: 6px 10px;
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.meta-hint--warn strong {
+  color: var(--text);
 }
 
 .meta-actions {

@@ -193,6 +193,13 @@ const routes = [
     component: ChangelogView,
     meta: { title: '更新日志 - 陆筒工作室', maintenanceKey: 'changelog' }
   },
+  // 内容与隐私说明（静态政策页）：懒加载，不进首屏包；不受维护开关拦截，必须始终可达
+  {
+    path: '/privacy',
+    name: 'Privacy',
+    component: () => import('@/views/PrivacyView.vue'),
+    meta: { title: '内容与隐私说明 - 陆筒工作室' }
+  },
   {
     path: '/maintenance',
     name: 'Maintenance',
