@@ -97,7 +97,16 @@ function ensure_perms_column(): void {
 // 就不能再 json_out() 并 exit —— 那会把 JSON 混进事件流。流式端点用
 // admin_gate() 拿结论，再自己转成 error/done 帧。
 // 判定口径必须与历史行为逐条等价：未登录 401 / 非 admin 403 / 模块无权 403。
-function admin_gate(): ?array {
+//
+// @param bool $allowObserverReadonly 调用点显式声明「本端点只读」，从而放行观察者。
+//   背景（2026-10-15）：评审专用账号用 observer 角色，需要「可投稿 + 后台只读 + 可体验
+//   策展 Agent」三者同时成立；而观察者此前一律被拒，前端「Agent 审核」按钮可见却点不动。
+//   **采用调用点声明而不是按脚本名推断白名单**：改名 / 重写 / 软链都不会让它意外放行，
+//   放行范围在代码里一眼可见（当前仅 api/admin/ai_agent.php 一处）。
+//   放行前提是该端点确实只读——ai_agent_lib.php 内无任何 INSERT/UPDATE/DELETE，
+//   两个 action 都只产出建议，采纳走另一个写端点；该不变量由
+//   scripts/ai_agent_selftest.php 的断言锁住，一旦出现写语句即失败。
+function admin_gate(bool $allowObserverReadonly = false): ?array {
     ensure_perms_column();
     if (!isset($_SESSION['user_id'])) {
         return ['code' => 401, 'msg' => '请先登录', 'status' => 401];
@@ -106,6 +115,13 @@ function admin_gate(): ?array {
     $stmt = $pdo->prepare('SELECT role, perms FROM users WHERE id = ?');
     $stmt->execute([$_SESSION['user_id']]);
     $user = $stmt->fetch();
+
+    // 观察者（仅查看）：默认一律拒绝；只有调用点显式声明只读时才放行，其余保持 403 只读语义。
+    if ($user && (string)($user['role'] ?? '') === 'observer') {
+        if ($allowObserverReadonly) return null;
+        return ['code' => 403, 'msg' => '观察者无该操作权限', 'status' => 403];
+    }
+
     if (!$user || !in_array($user['role'], ['admin','super_admin'])) {
         return ['code' => 403, 'msg' => '无权限', 'status' => 403];
     }

@@ -317,14 +317,14 @@ check_true('端点 require ai_agent_lib.php', str_contains($epCode, 'ai_agent_li
 check_true('端点未 require ai_tools_lib.php', !str_contains($epCode, 'ai_tools_lib.php'));
 
 // 10.2 守卫齐全
-foreach (['sse_boot()', 'sse_require_admin()', 'sse_verify_csrf()', 'session_write_close()'] as $needle) {
+foreach (['sse_boot()', 'sse_require_admin(true)', 'sse_verify_csrf()', 'session_write_close()'] as $needle) {
     check_true('端点包含 ' . $needle, str_contains($epCode, $needle));
 }
 check_true("端点限流动作名为 'ai_agent'", str_contains($epCode, "sse_ratelimit_guard('ai_agent'"));
 
 // 10.3 守卫顺序：sse_boot < sse_require_admin < sse_verify_csrf < session_write_close
 $pBoot  = strpos($epCode, 'sse_boot()');
-$pAdm   = strpos($epCode, 'sse_require_admin()');
+$pAdm   = strpos($epCode, 'sse_require_admin(true)');
 $pCsrf  = strpos($epCode, 'sse_verify_csrf()');
 $pClose = strpos($epCode, 'session_write_close()');
 check_true('守卫顺序 boot→admin→csrf→close',
@@ -345,6 +345,28 @@ check_true("端点按 action 分发（moderation/curation）",
 $cfg = (string)file_get_contents(__DIR__ . '/../api/config.php');
 check_true('config.php 将 ai_agent.php 映射到 review 模块',
     (bool)preg_match("/'ai_agent\.php'\s*=>\s*'review'/", $cfg));
+
+/* ---- 10.7 观察者只读放行（2026-10-15）----
+   背景：评审专用测试账号用 observer 角色，方案要求「可投稿 + 后台只读 + 可体验策展 Agent」
+   三者同时成立。观察者此前被 admin_gate() 一律拒绝，于是前端「Agent 审核」按钮可见却点不动。
+   放行必须是**显式**的、且只对本端点生效，因此这里锁四件事：
+     ① 本端点显式传 true；② 放行前提（库内无写语句）成立；③ 相邻端点没被顺手放开；
+     ④ config.php 对观察者默认仍是 403（默认拒绝的语义没被改掉）。 ---- */
+check_true('端点显式放行观察者只读（sse_require_admin(true)）',
+    str_contains($epCode, 'sse_require_admin(true)'));
+
+$libCode = code_without_comments((string)file_get_contents(__DIR__ . '/../api/ai_agent_lib.php'));
+check_true('放行前提：Agent 库里确无写语句（无 INSERT/UPDATE/DELETE）',
+    !preg_match('/\b(INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b/i', $libCode));
+
+$writerCode = code_without_comments((string)file_get_contents(__DIR__ . '/../api/admin/ai_writer.php'));
+check_true('相邻端点 ai_writer.php 未放行观察者（只开 Agent 这一口）',
+    !str_contains($writerCode, 'sse_require_admin(true)'));
+
+check_true('config.php：admin_gate 支持调用点声明（$allowObserverReadonly）',
+    (bool)preg_match('/function\s+admin_gate\s*\(\s*bool\s+\$allowObserverReadonly/', $cfg));
+check_true('config.php：观察者默认仍被拒绝（未被改成默认放行）',
+    str_contains($cfg, '观察者无该操作权限'));
 
 /* ================================================================== */
 hr();

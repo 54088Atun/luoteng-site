@@ -225,15 +225,18 @@ function sse_require_login(): bool {
 /**
  * 管理员 + 模块级权限（后台接口）。
  * 判定口径复用 api/config.php 的 admin_gate()，保证与 require_admin() 完全一致。
+ *
+ * @param bool $allowObserverReadonly 仅当调用端点确实只读时传 true（当前只有 ai_agent.php）。
+ *   观察者默认拒绝；详细理由与不变量见 config.php 里 admin_gate() 的注释。
  */
-function sse_require_admin(): bool {
+function sse_require_admin(bool $allowObserverReadonly = false): bool {
     if (!function_exists('admin_gate')) {
         // 说明调用方漏 require api/config.php —— 编码错误，但不该把白屏丢给用户
         error_log('[SSE_ADMIN] admin_gate() 不可用，请先 require api/config.php');
         sse_fail('server_error', '服务器内部错误');
         return false;
     }
-    $gate = admin_gate();
+    $gate = admin_gate($allowObserverReadonly);
     if ($gate === null) return true; // 放行
 
     $extra = [];

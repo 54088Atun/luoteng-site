@@ -34,7 +34,12 @@ sse_boot();
 
 // ---- 鉴权：顺序与 ai_writer.php 一致（先管理员 + 模块权限，再 CSRF）----
 // 失败时走 error+done 帧；未登录的 done 帧带 need_login=true（等价于 HTTP 401）
-if (!sse_require_admin()) {
+//
+// 与 ai_writer.php 的唯一差别：这里显式放行**观察者**（传 true）。
+// 因为本端点是只读的（两个 action 都只产出建议，ai_agent_lib.php 内无写语句），
+// 而方案要求评审账号能「可投稿 + 后台只读 + 可体验策展 Agent」。采纳等写操作在
+// 另一个端点（admin/submissions.php 的 apply_meta），观察者在那里仍被 403 拦住。
+if (!sse_require_admin(true)) {
     exit;
 }
 if (!sse_verify_csrf()) {
