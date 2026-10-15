@@ -253,7 +253,7 @@
       <tr><td>性能</td><td>移动端首屏可用；Lighthouse Performance ≥ 90（桌面）</td><td>桌面四项满分 100；移动端性能 74 → 87；LCP 4.77s → 3.26s（§6.2）</td></tr>
       <tr><td>成本</td><td>AI 调用成本可观测、可优化</td><td>线上上下文缓存命中 <b>55.70%</b>，等效输入成本降约 <b>50%</b>；另有 L1 响应缓存（§4.4）</td></tr>
       <tr><td>安全</td><td>防提示注入、防越权、防密钥外泄、AI 不得直接写库</td><td>结构性隔离 + 字段中和 + fail-closed + 限流 + CSRF 自愈（§4.5）</td></tr>
-      <tr><td>合规</td><td>生成内容可标识、可追溯；隐私边界清晰</td><td>显式标识组件（总开关，§4.5.4）+ 后台 <span class="mono">ai_assisted</span> 粘性追溯；<span class="mono">ai_usage</span> 只记度量<b>不落正文</b></td></tr>
+      <tr><td>合规</td><td>生成内容可标识、可追溯；隐私边界与<b>内容外发边界</b>均已文档化并在站内公开</td><td>显式标识组件（总开关，§4.5.4）+ 后台 <span class="mono">ai_assisted</span> 粘性追溯；<span class="mono">ai_usage</span> 只记度量<b>不落正文</b>；站内「内容与隐私说明」（<span class="mono">/privacy</span>）逐条列明各类内容是否离开本站</td></tr>
       <tr><td>可观测</td><td>调用量/成功率/耗时/场景分布可视</td><td>后台「AI 调用用量」面板（真实截图见 §6.4）+ <span class="mono">ai_usage</span> 表 + 会话号（§4.6）</td></tr>
       <tr><td>可维护</td><td>类型契约与工程规范</td><td>TS 覆盖率 31.6%；前后端接口文档与契约自测冻结（§6.1）</td></tr>
     </tbody>
@@ -631,6 +631,12 @@
     <span class="mono">ai_assisted</span> 留痕（§4.5.4）。文案助手支持润色/扩写/精简/译英/译日五类操作的确定性断言测试
     （如"精简应使篇幅收缩、扩写应增加、译英应含连续英文词、译日应含假名"）。
   </p>
+  <p>
+    <b>内容外发边界（如实披露）</b>：投稿的<b>文字</b>会进入 AI 安全审核；投稿的<b>图片默认只在服务器本地检查</b>
+    （感知哈希比对、内嵌文本、本机 OCR 文字识别），只有当管理员在审核详情点击"生成简介 / 标签"时，
+    图片才会上传至<b>第三方 AI 服务商</b>处理（每次最多 3 张、单张 ≤ 4MB）。该动作由人工点击触发、不会自动发生。
+    "哪些内容会离开本站"的逐条清单已作为站内页面公开（<span class="mono">/privacy</span>「内容与隐私说明」）。
+  </p>
 
   <h3>5.4　一键麻将：WebSocket 房间与对局</h3>
   <ul>
@@ -646,11 +652,15 @@
     <tbody>
       <tr><td>语音输入</td><td>Web Speech API 转文字（零后端成本）</td><td>文本进入客服 / 投稿描述链路</td></tr>
       <tr><td>语音播报</td><td>浏览器原生 TTS 播报解签等内容</td><td>—</td></tr>
-      <tr><td>图片提问/投稿</td><td>格式与体积预检、拖拽上传</td><td>图像语义理解 + OCR 兜底链</td></tr>
+      <tr><td>图片提问/投稿</td><td>格式与体积预检、拖拽上传；拖入的图片<b>只在本机分析、不上传</b></td><td>图像语义理解（<b>人工点击时才出图</b>）+ 本地 OCR 兜底链</td></tr>
       <tr><td>嵌入（预留）</td><td>静态语料构建期预计算（路径 B）</td><td>一期使用关键词/BM25（路径 C），向量层预留</td></tr>
     </tbody>
   </table>
   <p class="small muted">端云分工原则：能在端侧零成本完成的（语音转写、格式校验、图片解码）不放服务端；需要站点数据的（检索、审核）必须走服务端，并受权限与限流约束。</p>
+  <p class="small muted">
+    关于第三方：投稿文字、客服提问文字，以及<b>由人工触发的识图</b>会把内容发送给外部 AI 服务商；
+    投稿图片默认<b>不出站</b>。逐条清单见站内 <span class="mono">/privacy</span>「内容与隐私说明」。
+  </p>
 </section>
 
 <!-- ============================ 6 测试与部署 ============================ -->
@@ -665,12 +675,13 @@
       <tr><td>AI 路由与降级自测</td><td>候选链、熔断、fallback 标记、provider 记录</td><td><b>47 / 47</b></td></tr>
       <tr><td>RAG 与注入自测</td><td>切分/索引/召回、检索注入客服链路</td><td>通过（脚本化可复现）</td></tr>
       <tr><td>回归评测集（打真实接口）</td><td>27 条：客服 10 / 对抗 6 / 检索 3 / 文案 7 / Agent 2（含计划任务）</td><td><b>27 / 27（100%）</b></td></tr>
-      <tr><td>前端工程检查</td><td><span class="mono">vue-tsc</span> 类型检查 + <span class="mono">eslint</span></td><td>构建通过；lint 无新增告警（基线 8 error 为既有历史问题，未隐藏）</td></tr>
+      <tr><td>前端工程检查</td><td><span class="mono">vue-tsc</span> 类型检查 + <span class="mono">eslint</span></td><td>构建通过；lint <b>0 error / 0 warning</b>（2026-10-15 清零）</td></tr>
       <tr><td>端到端冒烟</td><td>上线后跑：首页/接口/WS 入房 + 添加人机 + 关键页可达</td><td>通过（生产与测试站均验证）</td></tr>
     </tbody>
   </table>
   <p class="small muted">
-    诚实说明：仓库中存在 <b>8 个既有的 ESLint error</b>（集中于若干小游戏与后台视图的 v-html 等），非本轮引入，未被隐藏也未被顺手删除；
+    诚实说明：AI 改造接手时仓库中存在 <b>8 个 ESLint error + 3 个 warning</b>（集中于若干小游戏与后台视图的 <span class="mono">v-html</span> 等），
+    非本轮引入；<b>2026-10-15 已逐项修复至 0</b>（顺带修掉一处变量遮蔽导致上传响应取错的真 bug），修复前后均如实记录、未隐藏任何一条；
     回归评测集为"趋势门禁"，通过率会随模型随机性波动，不作为绝对真值。
   </p>
 
