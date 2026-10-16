@@ -59,7 +59,8 @@
       </section>
 
       <div class="phrase-area" aria-live="polite">
-        <p v-if="aiLoading" class="phrase phrase-loading">正在酝酿一句安静的话…</p>
+        <!-- 逐字渲染：首字到达后转正文展示，故 loading 分支加 !aiText 让位 -->
+        <p v-if="aiLoading && !aiText" class="phrase phrase-loading">正在酝酿一句安静的话…</p>
         <p v-else-if="aiText" class="phrase phrase-ai">“{{ aiText }}”</p>
         <p v-else class="phrase phrase-local">{{ activeScene.message }}</p>
 
@@ -118,7 +119,14 @@ async function writeLine() {
   aiText.value = ''
   aiError.value = ''
   aiNeedLogin.value = false
-  const res = await ask('你是擅长写氛围短句的文案，30字内中文', `我正听着${scene.label}放松，给我一句安静治愈的话`, { scene: 'rain' })
+  const res = await ask('你是擅长写氛围短句的文案，30字内中文', `我正听着${scene.label}放松，给我一句安静治愈的话`, {
+    scene: 'rain',
+    // P0-17 逐字渲染：带 seq 守卫，切场景/卸载后旧流的增量不得写回
+    onDelta: (d) => {
+      if (seq !== aiSeq) return
+      if (d && typeof d.text === 'string') aiText.value += d.text
+    }
+  })
   if (seq !== aiSeq) return
   aiLoading.value = false
   if (res.ok) {

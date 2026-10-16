@@ -228,7 +228,13 @@ async function askBless() {
   const res = await ask(
     '你是麻将局老友，40字内自然俏皮一句话',
     `${scene}，给玩家一句开牌前的提醒/祝福`,
-    { scene: 'countdown' }
+    {
+      scene: 'countdown',
+      // P0-17 逐字渲染：正文块由 aiText 驱动，首字到达即上屏
+      onDelta: (d) => {
+        if (d && typeof d.text === 'string') aiText.value += d.text
+      }
+    }
   )
   aiBusy.value = false
 

@@ -271,17 +271,27 @@ async function writeBlessing() {
   }
   aiLoading.value = true
   aiError.value = ''
+  // P0-17 逐字渲染：先清空旧留言，边收边写；失败则回滚旧留住的那句
+  const prevLine = aiLine.value
+  aiLine.value = ''
   const res = await ask(
     '你是低调又浪漫的隐藏页面写手，30字内中文，不要套话',
     '为这个只给 Konami 有缘人的隐藏角落写一句留言',
-    { scene: 'secret' }
+    {
+      scene: 'secret',
+      onDelta: (d) => {
+        if (d && typeof d.text === 'string') aiLine.value += d.text
+      }
+    }
   )
   aiLoading.value = false
   if (res.ok) {
     aiLine.value = res.text
   } else if (res.needLogin) {
+    aiLine.value = prevLine
     openLogin()
   } else {
+    aiLine.value = prevLine
     aiError.value = res.message || '写手暂时走神了，再试一次。'
   }
 }

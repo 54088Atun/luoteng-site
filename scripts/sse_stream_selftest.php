@@ -157,8 +157,16 @@ $F_TOOLS   = $ROOT . '/api/ai_tools_lib.php';
 $F_USEAI   = $ROOT . '/frontend/src/composables/useAi.js';
 $F_BAR     = $ROOT . '/frontend/src/components/admin/AiWriterBar.vue';
 $F_ARTVIEW = $ROOT . '/frontend/src/views/admin/AdminArtworksView.vue';
+// P0-17 续：6 个前台视图经 useAi().ask() 消费 SSE（传输层已流式），
+// 但「逐字渲染」要求各自挂 onDelta —— 只改传输层不挂 onDelta 仍是「转圈→一次性出全文」
+$F_FORTUNE = $ROOT . '/frontend/src/views/FortuneView.vue';
+$F_LUCK    = $ROOT . '/frontend/src/views/LuckMeterView.vue';
+$F_COUNT   = $ROOT . '/frontend/src/views/MahjongCountdownView.vue';
+$F_RAIN    = $ROOT . '/frontend/src/views/RainView.vue';
+$F_SECRET  = $ROOT . '/frontend/src/views/SecretView.vue';
 
-foreach ([$F_LIB, $F_PROXY, $F_WRITER, $F_CHAT, $F_TOOLS, $F_USEAI, $F_BAR, $F_ARTVIEW] as $f) {
+foreach ([$F_LIB, $F_PROXY, $F_WRITER, $F_CHAT, $F_TOOLS, $F_USEAI, $F_BAR, $F_ARTVIEW,
+          $F_FORTUNE, $F_LUCK, $F_COUNT, $F_RAIN, $F_SECRET] as $f) {
     if (!is_file($f)) { l('缺少源文件: ' . $f); exit(1); }
 }
 
@@ -170,6 +178,11 @@ $srcTools   = (string)file_get_contents($F_TOOLS);
 $srcUseAi   = (string)file_get_contents($F_USEAI);
 $srcBar     = (string)file_get_contents($F_BAR);
 $srcArtView = (string)file_get_contents($F_ARTVIEW);
+$srcFortune = (string)file_get_contents($F_FORTUNE);
+$srcLuck    = (string)file_get_contents($F_LUCK);
+$srcCount   = (string)file_get_contents($F_COUNT);
+$srcRain    = (string)file_get_contents($F_RAIN);
+$srcSecret  = (string)file_get_contents($F_SECRET);
 
 $codeProxy  = strip_php_comments($srcProxy);
 $codeWriter = strip_php_comments($srcWriter);
@@ -433,6 +446,27 @@ check_true('AdminArtworksView.vue 改用 streamAiRequest',
     && str_contains($codeArtView, "streamAiRequest('/admin/ai_writer.php'"));
 check_true('AdminArtworksView.vue 已不再使用 useApi / aiPost',
     !preg_match('/\buseApi\b/', $codeArtView) && !preg_match('/\baiPost\b/', $codeArtView));
+
+// P0-17 续：前台视图的「逐字渲染」接线（传输层流式已在 [4] 覆盖，这里只查渲染侧）
+$viewsOnDelta = [
+    'FortuneView（写签/解签）'      => $srcFortune,
+    'LuckMeterView（牌运）'        => $srcLuck,
+    'MahjongCountdownView（祝福）' => $srcCount,
+    'RainView（听雨）'             => $srcRain,
+    'SecretView（隐藏页）'         => $srcSecret,
+];
+foreach ($viewsOnDelta as $label => $srcView) {
+    $codeView = strip_js_comments(sfc_script_block($srcView));
+    check_true($label . ' 已挂 onDelta（逐字渲染）',
+        (bool)preg_match('/onDelta\s*:\s*\(d\)\s*=>/', $codeView));
+    // 仍以 done 帧文本兜底：onDelta 只是过程，收尾须对齐最终文本
+    check_true($label . ' 收尾仍以返回值赋最终文本', str_contains($codeView, '.value = res.text')
+        || str_contains($codeView, '.value = r.text'));
+}
+// RainView 有场景切换会清空文本，onDelta 必须带 seq 守卫，否则旧流的增量会串写进新请求
+check_true('RainView onDelta 带 seq 守卫（防切场景串写）',
+    (bool)preg_match('/onDelta\s*:\s*\(d\)\s*=>\s*\{[^}]*seq\s*!==\s*aiSeq/s',
+        strip_js_comments(sfc_script_block($srcRain))));
 
 /* ================================================================== */
 /* 收尾                                                                */

@@ -66,7 +66,8 @@
               AI 运势点评
             </h3>
 
-            <div v-if="aiLoading" class="ai-loading" role="status">
+            <!-- 逐字渲染：首字到达后转正文展示，故 loading 分支加 !aiText 让位 -->
+            <div v-if="aiLoading && !aiText" class="ai-loading" role="status">
               <span class="ai-dot" aria-hidden="true"></span>
               <span class="ai-dot" aria-hidden="true"></span>
               <span class="ai-dot" aria-hidden="true"></span>
@@ -198,7 +199,13 @@ async function askAi() {
   const res = await ask(
     '你是幽默又温柔的AI牌运师，80字内，直接输出点评',
     `我的牌运得分是 ${totalScore.value}/15，档位「${currentResult.value.name}」。结合麻将趣味写一句鼓励`,
-    { scene: 'luck' }
+    {
+      scene: 'luck',
+      // P0-17 逐字渲染：首字到达即上屏
+      onDelta: (d) => {
+        if (d && typeof d.text === 'string') aiText.value += d.text
+      }
+    }
   )
 
   aiLoading.value = false

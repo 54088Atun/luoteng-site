@@ -65,7 +65,8 @@
                 <span aria-hidden="true">✨</span> AI 解签
               </button>
 
-              <div v-else-if="aiLoading" key="ai-loading" class="ai-loading" aria-label="AI 解签中">
+              <!-- 逐字渲染：首字到达后转为正文展示，故 loading 分支加 !aiText 让位 -->
+              <div v-else-if="aiLoading && !aiText" key="ai-loading" class="ai-loading" aria-label="AI 解签中">
                 <span class="ai-dots" aria-hidden="true"></span>
                 <span>解签中…</span>
               </div>
@@ -80,7 +81,8 @@
                 <p class="ai-text">{{ aiText }}</p>
                 <AiGeneratedBadge variant="block" note="解读" />
                 <!-- P2-2：语音播报解签（浏览器原生 TTS，不支持的环境自动隐藏） -->
-                <SpeakButton :text="aiText" label="听解签" />
+                <!-- 逐字渲染中文本不完整，播报按钮等收尾后再出现 -->
+                <SpeakButton v-if="!aiLoading" :text="aiText" label="听解签" />
               </div>
             </Transition>
           </div>
@@ -206,10 +208,18 @@ async function aiWriteSign() {
   signWriting.value = true
   signDone.value = false
   loginTip.value = false
+  // P0-17 逐字渲染：先清空静态签文，边收边写；失败则回滚成原文，避免留下半句
+  const staticText = drawn.value.text
+  drawn.value.text = ''
   const r = await ask(
     '你是陆筒工作室的AI签文写手：风格温柔治愈、带一点麻将趣味，用中文写两行短签文，第一行点题，第二行给一句行动提醒，两行合计不超过40字；不要引号、不要标题、不要解释、不要落款日期。',
     `今天是${date}，抽中麻将签「${label}」。请结合日期即兴现写今日签文。`,
-    { scene: 'sign' }
+    {
+      scene: 'sign',
+      onDelta: (d) => {
+        if (d && typeof d.text === 'string') drawn.value.text += d.text
+      }
+    }
   )
   signWriting.value = false
   if (r.ok) {
@@ -222,8 +232,10 @@ async function aiWriteSign() {
     }
     signDone.value = true
   } else if (r.needLogin) {
+    drawn.value.text = staticText
     loginTip.value = true
   } else {
+    drawn.value.text = staticText
     flashTip(r.message || 'AI 走神了，稍后再试')
   }
 }
@@ -235,11 +247,18 @@ function openLogin() {
 async function aiExplain() {
   if (aiLoading.value) return
   aiLoading.value = true
+  aiText.value = ''
   const { label, text } = drawn.value || {}
   const r = await ask(
     '你是陆筒工作室的AI签文解读师，文风简短温柔、带麻将趣味，输出不超过80字，直接给结果不要前后缀',
     `今日抽到「${label}」：${text}，帮访客写一句今日锦囊或运势提醒。`,
-    { scene: 'unlock' }
+    {
+      scene: 'unlock',
+      // P0-17 逐字渲染：首字到达即上屏
+      onDelta: (d) => {
+        if (d && typeof d.text === 'string') aiText.value += d.text
+      }
+    }
   )
   aiLoading.value = false
   if (r.ok) {
