@@ -18,9 +18,10 @@ function email_site_name(): string {
 /**
  * 发送邮箱验证邮件
  *
+ * @param string|null $intro 场景首句（注册/换绑邮箱等场景不同），null 用模板默认
  * @return array{ok:bool, msg:string}
  */
-function email_send_verification(int $userId, string $email): array {
+function email_send_verification(int $userId, string $email, ?string $intro = null): array {
     if (!mail_is_configured()) {
         error_log('[EMAIL_FLOW] 邮件服务未配置，跳过验证邮件: uid=' . $userId);
         return ['ok' => false, 'msg' => '邮件服务暂不可用，请稍后重试'];
@@ -33,7 +34,7 @@ function email_send_verification(int $userId, string $email): array {
     }
 
     $url  = mail_verify_url($issued['selector'], $issued['token']);
-    $html = render_verify_email($url);
+    $html = render_verify_email($url, $email, $intro ?? '');
     $subject = '验证你的邮箱 - ' . email_site_name();
 
     // 埋点：先落 pending 记录（带 selector）→ 发信 → 回写 sent/failed。
@@ -81,7 +82,7 @@ function email_send_reset(int $userId, string $email): array {
     }
 
     $url  = mail_reset_url($issued['selector'], $issued['token']);
-    $html = render_reset_email($url);
+    $html = render_reset_email($url, $email);
     $subject = '重置密码 - ' . email_site_name();
 
     // 埋点：先落 pending 记录（带 selector）→ 发信 → 回写 sent/failed。

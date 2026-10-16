@@ -104,7 +104,11 @@ if ($emailChanged) {
     try {
         require_once __DIR__ . '/email_flow_lib.php';
         email_token_invalidate((int)$_SESSION['user_id'], 'verify');
-        $sent = email_send_verification((int)$_SESSION['user_id'], $email);
+        $sent = email_send_verification(
+            (int)$_SESSION['user_id'],
+            $email,
+            '你的账号已更新绑定邮箱，请验证新邮箱以继续使用。'
+        );
         $verifyMailMsg = $sent['ok']
             ? '，验证邮件已发送至新邮箱，请查收并完成验证'
             : '，但验证邮件发送失败，请到个人中心重新发送';

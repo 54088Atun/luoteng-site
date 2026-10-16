@@ -211,13 +211,22 @@ function send_mail(string $to, string $subject, string $html, ?array &$meta = nu
  * @param string $title      主标题
  * @param string $bodyHtml   正文段落（内部 HTML）
  * @param string $dangerNote 红色风险提示，空串则不渲染
+ * @param string $toEmail    收件邮箱，非空时在标题下渲染「本邮件发送至 …」一行，
+ *                           帮助多邮箱用户确认邮件去向
  */
-function mail_layout(string $title, string $bodyHtml, string $dangerNote = ''): string {
+function mail_layout(string $title, string $bodyHtml, string $dangerNote = '', string $toEmail = ''): string {
     $titleEsc = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
     $dangerBlock = '';
     if ($dangerNote !== '') {
         $dangerBlock = '<p style="margin:0 0 8px;color:#c0392b;font-size:14px;line-height:1.7;">'
             . htmlspecialchars($dangerNote, ENT_QUOTES, 'UTF-8') . '</p>';
+    }
+    $toLine = '';
+    $titleMargin = 'margin:0 0 18px;';
+    if ($toEmail !== '') {
+        $titleMargin = 'margin:0 0 8px;';
+        $toLine = '<p style="margin:0 0 18px;color:#9a9a9a;font-size:13px;line-height:1.6;">'
+            . '本邮件发送至 ' . htmlspecialchars($toEmail, ENT_QUOTES, 'UTF-8') . '</p>';
     }
 
     return '<!DOCTYPE html>'
@@ -234,14 +243,15 @@ function mail_layout(string $title, string $bodyHtml, string $dangerNote = ''): 
         . 'font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Arial,\'PingFang SC\','
         . '\'Microsoft YaHei\',sans-serif;font-size:16px;line-height:1.7;color:#1a1a1a;">'
         . '<tr><td>'
-        . '<h1 style="margin:0 0 18px;font-size:20px;line-height:1.4;color:#1a1a1a;font-weight:700;">'
+        . '<h1 style="' . $titleMargin . 'font-size:20px;line-height:1.4;color:#1a1a1a;font-weight:700;">'
         . $titleEsc . '</h1>'
+        . $toLine
         . $bodyHtml
         . $dangerBlock
         . '<hr style="border:none;border-top:1px solid #ececec;margin:26px 0 16px;">'
         . '<p style="margin:0;color:#9a9a9a;font-size:12px;line-height:1.6;">'
         . '陆筒工作室 · 此邮件由系统自动发送，请勿直接回复。<br>'
-        . '如需帮助或不再接收此类邮件，请联系 '
+        . '如对本次操作有疑问，请联系 '
         . htmlspecialchars(mail_config()['reply_to'] ?: 'support@luoteng.top', ENT_QUOTES, 'UTF-8')
         . '</p>'
         . '</td></tr></table>'
@@ -249,47 +259,77 @@ function mail_layout(string $title, string $bodyHtml, string $dangerNote = ''): 
         . '</body></html>';
 }
 
-/** 按钮 + 备用链接（按钮无法点击时用户仍可复制） */
-function mail_button_block(string $url, string $btnText): string {
+/**
+ * 按钮 + 备用链接（按钮无法点击时用户仍可复制）
+ *
+ * @param string $url    目标链接
+ * @param string $btnText 按钮文字
+ * @param string $note   夹注：渲染在按钮与备用链接之间（如「该链接 1 小时内有效」），
+ *                       让有效期说明紧跟行动引导，而不是被长 URL 隔开
+ */
+function mail_button_block(string $url, string $btnText, string $note = ''): string {
     $urlEsc = htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
     $btnEsc = htmlspecialchars($btnText, ENT_QUOTES, 'UTF-8');
+    $noteBlock = '';
+    $btnMargin = 'margin:0 0 26px;';
+    if ($note !== '') {
+        $btnMargin = 'margin:0 0 14px;';
+        $noteBlock = '<p style="margin:0 0 18px;color:#8a8a8a;font-size:14px;line-height:1.6;">'
+            . htmlspecialchars($note, ENT_QUOTES, 'UTF-8') . '</p>';
+    }
 
-    return '<p style="margin:0 0 26px;">'
+    return '<p style="' . $btnMargin . '">'
         . '<a href="' . $urlEsc . '" target="_blank" rel="noopener noreferrer" '
         . 'style="display:inline-block;padding:13px 30px;background:#8cb4c5;color:#101418;'
         . 'text-decoration:none;border-radius:8px;font-weight:600;font-size:16px;">'
         . $btnEsc . '</a></p>'
+        . $noteBlock
         . '<p style="margin:0 0 8px;color:#8a8a8a;font-size:14px;">'
         . '按钮无法点击？请复制以下链接到浏览器打开：</p>'
         . '<p style="margin:0 0 24px;color:#4a4a4a;font-size:13px;word-break:break-all;">'
         . $urlEsc . '</p>';
 }
 
-/** 邮箱验证邮件正文 */
-function render_verify_email(string $url): string {
-    $body = '<p style="margin:0 0 16px;color:#4a4a4a;">你好！感谢注册陆筒工作室。</p>'
+/**
+ * 邮箱验证邮件正文
+ *
+ * 该模板被多个场景共用（注册 / 登录补发 / 换绑邮箱 / 重发），因此开头一句由
+ * $intro 按场景传入；不传时用中性的默认句，不再写死「感谢注册」。
+ *
+ * @param string $url    验证链接（含 selector + token）
+ * @param string $email  收件邮箱，用于外壳的收件行
+ * @param string $intro  场景首句，空串用默认
+ */
+function render_verify_email(string $url, string $email = '', string $intro = ''): string {
+    $first = $intro !== '' ? $intro : '你的陆筒工作室账号尚未完成邮箱验证。';
+    $body = '<p style="margin:0 0 16px;color:#4a4a4a;">'
+        . htmlspecialchars($first, ENT_QUOTES, 'UTF-8') . '</p>'
         . '<p style="margin:0 0 24px;color:#4a4a4a;">'
         . '请点击下方按钮完成邮箱验证，验证通过后即可正常投稿、评论与互动。</p>'
-        . mail_button_block($url, '验证邮箱')
-        . '<p style="margin:0 0 8px;color:#8a8a8a;font-size:14px;">该链接 1 小时内有效。</p>'
+        . mail_button_block($url, '验证邮箱', '该链接 1 小时内有效，且只能使用一次。')
         . '<p style="margin:0;color:#8a8a8a;font-size:14px;">'
         . '若非本人操作，请忽略本邮件，你的账号不会有任何变化。</p>';
 
-    return mail_layout('验证你的邮箱', $body);
+    return mail_layout('验证你的邮箱', $body, '', $email);
 }
 
-/** 重置密码邮件正文 */
-function render_reset_email(string $url): string {
-    $body = '<p style="margin:0 0 16px;color:#4a4a4a;">你好！我们收到了你的密码重置请求。</p>'
+/**
+ * 重置密码邮件正文
+ *
+ * 提示语保持中性：收件人正是「登不进去」的用户，不出现
+ * 「建议尽快登录并修改密码」这类自相矛盾的引导。
+ *
+ * @param string $url   重置链接（含 selector + token）
+ * @param string $email 收件邮箱，用于外壳的收件行
+ */
+function render_reset_email(string $url, string $email = ''): string {
+    $body = '<p style="margin:0 0 16px;color:#4a4a4a;">'
+        . '你（或使用你账号的人）请求了重置密码。</p>'
         . '<p style="margin:0 0 24px;color:#4a4a4a;">'
-        . '请点击下方按钮前往设置新密码。为保障账号安全，重置后原密码将立即失效。</p>'
-        . mail_button_block($url, '重置密码')
-        . '<p style="margin:0 0 8px;color:#8a8a8a;font-size:14px;">'
-        . '该链接 1 小时内有效，且只能使用一次。</p>';
+        . '点击下方按钮设置新密码；重置成功后，原密码将立即失效。</p>'
+        . mail_button_block($url, '重置密码', '该链接 1 小时内有效，且只能使用一次。')
+        . '<p style="margin:0;color:#8a8a8a;font-size:14px;">'
+        . '若非本人操作，可忽略本邮件；在你点击上方链接并设置新密码之前，原密码不会被更改。</p>';
 
-    return mail_layout(
-        '重置密码',
-        $body,
-        '若非本人操作，请立即忽略本邮件；若担心账号安全，建议尽快登录并修改密码。'
-    );
+    return mail_layout('重置密码', $body, '', $email);
 }

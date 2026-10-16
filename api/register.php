@@ -95,7 +95,7 @@ $_SESSION['role'] = 'user';
 // 发信失败不影响注册结果；迁移未执行时也静默降级，避免阻断注册流程。
 try {
     require_once __DIR__ . '/email_flow_lib.php';
-    @email_send_verification($newUserId, $email);
+    @email_send_verification($newUserId, $email, '感谢注册陆筒工作室！最后一步：验证你的邮箱。');
 } catch (Throwable $e) {
     error_log('[REGISTER] 验证邮件发送失败: ' . $e->getMessage());
 }
