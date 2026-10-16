@@ -4,7 +4,20 @@
       <div v-if="open" class="chat-panel" role="dialog" aria-label="AI 导览 Agent 小筒">
         <div class="chat-header">
           <div class="chat-title">
-            <span class="chat-avatar" aria-hidden="true">🀥</span>
+            <!-- 与悬浮球同一形象（团子本体），复用 pet__ 系列的形状与配色，
+                 避免「外面是团子、里面是麻将牌」两套形象对不上 -->
+            <span class="chat-avatar" aria-hidden="true">
+              <svg class="avatar-pet" viewBox="0 0 120 116">
+                <path class="pet__blob" d="M60 22 C92 22 110 42 110 68 C110 96 88 110 60 110 C32 110 10 96 10 68 C10 42 28 22 60 22 Z" />
+                <path class="avatar-pet__smile" d="M51 84 Q60 91 69 84" />
+                <g class="pet__blink">
+                  <circle class="pet__pupil" cx="44" cy="64" r="7" />
+                  <circle class="pet__pupil" cx="76" cy="64" r="7" />
+                  <circle class="pet__shine" cx="41.6" cy="61.6" r="2.4" />
+                  <circle class="pet__shine" cx="73.6" cy="61.6" r="2.4" />
+                </g>
+              </svg>
+            </span>
             <div>
               <div class="chat-name">小筒</div>
               <div class="chat-status">{{ status }}</div>
@@ -129,20 +142,56 @@
       </div>
     </transition>
 
+    <!-- P0-32 悬浮球 = 小筒本体（拟态软 UI）。
+         本体是不规则团子，故按钮本身透明无边框，视觉形状完全由 SVG 承担；
+         可拖动、位置本地记忆等既有能力全部保留。 -->
     <button
-      class="chat-fab"
-      :class="{ active: open, 'is-dragging': fabDragging }"
-      aria-label="AI 导览 Agent 小筒（可拖动）"
+      class="chat-pet"
+      :class="[`is-${petState}`, { 'is-dragging': fabDragging }]"
+      :aria-label="open ? '关闭与小筒的对话（可拖动）' : '打开与小筒的对话（可拖动）'"
       @click="onFabClick"
       @pointerdown="onFabDown"
-      @pointermove="onFabMove"
+      @pointermove="onPetMove"
       @pointerup="onFabUp"
       @pointercancel="onFabUp"
+      @pointerenter="onPetEnter"
+      @pointerleave="onPetLeave"
     >
-      <svg v-if="!open" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      <svg class="pet" viewBox="0 0 120 116" aria-hidden="true">
+        <g ref="leanRef" class="pet__lean">
+          <g class="pet__form">
+            <g class="pet__volume">
+              <path class="pet__blob" d="M60 22 C92 22 110 42 110 68 C110 96 88 110 60 110 C32 110 10 96 10 68 C10 42 28 22 60 22 Z" />
+            </g>
+            <circle class="pet__cheek" cx="30" cy="84" r="6.5" />
+            <circle class="pet__cheek" cx="90" cy="84" r="6.5" />
+            <g class="pet__look">
+              <g ref="gazeRef" class="pet__gaze">
+                <g class="pet__blink">
+                  <circle class="pet__pupil" cx="44" cy="64" r="7" />
+                  <circle class="pet__pupil" cx="76" cy="64" r="7" />
+                  <circle class="pet__shine" cx="41.6" cy="61.6" r="2.4" />
+                  <circle class="pet__shine" cx="73.6" cy="61.6" r="2.4" />
+                </g>
+              </g>
+            </g>
+            <g class="pet__arcs">
+              <path d="M36 66 Q44 56 52 66" />
+              <path d="M68 66 Q76 56 84 66" />
+            </g>
+            <path class="pet__mouth pet__mouth--idle" d="M51 84 Q60 91 69 84" />
+            <ellipse class="pet__mouth pet__mouth--speak" cx="60" cy="86" rx="5.5" ry="4" />
+            <path class="pet__mouth pet__mouth--happy" d="M48 83 Q60 97 72 83" />
+            <g class="pet__dots">
+              <circle cx="42" cy="10" r="4" />
+              <circle cx="60" cy="10" r="4" />
+              <circle cx="78" cy="10" r="4" />
+            </g>
+          </g>
+        </g>
       </svg>
-      <span v-else>×</span>
+      <!-- 打开时给一个关闭暗示；宠物本体即开关，故这里不需要独立按钮 -->
+      <span v-if="open" class="pet-close" aria-hidden="true">×</span>
     </button>
   </div>
 </template>
@@ -315,7 +364,12 @@ function toggle() {
  *   - 面板与悬浮球同处 .chatbot 容器，位移作用在容器上 → 面板跟着球走。
  */
 const FAB_STORAGE_KEY = 'luto-chat-fab-pos'
-const FAB_SIZE = 52
+/**
+ * 宠物本体占位尺寸：SVG viewBox 为 120×116，按宽 76 等比得高 ≈73.5。
+ * 它同时是拖动夹取的边界依据，改尺寸时这两个值和样式里的 .chat-pet 要一起改。
+ */
+const PET_W = 76
+const PET_H = 74
 const FAB_MARGIN = 20
 const DRAG_THRESHOLD = 5
 
@@ -330,8 +384,8 @@ const fabStyle = computed(() => `transform: translate(${fabOffset.x}px, ${fabOff
 
 /** 夹取位移，保证悬浮球始终完整留在视口内 */
 function clampFab(): void {
-  const maxLeft = -(window.innerWidth - FAB_SIZE - FAB_MARGIN * 2)
-  const maxUp = -(window.innerHeight - FAB_SIZE - FAB_MARGIN * 2)
+  const maxLeft = -(window.innerWidth - PET_W - FAB_MARGIN * 2)
+  const maxUp = -(window.innerHeight - PET_H - FAB_MARGIN * 2)
   fabOffset.x = Math.min(0, Math.max(maxLeft, fabOffset.x))
   fabOffset.y = Math.min(0, Math.max(maxUp, fabOffset.y))
 }
@@ -395,6 +449,119 @@ function loadFabPos(): void {
     /* 解析失败按默认位置处理 */
   }
   clampFab()
+}
+
+/* ---- P0-32 拟态宠物球：活体状态机 + 探头 + 眼珠跟随 ----
+ *
+ * 一个元素只能有一个 transform，所以「谁动哪一层」必须拆开、各占一层：
+ *   .pet__lean  ← 本组件 JS：探头（跟着光标平移 + 侧倾）
+ *   .pet__form  ← CSS：呼吸 / 摆动 / 跳跃（按状态切 animation）
+ *   .pet__look  ← CSS：思考态眼珠上瞟
+ *   .pet__gaze  ← 本组件 JS：眼珠跟随光标
+ *   .pet__blink ← CSS：眨眼
+ * 合并任意两层都会互相覆盖。
+ */
+type PetState = 'idle' | 'think' | 'speak' | 'happy'
+
+const petState = ref<PetState>('idle')
+const leanRef = ref<SVGGElement | null>(null)
+const gazeRef = ref<SVGGElement | null>(null)
+
+/** 「开心」只在位一小会儿，随后自己回到待机，不必等下一次交互 */
+const HAPPY_MS = 1600
+let happyTimer: number | null = null
+
+/** 正在流式的那条回复正文；空串 = 还没吐字（或在生成中但尚无内容） */
+const streamingText = computed<string>(() => {
+  const list = messages.value
+  const last = list[list.length - 1]
+  return last && last.role === 'assistant' && last.streaming ? last.content : ''
+})
+
+function clearHappyTimer(): void {
+  if (happyTimer !== null) {
+    window.clearTimeout(happyTimer)
+    happyTimer = null
+  }
+}
+
+// 状态映射：请求中 → 思考；开始吐字 → 说话；结束 → 开心一下 → 待机
+watch([busy, streamingText], ([isBusy, text]) => {
+  if (isBusy) {
+    clearHappyTimer()
+    petState.value = text ? 'speak' : 'think'
+    return
+  }
+  if (petState.value === 'think' || petState.value === 'speak') {
+    petState.value = 'happy'
+    clearHappyTimer()
+    happyTimer = window.setTimeout(() => {
+      petState.value = 'idle'
+      happyTimer = null
+    }, HAPPY_MS)
+  }
+})
+
+/**
+ * 跟随参数。位移值是 **viewBox 用户单位**（不是屏幕像素）：SVG 元素的 CSS
+ * transform 走用户坐标系，viewBox 120 宽渲染成 76px 时 1 单位 ≈ 0.63px，
+ * 所以这里的数字看着偏大，实际落到屏幕上才是合适的幅度。
+ * AIM_GAIN < 1 表示「光标还没到球心就已经看满」，跟随显得更机灵。
+ */
+const AIM_GAIN = 0.6
+const GAZE_X = 3
+const GAZE_Y = 2.4
+const LEAN_X = 4
+const LEAN_Y = 2.6
+const LEAN_DEG = 5
+
+function unit(v: number): number {
+  return Math.max(-1, Math.min(1, v / AIM_GAIN))
+}
+
+/** 探头与眼珠跟随共用同一次指针位置计算 */
+function updatePetAim(e: PointerEvent): void {
+  const el = e.currentTarget as HTMLElement | null
+  if (!el) return
+  const r = el.getBoundingClientRect()
+  if (!r.width || !r.height) return
+
+  const nx = unit((e.clientX - (r.left + r.width / 2)) / (r.width / 2))
+  const ny = unit((e.clientY - (r.top + r.height / 2)) / (r.height / 2))
+
+  if (leanRef.value) {
+    leanRef.value.style.transform =
+      `translate(${(nx * LEAN_X).toFixed(2)}px, ${(ny * LEAN_Y).toFixed(2)}px) ` +
+      `rotate(${(nx * LEAN_DEG).toFixed(2)}deg)`
+  }
+  if (gazeRef.value) {
+    gazeRef.value.style.transform =
+      `translate(${(nx * GAZE_X).toFixed(2)}px, ${(ny * GAZE_Y).toFixed(2)}px)`
+  }
+}
+
+function resetPetAim(): void {
+  if (leanRef.value) leanRef.value.style.transform = ''
+  if (gazeRef.value) gazeRef.value.style.transform = ''
+}
+
+/**
+ * 拖拽中不做探头/跟随：位置一直在变，跟随会抖，而且让人分不清是「在拖」还是「在看」。
+ * 指针事件仍要交给 onFabMove 处理拖动。
+ */
+function onPetMove(e: PointerEvent): void {
+  onFabMove(e)
+  if (fabDragging.value && fabDragMoved) return
+  updatePetAim(e)
+}
+
+function onPetEnter(e: PointerEvent): void {
+  if (fabDragging.value) return
+  updatePetAim(e)
+}
+
+function onPetLeave(): void {
+  resetPetAim()
 }
 
 function onSend() {
@@ -705,6 +872,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', clampFab)
+  // 卸载时清掉「开心」回落到待机的定时器，避免组件已卸载还去改状态
+  clearHappyTimer()
   // 面板卸载时中止未完成的流，避免连接悬着不放
   stop()
 })
@@ -773,40 +942,184 @@ onBeforeUnmount(() => {
   font-family: inherit;
 }
 
-.chat-fab.is-dragging {
-  cursor: grabbing;
-}
-
-.chat-fab {
-  width: 52px;
-  height: 52px;
+/* ---- P0-32 拟态宠物球（悬浮球本体）----
+ * 拟态的成立前提是「同色底 + 左上高光 + 右下暗影」：--neu-light / --neu-dark
+ * 在 main.css 里按明暗两套定义（全站纸面规范刻意不堆阴影，宠物球是例外——
+ * 它浮在任意页面内容之上，需要靠光影自证体积）。
+ * 按钮本身透明：本体是不规则团子，命中区保持矩形，对触摸反而更宽容。
+ */
+.chat-pet {
+  position: relative;
+  width: 76px;
+  height: 74px;
+  padding: 0;
+  border: 0;
+  background: none;
   /* 可拖动（P1）：触摸拖拽时不触发页面滚动；拖拽中给 grabbing 光标；避免拖出文本选区 */
   touch-action: none;
   user-select: none;
-  border-radius: 50%;
-  border: none;
-  background: var(--accent);
-  color: var(--accent-ink);
   /* 悬浮球可拖动，故用 grab（拖拽中由 .is-dragging 覆盖为 grabbing） */
   cursor: grab;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.6rem;
-  line-height: 1;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
-  transition: transform 0.25s, box-shadow 0.25s;
+  display: block;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.chat-fab:hover {
-  transform: translateY(-2px) scale(1.05);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+.chat-pet.is-dragging {
+  cursor: grabbing;
+}
+
+.chat-pet:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+
+.pet {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 每个动效独占一层，避免多个 transform 互相覆盖（见 script 里的层级说明） */
+.pet__lean {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.pet__form {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* 球体：与页面底色同源，体积完全由双光源阴影建立 */
+.pet__volume {
+  filter: drop-shadow(-3px -3px 5px var(--neu-light)) drop-shadow(3px 4px 6px var(--neu-dark));
+}
+
+.pet__blob {
+  fill: var(--surface);
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.pet__pupil { fill: var(--text); }
+.pet__shine { fill: var(--surface); opacity: 0.9; }
+
+.pet__look { transition: transform var(--dur-fast) var(--ease-out); }
+.pet__gaze {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.pet__blink {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.pet__mouth {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+.pet__mouth--speak { fill: var(--text); stroke: none; }
+
+.pet__arcs { opacity: 0; }
+.pet__arcs path {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.pet__cheek { fill: var(--accent2); opacity: 0; }
+
+.pet__dots { opacity: 0; }
+.pet__dots circle { fill: var(--accent); }
+
+/* 各状态露出哪张嘴、哪双眼睛 */
+.chat-pet.is-idle .pet__mouth--idle,
+.chat-pet.is-speak .pet__mouth--speak,
+.chat-pet.is-happy .pet__mouth--happy { opacity: 1; }
+
+.chat-pet.is-think .pet__dots { opacity: 1; }
+.chat-pet.is-think .pet__look { transform: translateY(-2.5px); }
+
+.chat-pet.is-speak .pet__cheek,
+.chat-pet.is-happy .pet__cheek { opacity: 0.55; }
+
+.chat-pet.is-happy .pet__look { opacity: 0; }
+.chat-pet.is-happy .pet__arcs { opacity: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .chat-pet.is-idle .pet__form { animation: pet-breathe 3.8s ease-in-out infinite; }
+  .chat-pet.is-speak .pet__form { animation: pet-bob 1.2s ease-in-out infinite; }
+  .chat-pet.is-happy .pet__form { animation: pet-hop 1.1s ease-in-out infinite; }
+  .pet__blink { animation: pet-blink 4.6s steps(1, end) infinite; }
+  .chat-pet.is-speak .pet__mouth--speak { animation: pet-talk 0.34s ease-in-out infinite; }
+  .chat-pet.is-think .pet__dots circle { animation: pet-pulse 1.35s ease-in-out infinite; }
+  .chat-pet.is-think .pet__dots circle:nth-child(2) { animation-delay: 0.18s; }
+  .chat-pet.is-think .pet__dots circle:nth-child(3) { animation-delay: 0.36s; }
+}
+
+@keyframes pet-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+}
+
+@keyframes pet-bob {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(-4px) rotate(1.5deg); }
+}
+
+@keyframes pet-hop {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(-9px); }
+}
+
+@keyframes pet-blink {
+  0%, 91% { transform: scaleY(1); }
+  94%, 96% { transform: scaleY(0.12); }
+  100% { transform: scaleY(1); }
+}
+
+@keyframes pet-talk {
+  0%, 100% { transform: scaleY(0.5); }
+  50% { transform: scaleY(1.2); }
+}
+
+@keyframes pet-pulse {
+  0%, 100% { opacity: 0.28; transform: translateY(0); }
+  45% { opacity: 1; transform: translateY(-4px); }
+}
+
+/* 打开时给一个关闭暗示；本体即开关，故不另设按钮 */
+.pet-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 14px;
+  line-height: 17px;
+  text-align: center;
+  box-shadow: 0 1px 3px var(--neu-dark);
+  pointer-events: none;
 }
 
 .chat-panel {
   position: absolute;
   right: 0;
-  bottom: 64px;
+  /* 让开宠物本体（74 高）+ 12 间距；原来是按 52px 圆按钮定的 64 */
+  bottom: 86px;
   width: 340px;
   max-width: calc(100vw - 32px);
   height: 480px;
@@ -835,15 +1148,29 @@ onBeforeUnmount(() => {
   gap: 10px;
 }
 
+/* 头像槽位：团子本体自带形状与对比度，故不再需要以前的半透明圆形衬底 */
 .chat-avatar {
-  font-size: 1.4rem;
+  flex: 0 0 auto;
   width: 36px;
   height: 36px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.2);
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.avatar-pet {
+  display: block;
+  width: 34px;
+  height: 34px;
+}
+
+/* 头像里常驻一个微笑：pet__mouth--idle 那套是按悬浮球状态切换的，
+   而头像是静态展示，单独立一条更直白 */
+.avatar-pet__smile {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2.6;
+  stroke-linecap: round;
 }
 
 .chat-name {
@@ -1136,14 +1463,22 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chat-fab,
+  .chat-pet,
+  .pet__lean,
+  .pet__look,
+  .pet__gaze,
   .chat-panel-enter-active,
   .chat-panel-leave-active,
   .quick-chip {
     transition: none;
   }
-  .chat-fab:hover {
-    transform: none;
+  /* 宠物球的呼吸/眨眼/摆动本身就在 no-preference 分支里，这里只兜住
+     「本该在动、但在 reduce 下要静止」的元素，避免留下半个动效 */
+  .pet__form,
+  .pet__blink,
+  .pet__mouth--speak,
+  .pet__dots circle {
+    animation: none;
   }
   .typing span {
     animation: none;

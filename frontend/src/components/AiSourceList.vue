@@ -37,6 +37,13 @@ const kindLabel: Record<string, string> = {
   page: '页面'
 }
 const labelOf = (k: string): string => kindLabel[k] || '来源'
+
+/**
+ * 站内路径判定：以单个 `/` 开头（`//host` 属协议相对外链，排除）。
+ * 站内走 router-link 做 SPA 内跳，外链才用原生 a 新标签打开——
+ * 此前一律用 `<a href>`，点「依据」会整页重载，丢掉当前会话与滚动位置。
+ */
+const isInternal = (href: string): boolean => href.startsWith('/') && !href.startsWith('//')
 </script>
 
 <template>
@@ -44,12 +51,22 @@ const labelOf = (k: string): string => kindLabel[k] || '来源'
     <span class="ai-source__head">依据：</span>
     <ul class="ai-source__list">
       <li v-for="(s, i) in items" :key="i" class="ai-source__item">
+        <router-link
+          v-if="s.href && isInternal(s.href)"
+          :to="s.href"
+          class="ai-source__link"
+          :title="s.snippet || s.title"
+        >
+          <span class="ai-source__kind">{{ labelOf(s.kind) }}</span>
+          <span class="ai-source__title">{{ s.title }}</span>
+        </router-link>
         <a
-          v-if="s.href"
+          v-else-if="s.href"
           :href="s.href"
           class="ai-source__link"
           :title="s.snippet || s.title"
-          rel="noopener"
+          target="_blank"
+          rel="noopener noreferrer"
         >
           <span class="ai-source__kind">{{ labelOf(s.kind) }}</span>
           <span class="ai-source__title">{{ s.title }}</span>

@@ -8,15 +8,133 @@
  * 无障碍：这里刻意**不挂** aria-live。逐 token 更新 live region 会让读屏
  * 把每个字都念一遍（几乎不可用）。对读屏的播报由 ChatBot 在粗粒度里程碑上
  * 用独立的 role="status" 区域完成。
+ *
+ * === 链接化（P0-32）===
+ * 回答里的外链与**站内路径**会被渲染成可点元素：
+ *   - 站内路径 → router-link，SPA 内跳转，不整页重载；
+ *   - http(s) 外链 → 新标签打开，带 rel="noopener noreferrer"。
+ *
+ * 安全口径（两条，缺一不可）：
+ *   1. **不使用 v-html**。文本被切成「纯文本片段 + 元素片段」数组，全部走模板
+ *      插值渲染；模型输出永远进不了 HTML 解析器，从根上没有 XSS 面。
+ *   2. 站内路径必须过**白名单**（对齐 router/index.js 的公开路由）。模型若编造
+ *      `/admin/xxx` 或 `/foo/bar`，只会保持纯文本，不会变成能点的链接。
  */
-defineProps({
+import { computed } from 'vue'
+
+const props = defineProps({
   text: { type: String, default: '' },
   streaming: { type: Boolean, default: false }
 })
+
+/**
+ * 站内可跳转路径白名单（前缀口径）。
+ * 以 `/` 结尾的项表示「必须还有下一段」，例如 `/artwork/` 只放行 `/artwork/12`，
+ * 不放行光秃秃的 `/artwork/`。
+ *
+ * 维护提醒：router/index.js 新增公开路由时要同步加到这里，否则新页面的路径
+ * 在回答里不会被链接化（只是不可点，不会出错）。
+ */
+const INTERNAL_PATHS = [
+  '/gallery',
+  '/artwork/',
+  '/contact',
+  '/extras',
+  '/upload',
+  '/messages',
+  '/profile',
+  '/user/',
+  '/games',
+  '/changelog',
+  '/privacy',
+  '/maintenance',
+  '/forgot-password',
+  '/reset-password',
+  '/verify-email',
+  '/bind-email'
+] as const
+
+type Segment =
+  | { kind: 'text'; text: string }
+  | { kind: 'link'; text: string; href: string; external: boolean }
+
+/** 句末标点不属于链接本体，命中后要还原成普通文本 */
+const TRAILING_RE = /[.,;:!?。，、；：！？]+$/
+/** 一条候选：http(s) 外链，或以 / 开头的站内路径（引号/括号一律视为边界，避免把「（/gallery）」整段吞掉） */
+const CANDIDATE_RE = /https?:\/\/[^\s<>()"'）】]+|\/[^\s<>()"'）】]*/g
+
+function splitTrailing(token: string): [string, string] {
+  const tail = token.match(TRAILING_RE)?.[0] ?? ''
+  return tail ? [token.slice(0, -tail.length), tail] : [token, '']
+}
+
+function isInternalPath(path: string): boolean {
+  // query / hash 不参与前缀判定，避免 /gallery?a=1 被判成未知路径
+  const bare = path.split(/[?#]/)[0]
+  return INTERNAL_PATHS.some((p) =>
+    p.endsWith('/')
+      ? bare.startsWith(p) && bare.length > p.length
+      : bare === p || bare.startsWith(p + '/')
+  )
+}
+
+function linkify(raw: string): Segment[] {
+  const out: Segment[] = []
+  if (!raw) return out
+
+  let last = 0
+  let m: RegExpExecArray | null
+  CANDIDATE_RE.lastIndex = 0
+
+  while ((m = CANDIDATE_RE.exec(raw)) !== null) {
+    const token = m[0]
+    if (m.index > last) out.push({ kind: 'text', text: raw.slice(last, m.index) })
+
+    const [core, tail] = splitTrailing(token)
+    if (/^https?:\/\//i.test(core)) {
+      out.push({ kind: 'link', text: core, href: core, external: true })
+    } else if (core.length > 1 && isInternalPath(core)) {
+      out.push({ kind: 'link', text: core, href: core, external: false })
+    } else {
+      out.push({ kind: 'text', text: core })
+    }
+    if (tail) out.push({ kind: 'text', text: tail })
+
+    last = m.index + token.length
+  }
+
+  if (last < raw.length) out.push({ kind: 'text', text: raw.slice(last) })
+  return out
+}
+
+/**
+ * 生成中一律按纯文本渲染：半截 URL / 路径会随 token 逐个补全，
+ * 中途链接化会让文字反复重排（闪一下）。收尾后再一次性渲染成链接。
+ */
+const segments = computed<Segment[]>(() =>
+  props.streaming ? [{ kind: 'text', text: props.text }] : linkify(props.text)
+)
 </script>
 
 <template>
-  <span class="stream-text" :aria-busy="streaming ? 'true' : 'false'"><span class="stream-text__body">{{ text }}</span><span v-if="streaming" class="stream-caret" aria-hidden="true"></span></span>
+  <!-- 模板里刻意把 `>` 写到行首：片段之间不能夹任何空白文本节点，
+       否则 pre-wrap 下每个片段前后都会多出一个空格 -->
+  <span class="stream-text" :aria-busy="streaming ? 'true' : 'false'"><span class="stream-text__body"><template
+      v-for="(seg, i) in segments"
+      :key="i"
+    ><router-link
+        v-if="seg.kind === 'link' && !seg.external"
+        :to="seg.href"
+        class="stream-link"
+      >{{ seg.text }}</router-link><a
+        v-else-if="seg.kind === 'link'"
+        :href="seg.href"
+        class="stream-link stream-link--external"
+        target="_blank"
+        rel="noopener noreferrer"
+      >{{ seg.text }}<span class="stream-link__mark" aria-hidden="true">↗</span></a><template
+        v-else
+      >{{ seg.text }}</template></template></span><span v-if="streaming" class="stream-caret" aria-hidden="true"></span></span>
 </template>
 
 <style scoped>
@@ -28,6 +146,27 @@ defineProps({
    若把 pre-wrap 提到气泡层，模板缩进会被渲染成可见空白 */
 .stream-text__body {
   white-space: pre-wrap;
+}
+
+/* 回答里的可点链接：站内走 router-link（SPA 内跳），外链新标签打开 */
+.stream-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  /* 长 URL 不断行会把气泡撑破 */
+  word-break: break-all;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.stream-link:hover {
+  opacity: 0.78;
+}
+
+.stream-link__mark {
+  margin-left: 1px;
+  font-size: 0.85em;
+  opacity: 0.7;
 }
 
 .stream-caret {

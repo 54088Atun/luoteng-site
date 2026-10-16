@@ -164,9 +164,16 @@ $F_LUCK    = $ROOT . '/frontend/src/views/LuckMeterView.vue';
 $F_COUNT   = $ROOT . '/frontend/src/views/MahjongCountdownView.vue';
 $F_RAIN    = $ROOT . '/frontend/src/views/RainView.vue';
 $F_SECRET  = $ROOT . '/frontend/src/views/SecretView.vue';
+// P0-32：回答里的链接化（AiStreamText / AiSourceList）+ 拟态宠物球（ChatBot）
+// + 让链接「按实际出现」的提示词指引
+$F_STREAM  = $ROOT . '/frontend/src/components/AiStreamText.vue';
+$F_SOURCE  = $ROOT . '/frontend/src/components/AiSourceList.vue';
+$F_CHATBOT = $ROOT . '/frontend/src/components/ChatBot.vue';
+$F_PROMPT  = $ROOT . '/api/chatbot_prompt_lib.php';
 
 foreach ([$F_LIB, $F_PROXY, $F_WRITER, $F_CHAT, $F_TOOLS, $F_USEAI, $F_BAR, $F_ARTVIEW,
-          $F_FORTUNE, $F_LUCK, $F_COUNT, $F_RAIN, $F_SECRET] as $f) {
+          $F_FORTUNE, $F_LUCK, $F_COUNT, $F_RAIN, $F_SECRET,
+          $F_STREAM, $F_SOURCE, $F_CHATBOT, $F_PROMPT] as $f) {
     if (!is_file($f)) { l('缺少源文件: ' . $f); exit(1); }
 }
 
@@ -183,6 +190,10 @@ $srcLuck    = (string)file_get_contents($F_LUCK);
 $srcCount   = (string)file_get_contents($F_COUNT);
 $srcRain    = (string)file_get_contents($F_RAIN);
 $srcSecret  = (string)file_get_contents($F_SECRET);
+$srcStream  = (string)file_get_contents($F_STREAM);
+$srcSource  = (string)file_get_contents($F_SOURCE);
+$srcChatbot = (string)file_get_contents($F_CHATBOT);
+$srcPrompt  = (string)file_get_contents($F_PROMPT);
 
 $codeProxy  = strip_php_comments($srcProxy);
 $codeWriter = strip_php_comments($srcWriter);
@@ -467,6 +478,58 @@ foreach ($viewsOnDelta as $label => $srcView) {
 check_true('RainView onDelta 带 seq 守卫（防切场景串写）',
     (bool)preg_match('/onDelta\s*:\s*\(d\)\s*=>\s*\{[^}]*seq\s*!==\s*aiSeq/s',
         strip_js_comments(sfc_script_block($srcRain))));
+
+/* ================================================================== */
+/* P0-32 回答里的链接化 + 拟态宠物球                                    */
+/* ================================================================== */
+
+$codeStream  = strip_js_comments(sfc_script_block($srcStream));
+$codeChatbot = strip_js_comments(sfc_script_block($srcChatbot));
+
+// 链接化安全口径：靠模板插值渲染，绝不把模型输出拼进 HTML。
+// 注意断言的是「指令用法」（v-html=），而不是字符串是否出现 ——
+// 文件里的说明注释本身就会写到 v-html 这个词。
+check_true('AiStreamText 未使用 v-html（链接化不做 HTML 拼接）',
+    !preg_match('/\bv-html\s*=/', $srcStream));
+check_true('AiStreamText 站内路径走 router-link（SPA 内跳，不整页重载）',
+    str_contains($srcStream, ':to="seg.href"'));
+check_true('AiStreamText 外链新标签打开且带 noopener noreferrer',
+    str_contains($srcStream, 'target="_blank"') && str_contains($srcStream, 'rel="noopener noreferrer"'));
+check_true('AiStreamText 站内路径过白名单（编造的路径不会变成可点链接）',
+    str_contains($codeStream, 'INTERNAL_PATHS') && str_contains($codeStream, 'isInternalPath'));
+// 半截 URL 会随 token 逐个补全，生成中链接化会让文字反复重排（闪一下）
+check_true('AiStreamText 生成中按纯文本渲染（不闪）',
+    (bool)preg_match("/streaming\s*\?\s*\[\{\s*kind:\s*'text'/s", $codeStream));
+
+// 来源列表：此前一律用 <a href>，点「依据」会整页重载
+check_true('AiSourceList 站内来源走 router-link', str_contains($srcSource, ':to="s.href"'));
+
+// 拟态宠物球
+check_true('ChatBot 宠物状态机含四态',
+    (bool)preg_match("/PetState\s*=\s*'idle'\s*\|\s*'think'\s*\|\s*'speak'\s*\|\s*'happy'/", $codeChatbot));
+check_true('ChatBot 宠物状态随 busy / 流式正文联动',
+    str_contains($codeChatbot, 'watch([busy, streamingText]'));
+check_true('ChatBot 拖动能力保留（位置记忆 + 拖动阈值）',
+    str_contains($codeChatbot, 'FAB_STORAGE_KEY') && str_contains($codeChatbot, 'DRAG_THRESHOLD'));
+check_true('ChatBot 已移除旧圆形悬浮球（.chat-fab 样式）',
+    !preg_match('/\.chat-fab\b/', $srcChatbot));
+// 一个元素只能有一个 transform：探头 / 眼珠 / 眨眼 / 状态动效必须各占一层，
+// 合并任意两层都会互相覆盖（症状是「某个状态下的动效静默失效」，很难查）
+foreach (['pet__lean', 'pet__form', 'pet__look', 'pet__gaze', 'pet__blink'] as $fnLayer) {
+    check_true('ChatBot 动效分层存在：' . $fnLayer, str_contains($srcChatbot, $fnLayer));
+}
+check_true('ChatBot 拟态阴影走全站 token（明暗两套）',
+    str_contains($srcChatbot, 'var(--neu-light)') && str_contains($srcChatbot, 'var(--neu-dark)'));
+// 头像与悬浮球必须是同一个形象：以前头像是一枚麻将牌 emoji，与外面的团子本体对不上。
+// 这里断言「头像槽位里第一个子节点就是团子 SVG」，不依赖 emoji 码点。
+check_true('ChatBot 头部头像已换成团子 SVG（不再是麻将牌 emoji）',
+    (bool)preg_match('/<span class="chat-avatar"[^>]*>\s*<svg class="avatar-pet"/', $srcChatbot));
+
+// 链接要「按实际出现」，靠的是提示词让模型把站内路径写进句子；
+// 少了这条，前端 linkify 写得再好也没有东西可链接化。
+check_true('提示词已要求写站内路径（否则链接永远不会出现）',
+    str_contains($srcPrompt, '系统会自动把它渲染成可点击的链接')
+    && str_contains($srcPrompt, '不要自己拼'));
 
 /* ================================================================== */
 /* 收尾                                                                */
