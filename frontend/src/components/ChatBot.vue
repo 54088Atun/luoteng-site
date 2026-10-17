@@ -159,33 +159,65 @@
     >
       <svg class="pet" viewBox="0 0 120 116" aria-hidden="true">
         <g ref="leanRef" class="pet__lean">
-          <g class="pet__form">
-            <g class="pet__volume">
-              <path class="pet__blob" d="M60 22 C92 22 110 42 110 68 C110 96 88 110 60 110 C32 110 10 96 10 68 C10 42 28 22 60 22 Z" />
-            </g>
-            <circle class="pet__cheek" cx="30" cy="84" r="6.5" />
-            <circle class="pet__cheek" cx="90" cy="84" r="6.5" />
-            <g class="pet__look">
-              <g ref="gazeRef" class="pet__gaze">
-                <g class="pet__blink">
-                  <circle class="pet__pupil" cx="44" cy="64" r="7" />
-                  <circle class="pet__pupil" cx="76" cy="64" r="7" />
-                  <circle class="pet__shine" cx="41.6" cy="61.6" r="2.4" />
-                  <circle class="pet__shine" cx="73.6" cy="61.6" r="2.4" />
+          <!-- mood：状态驱动的静态形变（如困惑歪头），夹在 JS 探头与动画层之间 -->
+          <g class="pet__mood">
+            <g class="pet__form">
+              <g class="pet__volume">
+                <path class="pet__blob" d="M60 22 C92 22 110 42 110 68 C110 96 88 110 60 110 C32 110 10 96 10 68 C10 42 28 22 60 22 Z" />
+              </g>
+              <circle class="pet__cheek" cx="30" cy="84" r="6.5" />
+              <circle class="pet__cheek" cx="90" cy="84" r="6.5" />
+              <!-- 眼：常态（会跟随、会眨） -->
+              <g class="pet__look">
+                <g ref="gazeRef" class="pet__gaze">
+                  <g class="pet__blink">
+                    <circle class="pet__pupil" cx="44" cy="64" r="7" />
+                    <circle class="pet__pupil" cx="76" cy="64" r="7" />
+                    <circle class="pet__shine" cx="41.6" cy="61.6" r="2.4" />
+                    <circle class="pet__shine" cx="73.6" cy="61.6" r="2.4" />
+                  </g>
                 </g>
               </g>
-            </g>
-            <g class="pet__arcs">
-              <path d="M36 66 Q44 56 52 66" />
-              <path d="M68 66 Q76 56 84 66" />
-            </g>
-            <path class="pet__mouth pet__mouth--idle" d="M51 84 Q60 91 69 84" />
-            <ellipse class="pet__mouth pet__mouth--speak" cx="60" cy="86" rx="5.5" ry="4" />
-            <path class="pet__mouth pet__mouth--happy" d="M48 83 Q60 97 72 83" />
-            <g class="pet__dots">
-              <circle cx="42" cy="10" r="4" />
-              <circle cx="60" cy="10" r="4" />
-              <circle cx="78" cy="10" r="4" />
+              <!-- 眼：开心 ^^ -->
+              <g class="pet__arcs">
+                <path d="M36 66 Q44 56 52 66" />
+                <path d="M68 66 Q76 56 84 66" />
+              </g>
+              <!-- 眼：惊讶（瞳孔放大） -->
+              <g class="pet__eyes-wide">
+                <circle class="pet__pupil" cx="44" cy="64" r="9.5" />
+                <circle class="pet__pupil" cx="76" cy="64" r="9.5" />
+                <circle class="pet__shine" cx="41" cy="60.5" r="2.6" />
+                <circle class="pet__shine" cx="73" cy="60.5" r="2.6" />
+              </g>
+              <!-- 眼：出错（下弯闭眼 + 皱眉） -->
+              <g class="pet__eyes-sad">
+                <path d="M36 59 Q44 68 52 59" />
+                <path d="M68 59 Q76 68 84 59" />
+                <path d="M34 47 L52 53" />
+                <path d="M86 47 L68 53" />
+              </g>
+              <!-- 眼：打盹（平闭） -->
+              <g class="pet__eyes-shut">
+                <path d="M37 64 L51 64" />
+                <path d="M69 64 L83 64" />
+              </g>
+              <path class="pet__mouth pet__mouth--idle" d="M51 84 Q60 91 69 84" />
+              <ellipse class="pet__mouth pet__mouth--speak" cx="60" cy="86" rx="5.5" ry="4" />
+              <path class="pet__mouth pet__mouth--happy" d="M48 83 Q60 97 72 83" />
+              <path class="pet__mouth pet__mouth--flat" d="M50 87 L70 87" />
+              <circle class="pet__mouth pet__mouth--o" cx="60" cy="87" r="3.4" />
+              <g class="pet__dots">
+                <circle cx="42" cy="10" r="4" />
+                <circle cx="60" cy="10" r="4" />
+                <circle cx="78" cy="10" r="4" />
+              </g>
+              <!-- 符号：困惑 ? / 打盹 z z -->
+              <g class="pet__marks">
+                <text class="pet__mark pet__mark--q" x="98" y="32">?</text>
+                <text class="pet__mark pet__mark--z1" x="92" y="34">z</text>
+                <text class="pet__mark pet__mark--z2" x="102" y="22">z</text>
+              </g>
             </g>
           </g>
         </g>
@@ -233,6 +265,12 @@ const ai = useAiSessionStore()
 interface ChatMessage extends AiSessionMessage {
   /** 该条回复是否由模型生成；欢迎语与 FAQ 兜底属人工撰写，不挂 AI 标识 */
   ai: boolean
+  /**
+   * 收尾帧 fallback=true：走的是关键词 FAQ 兜底，等于「这次没答上来」。
+   * 宠物据此显示「困惑」表情——注意它和 ai=false 不是一回事：
+   * 欢迎语也是 ai=false，但那是人工撰写、不是答不上来。
+   */
+  fallback: boolean
   steps: AiTraceStep[]
   sources: AiSource[]
   ui: AiUiBlock[]
@@ -319,6 +357,8 @@ function newMsg(role: 'user' | 'assistant', content: string, extra: Partial<Chat
     content,
     // ai=true 表示该条回复由模型生成；欢迎语与 FAQ 兜底均属人工撰写，不挂 AI 标识
     ai: false,
+    // FAQ 兜底标记（收尾帧下发），宠物据此判断「这次没答上来」
+    fallback: false,
     steps: [],
     // P0-7 检索溯源：本条回答的依据（作品/公告），随收尾帧下发
     sources: [],
@@ -355,6 +395,8 @@ function toggle() {
     following.value = true
     scrollToBottom(true)
   }
+  // 开关面板也算「有人在」：开着时取消打盹，关掉时重新计时
+  pokePet()
 }
 
 /* ---- 悬浮球可拖动（默认右下角，可拖到任意位置，位置本地记忆）----
@@ -455,27 +497,62 @@ function loadFabPos(): void {
  *
  * 一个元素只能有一个 transform，所以「谁动哪一层」必须拆开、各占一层：
  *   .pet__lean  ← 本组件 JS：探头（跟着光标平移 + 侧倾）
+ *   .pet__mood  ← CSS：状态形变（如困惑歪头）
  *   .pet__form  ← CSS：呼吸 / 摆动 / 跳跃（按状态切 animation）
  *   .pet__look  ← CSS：思考态眼珠上瞟
  *   .pet__gaze  ← 本组件 JS：眼珠跟随光标
  *   .pet__blink ← CSS：眨眼
  * 合并任意两层都会互相覆盖。
  */
-type PetState = 'idle' | 'think' | 'speak' | 'happy'
+/**
+ * 表情状态：前 4 个是「过程态」，后 4 个是「结果态 / 环境态」。
+ * 全部挂在真实信号上，不凭空调度：
+ *   think      ← busy 且还没吐字
+ *   speak      ← busy 且正文在增长
+ *   happy      ← 一轮正常答完（短暂，随后自己回落）
+ *   surprised  ← 输入框里有字（它在「听」你打字）
+ *   confused   ← 收尾帧 fallback=true（关键词 FAQ 兜底 = 这次没答上来）
+ *   error      ← 该轮失败或被中断
+ *   sleepy     ← 面板关着且长时间无人理会
+ *   idle       ← 其余
+ */
+type PetState =
+  | 'idle'
+  | 'think'
+  | 'speak'
+  | 'happy'
+  | 'confused'
+  | 'error'
+  | 'surprised'
+  | 'sleepy';
 
-const petState = ref<PetState>('idle')
 const leanRef = ref<SVGGElement | null>(null)
 const gazeRef = ref<SVGGElement | null>(null)
 
 /** 「开心」只在位一小会儿，随后自己回到待机，不必等下一次交互 */
 const HAPPY_MS = 1600
+/** 面板关着且静置这么久 → 打盹；任何交互都会重新计时 */
+const SLEEPY_MS = 45000
+
+const happyOn = ref(false)
+const sleepyOn = ref(false)
 let happyTimer: number | null = null
+let sleepyTimer: number | null = null
 
 /** 正在流式的那条回复正文；空串 = 还没吐字（或在生成中但尚无内容） */
 const streamingText = computed<string>(() => {
   const list = messages.value
   const last = list[list.length - 1]
   return last && last.role === 'assistant' && last.streaming ? last.content : ''
+})
+
+/** 最近一条助手消息：失败与 FAQ 兜底都从它读 */
+const lastAnswer = computed<ChatMessage | null>(() => {
+  const list = messages.value
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (list[i].role === 'assistant') return list[i]
+  }
+  return null
 })
 
 function clearHappyTimer(): void {
@@ -485,22 +562,63 @@ function clearHappyTimer(): void {
   }
 }
 
-// 状态映射：请求中 → 思考；开始吐字 → 说话；结束 → 开心一下 → 待机
-watch([busy, streamingText], ([isBusy, text]) => {
+/**
+ * 表情优先级，自上而下命中即停。有两处顺序不能调换：
+ *   1. busy 必须排在 error / confused 之前 —— 否则出一次错之后，后续每次提问
+ *      的整个等待过程都会卡在「出错」脸上，看不到「思考中」；
+ *   2. error 必须排在 happy 之前 —— 失败结束时 happyOn 也会被置位，
+ *      靠这里的优先级把「开心」压下去（否则刚报错还在笑）。
+ */
+const petState = computed<PetState>(() => {
+  if (busy.value) return streamingText.value ? 'speak' : 'think'
+
+  const ans = lastAnswer.value
+  if (ans && ans.failed) return 'error'
+  if (ans && ans.fallback && !ans.streaming) return 'confused'
+  if (happyOn.value) return 'happy'
+  if (draft.value.trim() !== '') return 'surprised'
+  if (sleepyOn.value) return 'sleepy'
+  return 'idle'
+})
+
+// 一轮结束：正常答完就开心一下；出错与 FAQ 兜底不庆祝（它们各有自己的表情）
+watch(busy, (isBusy) => {
   if (isBusy) {
     clearHappyTimer()
-    petState.value = text ? 'speak' : 'think'
+    happyOn.value = false
     return
   }
-  if (petState.value === 'think' || petState.value === 'speak') {
-    petState.value = 'happy'
-    clearHappyTimer()
-    happyTimer = window.setTimeout(() => {
-      petState.value = 'idle'
-      happyTimer = null
-    }, HAPPY_MS)
-  }
+  const ans = lastAnswer.value
+  if (ans && (ans.failed || ans.fallback)) return
+  happyOn.value = true
+  clearHappyTimer()
+  happyTimer = window.setTimeout(() => {
+    happyOn.value = false
+    happyTimer = null
+  }, HAPPY_MS)
 })
+
+/**
+ * 任何交互都算「有人在」：取消打盹并重新计时。
+ * 面板开着时不排打盹计时器（用户正在看对话），关掉时 toggle() 会重新排。
+ */
+function pokePet(): void {
+  sleepyOn.value = false
+  if (sleepyTimer !== null) {
+    window.clearTimeout(sleepyTimer)
+    sleepyTimer = null
+  }
+  if (open.value) return
+  sleepyTimer = window.setTimeout(() => {
+    // 面板关着但还在生成（用户折叠了面板）：不算没人理，重新计时
+    if (busy.value) {
+      pokePet()
+      return
+    }
+    sleepyOn.value = true
+    sleepyTimer = null
+  }, SLEEPY_MS)
+}
 
 /**
  * 跟随参数。位移值是 **viewBox 用户单位**（不是屏幕像素）：SVG 元素的 CSS
@@ -556,6 +674,7 @@ function onPetMove(e: PointerEvent): void {
 }
 
 function onPetEnter(e: PointerEvent): void {
+  pokePet()
   if (fabDragging.value) return
   updatePetAim(e)
 }
@@ -718,6 +837,7 @@ async function fallbackNonStream(
       // 后端 fallback=true 表示走了关键词 FAQ 兜底（人工撰写文案），不是模型生成，
       // 因此不挂 AI 标识——避免把固定问答误标成 AI 生成（合规标识必须真实）。
       bot.ai = !data.fallback
+      bot.fallback = !!data.fallback
       return { ok: true, degraded: true }
     }
     return { ok: false, message: res?.message || '' }
@@ -760,6 +880,8 @@ function finishMessage(bot: ChatMessage, res: AiStreamResult): void {
 
   const done = res.done || {}
   bot.ai = !done.fallback
+  // 宠物表情要用：FAQ 兜底代表「这次没答上来」，切「困惑」
+  bot.fallback = done.fallback === true
   // P0-7：回答依据（工具命中的作品/公告），后端在收尾帧下发
   if (Array.isArray(done.sources) && done.sources.length) {
     bot.sources = done.sources
@@ -782,6 +904,8 @@ async function send(text?: string, opts: { pushUser?: boolean } = {}): Promise<v
   const raw = String(text || '').trim()
   const clean = raw + attachLine(raw)
   if (!clean.trim() || busy.value) return
+  // 真发出去才算「有人在」（空提交/连点被上面的守卫挡掉了）
+  pokePet()
 
   // 重试路径传 pushUser:false：用户气泡已在，不重复插入
   if (opts.pushUser !== false) {
@@ -868,12 +992,18 @@ onMounted(() => {
   // 恢复上次拖动的悬浮球位置（按当前视口夹取，避免换屏幕尺寸后跑出可视区）
   loadFabPos()
   window.addEventListener('resize', clampFab)
+  // 首次排上打盹计时（页面静置一段时间后宠物自己睡）
+  pokePet()
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', clampFab)
-  // 卸载时清掉「开心」回落到待机的定时器，避免组件已卸载还去改状态
+  // 卸载时清掉「开心」回落到待机、以及打盹的定时器，避免组件已卸载还去改状态
   clearHappyTimer()
+  if (sleepyTimer !== null) {
+    window.clearTimeout(sleepyTimer)
+    sleepyTimer = null
+  }
   // 面板卸载时中止未完成的流，避免连接悬着不放
   stop()
 })
@@ -987,6 +1117,12 @@ onBeforeUnmount(() => {
   transition: transform var(--dur-fast) var(--ease-out);
 }
 
+.pet__mood {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  transition: transform var(--dur-base) var(--ease-soft);
+}
+
 .pet__form {
   transform-box: fill-box;
   transform-origin: center;
@@ -997,14 +1133,18 @@ onBeforeUnmount(() => {
   filter: drop-shadow(-3px -3px 5px var(--neu-light)) drop-shadow(3px 4px 6px var(--neu-dark));
 }
 
+/* 球体：填充走 --neu-surface（浅色=白、暗色比 --surface 亮一档），
+   体积由双光源阴影建立。若直接用 --surface，暗色下 #1a1815 压 #12100e
+   几乎看不出轮廓。 */
 .pet__blob {
-  fill: var(--surface);
+  fill: var(--neu-surface);
   stroke: var(--border);
   stroke-width: 1;
 }
 
 .pet__pupil { fill: var(--text); }
-.pet__shine { fill: var(--surface); opacity: 0.9; }
+/* 高光点要跟球体同色，才像「挖」出来的反光；用 --surface 会在暗色下穿帮 */
+.pet__shine { fill: var(--neu-surface); opacity: 0.9; }
 
 .pet__look { transition: transform var(--dur-fast) var(--ease-out); }
 .pet__gaze {
@@ -1041,29 +1181,87 @@ onBeforeUnmount(() => {
 .pet__dots { opacity: 0; }
 .pet__dots circle { fill: var(--accent); }
 
-/* 各状态露出哪张嘴、哪双眼睛 */
-.chat-pet.is-idle .pet__mouth--idle,
-.chat-pet.is-speak .pet__mouth--speak,
-.chat-pet.is-happy .pet__mouth--happy { opacity: 1; }
+/* 备选眼型：默认全隐，由状态规则决定露哪一套（同一时刻只露一套）。
+   注意别写 `.pet__eyes-wide circle { fill: ... }` —— 那会连高光点一起覆盖
+   （权重压过 .pet__shine），瞳孔/高光的填充由 .pet__pupil / .pet__shine 管。 */
+.pet__eyes-wide,
+.pet__eyes-sad,
+.pet__eyes-shut { opacity: 0; }
 
+.pet__eyes-sad path,
+.pet__eyes-shut path {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+/* 表情符号（? / z z）：位置在团子右上角外侧，仍在 viewBox 内 */
+.pet__marks > text {
+  fill: var(--accent);
+  font-size: 15px;
+  font-weight: 700;
+  opacity: 0;
+}
+.pet__mark--z1 { font-size: 11px; }
+.pet__mark--z2 { font-size: 16px; }
+
+/* ---- 各状态露出哪套眼 / 哪张嘴 / 哪个符号 ----
+   常态眼（.pet__look）不设 opacity，默认可见；换眼型的状态显式把它收起来。 */
+.chat-pet.is-idle .pet__mouth--idle,
+.chat-pet.is-think .pet__mouth--idle,
+.chat-pet.is-sleepy .pet__mouth--idle,
+.chat-pet.is-speak .pet__mouth--speak,
+.chat-pet.is-happy .pet__mouth--happy,
+.chat-pet.is-error .pet__mouth--flat,
+.chat-pet.is-confused .pet__mouth--o,
+.chat-pet.is-surprised .pet__mouth--o { opacity: 1; }
+
+/* 惊讶时嘴张得更大 */
+.chat-pet.is-surprised .pet__mouth--o { transform: scale(1.3); }
+
+/* 思考：头顶三点呼吸 + 眼珠上瞟 */
 .chat-pet.is-think .pet__dots { opacity: 1; }
 .chat-pet.is-think .pet__look { transform: translateY(-2.5px); }
 
+/* 腮红：情绪外放的三个状态才给 */
 .chat-pet.is-speak .pet__cheek,
-.chat-pet.is-happy .pet__cheek { opacity: 0.55; }
+.chat-pet.is-happy .pet__cheek,
+.chat-pet.is-surprised .pet__cheek { opacity: 0.55; }
 
-.chat-pet.is-happy .pet__look { opacity: 0; }
-.chat-pet.is-happy .pet__arcs { opacity: 1; }
+/* 换眼型的状态，先把常态眼收起来 */
+.chat-pet.is-happy .pet__look,
+.chat-pet.is-surprised .pet__look,
+.chat-pet.is-error .pet__look,
+.chat-pet.is-sleepy .pet__look { opacity: 0; }
+
+.chat-pet.is-happy .pet__arcs,
+.chat-pet.is-surprised .pet__eyes-wide,
+.chat-pet.is-error .pet__eyes-sad,
+.chat-pet.is-sleepy .pet__eyes-shut { opacity: 1; }
+
+/* 困惑：不换眼型，用歪头 + 小圆嘴 + 问号来表达 */
+.chat-pet.is-confused .pet__mood { transform: rotate(-7deg); }
+.chat-pet.is-confused .pet__mark--q { opacity: 1; }
+
+/* 打盹：两个 z 飘起来 */
+.chat-pet.is-sleepy .pet__mark--z1,
+.chat-pet.is-sleepy .pet__mark--z2 { opacity: 1; }
 
 @media (prefers-reduced-motion: no-preference) {
   .chat-pet.is-idle .pet__form { animation: pet-breathe 3.8s ease-in-out infinite; }
   .chat-pet.is-speak .pet__form { animation: pet-bob 1.2s ease-in-out infinite; }
   .chat-pet.is-happy .pet__form { animation: pet-hop 1.1s ease-in-out infinite; }
+  /* 睡着了呼吸更慢，是「睡着」而不是「停机」的关键线索 */
+  .chat-pet.is-sleepy .pet__form { animation: pet-breathe 5.4s ease-in-out infinite; }
   .pet__blink { animation: pet-blink 4.6s steps(1, end) infinite; }
   .chat-pet.is-speak .pet__mouth--speak { animation: pet-talk 0.34s ease-in-out infinite; }
   .chat-pet.is-think .pet__dots circle { animation: pet-pulse 1.35s ease-in-out infinite; }
   .chat-pet.is-think .pet__dots circle:nth-child(2) { animation-delay: 0.18s; }
   .chat-pet.is-think .pet__dots circle:nth-child(3) { animation-delay: 0.36s; }
+  .chat-pet.is-sleepy .pet__mark--z1 { animation: pet-zzz 2.6s ease-in-out infinite; }
+  .chat-pet.is-sleepy .pet__mark--z2 { animation: pet-zzz 2.6s ease-in-out infinite 0.5s; }
+  .chat-pet.is-confused .pet__mark--q { animation: pet-mark-pulse 1.8s ease-in-out infinite; }
 }
 
 @keyframes pet-breathe {
@@ -1095,6 +1293,19 @@ onBeforeUnmount(() => {
 @keyframes pet-pulse {
   0%, 100% { opacity: 0.28; transform: translateY(0); }
   45% { opacity: 1; transform: translateY(-4px); }
+}
+
+/* 打盹：z 缓缓向上飘散 */
+@keyframes pet-zzz {
+  0% { opacity: 0; transform: translateY(4px); }
+  35% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-9px); }
+}
+
+/* 困惑：问号轻轻起伏，像在等人解释 */
+@keyframes pet-mark-pulse {
+  0%, 100% { opacity: 0.35; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-2px); }
 }
 
 /* 打开时给一个关闭暗示；本体即开关，故不另设按钮 */
@@ -1465,6 +1676,7 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
   .chat-pet,
   .pet__lean,
+  .pet__mood,
   .pet__look,
   .pet__gaze,
   .chat-panel-enter-active,
@@ -1477,8 +1689,15 @@ onBeforeUnmount(() => {
   .pet__form,
   .pet__blink,
   .pet__mouth--speak,
-  .pet__dots circle {
+  .pet__dots circle,
+  .pet__marks > text {
     animation: none;
+  }
+  /* 静止时 z 不能再靠动画维持可见——直接给静态不透明度 */
+  .chat-pet.is-sleepy .pet__mark--z1,
+  .chat-pet.is-sleepy .pet__mark--z2,
+  .chat-pet.is-confused .pet__mark--q {
+    opacity: 0.85;
   }
   .typing span {
     animation: none;

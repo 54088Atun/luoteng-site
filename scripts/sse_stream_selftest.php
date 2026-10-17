@@ -170,10 +170,12 @@ $F_STREAM  = $ROOT . '/frontend/src/components/AiStreamText.vue';
 $F_SOURCE  = $ROOT . '/frontend/src/components/AiSourceList.vue';
 $F_CHATBOT = $ROOT . '/frontend/src/components/ChatBot.vue';
 $F_PROMPT  = $ROOT . '/api/chatbot_prompt_lib.php';
+// 拟态 token 定义处（明暗两套都在这里，需断言两者不同）
+$F_STYLES  = $ROOT . '/frontend/src/styles/main.css';
 
 foreach ([$F_LIB, $F_PROXY, $F_WRITER, $F_CHAT, $F_TOOLS, $F_USEAI, $F_BAR, $F_ARTVIEW,
           $F_FORTUNE, $F_LUCK, $F_COUNT, $F_RAIN, $F_SECRET,
-          $F_STREAM, $F_SOURCE, $F_CHATBOT, $F_PROMPT] as $f) {
+          $F_STREAM, $F_SOURCE, $F_CHATBOT, $F_PROMPT, $F_STYLES] as $f) {
     if (!is_file($f)) { l('缺少源文件: ' . $f); exit(1); }
 }
 
@@ -194,6 +196,7 @@ $srcStream  = (string)file_get_contents($F_STREAM);
 $srcSource  = (string)file_get_contents($F_SOURCE);
 $srcChatbot = (string)file_get_contents($F_CHATBOT);
 $srcPrompt  = (string)file_get_contents($F_PROMPT);
+$srcStyles  = (string)file_get_contents($F_STYLES);
 
 $codeProxy  = strip_php_comments($srcProxy);
 $codeWriter = strip_php_comments($srcWriter);
@@ -505,21 +508,58 @@ check_true('AiStreamText 生成中按纯文本渲染（不闪）',
 check_true('AiSourceList 站内来源走 router-link', str_contains($srcSource, ':to="s.href"'));
 
 // 拟态宠物球
-check_true('ChatBot 宠物状态机含四态',
-    (bool)preg_match("/PetState\s*=\s*'idle'\s*\|\s*'think'\s*\|\s*'speak'\s*\|\s*'happy'/", $codeChatbot));
-check_true('ChatBot 宠物状态随 busy / 流式正文联动',
-    str_contains($codeChatbot, 'watch([busy, streamingText]'));
+$petStates = ['idle', 'think', 'speak', 'happy', 'confused', 'error', 'surprised', 'sleepy'];
+preg_match('/type\s+PetState\s*=([^;]+);/s', $codeChatbot, $mStates);
+$stateDecl = $mStates[1] ?? '';
+$missingStates = array_values(array_filter($petStates, fn($s) => !str_contains($stateDecl, "'{$s}'")));
+check_true('ChatBot 表情状态类型声明含全部 8 态', $stateDecl !== '' && $missingStates === [],
+    '缺少: ' . implode(',', $missingStates));
+// 每个名字都要在 CSS 里真的有对应规则，否则是「声明了但没接线」的空表情
+foreach ($petStates as $petSt) {
+    check_true("ChatBot 有 .is-{$petSt} 状态规则（表情真的接线了）", str_contains($srcChatbot, "is-{$petSt}"));
+}
+// 优先级顺序是有语义的，不能随手调换：
+//   1. busy 早于 error —— 否则出一次错之后，后续每次提问的整个等待过程都卡在「出错」脸；
+//   2. error 早于 happy —— 失败结束时 happyOn 也会置位，靠优先级把「开心」压下去。
+$pBusy  = strpos($codeChatbot, 'if (busy.value) return streamingText.value');
+$pErr   = strpos($codeChatbot, "if (ans && ans.failed) return 'error'");
+$pConf  = strpos($codeChatbot, "ans.fallback && !ans.streaming");
+$pHappy = strpos($codeChatbot, 'if (happyOn.value)');
+check_true('ChatBot 表情优先级：busy 早于 error（否则报错后看不到思考中）',
+    $pBusy !== false && $pErr !== false && $pBusy < $pErr);
+check_true('ChatBot 表情优先级：error 早于 happy（否则刚报错还在笑）',
+    $pErr !== false && $pHappy !== false && $pErr < $pHappy);
+check_true('ChatBot 表情优先级：confused 早于 happy（兜底时不该庆祝）',
+    $pConf !== false && $pHappy !== false && $pConf < $pHappy);
+check_true('ChatBot 表情随 busy 联动', str_contains($codeChatbot, 'watch(busy,'));
+check_true('ChatBot 打盹由 pokePet 定时驱动（会被交互重置）',
+    str_contains($codeChatbot, 'function pokePet') && str_contains($codeChatbot, 'SLEEPY_MS'));
+// 困惑 / 出错 / 惊讶都读真实信号：FAQ 兜底 flag、failed、输入框草稿
+check_true('ChatBot 用显式 fallback 标记驱动「困惑」（不看 ai=false，欢迎语也是它）',
+    str_contains($codeChatbot, 'bot.fallback = done.fallback === true'));
 check_true('ChatBot 拖动能力保留（位置记忆 + 拖动阈值）',
     str_contains($codeChatbot, 'FAB_STORAGE_KEY') && str_contains($codeChatbot, 'DRAG_THRESHOLD'));
 check_true('ChatBot 已移除旧圆形悬浮球（.chat-fab 样式）',
     !preg_match('/\.chat-fab\b/', $srcChatbot));
 // 一个元素只能有一个 transform：探头 / 眼珠 / 眨眼 / 状态动效必须各占一层，
 // 合并任意两层都会互相覆盖（症状是「某个状态下的动效静默失效」，很难查）
-foreach (['pet__lean', 'pet__form', 'pet__look', 'pet__gaze', 'pet__blink'] as $fnLayer) {
+foreach (['pet__lean', 'pet__mood', 'pet__form', 'pet__look', 'pet__gaze', 'pet__blink'] as $fnLayer) {
     check_true('ChatBot 动效分层存在：' . $fnLayer, str_contains($srcChatbot, $fnLayer));
 }
 check_true('ChatBot 拟态阴影走全站 token（明暗两套）',
     str_contains($srcChatbot, 'var(--neu-light)') && str_contains($srcChatbot, 'var(--neu-dark)'));
+// 暗色是站点默认主题，而 --surface(#1a1815) 与 --bg(#12100e) 明度极近：
+// 球体填充若照搬 --surface，宠物在默认主题下几乎看不出轮廓。
+// 这里锁住「球体填充另有一套、且明暗取值必须不同」。
+check_true('ChatBot 球体填充走专属 token --neu-surface', str_contains($srcChatbot, 'var(--neu-surface)'));
+preg_match('/:root\s*\{[^}]*?--neu-surface:\s*([^;]+);/s', $srcStyles, $mLight);
+preg_match('/\[data-theme="dark"\]\s*\{[^}]*?--neu-surface:\s*([^;]+);/s', $srcStyles, $mDark);
+$neuLight = trim($mLight[1] ?? '');
+$neuDark  = trim($mDark[1] ?? '');
+check_true('主样式中 --neu-surface 明暗两套都已定义', $neuLight !== '' && $neuDark !== '');
+check_true('--neu-surface 明暗取值不同（暗色下球体才不会糊在底色里）',
+    $neuLight !== '' && $neuDark !== '' && $neuLight !== $neuDark,
+    "light={$neuLight} dark={$neuDark}");
 // 头像与悬浮球必须是同一个形象：以前头像是一枚麻将牌 emoji，与外面的团子本体对不上。
 // 这里断言「头像槽位里第一个子节点就是团子 SVG」，不依赖 emoji 码点。
 check_true('ChatBot 头部头像已换成团子 SVG（不再是麻将牌 emoji）',
