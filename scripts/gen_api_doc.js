@@ -39,8 +39,13 @@ function inferAuth(content) {
   if (/require_super_admin\(\)/.test(content)) auth.push('super_admin');
   else if (/require_admin\(\)/.test(content)) auth.push('admin');
   else if (/require_backend\(\)/.test(content)) auth.push('backend(observer+)');
-  if (/verify_csrf\(\)/.test(content)) auth.push('CSRF');
-  if (/ratelimit\(/.test(content)) auth.push('RateLimit');
+  // SSE 端点无法用 json_out 收尾，鉴权/CSRF/限流都改走 sse_* 包装（见 sse_stream_lib.php）。
+  // sse_require_admin(true) 显式放行观察者只读；不传参仍从 admin 起；sse_require_login 仅要求登录。
+  else if (/sse_require_admin\(\s*true\s*\)|admin_gate\(\s*true\s*\)/.test(content)) auth.push('backend(observer+)');
+  else if (/sse_require_admin\(|admin_gate\(/.test(content)) auth.push('admin');
+  else if (/sse_require_login\(/.test(content)) auth.push('login');
+  if (/verify_csrf\(\)|sse_verify_csrf\(\)/.test(content)) auth.push('CSRF');
+  if (/ratelimit\(|sse_ratelimit_guard\(/.test(content)) auth.push('RateLimit');
   return auth.length ? auth.join(' / ') : 'public';
 }
 
