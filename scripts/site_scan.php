@@ -30,7 +30,9 @@ $timeout  = 15;
 $urls = [];
 
 // 1. sitemap.xml 全部 URL
-$sitemap = $siteDir . '/sitemap.xml';
+// 单一来源是 frontend/public/sitemap.xml（构建时进 dist，线上实际提供的就是它）；
+// 项目根不再保留副本，避免两份漂移
+$sitemap = $siteDir . '/frontend/public/sitemap.xml';
 if (is_file($sitemap)) {
     $xml = @simplexml_load_file($sitemap);
     if ($xml) {
