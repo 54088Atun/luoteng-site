@@ -99,7 +99,7 @@
     <div><b>联系方式</b>：3232762850@qq.com</div>
   </div>
   <div class="cover__bottom">
-    文档版本 v1.0 · 生成日期 2026-10-14 · 对应代码提交 <span class="mono">00ebecc</span>
+    文档版本 v1.1 · 生成日期 2026-10-18 · 对应代码提交 <span class="mono">7a9d9ec</span>
   </div>
 </section>
 
@@ -112,7 +112,7 @@
         <ol>
           <li>项目简介</li>
           <li>参赛信息与提交物</li>
-          <li>在线演示与评审账号</li>
+          <li>在线演示与账号分工</li>
         </ol>
       </li>
       <li>需求分析
@@ -159,9 +159,10 @@
       </li>
       <li>创新点（单列）</li>
       <li>总结与展望</li>
+      <li>附录（接口与规模 · 提交物 · 可复现命令）</li>
     </ol>
   </div>
-  <p class="small muted" style="margin-top:6mm">说明：本 PDF 的 HTML 源文件为 <span class="mono">output/技术文档-源.html</span>，可据实修改后一键重新渲染（渲染脚本做法见 §6.3）。</p>
+  <p class="small muted" style="margin-top:6mm">说明：本 PDF 的 HTML 源文件为 <span class="mono">output/技术文档-源.html</span>，可据实修改后重新渲染（Chrome 无头打印，A4 版心由 <span class="mono">@page</span> 控制）。</p>
 </section>
 
 <!-- ============================ 1 项目概述 ============================ -->
@@ -202,15 +203,41 @@
     </tbody>
   </table>
 
-  <h3>1.3　在线演示与评审账号</h3>
+  <h3>1.3　在线演示与账号分工</h3>
   <p>
     生产站 <span class="mono">https://luoteng.top</span> 在评审期间保持可用（含 CDN 边缘加速、HTTPS 与自动续期证书）。
-    站点已开启"演示友好"路径：访客无需登录即可体验智能客服（流式问答 + 工具调用 + 依据溯源，见 §5.1）。
+    站点已开启"演示友好"路径：访客<b>无需登录</b>即可体验智能客服（流式问答 + 工具调用 + 依据溯源，见 §5.1）；
+    而投稿、采纳策展建议、后台管理等写操作需要登录。
   </p>
+  <p>
+    站内按用途区分<b>两个账号</b>，权限不同，<b>请按下表选择</b>——用错会得到完全相反的能力体验：
+  </p>
+  <table>
+    <thead>
+      <tr><th style="width:16%">账号</th><th style="width:46%">角色与权限</th><th>用途</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="mono"><b>PINGSHEN</b></td>
+        <td><b>观察者（只读）</b>。可查看数据概览、投稿审核、AI 调用用量、访问日志等全部后台面板；
+            可体验 AI 策展 Agent 的<b>建议生成</b>；<b>无法采纳建议，也无法执行任何写操作</b>（写接口一律返回 403）。</td>
+        <td><b>评审专用</b>。用于在不影响线上真实数据的前提下审阅后台与 Agent 能力。</td>
+      </tr>
+      <tr>
+        <td class="mono"><b>YANSHI</b></td>
+        <td><b>管理员（可写）</b>。在观察者的全部查看能力之上，可执行<b>采纳策展方案</b>、审核通过/驳回、发布等写操作。</td>
+        <td><b>演示专用</b>。仅用于演示视频中"AI 给出建议 → 人工采纳"的完整写链路，<b>不提供给评审</b>。</td>
+      </tr>
+    </tbody>
+  </table>
   <div class="callout">
-    <b>评审专用账号</b>：<span class="mono">YANSHI</span>（管理后台<b>只读</b>观察者角色，可查看数据概览、投稿审核、AI 用量等面板，<b>不具备任何写权限</b>）。
-    口令按赛方"敏感信息不入公开仓库"的要求，<b>以独立渠道提供</b>（不写入本文档正文与代码仓库）。
+    <b>为什么必须分成两个账号</b>：策展 Agent 的"生成建议"与"采纳建议"是两个端点——
+    前者对只读角色放行，后者是写端点、必须管理员权限。演示视频要展示完整闭环（含采纳），
+    所以演示账号需要写权限；而交给评审的账号应当只有只读能力，避免误改线上真实数据。二者不可合并。
   </div>
+  <p>
+    口令按赛方"敏感信息不入公开仓库"的要求，<b>以独立渠道提供</b>——不写入本文档正文、代码仓库与演示视频画面。
+  </p>
 </section>
 
 <!-- ============================ 2 需求分析 ============================ -->
@@ -474,6 +501,70 @@
     且 <span class="mono">done</span> <b>恒为最后一帧</b>；前端遇到未知事件一律忽略（保证"老前端遇新事件不崩"）。
     解析集中在前端单一模块，避免各页面各写一份解析。契约由自测脚本 + 文档 FROZEN 段互锁（§3.4）。
   </p>
+  <figure>
+    <svg viewBox="0 0 980 430" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" font-family="'Source Han Sans SC','Microsoft YaHei',sans-serif">
+      <defs>
+        <marker id="sse-ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L7,3 z" fill="#7a746a" />
+        </marker>
+        <marker id="sse-arA" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L7,3 z" fill="#9a6b2f" />
+        </marker>
+      </defs>
+      <style>
+        .ph { fill: #f6efe3; stroke: #c9a56a; stroke-width: 1.2; }
+        .life { stroke: #ddd6c9; stroke-width: 1.2; stroke-dasharray: 4 4; }
+        .tb { font-size: 12.5px; font-weight: 600; fill: #1c1a17; }
+        .ev { font-size: 11.5px; font-weight: 600; fill: #9a6b2f; }
+        .ts { font-size: 10.5px; fill: #7a746a; }
+        .a { stroke: #7a746a; stroke-width: 1.2; fill: none; marker-end: url(#sse-ar); }
+        .aA { stroke: #9a6b2f; stroke-width: 1.4; fill: none; marker-end: url(#sse-arA); }
+        .aD { stroke: #8a5a12; stroke-width: 1.2; fill: none; marker-end: url(#sse-ar); stroke-dasharray: 5 3; }
+      </style>
+
+      <rect class="ph" x="30" y="8" width="240" height="40" rx="4" />
+      <text class="tb" x="46" y="33">浏览器（前端单一解析模块）</text>
+      <rect class="ph" x="370" y="8" width="240" height="40" rx="4" />
+      <text class="tb" x="386" y="33">SSE 端点（api/ai-proxy.php）</text>
+      <rect class="ph" x="710" y="8" width="240" height="40" rx="4" />
+      <text class="tb" x="726" y="33">上游模型（OpenAI 兼容）</text>
+
+      <line class="life" x1="150" y1="48" x2="150" y2="404" />
+      <line class="life" x1="490" y1="48" x2="490" y2="404" />
+      <line class="life" x1="830" y1="48" x2="830" y2="404" />
+
+      <text class="ev" x="300" y="82" text-anchor="middle">meta</text>
+      <line class="aA" x1="490" y1="88" x2="150" y2="88" />
+      <text class="ts" x="300" y="103" text-anchor="middle">会话/模型/基线（首个事件）</text>
+
+      <text class="ev" x="300" y="128" text-anchor="middle">thinking</text>
+      <line class="aA" x1="490" y1="134" x2="150" y2="134" />
+      <text class="ts" x="300" y="149" text-anchor="middle">思考态开始，界面不假装已作答</text>
+
+      <line class="a" x1="490" y1="176" x2="826" y2="176" />
+      <text class="ts" x="660" y="170" text-anchor="middle">POST /chat/completions（stream:true）</text>
+
+      <line class="a" x1="830" y1="206" x2="494" y2="206" />
+      <text class="ts" x="660" y="200" text-anchor="middle">首 token</text>
+
+      <text class="ev" x="300" y="232" text-anchor="middle">tool_call</text>
+      <line class="aA" x1="490" y1="238" x2="150" y2="238" />
+      <text class="ts" x="300" y="253" text-anchor="middle">命中检索类工具时下发（工具名 + 入参摘要）</text>
+
+      <text class="ev" x="300" y="278" text-anchor="middle">delta × N</text>
+      <line class="aA" x1="490" y1="284" x2="150" y2="284" />
+      <text class="ts" x="300" y="299" text-anchor="middle">逐字增量，前端只追加不重排</text>
+
+      <text class="ev" x="300" y="324" text-anchor="middle">done</text>
+      <line class="aA" x1="490" y1="330" x2="150" y2="330" />
+      <text class="ts" x="300" y="345" text-anchor="middle">收尾帧：sources / ui / fallback 等一次性下发</text>
+
+      <text class="ev" x="300" y="372" text-anchor="middle">error</text>
+      <line class="aD" x1="490" y1="378" x2="150" y2="378" />
+      <text class="ts" x="300" y="393" text-anchor="middle">异常时替代 done（仍是最后一帧）</text>
+    </svg>
+    <figcaption>图 2　SSE 事件时序：六个事件、done 恒在最后；前端遇到未知事件一律忽略，保证"老前端遇新事件不崩"</figcaption>
+  </figure>
   <h4>(3) 结构化输出与"非法值必降级"</h4>
   <p>
     审核与 Agent 类调用要求 JSON 结构（<span class="mono">verdict / reasons</span> 等），解析失败<b>不崩溃</b>：
@@ -487,6 +578,42 @@
     避免"演示用一套、线上用另一套"。检索类用例的回归断言直接检查
     <span class="mono">done.tool_calls ≥ 1</span>，确保"该调工具时真的调了"（§4.6）。
   </p>
+  <p><b>工具清单（5 个，参数上限在服务端强制，模型无法越权扩大返回量）：</b></p>
+  <table>
+    <thead><tr><th style="width:24%">工具名</th><th style="width:30%">用途</th><th style="width:26%">关键参数</th><th>无数据 / 异常语义</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="mono">search_artworks</td>
+        <td>按关键词、分类或标签检索<b>已发布</b>作品，返回标题/分类/标签/作者昵称/点赞评论数</td>
+        <td><span class="mono">keyword / category / tag / limit</span>（默认 6，上限 20）</td>
+        <td>无命中返回空集，不编造作品</td>
+      </tr>
+      <tr>
+        <td class="mono">get_artwork_detail</td>
+        <td>按 id 取单件作品详情</td>
+        <td><span class="mono">id</span>（正整数）</td>
+        <td>id 非法或不存在 → 明确告知"未找到"</td>
+      </tr>
+      <tr>
+        <td class="mono">list_rankings</td>
+        <td>游戏当月分数榜（<span class="mono">type=game</span>）或作品热度榜（<span class="mono">type=artwork</span>）</td>
+        <td><span class="mono">type / key / month(YYYY-MM) / limit</span></td>
+        <td>该月无数据 → 空榜，不臆测排名</td>
+      </tr>
+      <tr>
+        <td class="mono">get_announcements</td>
+        <td>取当前<b>生效</b>公告（标题 / 正文摘要 / 发布时间）</td>
+        <td><span class="mono">limit</span>（默认 5，上限 20）</td>
+        <td>无生效公告 → 空集</td>
+      </tr>
+      <tr>
+        <td class="mono">check_mahjong_room_status</td>
+        <td>查询麻将房间聚合状态（是否等待 / 人数 / 上限 / 房间类型），<b>仅返回聚合信息，不返回其他玩家身份</b></td>
+        <td><span class="mono">room_id</span>（6 位左右字母数字）</td>
+        <td>未登录或房间不存在 → 明确拒绝</td>
+      </tr>
+    </tbody>
+  </table>
 
   <h3>4.3　RAG 检索增强：选型决策与流水线</h3>
   <p>
@@ -506,6 +633,76 @@
     向量层入口（<span class="mono">rag_embedding_* / rag_vector_search</span> 等）已按相同结构预留、一期恒不启用——
     将来切到路径 A 只需替换"向量生产者"，检索与 UI 不用改。
   </p>
+  <figure>
+    <svg viewBox="0 0 980 268" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" font-family="'Source Han Sans SC','Microsoft YaHei',sans-serif">
+      <defs>
+        <marker id="rag-ar" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L6,3 z" fill="#7a746a" />
+        </marker>
+        <marker id="rag-arW" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L6,3 z" fill="#8a5a12" />
+        </marker>
+      </defs>
+      <style>
+        .rb { fill: #fffdf9; stroke: #ddd6c9; stroke-width: 1.2; }
+        .rbA { fill: #f6efe3; stroke: #c9a56a; stroke-width: 1.2; }
+        .rbW { fill: #fdf6e7; stroke: #d8b878; stroke-width: 1.2; }
+        .rt { font-size: 11px; font-weight: 600; fill: #1c1a17; }
+        .rs { font-size: 9.5px; fill: #7a746a; }
+        .ra { stroke: #7a746a; stroke-width: 1.2; fill: none; marker-end: url(#rag-ar); }
+        .raW { stroke: #8a5a12; stroke-width: 1.1; fill: none; marker-end: url(#rag-arW); stroke-dasharray: 4 3; }
+        .rn { font-size: 9.5px; fill: #9a6b2f; font-weight: 600; }
+      </style>
+
+      <!-- 七个阶段 -->
+      <text class="rn" x="100" y="20" text-anchor="middle">① 建库（离线/定时）</text>
+      <rect class="rb" x="40" y="28" width="120" height="56" rx="4" />
+      <text class="rt" x="100" y="50" text-anchor="middle">语料采集</text>
+      <text class="rs" x="100" y="66" text-anchor="middle">作品·公告·FAQ</text>
+
+      <rect class="rb" x="173" y="28" width="120" height="56" rx="4" />
+      <text class="rt" x="233" y="50" text-anchor="middle">清洗·分词</text>
+      <text class="rs" x="233" y="66" text-anchor="middle">去噪·同义词表</text>
+
+      <rect class="rb" x="306" y="28" width="120" height="56" rx="4" />
+      <text class="rt" x="366" y="50" text-anchor="middle">倒排索引</text>
+      <text class="rs" x="366" y="66" text-anchor="middle">词权重</text>
+
+      <rect class="rbA" x="439" y="28" width="120" height="56" rx="4" />
+      <text class="rt" x="499" y="50" text-anchor="middle">召回 TOP-K</text>
+      <text class="rs" x="499" y="66" text-anchor="middle">关键词打分</text>
+
+      <rect class="rbA" x="572" y="28" width="120" height="56" rx="4" />
+      <text class="rt" x="632" y="50" text-anchor="middle">元数据过滤</text>
+      <text class="rs" x="632" y="66" text-anchor="middle">分类·状态·时间</text>
+
+      <rect class="rbA" x="705" y="28" width="120" height="56" rx="4" />
+      <text class="rt" x="765" y="50" text-anchor="middle">重排 TOP-N</text>
+      <text class="rs" x="765" y="66" text-anchor="middle">相关性重排</text>
+
+      <rect class="rbA" x="838" y="28" width="120" height="56" rx="4" />
+      <text class="rt" x="898" y="50" text-anchor="middle">注入上下文</text>
+      <text class="rs" x="898" y="66" text-anchor="middle">附来源 ID</text>
+
+      <!-- 阶段箭头 -->
+      <line class="ra" x1="160" y1="56" x2="171" y2="56" />
+      <line class="ra" x1="293" y1="56" x2="304" y2="56" />
+      <line class="ra" x1="426" y1="56" x2="437" y2="56" />
+      <line class="ra" x1="559" y1="56" x2="570" y2="56" />
+      <line class="ra" x1="692" y1="56" x2="703" y2="56" />
+      <line class="ra" x1="825" y1="56" x2="836" y2="56" />
+
+      <text class="rn" x="499" y="104" text-anchor="middle">② 在线（每次提问，端到端 &lt; 1 次额外网络往返）</text>
+
+      <!-- 兜底分支 -->
+      <line class="raW" x1="499" y1="84" x2="499" y2="130" />
+      <line class="raW" x1="499" y1="150" x2="499" y2="178" />
+      <rect class="rbW" x="120" y="182" width="740" height="62" rx="4" />
+      <text class="rt" x="140" y="205">无命中 / 上游异常 → 退化为人写 FAQ 文案</text>
+      <text class="rs" x="140" y="224">兜底文案属人工撰写，<tspan font-weight="600">不标注"由 AI 生成"</tspan>（误标比不标更有害）；向量层入口已预留，切路径 A 只需替换"向量生产者"</text>
+    </svg>
+    <figcaption>图 3　RAG 一期流水线：建库（离线）与在线检索两段；无命中不硬答，退化为人工 FAQ 且不误标为 AI 生成</figcaption>
+  </figure>
   <p class="small muted">
     补充：检索增强与"客服兜底"并存。当检索无命中或上游异常时，回答退化为人工撰写的 FAQ 文案（并<b>不</b>标注为 AI 生成，避免误标）。
   </p>
@@ -604,6 +801,62 @@
     判定为"通过"仅作为建议，最终状态仍由管理员在后台一键确认，且每次落地写 <span class="mono">admin_log</span>。
   </p>
   <figure>
+    <svg viewBox="0 0 980 290" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" font-family="'Source Han Sans SC','Microsoft YaHei',sans-serif">
+      <defs>
+        <marker id="sm-ar" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L6,3 z" fill="#7a746a" />
+        </marker>
+        <marker id="sm-arW" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L6,3 z" fill="#8a5a12" />
+        </marker>
+      </defs>
+      <style>
+        .sb { fill: #fffdf9; stroke: #ddd6c9; stroke-width: 1.2; }
+        .sbA { fill: #f6efe3; stroke: #c9a56a; stroke-width: 1.4; }
+        .sbOk { fill: #f1f7f2; stroke: #9dbcaa; stroke-width: 1.2; }
+        .sbW { fill: #fdf6e7; stroke: #d8b878; stroke-width: 1.2; }
+        .st { font-size: 12px; font-weight: 600; fill: #1c1a17; }
+        .ss { font-size: 9.5px; fill: #7a746a; }
+        .sa { stroke: #7a746a; stroke-width: 1.3; fill: none; marker-end: url(#sm-ar); }
+        .saW { stroke: #8a5a12; stroke-width: 1.1; fill: none; marker-end: url(#sm-arW); stroke-dasharray: 4 3; }
+        .sl { font-size: 9.5px; fill: #7a746a; }
+      </style>
+
+      <rect class="sb" x="30" y="86" width="150" height="62" rx="4" />
+      <text class="st" x="105" y="110" text-anchor="middle">投稿入库</text>
+      <text class="ss" x="105" y="128" text-anchor="middle">状态=待审核</text>
+
+      <rect class="sbA" x="232" y="86" width="196" height="62" rx="4" />
+      <text class="st" x="330" y="110" text-anchor="middle">AI 结构化判定</text>
+      <text class="ss" x="330" y="128" text-anchor="middle">approved / rejected / manual</text>
+
+      <rect class="sb" x="488" y="86" width="150" height="62" rx="4" />
+      <text class="st" x="563" y="110" text-anchor="middle">人工终审</text>
+      <text class="ss" x="563" y="128" text-anchor="middle">后台一键确认</text>
+
+      <rect class="sbOk" x="712" y="42" width="140" height="46" rx="4" />
+      <text class="st" x="782" y="70" text-anchor="middle">已通过（上架）</text>
+      <rect class="sbW" x="712" y="140" width="140" height="46" rx="4" />
+      <text class="st" x="782" y="168" text-anchor="middle">已驳回</text>
+
+      <line class="sa" x1="182" y1="117" x2="228" y2="117" />
+      <text class="sl" x="205" y="108" text-anchor="middle">异步触发</text>
+
+      <line class="sa" x1="430" y1="117" x2="484" y2="117" />
+      <text class="sl" x="457" y="108" text-anchor="middle">仅建议</text>
+
+      <line class="sa" x1="640" y1="108" x2="748" y2="90" />
+      <line class="sa" x1="640" y1="126" x2="748" y2="158" />
+      <text class="sl" x="692" y="130" text-anchor="middle">写 admin_log</text>
+
+      <line class="saW" x1="330" y1="150" x2="330" y2="206" />
+      <rect class="sbW" x="150" y="210" width="700" height="58" rx="4" />
+      <text class="st" x="170" y="234">fail-closed：解析失败 / 判定值非法 / 上游异常 → 统一降级 manual</text>
+      <text class="ss" x="170" y="253">无密钥、超时、格式异常同样转人工；<tspan font-weight="600">AI 从不直接改变业务状态</tspan>，防止"误放行"进入线上</text>
+    </svg>
+    <figcaption>图 4　投稿审核状态机：AI 只产出建议，人工终审后才写业务状态；任何异常一律降级 manual（fail-closed）</figcaption>
+  </figure>
+  <figure>
     <table>
       <thead><tr><th style="width:16%">阶段</th><th>动作</th><th style="width:26%">失败/异常处置</th></tr></thead>
       <tbody>
@@ -677,6 +930,27 @@
       <tr><td>回归评测集（打真实接口）</td><td>27 条：客服 10 / 对抗 6 / 检索 3 / 文案 7 / Agent 2（含计划任务）</td><td><b>27 / 27（100%）</b></td></tr>
       <tr><td>前端工程检查</td><td><span class="mono">vue-tsc</span> 类型检查 + <span class="mono">eslint</span></td><td>构建通过；lint <b>0 error / 0 warning</b>（2026-10-15 清零）</td></tr>
       <tr><td>端到端冒烟</td><td>上线后跑：首页/接口/WS 入房 + 添加人机 + 关键页可达</td><td>通过（生产与测试站均验证）</td></tr>
+      <tr><td>流式与渲染自测</td><td>SSE 事件白名单、收尾帧字段、7 处前台 AI 入口的逐字渲染接线、宠物状态机优先级</td><td><b>136 项通过</b>（2026-10-18）</td></tr>
+    </tbody>
+  </table>
+
+  <p><b>自动化自测脚本清单（13 个，均可离线复跑）：</b></p>
+  <table>
+    <thead><tr><th style="width:34%">脚本</th><th>覆盖点</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">ai_provider_selftest.php</td><td>供应商候选链、熔断、fallback 标记、provider 记录（<b>47 / 47</b>）</td></tr>
+      <tr><td class="mono">ai_contract_selftest.php</td><td>SSE 帧契约与文档 FROZEN 段、工具定义三方互锁</td></tr>
+      <tr><td class="mono">sse_stream_selftest.php</td><td>六事件白名单、收尾字段、<b>7 处前台入口逐字渲染</b>、宠物表情状态机（<b>136 项</b>）</td></tr>
+      <tr><td class="mono">ai_agent_selftest.php</td><td>审核/策展 Agent 参数校验；<b>断言库内无任何写语句</b>（只读不变量）</td></tr>
+      <tr><td class="mono">rag_selftest.php</td><td>切分、索引、召回排序</td></tr>
+      <tr><td class="mono">rag_inject_selftest.php</td><td>检索结果注入客服上下文的位置与隔离</td></tr>
+      <tr><td class="mono">moderation_schema_selftest.php</td><td>审核结构化输出 schema 与非法值降级</td></tr>
+      <tr><td class="mono">image_vision_selftest.php</td><td>图片读取的路径穿越 / SSRF 边界（负向用例）</td></tr>
+      <tr><td class="mono">image_prescreen_selftest.php</td><td>端侧预检判定阈值</td></tr>
+      <tr><td class="mono">mail_logs_selftest.php</td><td>邮件发送日志与模板渲染</td></tr>
+      <tr><td class="mono">ratelimit_forgot_selftest.php</td><td>找回密码限流窗口</td></tr>
+      <tr><td class="mono">client_ip_selftest.php</td><td>CDN 场景下的真实客户端 IP 解析（防伪造头）</td></tr>
+      <tr><td class="mono">m2_selftest.php</td><td>邮箱验证迁移的前置检查与幂等</td></tr>
     </tbody>
   </table>
   <p class="small muted">
@@ -750,17 +1024,25 @@
     </div>
   </div>
 
+  <div class="callout">
+    <b>数据口径与可信度说明</b>：上表取自生产库的 <span class="mono">ai_usage</span> 与业务表，由只读脚本
+    <span class="mono">scripts/collect_metrics.php</span> 生成（该脚本不写库），采集时间 2026-10-14，
+    口径细节见 <span class="mono">P0-25-26-真实数据与对照实验.md</span> §3。
+    样本量偏小（AI 累计 49 次），因此本表用于说明"机制在真实流量下成立"，<b>不作为性能基准</b>——
+    这也是全文统一的口径原则：宁可用小样本把机制讲清楚，也不用推测值充数。
+  </div>
+
   <figure>
     <img src="screenshots/p0-25-admin-dashboard-full.png" alt="数据概览" />
-    <figcaption>图 2　后台「数据概览」整页（用只读演示账号实拍）：站点数据、访问趋势、热门页面、邮件与 AI 调用用量</figcaption>
+    <figcaption>图 5　后台「数据概览」整页（用只读演示账号实拍）：站点数据、访问趋势、热门页面、邮件与 AI 调用用量</figcaption>
   </figure>
   <figure>
     <img src="screenshots/p0-26-ai-usage-panel.png" alt="AI 调用用量面板" />
-    <figcaption>图 3　「AI 调用用量」区块：场景调用分布、30 日 token 趋势、明细表（含本地缓存命中与上下文缓存命中额）</figcaption>
+    <figcaption>图 6　「AI 调用用量」区块：场景调用分布、30 日 token 趋势、明细表（含本地缓存命中与上下文缓存命中额）</figcaption>
   </figure>
   <figure>
     <img src="screenshots/p0-25-admin-review.png" alt="投稿审核页" />
-    <figcaption>图 4　投稿审核页（筛选「已通过」）：审核分布与真实投稿行——与上表数值完全一致</figcaption>
+    <figcaption>图 7　投稿审核页（筛选「已通过」）：审核分布与真实投稿行——与上表数值完全一致</figcaption>
   </figure>
 </section>
 
@@ -856,6 +1138,43 @@
     AI 评测见 <span class="mono">ai-eval-report.md</span>，运营数据见 <span class="mono">P0-25-26-真实数据与对照实验.md</span>，
     面板截图见仓库 <span class="mono">output/screenshots/</span>。
   </p>
+</section>
+
+<!-- ============================ 附录 ============================ -->
+<section class="page-break">
+  <h2>附录</h2>
+
+  <h3>A　接口与代码规模</h3>
+  <p>以下数字由仓库直接统计（接口清单由 <span class="mono">scripts/gen_api_doc.js</span> 扫描生成，其余为文件计数），可随时复跑核对：</p>
+  <div class="kpi-grid">
+    <div class="kpi"><b>99</b><span>HTTP 接口（公开 / 需登录 / 管理后台三组）</span></div>
+    <div class="kpi"><b>21</b><span>内部工具库（只被 require，不对外暴露）</span></div>
+    <div class="kpi"><b>5</b><span>交给模型的 LLM 工具定义</span></div>
+    <div class="kpi"><b>120</b><span>后端 PHP 文件</span></div>
+    <div class="kpi"><b>138</b><span>前端源文件（Vue / JS / TS）</span></div>
+    <div class="kpi"><b>16</b><span>SQL 迁移脚本</span></div>
+  </div>
+
+  <h3>B　提交物清单</h3>
+  <table>
+    <thead><tr><th style="width:20%">提交物</th><th style="width:48%">内容</th><th>位置</th></tr></thead>
+    <tbody>
+      <tr><td>技术文档</td><td>本文档：系统架构 / AI 技术方案 / 核心功能实现 / 测试与部署 / 创新点 / 附录</td><td class="mono">output/技术文档.pdf</td></tr>
+      <tr><td>接口文档</td><td>99 个接口的方法、鉴权、参数与说明，由代码自动生成，避免文档与实现漂移</td><td class="mono">output/API接口文档.md</td></tr>
+      <tr><td>演示视频</td><td>5–8 分钟、1080p：策展 Agent 闭环 / RAG 溯源 / 流式 / 多模态 / AI 安全 / 端云协同</td><td>单独提交</td></tr>
+      <tr><td>源码仓库</td><td>保留完整 Git 历史；密钥一律经 <span class="mono">*.local.php</span> 注入，不入库</td><td>Gitee</td></tr>
+      <tr><td>在线站点</td><td>生产站常驻可用；评审账号与权限分工见 §1.3</td><td class="mono">https://luoteng.top</td></tr>
+    </tbody>
+  </table>
+
+  <h3>C　可复现命令</h3>
+  <p class="small">本文档中的自测结论与运营数据均可复跑，各项用法写在对应脚本头部注释：</p>
+  <ul class="small">
+    <li><span class="mono">php scripts/sse_stream_selftest.php</span> —— SSE 帧契约与 7 处前台入口的渲染接线（136 项）</li>
+    <li><span class="mono">php scripts/ai_provider_selftest.php</span> —— 供应商候选链、熔断与降级（47 项）</li>
+    <li><span class="mono">node scripts/gen_api_doc.js</span> —— 重新生成接口文档，与代码自动对齐</li>
+    <li><span class="mono">php scripts/collect_metrics.php</span> —— 只读采集线上运营数据（不写库）</li>
+  </ul>
 </section>
 
 </body>
