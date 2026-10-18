@@ -793,6 +793,10 @@
       <tr><td>语音播报</td><td>解签等内容支持浏览器原生 TTS 播报（"语音问 → 语音答"闭环），不支持的环境自动隐藏入口</td></tr>
     </tbody>
   </table>
+  <figure>
+    <img src="screenshots/doc-chatbot-done.png" alt="智能客服小筒：工具调用与依据卡片" />
+    <figcaption>图 8　智能客服「小筒」实拍（生产站）：提问后模型真实调用站内工具取数并流式作答，下方「依据」列出 6 条可点击的作品来源</figcaption>
+  </figure>
 
   <h3>5.2　投稿自动审核链路（AI 结果直接决定业务状态）</h3>
   <p>
@@ -890,6 +894,10 @@
     图片才会上传至<b>第三方 AI 服务商</b>处理（每次最多 3 张、单张 ≤ 4MB）。该动作由人工点击触发、不会自动发生。
     "哪些内容会离开本站"的逐条清单已作为站内页面公开（<span class="mono">/privacy</span>「内容与隐私说明」）。
   </p>
+  <figure>
+    <img src="screenshots/doc-ai-extract.png" alt="AI 提取标签与摘要实拍" />
+    <figcaption>图 9　后台「AI 提取标签与摘要」实拍（生产站，演示账号操作）：提取的标签与摘要建议仅填入表单，管理员确认保存后才落库并置 <span class="mono">ai_assisted</span> 留痕</figcaption>
+  </figure>
 
   <h3>5.4　一键麻将：WebSocket 房间与对局</h3>
   <ul>
