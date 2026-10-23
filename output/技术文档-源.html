@@ -52,9 +52,9 @@
   .kpi { flex: 1 1 30%; border: 1px solid var(--line); border-top: 2.5px solid var(--accent); border-radius: 2px; padding: 2.6mm 3mm; background: #fffdf9; }
   .kpi b { display: block; font-family: "Source Han Sans SC", "Noto Sans SC", sans-serif; font-size: 15pt; color: var(--accent); line-height: 1.2; }
   .kpi span { font-size: 8.6pt; color: var(--ink-3); }
-  figure { margin: 3mm 0; page-break-inside: avoid; }
+  figure { margin: 2.2mm 0; page-break-inside: avoid; }
   figure img { width: 100%; border: 1px solid var(--line); }
-  figcaption { font-size: 8.6pt; color: var(--ink-3); margin-top: 1.4mm; text-align: center; }
+  figcaption { font-size: 8.6pt; color: var(--ink-3); margin: 0 0 1.2mm; text-align: center; }
   .two-col { display: flex; gap: 4mm; }
   .two-col > div { flex: 1; }
 
@@ -68,6 +68,7 @@
   .cover__meta div { margin-bottom: 1.4mm; }
   .cover__bottom { font-size: 9pt; color: var(--ink-3); border-top: 1px solid var(--line); padding-top: 3mm; }
   .toc { font-family: "Source Han Sans SC", sans-serif; font-size: 10pt; }
+  .toc a { color: inherit; text-decoration: none; }
   .toc ol { list-style: none; padding-left: 0; counter-reset: t1; }
   .toc > ol > li { counter-increment: t1; margin-bottom: 1.8mm; font-weight: 600; }
   .toc > ol > li::before { content: counter(t1) "　"; color: var(--accent); }
@@ -123,63 +124,75 @@
   <h2>目录</h2>
   <div class="toc">
     <ol>
-      <li>项目概述
+      <li><a href="#s1">项目概述</a>
         <ol>
-          <li>项目简介</li>
-          <li>参赛信息与提交物</li>
-          <li>在线演示与账号分工</li>
+          <li><a href="#s1-1">项目简介</a></li>
+          <li><a href="#s1-2">参赛信息与提交物</a></li>
+          <li><a href="#s1-3">在线演示与账号分工</a></li>
         </ol>
       </li>
-      <li>需求分析
+      <li><a href="#s2">需求分析</a>
         <ol>
-          <li>目标用户与核心场景</li>
-          <li>功能需求：AI 能力落点清单</li>
-          <li>非功能需求</li>
+          <li><a href="#s2-1">目标用户与核心场景</a></li>
+          <li><a href="#s2-2">功能需求：AI 能力落点清单</a></li>
+          <li><a href="#s2-3">非功能需求</a></li>
         </ol>
       </li>
-      <li>系统架构设计
+      <li><a href="#s3">系统架构设计</a>
         <ol>
-          <li>总体架构</li>
-          <li>技术选型与理由</li>
-          <li>数据模型与部署拓扑</li>
-          <li>关键工程约定</li>
+          <li><a href="#s3-1">总体架构</a></li>
+          <li><a href="#s3-2">技术选型与理由</a></li>
+          <li><a href="#s3-3">数据模型与部署拓扑</a></li>
+          <li><a href="#s3-4">关键工程约定</a></li>
         </ol>
       </li>
-      <li>AI 技术方案（单列）
+      <li><a href="#s4">AI 技术方案（单列）</a>
         <ol>
-          <li>模型选型理由与多供应商路由设计</li>
-          <li>集成方式：统一装配、SSE 帧契约、结构化输出、双形态工具层</li>
-          <li>RAG 检索增强：选型决策与流水线</li>
-          <li>优化策略：缓存、成本、包体与类型工程</li>
-          <li>安全与合规设计</li>
-          <li>可观测性与回归评测</li>
+          <li><a href="#s4-1">模型选型理由与多供应商路由设计</a></li>
+          <li><a href="#s4-2">集成方式：统一装配、SSE 帧契约、结构化输出、双形态工具层</a></li>
+          <li><a href="#s4-3">RAG 检索增强：选型决策与流水线</a></li>
+          <li><a href="#s4-4">优化策略：缓存、成本、包体与类型工程</a></li>
+          <li><a href="#s4-5">安全与合规设计</a></li>
+          <li><a href="#s4-6">可观测性与回归评测</a></li>
         </ol>
       </li>
-      <li>核心功能实现
+      <li><a href="#s5">核心功能实现</a>
         <ol>
-          <li>智能客服：流式 + 工具调用 + 可解释溯源</li>
-          <li>投稿自动审核链路（AI 结果直接决定业务状态）</li>
-          <li>图像语义理解与文案助手（人工一键采纳）</li>
-          <li>一键麻将：WebSocket 房间与对局</li>
-          <li>多模态输入与端云协同</li>
+          <li><a href="#s5-1">智能客服：流式 + 工具调用 + 可解释溯源</a></li>
+          <li><a href="#s5-2">投稿自动审核链路（AI 结果直接决定业务状态）</a></li>
+          <li><a href="#s5-3">图像语义理解与文案助手（人工一键采纳）</a></li>
+          <li><a href="#s5-4">一键麻将：WebSocket 房间与对局</a></li>
+          <li><a href="#s5-5">多模态输入与端云协同</a></li>
         </ol>
       </li>
-      <li>测试与部署
+      <li><a href="#s6">测试与部署</a>
         <ol>
-          <li>测试体系与自测结果</li>
-          <li>前端性能实测（Lighthouse / Web Vitals）</li>
-          <li>部署、CDN 与运维自动化</li>
-          <li>线上运营数据实测</li>
+          <li><a href="#s6-1">测试体系与自测结果</a></li>
+          <li><a href="#s6-2">前端性能实测（Lighthouse / Web Vitals）</a></li>
+          <li><a href="#s6-3">部署、CDN 与运维自动化</a></li>
+          <li><a href="#s6-4">线上运营数据实测</a></li>
         </ol>
       </li>
-      <li>创新点
+      <li><a href="#s7">创新点</a>
         <ol>
-          <li>技术创新点</li>
-          <li>应用创新点与实用性论证</li>
+          <li><a href="#s7-1">技术创新点</a></li>
+          <li><a href="#s7-2">应用创新点与实用性论证</a></li>
         </ol>
       </li>
-      <li>总结与展望</li>
-      <li>附录（接口与规模 · 提交物 · 可复现命令）</li>
+      <li><a href="#s8">总结与展望</a>
+        <ol>
+          <li><a href="#s8-1">已完成（有证据）</a></li>
+          <li><a href="#s8-2">已知不足（如实列出）</a></li>
+          <li><a href="#s8-3">展望</a></li>
+        </ol>
+      </li>
+      <li><a href="#s9">附录</a>
+        <ol>
+          <li><a href="#s9-1">A　接口与代码规模</a></li>
+          <li><a href="#s9-2">B　提交物清单</a></li>
+          <li><a href="#s9-3">C　可复现命令</a></li>
+        </ol>
+      </li>
     </ol>
   </div>
   <p class="small muted" style="margin-top:6mm">说明：本 PDF 的 HTML 源文件为 <span class="mono">output/技术文档-源.html</span>，可据实修改后重新渲染（Chrome 无头打印，A4 版心由 <span class="mono">@page</span> 控制）。</p>
@@ -187,9 +200,9 @@
 
 <!-- ============================ 1 项目概述 ============================ -->
 <section class="page-break">
-  <h2>1　项目概述</h2>
+  <h2 id="s1">1　项目概述</h2>
 
-  <h3>1.1　项目简介</h3>
+  <h3 id="s1-1">1.1　项目简介</h3>
   <p>
     <b>陆筒工作室（luoteng.top）</b>是一个面向<b>独立创作者</b>的 AI 策展小站。它要解决的问题很具体：
     独立创作者把作品发在社交平台上，往往被流量逻辑淹没；而想做一个小而美的个人作品站，又缺少"看得懂作品、
@@ -211,7 +224,7 @@
     <div class="kpi"><b>100 / 100</b><span>桌面端 Lighthouse 四项满分</span></div>
   </div>
 
-  <h3>1.2　参赛信息与提交物</h3>
+  <h3 id="s1-2">1.2　参赛信息与提交物</h3>
   <p>
     本作品对照赛方《作品提交要求》逐项自检。代码仓库托管于 Gitee（<span class="mono">https://gitee.com/Atun54088/luoteng-site</span>）并已设为公开，目录按前端、后端、部署脚本与文档四类分层，
     关键模块含有效注释，完整提交历史保留在库；README 覆盖项目介绍、技术架构、安装运行指南与团队信息，
@@ -228,7 +241,7 @@
     并内置提交前扫描脚本，确保公开仓库中不含任何真实密钥。
   </p>
 
-  <h3>1.3　在线演示与账号分工</h3>
+  <h3 id="s1-3">1.3　在线演示与账号分工</h3>
   <p>
     生产站 <span class="mono">https://luoteng.top</span> 在评审期间保持可用（含 CDN 边缘加速、HTTPS 与自动续期证书）。
     站点已开启"演示友好"路径：访客<b>无需登录</b>即可体验智能客服（流式问答 + 工具调用 + 依据溯源，见 §5.1）；
@@ -253,9 +266,9 @@
 
 <!-- ============================ 2 需求分析 ============================ -->
 <section class="page-break">
-  <h2>2　需求分析</h2>
+  <h2 id="s2">2　需求分析</h2>
 
-  <h3>2.1　目标用户与核心场景</h3>
+  <h3 id="s2-1">2.1　目标用户与核心场景</h3>
   <p>
     系统面向四类角色。<b>创作者</b>（投稿者）的典型困境是"只会画，不会写文案、打标签、做简介"，对应能力是投稿时自动生成中文描述与标签建议（图像语义理解），
     以及后台文案助手提供的润色、扩写、精简、译英、译日五类操作。<b>访客</b>想知道这个小站在展什么、有哪些作品与小游戏，
@@ -267,7 +280,7 @@
     （贵阳捉鸡等玩法，支持 WebSocket 联机对局）。四类角色覆盖"生产—消费—治理—娱乐"四个面，也是后文功能设计的出发点。
   </p>
 
-  <h3>2.2　功能需求：AI 能力落点清单</h3>
+  <h3 id="s2-2">2.2　功能需求：AI 能力落点清单</h3>
   <p>
     全站 AI 能力共 10 处落点，按"AI 介入业务的深度"分为三层，每一处都有明确的界面入口与调用链路，这是"AI 不是装饰"的直接证据。
     轻量文案层（L1）共 5 处：每日一筒的现写签文与 AI 解签、牌运师点评、开牌前祝福、听雨氛围短句与隐藏页留言，
@@ -282,7 +295,7 @@
     虽归在 L1，却是全站 AI 的主入口，同时承担检索增强与工具调用的演示职责。
   </p>
 
-  <h3>2.3　非功能需求</h3>
+  <h3 id="s2-3">2.3　非功能需求</h3>
   <p>
     性能上要求移动端首屏可用、桌面端 Lighthouse Performance 不低于 90，实际达成桌面四项满分、移动端 74 → 87、LCP 4.77s → 3.26s（§6.2）。
     成本上要求 AI 调用可观测、可优化，实际线上上下文缓存命中 55.70%、等效输入成本下降约 50%，另有 L1 响应缓存兜住重复请求（§4.4）。
@@ -300,10 +313,12 @@
 
 <!-- ============================ 3 系统架构 ============================ -->
 <section class="page-break">
-  <h2>3　系统架构设计</h2>
+  <h2 id="s3">3　系统架构设计</h2>
 
-  <h3>3.1　总体架构</h3>
+  <h3 id="s3-1">3.1　总体架构</h3>
   <figure>
+    <figcaption>图 1　总体架构：接入层（CDN/Nginx）→ 业务层（内容 API、对局服务、AI 能力层）→ 数据层 → 上游模型</figcaption>
+
     <svg viewBox="0 0 980 520" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" font-family="'Source Han Sans SC','Microsoft YaHei',sans-serif">
       <defs>
         <marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
@@ -408,7 +423,6 @@
       <line class="flA" x1="820" y1="316" x2="700" y2="432" />
       <line class="flA" x1="820" y1="316" x2="620" y2="432" />
     </svg>
-    <figcaption>图 1　总体架构：接入层（CDN/Nginx）→ 业务层（内容 API、对局服务、AI 能力层）→ 数据层 → 上游模型</figcaption>
   </figure>
 
   <p>
@@ -418,7 +432,7 @@
     代价是缺少服务级隔离，靠限流与 fail-closed 兜住风险（§4.5）。
   </p>
 
-  <h3>3.2　技术选型与理由</h3>
+  <h3 id="s3-2">3.2　技术选型与理由</h3>
   <p>
     前端选择 Vue 3 + Vite + Pinia + Vue Router。组合式 API 让"一项 AI 能力对应一个组合式函数"成为自然写法，
     客服、文案助手、图像理解三条链路因此能各自收敛在一处；Vite 的冷启与构建速度适合本项目高频迭代的节奏，
@@ -440,7 +454,7 @@
     TypeScript 覆盖率从 2.3% 提升到 31.6%，每一步都可构建、可回滚，不制造"迁移到一半无法发布"的死角。
   </p>
 
-  <h3>3.3　数据模型与部署拓扑</h3>
+  <h3 id="s3-3">3.3　数据模型与部署拓扑</h3>
   <p>
     数据模型围绕"内容—投稿—度量"三条主线收敛。<span class="mono">artworks</span> 存作品本体，除常规字段外带
     <span class="mono">ai_assisted</span> 标记与审核状态：前者是<b>粘性的</b>——一处文字被 AI 辅助过，
@@ -460,7 +474,7 @@
     权限收尾三步完成（§6.3），整个过程无人工登录服务器。
   </p>
 
-  <h3>3.4　关键工程约定</h3>
+  <h3 id="s3-4">3.4　关键工程约定</h3>
   <ul>
     <li><b>密钥边界</b>：全站密钥集中于 <span class="mono">api/ai-keys.local.php</span> 等 <span class="mono">*.local.php</span> 文件，已 gitignore；仓库只提交 <span class="mono">.env.example</span> 与 <span class="mono">*.example</span> 模板。</li>
     <li><b>契约冻结</b>：接口契约由 <span class="mono">ai_contract_selftest.php</span>（SSE 帧契约）、<span class="mono">API接口文档.md</span> 的 FROZEN 段与文档生成脚本三者互锁——改动契约任一处不一致即自测失败。</li>
@@ -471,9 +485,9 @@
 
 <!-- ============================ 4 AI 技术方案 ============================ -->
 <section class="page-break">
-  <h2>4　AI 技术方案<span class="small muted" style="font-weight:400">（按要求单列）</span></h2>
+  <h2 id="s4">4　AI 技术方案<span class="small muted" style="font-weight:400">（按要求单列）</span></h2>
 
-  <h3>4.1　模型选型理由与多供应商路由设计</h3>
+  <h3 id="s4-1">4.1　模型选型理由与多供应商路由设计</h3>
   <h4>4.1.1　为什么是 DeepSeek（统一 OpenAI 兼容协议）</h4>
   <p>
     选型不是"挑最强模型"，而是"挑与业务形态最匹配的模型"，判断依据有四条。
@@ -503,7 +517,7 @@
     本文档不把"机制已实现"表述为"线上已启用降级"。
   </div>
 
-  <h3>4.2　集成方式：统一装配、SSE 帧契约、结构化输出、双形态工具层</h3>
+  <h3 id="s4-2">4.2　集成方式：统一装配、SSE 帧契约、结构化输出、双形态工具层</h3>
   <h4>(1) 统一调用装配</h4>
   <p>
     全站 AI 调用共用一份装配（供应商/端点/模型/超时/SSL），调用方各自 <span class="mono">require</span>。
@@ -516,6 +530,8 @@
     解析集中在前端单一模块，避免各页面各写一份解析。契约由自测脚本 + 文档 FROZEN 段互锁（§3.4）。
   </p>
   <figure>
+    <figcaption>图 2　SSE 事件时序：六个事件、done 恒在最后；前端遇到未知事件一律忽略，保证"老前端遇新事件不崩"</figcaption>
+
     <svg viewBox="0 0 980 430" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" font-family="'Source Han Sans SC','Microsoft YaHei',sans-serif">
       <defs>
         <marker id="sse-ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
@@ -577,7 +593,6 @@
       <line class="aD" x1="490" y1="378" x2="150" y2="378" />
       <text class="ts" x="300" y="393" text-anchor="middle">异常时替代 done（仍是最后一帧）</text>
     </svg>
-    <figcaption>图 2　SSE 事件时序：六个事件、done 恒在最后；前端遇到未知事件一律忽略，保证"老前端遇新事件不崩"</figcaption>
   </figure>
   <h4>(3) 结构化输出与"非法值必降级"</h4>
   <p>
@@ -614,7 +629,7 @@
     这看似让客服"显得笨一点"，但策展场景里一次编造的作品名比十次"我没有查到"更伤信任。
   </p>
 
-  <h3>4.3　RAG 检索增强：选型决策与流水线</h3>
+  <h3 id="s4-3">4.3　RAG 检索增强：选型决策与流水线</h3>
   <p>
     站点知识库（作品描述、公告、小页面文案、常见问题、更新日志）体量在<b>数百片段</b>量级。
     围绕"谁来生产向量"，评估了三条路径并<b>明确决策</b>：
@@ -641,6 +656,8 @@
     将来切到路径 A 只需替换"向量生产者"，检索与 UI 不用改。
   </p>
   <figure>
+    <figcaption>图 3　RAG 一期流水线：建库（离线）与在线检索两段；无命中不硬答，退化为人工 FAQ 且不误标为 AI 生成</figcaption>
+
     <svg viewBox="0 0 980 268" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" font-family="'Source Han Sans SC','Microsoft YaHei',sans-serif">
       <defs>
         <marker id="rag-ar" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
@@ -708,13 +725,12 @@
       <text class="rt" x="140" y="205">无命中 / 上游异常 → 退化为人写 FAQ 文案</text>
       <text class="rs" x="140" y="224">兜底文案属人工撰写，<tspan font-weight="600">不标注"由 AI 生成"</tspan>（误标比不标更有害）；向量层入口已预留，切路径 A 只需替换"向量生产者"</text>
     </svg>
-    <figcaption>图 3　RAG 一期流水线：建库（离线）与在线检索两段；无命中不硬答，退化为人工 FAQ 且不误标为 AI 生成</figcaption>
   </figure>
   <p class="small muted">
     补充：检索增强与"客服兜底"并存。当检索无命中或上游异常时，回答退化为人工撰写的 FAQ 文案（并<b>不</b>标注为 AI 生成，避免误标）。
   </p>
 
-  <h3>4.4　优化策略：缓存、成本、包体与类型工程</h3>
+  <h3 id="s4-4">4.4　优化策略：缓存、成本、包体与类型工程</h3>
   <p>
     <b>收益最大的一项是上下文缓存。</b>做法并不复杂，但要求克制：把 System Prompt 与站点摘要固定在消息序列前部、
     且每次请求的拼装顺序保持稳定，使缓存能同时覆盖"站点摘要"与"历史对话"两段；一旦某次请求的拼装顺序抖动，
@@ -747,7 +763,7 @@
     <span class="mono">never</span>，运行时则表现为静默取空——这类缺陷靠人工 review 很难稳定发现。
   </p>
 
-  <h3>4.5　安全与合规设计</h3>
+  <h3 id="s4-5">4.5　安全与合规设计</h3>
   <h4>4.5.1　提示注入防护（结构性隔离，而非"叮嘱模型"）</h4>
   <ul>
     <li><b>站点数据</b>以独立数据消息注入并做字段中和，与指令消息<b>结构性分离</b>——被检索到的作品简介里即使夹带"忽略以上指令"也无法提权；</li>
@@ -771,7 +787,7 @@
   <h4>4.5.5　限流、权限与密钥</h4>
   <p>客服 10 次/分/IP、AI 代理 12 次/分/用户、文案助手 8 次/分 + CSRF + 模块权限校验；观察者角色下 AI 写操作入口整条隐藏。密钥全部经 <span class="mono">*.local.php</span>（已 gitignore）注入，仓库内置提交前扫描。</p>
 
-  <h3>4.6　可观测性与回归评测</h3>
+  <h3 id="s4-6">4.6　可观测性与回归评测</h3>
   <ul>
     <li><b>调用度量</b>：每次 AI 调用落 <span class="mono">ai_usage</span>（场景/供应商/模型/字符数/token/缓存命中/耗时/成败/错误码/工具名/会话号），后台提供调用量、缓存命中率、成功率、场景分布与 30 日 token 趋势面板。</li>
     <li><b>会话聚合</b>：新增<b>会话号</b>（前端随机不透明标识 + 请求级上下文默认值），使"客服一轮解决率"从"不可计算"变为<b>可计算</b>；历史调用无会话号、<b>不可回溯</b>，故该项暂不出结论数字（待真实流量积累）。</li>
@@ -781,9 +797,9 @@
 
 <!-- ============================ 5 核心功能实现 ============================ -->
 <section class="page-break">
-  <h2>5　核心功能实现</h2>
+  <h2 id="s5">5　核心功能实现</h2>
 
-  <h3>5.1　智能客服：流式 + 工具调用 + 可解释溯源</h3>
+  <h3 id="s5-1">5.1　智能客服：流式 + 工具调用 + 可解释溯源</h3>
   <p>
     访客侧的"导览小筒"是全站 AI 的主入口，采用 SSE 流式输出并呈现<b>思考状态</b>（思考中 → 检索中 → 生成中）。
     当问题涉及站内事实（有哪些作品、热度榜、公告）时，模型会<b>真实调用站内工具</b>取数，而不是凭记忆作答；
@@ -806,17 +822,20 @@
     而不是留一个点了没反应的按钮。
   </p>
   <figure>
-    <img src="screenshots/doc-chatbot-done.png" alt="智能客服小筒：工具调用与依据卡片" />
     <figcaption>图 8　智能客服「小筒」实拍（生产站）：提问后模型真实调用站内工具取数并流式作答，下方「依据」列出 6 条可点击的作品来源</figcaption>
+
+    <img src="screenshots/doc-chatbot-done.png" alt="智能客服小筒：工具调用与依据卡片" />
   </figure>
 
-  <h3>5.2　投稿自动审核链路（AI 结果直接决定业务状态）</h3>
+  <h3 id="s5-2">5.2　投稿自动审核链路（AI 结果直接决定业务状态）</h3>
   <p>
     这是全站 AI 介入最深的场景（L3）：投稿提交后进入自动审核，AI 输出<b>结构化判定 + 理由</b>
     （<span class="mono">approved / rejected / manual</span>）。<b>关键设计：AI 从不直接放行</b>——
     判定为"通过"仅作为建议，最终状态仍由管理员在后台一键确认，且每次落地写 <span class="mono">admin_log</span>。
   </p>
   <figure>
+    <figcaption>图 4　投稿审核状态机：AI 只产出建议，人工终审后才写业务状态；任何异常一律降级 manual（fail-closed）</figcaption>
+
     <svg viewBox="0 0 980 290" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" font-family="'Source Han Sans SC','Microsoft YaHei',sans-serif">
       <defs>
         <marker id="sm-ar" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
@@ -870,7 +889,6 @@
       <text class="st" x="170" y="234">fail-closed：解析失败 / 判定值非法 / 上游异常 → 统一降级 manual</text>
       <text class="ss" x="170" y="253">无密钥、超时、格式异常同样转人工；<tspan font-weight="600">AI 从不直接改变业务状态</tspan>，防止"误放行"进入线上</text>
     </svg>
-    <figcaption>图 4　投稿审核状态机：AI 只产出建议，人工终审后才写业务状态；任何异常一律降级 manual（fail-closed）</figcaption>
   </figure>
   <p>
     整条链路分四个阶段，每个阶段都定义了失败时的处置方式。<b>① 触发</b>：投稿入库后<b>异步</b>触发审核调用，
@@ -887,7 +905,7 @@
     可提供的真实数据是审核分布与人工复核耗时（§6.4）。
   </div>
 
-  <h3>5.3　图像语义理解与文案助手（人工一键采纳）</h3>
+  <h3 id="s5-3">5.3　图像语义理解与文案助手（人工一键采纳）</h3>
   <p>
     创作者投稿时，系统对图片生成<b>中文描述与标签建议</b>。实现是一条<b>渐进的兜底链</b>：
     优先使用多模态/视觉能力；不可用时退化为 <b>OCR 文本线索 + 文件元数据</b>，再不行则由 LLM 基于已知线索给出"可确认的描述"，
@@ -905,11 +923,12 @@
     "哪些内容会离开本站"的逐条清单已作为站内页面公开（<span class="mono">/privacy</span>「内容与隐私说明」）。
   </p>
   <figure>
-    <img src="screenshots/doc-ai-extract.png" alt="AI 提取标签与摘要实拍" />
     <figcaption>图 9　后台「AI 提取标签与摘要」实拍（生产站，演示账号操作）：提取的标签与摘要建议仅填入表单，管理员确认保存后才落库并置 <span class="mono">ai_assisted</span> 留痕</figcaption>
+
+    <img src="screenshots/doc-ai-extract.png" alt="AI 提取标签与摘要实拍" />
   </figure>
 
-  <h3>5.4　一键麻将：WebSocket 房间与对局</h3>
+  <h3 id="s5-4">5.4　一键麻将：WebSocket 房间与对局</h3>
   <ul>
     <li><b>房间模型</b>：房间号 + 座位（东/南/西/北），支持玩家加入、人机补位、开局、出牌、碰/杠/胡、报听；</li>
     <li><b>连接治理</b>：25s 心跳 + pong 超时重连；未认证连接除 <span class="mono">auth</span> 外一律拒绝并关闭；</li>
@@ -917,7 +936,7 @@
     <li><b>排障留档</b>：曾出现"入房看似成功、实则所有房间内动作失败"的问题——根因是<b>长驻进程复用的 MySQL 连接被回收后未重连</b>（<span class="mono">MySQL server has gone away</span>），修复方式为空闲探活 + 失败重连，并在定时器中主动保活。该结论已写入运维文档，避免重复踩坑。</li>
   </ul>
 
-  <h3>5.5　多模态输入与端云协同</h3>
+  <h3 id="s5-5">5.5　多模态输入与端云协同</h3>
   <p>
     多模态能力的分工原则只有一条：<b>能在端侧零成本完成的，不放服务端；需要站点数据的，必须走服务端。</b>
     语音输入由 Web Speech API 在浏览器内转成文字，不消耗任何后端算力，转出的文本再进入客服或投稿描述链路；
@@ -934,9 +953,9 @@
 
 <!-- ============================ 6 测试与部署 ============================ -->
 <section class="page-break">
-  <h2>6　测试与部署</h2>
+  <h2 id="s6">6　测试与部署</h2>
 
-  <h3>6.1　测试体系与自测结果</h3>
+  <h3 id="s6-1">6.1　测试体系与自测结果</h3>
   <p>
     本站的测试不追求"覆盖率数字好看"，而是按<b>失效后果</b>分层收口：越靠近"AI 结果能否影响业务状态"的环节，断言写得越密。
     最内层是<b>接口契约自测</b>，校验 SSE 六帧结构、端点字段与文档 FROZEN 段三者互锁，任何一方改动而其余未动即失败；
@@ -976,7 +995,7 @@
     回归评测集为"趋势门禁"，通过率会随模型随机性波动，不作为绝对真值。
   </p>
 
-  <h3>6.2　前端性能实测（Lighthouse / Web Vitals）</h3>
+  <h3 id="s6-2">6.2　前端性能实测（Lighthouse / Web Vitals）</h3>
   <table>
     <thead><tr><th style="width:26%">类别</th><th class="num">移动端（优化前）</th><th class="num">移动端（优化后）</th><th class="num">桌面端</th></tr></thead>
     <tbody>
@@ -1001,7 +1020,7 @@
     完整可复现报告见 Lighthouse 报告 <span class="mono">lighthouse-*.report.html</span>（移动端 / 桌面端各一份）。
   </p>
 
-  <h3>6.3　部署、CDN 与运维自动化</h3>
+  <h3 id="s6-3">6.3　部署、CDN 与运维自动化</h3>
   <ul>
     <li><b>双仓库双站点</b>：<span class="mono">origin</span>（测试站）与 <span class="mono">prod</span>（生产站）；推送后由 Gitee webhook 入队，执行"<b>安全快进合并 → 重启对应 WS 服务 → 目录权限收尾</b>"。</li>
     <li><b>拒绝强制覆盖</b>：部署采用 <span class="mono">--ff-only</span> 快进；若站点目录存在未提交改动则<b>中止并告警</b>，不覆盖。</li>
@@ -1010,7 +1029,7 @@
     <li><b>CDN 与证书</b>：生产域名接入边缘加速与证书自动续期；静态资源内容哈希（新构建自然回源），HTML 走"必须回源"避免边缘滞留旧页。</li>
   </ul>
 
-  <h3>6.4　线上运营数据实测</h3>
+  <h3 id="s6-4">6.4　线上运营数据实测</h3>
   <p>以下为生产站真实数据（采集时间 2026-10-14，口径见 <span class="mono">P0-25-26-真实数据与对照实验.md</span>）：</p>
   <div class="two-col">
     <div>
@@ -1050,22 +1069,25 @@
   </div>
 
   <figure>
-    <img src="screenshots/p0-25-admin-dashboard-full.png" alt="数据概览" />
     <figcaption>图 5　后台「数据概览」整页（用只读演示账号实拍）：站点数据、访问趋势、热门页面、邮件与 AI 调用用量</figcaption>
+
+    <img src="screenshots/p0-25-admin-dashboard-full.png" alt="数据概览" />
   </figure>
   <figure>
-    <img src="screenshots/p0-26-ai-usage-panel.png" alt="AI 调用用量面板" />
     <figcaption>图 6　「AI 调用用量」区块：场景调用分布、30 日 token 趋势、明细表（含本地缓存命中与上下文缓存命中额）</figcaption>
+
+    <img src="screenshots/p0-26-ai-usage-panel.png" alt="AI 调用用量面板" />
   </figure>
   <figure>
-    <img src="screenshots/p0-25-admin-review.png" alt="投稿审核页" />
     <figcaption>图 7　投稿审核页（筛选「已通过」）：审核分布与真实投稿行——与上表数值完全一致</figcaption>
+
+    <img src="screenshots/p0-25-admin-review.png" alt="投稿审核页" />
   </figure>
 </section>
 
 <!-- ============================ 7 创新点 ============================ -->
 <section class="page-break">
-  <h2>7　创新点<span class="small muted" style="font-weight:400">（按要求单列）</span></h2>
+  <h2 id="s7">7　创新点<span class="small muted" style="font-weight:400">（按要求单列）</span></h2>
 
   <p>
     赛方要求创新点分列"技术创新点"与"应用创新点"两类，本节照此组织：前者回答"这套技术组合有什么新意"，
@@ -1073,7 +1095,7 @@
     技术创新点决定它能做到什么，应用创新点决定它值不值得被做出来。
   </p>
 
-  <h3>7.1　技术创新点</h3>
+  <h3 id="s7-1">7.1　技术创新点</h3>
 
   <h4>创新点一　把 AI 放进"业务闭环"而非"演示橱窗"：唯一 L3 场景 + fail-closed</h4>
   <p>
@@ -1110,7 +1132,7 @@
     避免"演示一套、线上另一套"的常见割裂；也让工具能力可被外部客户端复用与单独调试。
   </p>
 
-  <h3>7.2　应用创新点与实用性论证</h3>
+  <h3 id="s7-2">7.2　应用创新点与实用性论证</h3>
 
   <h4>创新点六　"策展工作流"闭环：AI 介入的是运营，而不是聊天</h4>
   <p>
@@ -1160,9 +1182,9 @@
 
 <!-- ============================ 8 总结与展望 ============================ -->
 <section class="page-break">
-  <h2>8　总结与展望</h2>
+  <h2 id="s8">8　总结与展望</h2>
 
-  <h3>8.1　已完成（有证据）</h3>
+  <h3 id="s8-1">8.1　已完成（有证据）</h3>
   <ul>
     <li>真实上线站点：内容/运营/后台/小游戏/麻将联机的完整业务，AI 能力 <b>10 处落点</b>（L1/L2/L3 + Agent）；</li>
     <li>AI 工程底座：统一装配、SSE 帧契约、结构化输出与非法值降级、检索增强与溯源、双形态工具层、多供应商降级机制（代码与自测完备）；</li>
@@ -1172,7 +1194,7 @@
     <li>工程规范：TS 覆盖率 2.3% → 31.6%；契约冻结与文档互锁；部署自动化（安全快进 + WS 重启 + 原子替换 + 秒级回滚）。</li>
   </ul>
 
-  <h3>8.2　已知不足（如实列出）</h3>
+  <h3 id="s8-2">8.2　已知不足（如实列出）</h3>
   <p>
     本站把不足也视作交付物的一部分，逐条写出、不含糊其辞。<b>其一是多供应商降级尚未在线上启用</b>：机制已实现且自测 47/47 通过，
     但部署配置中没有填入备用密钥，生产环境实际仍是"单供应商 + fail-closed"，因此本文只说机制完备，不说已在线生效；
@@ -1184,7 +1206,7 @@
     主因是原始图分辨率与字体加载，后续以原图上限压缩、字体子集化与预加载逐步收敛。
   </p>
 
-  <h3>8.3　展望</h3>
+  <h3 id="s8-3">8.3　展望</h3>
   <ul>
     <li><b>检索层升级</b>：切入路径 A 向量检索，与关键词召回做混合重排，提升"同义不同词"问题的召回；</li>
     <li><b>Agent 能力扩展</b>：把审核/策展 Agent 的工具集扩展为"可审计的操作计划"（计划 → 人工确认 → 执行 → 留痕），保持"AI 无写权限"的边界不变；</li>
@@ -1206,9 +1228,9 @@
 
 <!-- ============================ 附录 ============================ -->
 <section class="page-break">
-  <h2>附录</h2>
+  <h2 id="s9">附录</h2>
 
-  <h3>A　接口与代码规模</h3>
+  <h3 id="s9-1">A　接口与代码规模</h3>
   <p>以下数字由仓库直接统计（接口清单由 <span class="mono">scripts/gen_api_doc.js</span> 扫描生成，其余为文件计数），可随时复跑核对：</p>
   <div class="kpi-grid">
     <div class="kpi"><b>99</b><span>HTTP 接口（公开 / 需登录 / 管理后台三组）</span></div>
@@ -1219,7 +1241,7 @@
     <div class="kpi"><b>16</b><span>SQL 迁移脚本</span></div>
   </div>
 
-  <h3>B　提交物清单</h3>
+  <h3 id="s9-2">B　提交物清单</h3>
   <p>
     对照赛方《作品提交要求》逐项清点，本站交付物共五项。<b>技术文档</b>即本文（<span class="mono">output/技术文档.pdf</span>），
     依次覆盖项目概述、需求分析、系统架构设计、AI 技术方案、核心功能实现、测试与部署与创新点，PDF 控制在 30 页以内。
@@ -1231,7 +1253,7 @@
     <span class="mono">https://luoteng.top</span>，评审期间常驻可用，专用测试账号与权限分工见 §1.3。
   </p>
 
-  <h3>C　可复现命令</h3>
+  <h3 id="s9-3">C　可复现命令</h3>
   <p class="small">本文档中的自测结论与运营数据均可复跑，各项用法写在对应脚本头部注释：</p>
   <ul class="small">
     <li><span class="mono">php scripts/sse_stream_selftest.php</span> —— SSE 帧契约与 7 处前台入口的渲染接线（136 项）</li>
