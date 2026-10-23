@@ -54,7 +54,7 @@
   .kpi span { font-size: 8.6pt; color: var(--ink-3); }
   figure { margin: 2.2mm 0; page-break-inside: avoid; }
   figure img { width: 100%; border: 1px solid var(--line); }
-  figcaption { font-size: 8.6pt; color: var(--ink-3); margin: 0 0 1.2mm; text-align: center; }
+  figcaption { font-size: 8.6pt; color: var(--ink-3); margin: 0 0 1.2mm; text-align: center; order: -1; }
   .two-col { display: flex; gap: 4mm; }
   .two-col > div { flex: 1; }
 
@@ -1055,6 +1055,40 @@
     关于第三方：投稿文字、客服提问文字，以及<b>由人工触发的识图</b>会把内容发送给外部 AI 服务商；
     投稿图片默认<b>不出站</b>。逐条清单见站内 <span class="mono">/privacy</span>「内容与隐私说明」。
   </p>
+
+  <h3 id="s5-6">5.6　前台页面展示</h3>
+  <p>
+    以上从五个技术维度描述了核心功能的实现方式，下面给出前台的四个关键页面长什么样——
+    访客看到的就是这些页面，而前述的流式客服、投稿审核、图像理解等 AI 能力即嵌入其中。
+  </p>
+  <div class="two-col">
+    <div>
+      <figure>
+        <figcaption>图 10　首页（<span class="mono">/</span>）：聚合轮播 + 最新作品 + 公告 + 小游戏入口，智能客服「小筒」悬浮于右下角</figcaption>
+        <img src="screenshots/doc-home.png" alt="首页" />
+      </figure>
+    </div>
+    <div>
+      <figure>
+        <figcaption>图 11　作品集列表（<span class="mono">/gallery</span>）：按分类浏览全部已上架作品，支持分类筛选</figcaption>
+        <img src="screenshots/doc-gallery.png" alt="作品集列表" />
+      </figure>
+    </div>
+  </div>
+  <div class="two-col">
+    <div>
+      <figure>
+        <figcaption>图 12　作品详情（<span class="mono">/artwork/:id</span>）：作品展示页，含标签、点赞、收藏、评论，可触发图像理解文案助手</figcaption>
+        <img src="screenshots/doc-artwork.png" alt="作品详情" />
+      </figure>
+    </div>
+    <div>
+      <figure>
+        <figcaption>图 13　投稿页（<span class="mono">/upload</span>）：创作者提交入口，支持图片拖拽与图像语义理解，提交后进入自动审核链路</figcaption>
+        <img src="screenshots/doc-upload.png" alt="投稿页" />
+      </figure>
+    </div>
+  </div>
 </section>
 
 <!-- ============================ 6 测试与部署 ============================ -->
