@@ -8,7 +8,7 @@ import { defineStore } from 'pinia'
  * 宿主组件 ToastHost 消费此 store 渲染；业务侧通过 useToast() 推入消息。
  * 无外部依赖，不引入运行时。
  *
- * P1-13：本 store 已 TS 化 —— 对外暴露 `ToastItem` / `ToastType`，调用方（含 useToast）
+ * P1-13：本 store 已 TS 化，对外暴露 `ToastItem` / `ToastType`，调用方（含 useToast）
  * 可直接复用，避免各处各自写一份形状。
  */
 export type ToastType = 'info' | 'success' | 'warning' | 'error'

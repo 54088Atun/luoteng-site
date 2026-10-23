@@ -3,7 +3,7 @@ import { useSiteApi } from '@/api/site'
 
 /**
  * 站点配置（后台可配）。
- * 说明：前端只声明实际消费的字段，其余以索引签名放行——避免后台新增配置项就要改类型。
+ * 说明：前端只声明实际消费的字段，其余以索引签名放行，避免后台新增配置项就要改类型。
  */
 export interface SiteConfig {
   sub_title?: string

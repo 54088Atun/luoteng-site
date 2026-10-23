@@ -438,7 +438,7 @@ router.beforeEach(async (to) => {
     if (!auth.canAccessAdmin) {
       return { path: '/admin/login', query: { redirect: to.fullPath } }
     }
-    // A-09：模块级写权限 —— 观察者仅查看；用户管理/数据备份为纯管理模块，
+    // A-09：模块级写权限，观察者仅查看；用户管理/数据备份为纯管理模块，
     // 观察者一律不开放（含直连 URL）；admin/backend 按模块权限过滤（perms 为空=全模块）
     const perm = adminPathPerm(to.path)
     const role = auth.user?.role

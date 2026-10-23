@@ -100,7 +100,7 @@ function send(endpoint, payload) {
 export function initVisitTracking(router, options = {}) {
   if (typeof window === 'undefined' || !router || typeof router.afterEach !== 'function') return
 
-  // 注意：必须带 .php 后缀 —— 生产 Nginx 对 /api/ 无后缀 POST 返回 405
+  // 注意：必须带 .php 后缀，生产 Nginx 对 /api/ 无后缀 POST 返回 405
   const endpoint = options.endpoint || '/api/visit_log.php'
   const throttleMs = Number.isFinite(options.throttleMs) ? options.throttleMs : CLIENT_THROTTLE_MS
 

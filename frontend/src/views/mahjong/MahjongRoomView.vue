@@ -255,7 +255,7 @@ async function startGame() {
  *
  * 背景（冒烟测试发现的缺陷）：原实现对 WS 分支「发出去就 return」，
  * 既不校验回执也不看 `_send` 是否因为连接未就绪而静默入队，
- * 于是一旦 WS 侧失败，用户看到的就是「点了没反应」——无提示、无兜底。
+ * 于是一旦 WS 侧失败，用户看到的就是「点了没反应」：无提示、无兜底。
  */
 function waitForAddBotAck(ws, timeoutMs = 1500) {
   return new Promise((resolve) => {
@@ -282,7 +282,7 @@ async function addBot(pos) {
   // 优先走 WS 广播：后端会向房间内全员推送最新 state_sync，房主界面即时显示新 AI 并解锁「开始游戏」。
   // WS 侧报错或超时都回落 HTTP：实测 WS 连接虽已认证，但服务端认为「未在任何房间」
   // （见 handleAddBot 的 roomId 判定），此时房间内所有 WS 动作都会失败；
-  // 而 HTTP 路径带会话是好的 —— 先保证功能可用，再把 WS 的原因作为提示带出来，便于定位。
+  // 而 HTTP 路径带会话是好的，先保证功能可用，再把 WS 的原因作为提示带出来，便于定位。
   let wsReason = ''
   if (store.ws?.connected && store.ws?.authed) {
     // 先挂监听再发送，避免回执早于监听到达而漏掉

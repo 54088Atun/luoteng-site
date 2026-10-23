@@ -480,7 +480,7 @@ const uploadTotal = ref(0)
 const uploadDoneCount = ref(0)
 const imgTip = ref('')
 
-// —— 端侧预检（P0-15）：选图后在浏览器本地评估尺寸/长宽比/清晰度，图片不上传 ——
+// 端侧预检（P0-15）：选图后在浏览器本地评估尺寸/长宽比/清晰度，图片不上传，
 // 属于「隐私敏感 + 高频低价」任务，按端云分工留在端侧；生成/规划才交给云端。
 async function runLocalCheck(items) {
   for (const it of items) {

@@ -415,7 +415,7 @@ export const useMahjongStore = defineStore('mahjong', () => {
   /**
    * 归一化后端下发的对局状态。
    * 实现口径：内部按 `Record<string, unknown>` 逐字段兜底（与原 JS 行为一致），
-   * 出口再断言为 `MahjongGameState` —— 这样既能给出调用侧类型，又不必为后端每个新字段改类型。
+   * 出口再断言为 `MahjongGameState`：这样既能给出调用侧类型，又不必为后端每个新字段改类型。
    */
   function normalizeClientState(raw: unknown): MahjongGameState | null {
     if (!raw || typeof raw !== 'object') return null

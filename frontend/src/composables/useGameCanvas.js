@@ -1,7 +1,7 @@
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 
 /**
- * useGameCanvas —— Canvas 小游戏统一渲染封装（G-03）
+ * useGameCanvas：Canvas 小游戏统一渲染封装（G-03）
  *
  * 能力：
  *  - 高分屏（HiDPI/devicePixelRatio）适配，画布像素 = CSS 尺寸 × dpr

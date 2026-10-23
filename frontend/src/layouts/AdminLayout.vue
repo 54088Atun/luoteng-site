@@ -159,7 +159,7 @@ const roleDisplay = computed(() => {
   return '管理员'
 })
 
-// A-09：菜单可见性 —— 观察者只读可见（用户管理与数据备份为纯管理/导出模块，不开放）；
+// A-09：菜单可见性，观察者只读可见（用户管理与数据备份为纯管理/导出模块，不开放）；
 // admin/backend 按模块权限过滤（perms 为空=全模块）
 function visibleMenu(key) {
   if (auth.isObserver) return key !== 'users' && key !== 'backup'

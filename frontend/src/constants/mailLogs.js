@@ -1,5 +1,5 @@
 /**
- * 邮件去向相关枚举与文案 —— 「数据概览」与「邮件管理」共用。
+ * 邮件去向相关枚举与文案，「数据概览」与「邮件管理」共用。
  *
  * 文案与后端 api/mail_log_lib.php 的 mail_log_purpose_label() /
  * mail_log_status_label() / MAIL_LOG_CLICK_RESULTS 保持一致；

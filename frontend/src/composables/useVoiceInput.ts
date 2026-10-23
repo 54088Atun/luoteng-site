@@ -112,7 +112,7 @@ export function useVoiceInput(lang = 'zh-CN') {
     try {
       recognition.start()
     } catch {
-      // 上一次 start 尚未结束时再调 start 会抛——忽略即可
+      // 上一次 start 尚未结束时再调 start 会抛，忽略即可
     }
   }
 

@@ -188,7 +188,7 @@ async function submit() {
 
     if (code === 'rate_limited') {
       // 限流：与验证码无关。
-      // 关键：这里不能刷新验证码 —— 旧实现对所有失败都调 loadCaptcha()，
+      // 关键：这里不能刷新验证码，旧实现对所有失败都调 loadCaptcha()，
       // 于是限流的 429 也会让验证码闪一下，用户看到的现象就是「验证码一直在变、
       // 怎么点都没反应」，从而误判成验证码故障。
       startWait(res.retry_after)

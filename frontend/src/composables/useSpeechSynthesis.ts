@@ -61,7 +61,7 @@ export function useSpeechSynthesis(lang = 'zh-CN') {
 
   /**
    * 优先精确匹配目标语言，其次任意中文语音；都没有则交给浏览器默认。
-   * 注意：返回类型不做显式标注 —— `SpeechSynthesisVoice` 是纯类型接口（无运行时全局绑定），
+   * 注意：返回类型不做显式标注，`SpeechSynthesisVoice` 是纯类型接口（无运行时全局绑定），
    * 写出来会被 eslint 基础规则 `no-undef` 误报；此处靠推断即可得到精确类型。
    */
   function pickVoice() {

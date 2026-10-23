@@ -27,7 +27,7 @@ app.use(router)
 bindElementPlusApp(app)
 
 initErrorMonitor(app, {
-  // 注意：必须带 .php 后缀 —— 生产 Nginx 对 /api/ 无后缀 POST 返回 405
+  // 注意：必须带 .php 后缀，生产 Nginx 对 /api/ 无后缀 POST 返回 405
   endpoint: import.meta.env.VITE_ERROR_LOG_ENDPOINT || '/api/log_error.php',
   sampleRate: 1.0,
   enableConsoleError: true

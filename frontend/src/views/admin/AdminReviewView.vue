@@ -626,13 +626,13 @@ const AGENT_META = {
 }
 
 // 策展（P0-4）可纳入的作品状态：与后端 ai_agent_run_curation 的
-// `status IN ('pending','manual','draft')` 保持一致——已通过/已驳回的投稿不应再被策展。
+// `status IN ('pending','manual','draft')` 保持一致，已通过/已驳回的投稿不应再被策展。
 const CURATION_ELIGIBLE = ['pending', 'manual', 'draft']
 // 单次策展上限，与后端 ai_agent.php 的 array_slice(...,0,12) 对齐，避免前端选了后端却截断。
 const CURATION_MAX = 12
 
 // 图片预筛（P2-2）三档：可疑 / 正常 / 未检查。
-// 「未检查」必须与「正常」分开显示——把「没看过图」显示成「正常」会让审核员放松警惕。
+// 「未检查」必须与「正常」分开显示，把「没看过图」显示成「正常」会让审核员放松警惕。
 const PRESCREEN_META = {
   suspicious: { label: '可疑', type: 'danger' },
   normal: { label: '正常', type: 'success' },
@@ -698,7 +698,7 @@ const preScreenOcrHint = computed(() => {
   if (!ocr || typeof ocr !== 'object') return ''
   if (ocr.status === 'pending') return 'OCR 文字识别尚未回填，稍后可重新打开查看。'
   if (ocr.status === 'failed') return 'OCR 文字识别执行失败，请人工看图确认。'
-  // 跑过且 0 字：不是故障——图里可能确实没有机器可读的文字（照片 / 图形 / 纯画面）。
+  // 跑过且 0 字：不是故障，图里可能确实没有机器可读的文字（照片 / 图形 / 纯画面）。
   // 留空会让审核员误以为「没跑」或「识别失败」，故显式说明（2026-10-15）。
   if (ocr.status === 'done' && Number(ocr.chars || 0) === 0 && !String(ocr.summary || '').trim()) {
     return '图中未识别到可读文字（可能是照片或图形），请以人工看图为准。'
@@ -732,7 +732,7 @@ const ocrText = computed(() => {
 })
 
 // P0-8：交给后端的作品图片地址（最多 3 张）。
-// 只挑站内 /uploads/ 相对路径 —— 后端同样只认这一类，且会读本地文件而不是抓远端，避免 SSRF。
+// 只挑站内 /uploads/ 相对路径，后端同样只认这一类，且会读本地文件而不是抓远端，避免 SSRF。
 const imageUrlsForMeta = computed(() => {
   const urls = payload.value?.image_urls
   if (!Array.isArray(urls)) return []
@@ -741,7 +741,7 @@ const imageUrlsForMeta = computed(() => {
     .slice(0, 3)
 })
 
-// 组装「线索」文本交给后端 —— 只用站内已有信息，不额外抓取
+// 组装「线索」文本交给后端，只用站内已有信息，不额外抓取
 function buildImageEvidence() {
   const p = payload.value || {}
   const lines = []
@@ -1114,7 +1114,7 @@ function resetAgentState() {
   agentStepSeq = 0
 }
 
-// Agent 审核只产出「建议」，绝不调用任何写接口——是否通过/驳回仍由管理员点按钮决定。
+// Agent 审核只产出「建议」，绝不调用任何写接口，是否通过/驳回仍由管理员点按钮决定。
 async function runModerationAgent() {
   if (!curId.value || agentRunning.value) return
   // 先掐断可能残留的旧流，再清场，避免上一件的 thinking 追加到这一件

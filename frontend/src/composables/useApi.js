@@ -11,7 +11,7 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
  * 客户端缓存的 window.CSRF_TOKEN 随之作废。后端此时返回 403 + code=csrf。
  *
  * 这里负责重新取回令牌，并让调用方重试一次。没有这层自愈，用户会遇到
- * 「怎么点都失败」——而且失败提示与验证码错误混在一起，现象容易被误读成
+ * 「怎么点都失败」：而且失败提示与验证码错误混在一起，现象容易被误读成
  * 「验证码坏了」。
  */
 let csrfRefreshPromise = null

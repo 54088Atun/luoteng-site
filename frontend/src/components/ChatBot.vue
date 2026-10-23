@@ -267,7 +267,7 @@ interface ChatMessage extends AiSessionMessage {
   ai: boolean
   /**
    * 收尾帧 fallback=true：走的是关键词 FAQ 兜底，等于「这次没答上来」。
-   * 宠物据此显示「困惑」表情——注意它和 ai=false 不是一回事：
+   * 宠物据此显示「困惑」表情，注意它和 ai=false 不是一回事：
    * 欢迎语也是 ai=false，但那是人工撰写、不是答不上来。
    */
   fallback: boolean
@@ -323,7 +323,7 @@ const draft = ref('')
  * 边界（重要）：图片只在端侧分析（尺寸 / 比例 / 清晰度，复用 P0-15 的 imageLocalCheck），
  * 图片本身不上传；分析结论作为「线索」并入提问文字。
  * 注：站内另有独立的图片理解链路（后台投稿审核 P0-8，多模态直读作品图片），与本处「提问附图」不是同一条路。
- *     2026-10-15 实测站内 deepseek 通道本身具备多模态能力，故这里不再用「本站未接视觉供应商」作理由 ——
+ *     2026-10-15 实测站内 deepseek 通道本身具备多模态能力，故这里不再用「本站未接视觉供应商」作理由，
  *     本处不上传是产品选择（端侧预检即可满足诉求），而非能力缺失。
  */
 const attached = ref<ChatAttachment | null>(null)
@@ -337,7 +337,7 @@ const attachNote = computed(() => {
   const sharp = d.level === 'ok' ? '清晰度正常' : '清晰度偏低'
   return `${d.width}×${d.height} · ${sharp} · （仅本机分析，不上传）`
 })
-// 正在生成中（禁用输入 + 显示「停止生成」）—— busy 由上方 storeToRefs 提供
+// 正在生成中（禁用输入 + 显示「停止生成」）：busy 由上方 storeToRefs 提供
 // 头部状态行
 const status = ref(IDLE_STATUS)
 // 读屏播报（与头部状态行分开，避免同一句话被念两遍）
@@ -564,9 +564,9 @@ function clearHappyTimer(): void {
 
 /**
  * 表情优先级，自上而下命中即停。有两处顺序不能调换：
- *   1. busy 必须排在 error / confused 之前 —— 否则出一次错之后，后续每次提问
+ *   1. busy 必须排在 error / confused 之前，否则出一次错之后，后续每次提问
  *      的整个等待过程都会卡在「出错」脸上，看不到「思考中」；
- *   2. error 必须排在 happy 之前 —— 失败结束时 happyOn 也会被置位，
+ *   2. error 必须排在 happy 之前，失败结束时 happyOn 也会被置位，
  *      靠这里的优先级把「开心」压下去（否则刚报错还在笑）。
  */
 const petState = computed<PetState>(() => {
@@ -821,7 +821,7 @@ function streamOnce(
 /**
  * 降级：流式端点根本没给出 SSE 时（老浏览器没有 ReadableStream / 网关拦截 / 405），
  * 退回非流式端点，功能不丢，只是没有逐字与轨迹。
- * 注意：服务端明确回 error 帧（如限流）时不走这里——重试只会再撞一次墙。
+ * 注意：服务端明确回 error 帧（如限流）时不走这里，重试只会再撞一次墙。
  */
 async function fallbackNonStream(
   message: string,
@@ -835,7 +835,7 @@ async function fallbackNonStream(
       const data = res.data || {}
       bot.content = data.reply || '抱歉，我好像走神了，再问一次试试？'
       // 后端 fallback=true 表示走了关键词 FAQ 兜底（人工撰写文案），不是模型生成，
-      // 因此不挂 AI 标识——避免把固定问答误标成 AI 生成（合规标识必须真实）。
+      // 因此不挂 AI 标识，避免把固定问答误标成 AI 生成（合规标识必须真实）。
       bot.ai = !data.fallback
       bot.fallback = !!data.fallback
       return { ok: true, degraded: true }
@@ -962,7 +962,7 @@ function retry(bot: ChatMessage): void {
 
 /**
  * 滚到底部。
- * @param {boolean} force 强制跟随（新提问 / 手动点「回到最新」）——
+ * @param {boolean} force 强制跟随（新提问 / 手动点「回到最新」）：
  *   用户上滑查看历史时（following=false）不强制，避免把正在阅读的内容拽走。
  */
 function scrollToBottom(force: boolean = false): void {
@@ -1074,7 +1074,7 @@ onBeforeUnmount(() => {
 
 /* ---- P0-32 拟态宠物球（悬浮球本体）----
  * 拟态的成立前提是「同色底 + 左上高光 + 右下暗影」：--neu-light / --neu-dark
- * 在 main.css 里按明暗两套定义（全站纸面规范刻意不堆阴影，宠物球是例外——
+ * 在 main.css 里按明暗两套定义（全站纸面规范刻意不堆阴影，宠物球是例外，
  * 它浮在任意页面内容之上，需要靠光影自证体积）。
  * 按钮本身透明：本体是不规则团子，命中区保持矩形，对触摸反而更宽容。
  */

@@ -305,7 +305,7 @@ function changeDirection(dir) {
   if (game.pendingDir) return
   if (nd.dx === -game.dx && nd.dy === -game.dy) return
   if (state.value === 'idle' || state.value === 'over') {
-    // 老版本行为：空闲/结束时按方向直接开局，但保持友好——直接开始
+    // 老版本行为：空闲/结束时按方向直接开局，但保持友好，直接开始
     return
   }
   game.pendingDir = nd

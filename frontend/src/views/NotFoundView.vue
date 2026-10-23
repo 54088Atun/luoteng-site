@@ -34,7 +34,7 @@
 </template>
 
 <script setup>
-// F-10：趣味 404 —— 无需脚本,纯展示
+// F-10：趣味 404，无需脚本，纯展示
 </script>
 
 <style scoped>

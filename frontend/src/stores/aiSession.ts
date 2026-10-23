@@ -8,7 +8,7 @@ import { reportError } from '@/utils/errorMonitor.js'
  *
  * 统一 AI 会话状态（P1-15）
  *
- * 背景：此前「AI 会话 / 流式状态 / 错误文案」散落在各消费方——ChatBot.vue 自带
+ * 背景：此前「AI 会话 / 流式状态 / 错误文案」散落在各消费方，ChatBot.vue 自带
  * busy + activeStream + ERROR_TEXT + friendlyError，后台审核页又各写一份。结果是
  * 同一类问题（限流、未登录、上游异常）在不同页面表现不一致，改一处漏一处。
  *
@@ -22,7 +22,7 @@ import { reportError } from '@/utils/errorMonitor.js'
  * 客服与后台各页不在同一路由下同时发起，因此够用；若将来需要并发多路，应改为
  * 按 key 分桶，而不是在这里硬塞。
  *
- * P1-13：本文件由 .js 迁移为 .ts —— 状态机相位、错误形状、执行入参全部显式类型化，
+ * P1-13：本文件由 .js 迁移为 .ts，状态机相位、错误形状、执行入参全部显式类型化，
  * 减少「回调字段名写错 / 相位拼错」这类只在运行时才暴露的低级错误。
  */
 

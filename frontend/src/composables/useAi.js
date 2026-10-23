@@ -12,7 +12,7 @@ import { reportError } from '@/utils/errorMonitor.js'
 /**
  * 规整换行：SSE 规范允许 \r\n / \r / \n 三种行结束符。
  *
- * 逐块规整对「\r 与 \n 被切在两个 chunk 里」是安全的——前者变成 \n、后者本来是 \n，
+ * 逐块规整对「\r 与 \n 被切在两个 chunk 里」是安全的，前者变成 \n、后者本来是 \n，
  * 拼接后依然是 \n\n，帧边界不会丢。若改成只在整段缓冲上 replace，就会漏掉这一刀。
  */
 function normalizeNewlines(text) {
@@ -130,7 +130,7 @@ export function chatSessionId() {
  *   resolve: { ok, cancelled, streamUnavailable, httpStatus, message, errorCode, done, text }
  *   streamUnavailable=true 表示「这个端点根本没给出 SSE」（网络异常、405、致命错误
  *   的 JSON 兜底），调用方可以安全降级到非流式 /chatbot.php；而服务端明确回了
- *   error 帧（如 rate_limited）时不会置位——降级重试只会再撞一次墙。
+ *   error 帧（如 rate_limited）时不会置位，降级重试只会再撞一次墙。
  */
 export function streamChat(opts = {}) {
   const {
@@ -215,7 +215,7 @@ export function streamChat(opts = {}) {
     }
 
     if (!res.body || typeof res.body.getReader !== 'function') {
-      // 浏览器不支持流式读取（老 Safari / 被 polyfill 掉）——降级
+      // 浏览器不支持流式读取（老 Safari / 被 polyfill 掉）：降级
       return finish({
         ok: false,
         streamUnavailable: true,
@@ -333,7 +333,7 @@ export function streamChat(opts = {}) {
 /* ================================================================== */
 
 // ai-proxy / ai_writer 都是「单轮上游」（无工具多轮循环）：上游自身 timeout 已提到
-// 30 秒下限，这里留 2 倍余量即可。刻意比客服的 180s 更紧——这两个端点没有工具轮次，
+// 30 秒下限，这里留 2 倍余量即可。刻意比客服的 180s 更紧，这两个端点没有工具轮次，
 // 超过一分半还没收尾基本只可能是链路卡死，让用户早点看到失败比继续转圈好。
 const AI_STREAM_TIMEOUT_MS = 90000
 
@@ -421,7 +421,7 @@ export function streamAiRequest(path, body, opts = {}) {
     const contentType = (res.headers.get('content-type') || '').toLowerCase()
 
     // 非 SSE：请求没能进入流式主流程（PHP 致命错误 / 中间层拦截等）。
-    // 唯一的例外是「CSRF 令牌失效」——它在本端点确实会被 config.php 的全局 JSON
+    // 唯一的例外是「CSRF 令牌失效」：它在本端点确实会被 config.php 的全局 JSON
     // 兜底以 403 抢先输出，此时必须识别出来重试，否则会呈现为「AI 无缘无故失败」。
     if (!contentType.includes('text/event-stream')) {
       let raw = ''
@@ -497,7 +497,7 @@ export function streamAiRequest(path, body, opts = {}) {
               break
             case 'error':
               // CSRF 令牌失效：交给外层刷新后重试。此刻尚未产出正文，重试是安全的；
-              // 也刻意不回调 onError —— 用户不该看到一次「本可自愈」的报错。
+              // 也刻意不回调 onError：用户不该看到一次「本可自愈」的报错。
               if (data.code === 'csrf' && !text) {
                 return { csrf: true, partial: { httpStatus: res.status, errorCode: 'csrf' } }
               }

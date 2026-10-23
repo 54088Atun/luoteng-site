@@ -4,7 +4,7 @@ import { useAuthApi } from '@/api/auth.js'
 
 /**
  * 登录用户（后端 checkSession / login 返回的 user 子集）。
- * 已知角色：user / admin / backend / super_admin / observer —— 后端可能扩展，故不收紧为联合类型。
+ * 已知角色：user / admin / backend / super_admin / observer；后端可能扩展，故不收紧为联合类型。
  * 其余字段（昵称、头像等）暂以索引签名放行，接入处按需补强。
  */
 export interface AuthUser {

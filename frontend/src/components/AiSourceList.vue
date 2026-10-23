@@ -40,7 +40,7 @@ const labelOf = (k: string): string => kindLabel[k] || '来源'
 
 /**
  * 站内路径判定：以单个 `/` 开头（`//host` 属协议相对外链，排除）。
- * 站内走 router-link 做 SPA 内跳，外链才用原生 a 新标签打开——
+ * 站内走 router-link 做 SPA 内跳，外链才用原生 a 新标签打开，
  * 此前一律用 `<a href>`，点「依据」会整页重载，丢掉当前会话与滚动位置。
  */
 const isInternal = (href: string): boolean => href.startsWith('/') && !href.startsWith('//')
