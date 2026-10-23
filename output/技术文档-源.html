@@ -22,16 +22,16 @@
   body {
     font-family: "Source Han Serif SC", "Noto Serif SC", "Songti SC", SimSun, serif;
     font-size: 10.4pt;
-    line-height: 1.62;
+    line-height: 1.55;
     color: var(--ink);
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
   h1, h2, h3, h4 { font-family: "Source Han Sans SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--ink); line-height: 1.3; }
   h2 { font-size: 15pt; margin: 0 0 3mm; padding: 0 0 2mm; border-bottom: 2px solid var(--accent); }
-  h3 { font-size: 12pt; margin: 6mm 0 2mm; }
-  h4 { font-size: 10.6pt; margin: 4mm 0 1.5mm; }
-  p { margin: 0 0 2.4mm; text-align: justify; }
+  h3 { font-size: 12pt; margin: 5mm 0 1.8mm; }
+  h4 { font-size: 10.6pt; margin: 3.2mm 0 1.2mm; }
+  p { margin: 0 0 2.1mm; text-align: justify; }
   ul, ol { margin: 0 0 2.6mm; padding-left: 5.2mm; }
   li { margin-bottom: 1.1mm; }
   a { color: var(--accent); text-decoration: none; }
@@ -133,9 +133,11 @@
       </li>
       <li><a href="#s2">需求分析</a>
         <ol>
-          <li><a href="#s2-1">目标用户与核心场景</a></li>
-          <li><a href="#s2-2">功能需求：AI 能力落点清单</a></li>
-          <li><a href="#s2-3">非功能需求</a></li>
+          <li><a href="#s2-1">角色与整体分析</a></li>
+          <li><a href="#s2-2">功能性需求</a></li>
+          <li><a href="#s2-3">非功能性需求</a></li>
+          <li><a href="#s2-4">可行性分析</a></li>
+          <li><a href="#s2-5">本章小结</a></li>
         </ol>
       </li>
       <li><a href="#s3">系统架构设计</a>
@@ -284,25 +286,72 @@
 <section class="page-break">
   <h2 id="s2">2　需求分析</h2>
 
-  <h3 id="s2-1">2.1　目标用户与核心场景</h3>
+  <h3 id="s2-1">2.1　角色与整体分析</h3>
   <p>
-    系统面向四类角色。<b>创作者</b>（投稿者）的典型困境是"只会画，不会写文案、打标签、做简介"，对应能力是投稿时自动生成中文描述与标签建议（图像语义理解），
-    以及后台文案助手提供的润色、扩写、精简、译英、译日五类操作。<b>访客</b>想知道这个小站在展什么、有哪些作品与小游戏，
-    对应能力是智能客服"导览小筒"：流式回答、真实调用站内工具取数，并在答案下方附可点击的「依据」。
+    本章从角色划分、功能性需求、非功能性需求与可行性四个方面，说明本站要解决什么问题、以什么标准验收，
+    为第 3 章的架构设计与第 5 章的功能实现提供依据。系统按<b>权限边界</b>而非页面位置划分角色，共五类：
+    <b>访客</b>（未登录）、<b>注册用户</b>、<b>创作者</b>（投稿者）、<b>管理员</b>与<b>评审观察者</b>。
+    五类角色不是并列的五个前台入口，而是同一套内容与权限模型上的不同切面：访客看到的是已发布内容，
+    注册用户在消费之外多了互动与投稿，创作者关心自己稿件走到了哪一步，管理员负责把关与运营，
+    观察者则只读地看到后台全貌。
   </p>
   <p>
-    <b>站长</b>（运营者）的核心焦虑是"投稿不多但每条都要审，怕漏审、更怕 AI 乱放行"，对应能力是投稿自动审核：
-    AI 给出结构化判定与理由，但只作建议、绝不自动放行，最终由人工终审。<b>玩家</b>只想找点轻松的，对应能力是 5 款 H5 小游戏与一键麻将
-    （贵阳捉鸡等玩法，支持 WebSocket 联机对局）。四类角色覆盖"生产—消费—治理—娱乐"四个面，也是后文功能设计的出发点。
+    权限在实现上落到三处：用户表上的 <span class="mono">role</span> 字段（user / admin / backend / super_admin / observer）、
+    按模块配置的 <span class="mono">perms</span> 字段，以及接口层的统一网关（<span class="mono">admin_gate()</span> 与
+    <span class="mono">sse_require_admin()</span>）。观察者被统一限制为只读：查看类接口放行，写类接口一律返回 403。
+    把权限收到接口层而不是只藏前端按钮，是本站"AI 结果不得绕过人"这条红线能够成立的前提。
   </p>
 
-  <h3 id="s2-2">2.2　功能需求：AI 能力落点清单</h3>
+  <h3 id="s2-2">2.2　功能性需求</h3>
+
+  <h4>2.2.1　访客</h4>
   <p>
-    全站 AI 能力共 10 处落点，按"AI 介入业务的深度"分为三层，每一处都有明确的界面入口与调用链路，这是"AI 不是装饰"的直接证据。
-    轻量文案层（L1）共 5 处：每日一筒的现写签文与 AI 解签、牌运师点评、开牌前祝福、听雨氛围短句与隐藏页留言，
-    它们共用 <span class="mono">api/ai-proxy.php</span> 与统一的调用装配，特点是低风险、高频次、对延迟不敏感。
-    辅助创作层（L2）共 3 处：后台文案助手（润色 / 扩写 / 精简 / 译英 / 译日，入口 <span class="mono">components/admin/AiWriterBar.vue</span>）、
-    作品标签与摘要提取（入口 <span class="mono">views/admin/AdminArtworksView.vue</span>）、投稿图像语义理解（投稿页与后台作品编辑，含 OCR 兜底链）。
+    访客无需登录即可浏览全站公开内容：首页聚合轮播、最新作品、公告与更新日志；作品集支持按分类与标签筛选、
+    进入详情查看图片、简介与评论；「小页面」提供告白墙、心情板、签筒、牌运、倒计时、听雨与隐藏页等轻互动内容；
+    小游戏区提供 5 款 H5 游戏，另有一键麻将的房间列表。访客还可以直接使用智能客服"导览小筒"——
+    它以流式方式回答，按需调用站内工具取数，并在答案下方列出可点击的依据条目。注册、登录与找回密码
+    同样对访客开放，其中找回密码走邮箱令牌且带限流。
+  </p>
+
+  <h4>2.2.2　注册用户</h4>
+  <p>
+    注册用户在浏览能力之上获得互动与生产两类能力。互动侧包括点赞、收藏、评论、查看他人主页与个人收藏夹聚合、
+    接收站内消息通知；生产侧是投稿：可提交作品或外链小页面，支持多图上传，提交时由 AI 给出标签与摘要建议
+    （建议只填入表单，确认保存才落库）。此外注册用户可参与小游戏与一键麻将的联机对局并查看排行榜，
+    也能自行修改密码、完成邮箱验证。
+  </p>
+
+  <h4>2.2.3　创作者</h4>
+  <p>
+    创作者是注册用户的子集，需求集中在投稿的可预期性上：提交后能查到稿件当前状态（待审、已通过、已驳回、转人工），
+    能看到审核结论与理由、审核时间；作品被采纳后归属固定为本人，管理员后续编辑内容不会改变归属；
+    审核结论通过站内通知触达。这三条对应的是"投稿之后不知道发生了什么"这一最常见的体验缺口。
+  </p>
+
+  <h4>2.2.4　管理员</h4>
+  <p>
+    管理员承担内容治理与站点运营。治理侧的核心是投稿审核：AI 先给出结构化判定与理由，管理员逐条终审，
+    可采纳、驳回或转人工，AI 的任何结论都不直接改变业务状态。运营侧覆盖作品、分类、标签、评论、公告、
+    轮播、导航、小页面与更新日志的维护，以及用户与权限管理、邮件日志、访问日志、数据概览、数据库备份与维护模式。
+    写作环节另有文案助手（润色、扩写、精简、译英、译日）与审核／策展 Agent，前者产出文本由管理员采纳，
+    后者产出建议方案、同样须人工确认后才执行。
+  </p>
+
+  <h4>2.2.5　评审观察者</h4>
+  <p>
+    观察者面向评审场景，需求是"看清全貌但不改动任何真实数据"：可查看数据概览、投稿审核、AI 调用用量、
+    访问日志等全部后台面板，也可触发策展 Agent 生成建议方案；但不能采纳建议、不能审核通过或发布内容。
+    该角色与演示用管理员账号并存，二者权限差异本身就是一条可现场验证的设计说明（见 §1.3）。
+  </p>
+
+  <h4>2.2.6　AI 能力落点</h4>
+  <p>
+    上述角色的功能需求中，有 10 处由 AI 承担，按"AI 介入业务的深度"分为三层，每一处都有明确的界面入口与调用链路，
+    这是"AI 不是装饰"的直接证据。轻量文案层（L1）共 5 处：每日一筒的现写签文与 AI 解签、牌运师点评、开牌前祝福、
+    听雨氛围短句与隐藏页留言，它们共用 <span class="mono">api/ai-proxy.php</span> 与统一的调用装配，
+    特点是低风险、高频次、对延迟不敏感。辅助创作层（L2）共 3 处：后台文案助手（润色 / 扩写 / 精简 / 译英 / 译日，
+    入口 <span class="mono">components/admin/AiWriterBar.vue</span>）、作品标签与摘要提取
+    （入口 <span class="mono">views/admin/AdminArtworksView.vue</span>）、投稿图像语义理解（投稿页与后台作品编辑，含 OCR 兜底链）。
   </p>
   <p>
     决策层（L3）仅 1 处，即投稿自动审核（<span class="mono">api/moderation_lib.php</span>）：AI 的结构化判定参与"内容能否上线"的业务状态，
@@ -311,8 +360,9 @@
     虽归在 L1，却是全站 AI 的主入口，同时承担检索增强与工具调用的演示职责。
   </p>
 
-  <h3 id="s2-3">2.3　非功能需求</h3>
+  <h3 id="s2-3">2.3　非功能性需求</h3>
   <p>
+    本站的非功能需求同样按可验收的指标写，而不是"尽量做到"。
     性能上要求移动端首屏可用、桌面端 Lighthouse Performance 不低于 90，实际达成桌面四项满分、移动端 74 → 87、LCP 4.77s → 3.26s（§6.2）。
     成本上要求 AI 调用可观测、可优化，实际线上上下文缓存命中 55.70%、等效输入成本下降约 50%，另有 L1 响应缓存兜住重复请求（§4.4）。
   </p>
@@ -324,6 +374,46 @@
   <p>
     可观测性上要求调用量、成功率、耗时与场景分布可视，由后台「AI 调用用量」面板（真实截图见 §6.4）、<span class="mono">ai_usage</span> 表与会话号共同支撑。
     可维护性上要求类型契约与工程规范，当前 TypeScript 覆盖率 31.6%，前后端接口文档与契约自测已冻结（§6.1）。
+  </p>
+
+  <h3 id="s2-4">2.4　可行性分析</h3>
+  <p>
+    可行性分技术、经济、操作三个维度判断。三者的结论都是"在既定约束下可交付且可持续运行"，
+    而不是"技术上能做到"——后者对本站没有意义，因为站点已经在线运行。
+  </p>
+
+  <h4>2.4.1　技术可行性</h4>
+  <p>
+    前端采用 Vue 3 + Vite + Element Plus，配合 Pinia 与 Vue Router，均为成熟开源方案；后端为 PHP 8.2 的
+    无框架 REST 接口，99 个端点由统一网关收口鉴权、限流与 JSON 输出；数据层为 MySQL，表结构变更全部走
+    <span class="mono">sql/</span> 下的迁移脚本；部署为 Nginx + CDN，证书自动续期。AI 侧不依赖本地 GPU，
+    统一通过 OpenAI 兼容的 HTTP 接口调用，供应商、模型与超时都可由配置文件切换，因此换模型不需要改业务代码。
+    全站的契约自测（§6.1）与接口文档生成脚本使"改了代码却忘了改文档"这类问题在提交前就被拦住，技术风险可控。
+  </p>
+
+  <h4>2.4.2　经济可行性</h4>
+  <p>
+    成本集中在两处：服务器与模型调用。服务器为单台 2 核 2G 云主机即可承载全站（含 WebSocket 对局服务），
+    静态资源与图片走 CDN，带宽压力被前置分担；模型调用按 token 计费，且已有两级成本控制——
+    上下文缓存命中率 55.70% 让重复前缀不再重复计费，L1 短文案的本地精确匹配缓存让重复请求完全不产生上游调用。
+    OCR 等重任务放在 CLI worker 而非 Web 进程内，避免为保证并发而升级机器。整体属于"低固定成本 + 可控变动成本"结构。
+  </p>
+
+  <h4>2.4.3　操作可行性</h4>
+  <p>
+    前台路径按"看作品 → 看详情 → 参与互动"组织，访客不需要任何说明即可上手；AI 入口只有悬浮球一个，
+    展开即对话，不额外设置学习成本。后台按模块分区（概览、审核、作品、分类、评论、用户、日志、备份、维护等），
+    每个模块都遵循"列表—筛选—操作—确认"的同一套交互。对特殊用户另有两条保障：后台所有写操作都有二次确认，
+    关键 AI 结论旁始终并列"人工决定"按钮；面向评审的观察者账号在界面上直接隐藏写操作入口，避免误触。
+  </p>
+
+  <h3 id="s2-5">2.5　本章小结</h3>
+  <p>
+    本章把需求拆到角色粒度：访客解决"看得见"，注册用户解决"参与得了"，创作者解决"投得明白"，
+    管理员解决"审得准、管得住"，观察者解决"看得全但不越界"。功能性需求中 10 处 AI 落点按介入深度分层，
+    决策层只有投稿审核一处，且明确"AI 只建议、人工终审"；非功能需求写成可验收的指标；
+    可行性从技术、经济、操作三面判断，结论是本站的约束（2 核 2G、单人可维护）反而塑造了架构上的取舍，
+    这些取舍将在第 3、4 章展开。
   </p>
 </section>
 
@@ -989,22 +1079,19 @@
     合计 <b>136 项</b>，于 2026-10-18 全部通过。
   </p>
 
-  <p><b>自动化自测脚本清单（13 个，均可离线复跑）：</b></p>
-  <ul class="small">
-    <li><span class="mono">ai_provider_selftest.php</span> —— 供应商候选链、熔断、<span class="mono">fallback</span> 标记与 provider 记录（47 项）</li>
-    <li><span class="mono">ai_contract_selftest.php</span> —— SSE 帧契约与文档 FROZEN 段、工具定义三方互锁</li>
-    <li><span class="mono">sse_stream_selftest.php</span> —— 六事件白名单、收尾字段、7 处前台入口逐字渲染、宠物表情状态机（136 项）</li>
-    <li><span class="mono">ai_agent_selftest.php</span> —— 审核 / 策展 Agent 的参数校验；断言库内无任何写语句（只读不变量）</li>
-    <li><span class="mono">rag_selftest.php</span> —— 文档切分、索引构建与召回排序</li>
-    <li><span class="mono">rag_inject_selftest.php</span> —— 检索结果注入客服上下文的位置与隔离</li>
-    <li><span class="mono">moderation_schema_selftest.php</span> —— 审核结构化输出的 schema 与非法值降级</li>
-    <li><span class="mono">image_vision_selftest.php</span> —— 图片读取的路径穿越 / SSRF 边界（负向用例）</li>
-    <li><span class="mono">image_prescreen_selftest.php</span> —— 端侧预检的判定阈值</li>
-    <li><span class="mono">mail_logs_selftest.php</span> —— 邮件发送日志与模板渲染</li>
-    <li><span class="mono">ratelimit_forgot_selftest.php</span> —— 找回密码的限流窗口</li>
-    <li><span class="mono">client_ip_selftest.php</span> —— CDN 场景下的真实客户端 IP 解析（防伪造头）</li>
-    <li><span class="mono">m2_selftest.php</span> —— 邮箱验证迁移的前置检查与幂等</li>
-  </ul>
+  <p>
+    <b>自动化自测脚本共 13 个，均可离线复跑</b>，按关注点分四组。<b>AI 链路</b>：
+    <span class="mono">ai_provider_selftest.php</span>（供应商候选链、熔断、<span class="mono">fallback</span> 标记与 provider 记录，47 项）、
+    <span class="mono">ai_contract_selftest.php</span>（SSE 帧契约、文档 FROZEN 段与工具定义三方互锁）、
+    <span class="mono">ai_agent_selftest.php</span>（审核／策展 Agent 参数校验，并断言库内无任何写语句）。
+    <b>流式与渲染</b>：<span class="mono">sse_stream_selftest.php</span>（六事件白名单、收尾字段、7 处前台入口逐字渲染、宠物表情状态机，136 项）。
+    <b>检索与审核</b>：<span class="mono">rag_selftest.php</span>、<span class="mono">rag_inject_selftest.php</span>、
+    <span class="mono">moderation_schema_selftest.php</span>（切分与召回排序、注入位置与隔离、结构化输出 schema 与非法值降级）。
+    <b>边界与运维</b>：<span class="mono">image_vision_selftest.php</span>（路径穿越／SSRF 负向用例）、
+    <span class="mono">image_prescreen_selftest.php</span>、<span class="mono">mail_logs_selftest.php</span>、
+    <span class="mono">ratelimit_forgot_selftest.php</span>、<span class="mono">client_ip_selftest.php</span>（CDN 下真实 IP 防伪造）、
+    <span class="mono">m2_selftest.php</span>（邮箱验证迁移的前置检查与幂等）。
+  </p>
   <p class="small muted">
     诚实说明：AI 改造接手时仓库中存在 <b>8 个 ESLint error + 3 个 warning</b>（集中于若干小游戏与后台视图的 <span class="mono">v-html</span> 等），
     非本轮引入；<b>2026-10-15 已逐项修复至 0</b>（顺带修掉一处变量遮蔽导致上传响应取错的真 bug），修复前后均如实记录、未隐藏任何一条；
