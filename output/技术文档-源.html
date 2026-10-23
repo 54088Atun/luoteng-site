@@ -28,15 +28,16 @@
     print-color-adjust: exact;
   }
   h1, h2, h3, h4 { font-family: "Source Han Sans SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--ink); line-height: 1.3; }
-  h2 { font-size: 15pt; margin: 0 0 3mm; padding: 0 0 2mm; border-bottom: 2px solid var(--accent); }
-  h3 { font-size: 12pt; margin: 5mm 0 1.8mm; }
-  h4 { font-size: 10.6pt; margin: 3.2mm 0 1.2mm; }
-  p { margin: 0 0 2.1mm; text-align: justify; }
-  ul, ol { margin: 0 0 2.6mm; padding-left: 5.2mm; }
-  li { margin-bottom: 1.1mm; }
+  h2 { font-size: 15pt; margin: 0 0 3mm; padding: 0 0 2mm; border-bottom: 2px solid var(--accent); page-break-after: avoid; }
+  h3, h4 { page-break-after: avoid; }
+  h3 { font-size: 12pt; margin: 4.2mm 0 1.6mm; }
+  h4 { font-size: 10.6pt; margin: 2.8mm 0 1mm; }
+  p { margin: 0 0 1.85mm; text-align: justify; }
+  ul, ol { margin: 0 0 2.2mm; padding-left: 5.2mm; }
+  li { margin-bottom: 0.9mm; }
   a { color: var(--accent); text-decoration: none; }
   code, .mono { font-family: "JetBrains Mono", Consolas, "Courier New", monospace; font-size: 0.9em; background: var(--line-2); padding: 0 1px; border-radius: 2px; word-break: break-word; overflow-wrap: anywhere; }
-  table { width: 100%; border-collapse: collapse; margin: 2mm 0 3mm; font-size: 9.2pt; font-family: "Source Han Sans SC", "Noto Sans SC", "Microsoft YaHei", sans-serif; table-layout: fixed; }
+  table { width: 100%; border-collapse: collapse; margin: 1.6mm 0 2.4mm; font-size: 9.2pt; font-family: "Source Han Sans SC", "Noto Sans SC", "Microsoft YaHei", sans-serif; table-layout: fixed; }
   th, td { border: 1px solid var(--line); padding: 1.4mm 1.8mm; text-align: left; vertical-align: top; word-break: break-word; overflow-wrap: anywhere; }
   th { background: var(--accent-soft); font-weight: 600; }
   tbody tr:nth-child(even) td { background: #fbf9f5; }
@@ -52,11 +53,13 @@
   .kpi { flex: 1 1 30%; border: 1px solid var(--line); border-top: 2.5px solid var(--accent); border-radius: 2px; padding: 2.6mm 3mm; background: #fffdf9; }
   .kpi b { display: block; font-family: "Source Han Sans SC", "Noto Sans SC", sans-serif; font-size: 15pt; color: var(--accent); line-height: 1.2; }
   .kpi span { font-size: 8.6pt; color: var(--ink-3); }
-  figure { margin: 2.2mm 0; page-break-inside: avoid; }
-  figure img { width: 100%; border: 1px solid var(--line); }
-  figcaption { font-size: 8.6pt; color: var(--ink-3); margin: 0 0 1.2mm; text-align: center; order: -1; }
-  .two-col { display: flex; gap: 4mm; }
+  figure { margin: 1.4mm 0; page-break-inside: avoid; }
+  figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); }
+  figcaption { font-size: 8.6pt; color: var(--ink-3); margin: 0 0 1mm; text-align: center; order: -1; }
+  .two-col { display: flex; gap: 4mm; align-items: flex-start; margin: 1.4mm 0; }
   .two-col > div { flex: 1; }
+  .two-col figure { margin: 0; }
+  figure.fig-md img { width: 72%; margin: 0 auto; }
 
   /* 封面 */
   .cover { height: 252mm; display: flex; flex-direction: column; justify-content: space-between; }
@@ -67,13 +70,13 @@
   .cover__meta { border-top: 1px solid var(--line); padding-top: 4mm; font-size: 9.6pt; }
   .cover__meta div { margin-bottom: 1.4mm; }
   .cover__bottom { font-size: 9pt; color: var(--ink-3); border-top: 1px solid var(--line); padding-top: 3mm; }
-  .toc { font-family: "Source Han Sans SC", sans-serif; font-size: 10pt; }
+  .toc { font-family: "Source Han Sans SC", sans-serif; font-size: 10pt; line-height: 1.45; }
   .toc a { color: inherit; text-decoration: none; }
   .toc ol { list-style: none; padding-left: 0; counter-reset: t1; }
-  .toc > ol > li { counter-increment: t1; margin-bottom: 1.8mm; font-weight: 600; }
+  .toc > ol > li { counter-increment: t1; margin-bottom: 1.1mm; font-weight: 600; }
   .toc > ol > li::before { content: counter(t1) "　"; color: var(--accent); }
   .toc ol ol { list-style: none; padding-left: 6mm; font-weight: 400; font-size: 9.2pt; color: var(--ink-2); counter-reset: t2; }
-  .toc ol ol li { counter-increment: t2; margin-bottom: 0.8mm; }
+  .toc ol ol li { counter-increment: t2; margin-bottom: 0.3mm; }
   .toc ol ol li::before { content: counter(t1) "." counter(t2) "　"; color: var(--ink-3); }
 </style>
 </head>
@@ -165,6 +168,7 @@
           <li><a href="#s5-3">图像语义理解与文案助手（人工一键采纳）</a></li>
           <li><a href="#s5-4">一键麻将：WebSocket 房间与对局</a></li>
           <li><a href="#s5-5">多模态输入与端云协同</a></li>
+          <li><a href="#s5-6">前台页面展示</a></li>
         </ol>
       </li>
       <li><a href="#s6">测试与部署</a>
@@ -197,7 +201,7 @@
       </li>
     </ol>
   </div>
-  <p class="small muted" style="margin-top:6mm">说明：本 PDF 的 HTML 源文件为 <span class="mono">output/技术文档-源.html</span>，可据实修改后重新渲染（Chrome 无头打印，A4 版心由 <span class="mono">@page</span> 控制）。</p>
+  <p class="small muted" style="margin-top:3mm">说明：本 PDF 的 HTML 源文件为 <span class="mono">output/技术文档-源.html</span>，可据实修改后重新渲染（Chrome 无头打印，A4 版心由 <span class="mono">@page</span> 控制）。</p>
 </section>
 
 <!-- ============================ 1 项目概述 ============================ -->
@@ -1028,7 +1032,7 @@
     图片才会上传至<b>第三方 AI 服务商</b>处理（每次最多 3 张、单张 ≤ 4MB）。该动作由人工点击触发、不会自动发生。
     "哪些内容会离开本站"的逐条清单已作为站内页面公开（<span class="mono">/privacy</span>「内容与隐私说明」）。
   </p>
-  <figure>
+  <figure class="fig-md">
     <figcaption>图 9　后台「AI 提取标签与摘要」实拍（生产站，演示账号操作）：提取的标签与摘要建议仅填入表单，管理员确认保存后才落库并置 <span class="mono">ai_assisted</span> 留痕</figcaption>
 
     <img src="screenshots/doc-ai-extract.png" alt="AI 提取标签与摘要实拍" />
@@ -1058,19 +1062,18 @@
 
   <h3 id="s5-6">5.6　前台页面展示</h3>
   <p>
-    以上从五个技术维度描述了核心功能的实现方式，下面给出前台的四个关键页面长什么样——
-    访客看到的就是这些页面，而前述的流式客服、投稿审核、图像理解等 AI 能力即嵌入其中。
+    以下为前台四个关键页面的实际界面，截图均取内容区块并裁去首屏留白，便于在有限篇幅内看清信息密度。
   </p>
   <div class="two-col">
     <div>
       <figure>
-        <figcaption>图 10　首页（<span class="mono">/</span>）：聚合轮播 + 最新作品 + 公告 + 小游戏入口，智能客服「小筒」悬浮于右下角</figcaption>
+        <figcaption>图 10　首页作品集区块（<span class="mono">/</span>）：按点击热度排序，右下为客服「小筒」</figcaption>
         <img src="screenshots/doc-home.png" alt="首页" />
       </figure>
     </div>
     <div>
       <figure>
-        <figcaption>图 11　作品集列表（<span class="mono">/gallery</span>）：按分类浏览全部已上架作品，支持分类筛选</figcaption>
+        <figcaption>图 11　作品集（<span class="mono">/gallery</span>）：分类筛选、标签浏览与作品卡片</figcaption>
         <img src="screenshots/doc-gallery.png" alt="作品集列表" />
       </figure>
     </div>
@@ -1078,13 +1081,13 @@
   <div class="two-col">
     <div>
       <figure>
-        <figcaption>图 12　作品详情（<span class="mono">/artwork/:id</span>）：作品展示页，含标签、点赞、收藏、评论，可触发图像理解文案助手</figcaption>
+        <figcaption>图 12　作品详情（<span class="mono">/artwork/:id</span>）：标签、点赞收藏与图像理解入口</figcaption>
         <img src="screenshots/doc-artwork.png" alt="作品详情" />
       </figure>
     </div>
     <div>
       <figure>
-        <figcaption>图 13　投稿页（<span class="mono">/upload</span>）：创作者提交入口，支持图片拖拽与图像语义理解，提交后进入自动审核链路</figcaption>
+        <figcaption>图 13　投稿中心（<span class="mono">/upload</span>）：未登录提示与审核、隐私边界说明</figcaption>
         <img src="screenshots/doc-upload.png" alt="投稿页" />
       </figure>
     </div>
@@ -1092,7 +1095,7 @@
 </section>
 
 <!-- ============================ 6 测试与部署 ============================ -->
-<section class="page-break">
+<section>
   <h2 id="s6">6　测试与部署</h2>
 
   <h3 id="s6-1">6.1　测试体系与自测结果</h3>
