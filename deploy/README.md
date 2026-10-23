@@ -10,7 +10,7 @@
 本地开发机                    Gitee                       服务器（宝塔）
 ┌──────────────┐   push   ┌──────────────┐   Webhook   ┌────────────────────────────┐
 │ git commit   │ ──────▶ │ luoteng-site │ ───────────▶ │ webhook.php（校验 Token）   │
-│ git push     │          │ 私有仓库      │  POST JSON   │   └─▶ deploy-worker.sh      │
+│ git push     │          │ 公开仓库      │  POST JSON   │   └─▶ deploy-worker.sh      │
 └──────────────┘          └──────────────┘              │        └─▶ deploy.sh        │
         │                                                │            git 同步          │
         │ npm run build                                  │    （不构建前端）            │

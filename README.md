@@ -3,7 +3,8 @@
 > 第九届传智杯全国大学生计算机应用能力大赛 · AI WEB 网页开发挑战赛参赛作品
 
 **线上地址**：<https://luoteng.top>  
-**测试环境**：<https://test.luoteng.top>
+**测试环境**：<https://test.luoteng.top>  
+**代码仓库**：<https://gitee.com/Atun54088/luoteng-site>（已公开，可直接克隆）
 
 陆筒工作室网站是一个面向独立创作者的**AI 策展 + 互动社区 + 在线小游戏**一体化平台。创作者投稿后，**AI 策展人**读懂作品、补齐标签、生成展陈文案并给出推荐位建议；访客侧由**导览 Agent**「小筒」沿站点**知识库**提供个性化推荐与解读，并对每条回答标注依据（作品 / 公告）。平台同时覆盖投稿审核、社区互动、实时对战与后台运营治理等完整链路，并通过 AI 上下文缓存、重复请求缓存、限流熔断等手段实现低成本、可观测的智能服务。
 
@@ -74,7 +75,7 @@ luoteng.top/
 ### 1. 克隆仓库
 
 ```bash
-git clone git@gitee.com:Atun54088/luoteng-site-test.git luoteng.top
+git clone https://gitee.com/Atun54088/luoteng-site.git luoteng.top
 cd luoteng.top
 ```
 
@@ -184,12 +185,22 @@ node scripts/gen_api_doc.js
 - **参赛赛道**：第九届传智杯全国大学生计算机应用能力大赛 · AI WEB 网页开发挑战赛（赛道 ID：10037）
 - **团队名称 / 编号**：LUTO / 39941（团队赛，2 人）
 - **所属院校 / 参赛组别**：重庆城市科技学院 · B 组
-- **团队成员与分工**：
-  - 罗藤 —— 前端设计、数据库设计
-  - 左建豪 —— 后端设计
+- **团队成员与分工**（2 人，按前后端切分，接口契约先行）：
+  - **罗藤 —— 前端设计、数据库设计**
+    - 前端工程与页面：Vue 3 + Vite + Pinia + Vue Router 工程搭建与路由组织，`frontend/src/views/` 下 28 个页面（首页、画廊、作品详情、投稿、社区、游戏中心、个人中心等）。
+    - 组件与视觉：`frontend/src/components/` 下 AI 流式渲染组件（`AiStreamText` / `AiSourceList` / `AiToolCallChip` / `AiUiBlocks`）、`ChatBot`、`SmartImage` 等；明暗主题与强调色切换、Element Plus 管理后台界面、ECharts 图表。
+    - 端侧能力：`frontend/src/composables/` 下 SSE 流式消费（`useAi`）、Web Speech 语音输入、麻将 WebSocket 客户端与 Canvas 渲染、滚动动效、投稿图片本地预检。
+    - 体验与性能：移动端 Lighthouse 性能 74 → 87、FCP 降 55%、CLS 恒为 0，桌面端四项满分；同时负责无障碍与暗色主题一致性。
+    - 数据库设计：MySQL 表结构与 `sql/` 下 16 个迁移脚本（`ai_usage`、`submissions`、`visit_logs`、`mail_logs`、`extra_pages`、点赞表、社区回收站、索引优化等），并由 `scripts/collect_metrics.php` 统一运营指标口径。
+  - **左建豪 —— 后端设计**
+    - 接口层：PHP 8（无框架）+ PDO 预处理，`api/` 下 76 个接口与共享库、`api/admin/` 下 25 个后台接口；会话加固、CSRF、登录限流与 IP 锁定、邮箱验证门禁、后台权限校验。
+    - AI 链路：`ai_provider_lib.php` 多供应商路由与熔断、`chatbot_stream.php` 的 SSE 六帧契约、`ai_tools_lib.php` 工具层（与 MCP Server 共用定义）、提示注入隔离 `ai_guard_lib.php`、用量记账 `ai_usage_lib.php`、检索增强与站点摘要注入 `site_digest_lib.php`。
+    - 实时对战：Workerman WebSocket 服务（`ws/server.php`、`RoomManager.php`、`MessageHandler.php`）与 `api/mj/` 下的房间 / 对局接口及 `GameEngine`。
+    - 部署与运维：宝塔面板 + Nginx + PHP-FPM、Gitee Webhook 自动部署（`deploy/`）、备份与健康检查、CDN 与证书；并维护 `scripts/` 自测脚本（契约 85 项、流式 136 项、供应商路由 47 项）。
+- **协作机制**：契约先行（SSE 六个事件名与 `done` 帧字段先冻结，任一端改动须双端同步）、库表变更只走 `sql/` 迁移脚本、测试站与生产站双远端分轨发布。
 - **指导教师**：左亚玲
 - **联系方式**：3232762850@qq.com
 
 ## License
 
-私有仓库，版权所有 © 陆筒工作室。
+本仓库已公开（<https://gitee.com/Atun54088/luoteng-site>），可自由查阅、克隆与学习参考；版权归陆筒工作室所有，未经授权不得用于商业用途。仓库中不包含任何密钥：数据库、AI 供应商与邮件配置一律由本地配置文件 / 环境变量注入，模板见 `deploy/test-env/*.example.php` 与 `api/ai-keys.example.php`。
