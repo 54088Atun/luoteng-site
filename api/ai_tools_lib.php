@@ -3,13 +3,13 @@
  * api/ai_tools_lib.php - 站点数据工具层（Function Calling，供 AI 客服「小筒」按需调用）
  *
  * 目的（对应优化方案 P0-12）：
- *   把「站点公开内容」封装成若干个**可被模型按需调用**的工具，替代目前
+ *   把「站点公开内容」封装成若干个可被模型按需调用的工具，替代目前
  *   「每次都把整份站点摘要塞进上下文」的做法：
  *     - 省 token：模型只在真正需要时才取数据（问「最近有什么作品」才调工具）；
  *     - 更准确：可取到摘要里没有的细节（某件作品的点赞数、某游戏的月榜）；
  *     - 可观测：每次调用都有名字与耗时，可在前端呈现为「工具胶囊」（P0-18）。
  *
- * ================== 数据边界（新增工具前必读） ==================
+ * ---- 数据边界（新增工具前必读） ----
  * 本文件与 api/site_digest_lib.php 共用同一条边界：只允许读取「访客不登录、
  * 直接打开页面就能看到」的内容。禁止读取任何用户隐私字段。
  *
@@ -19,7 +19,7 @@
  *   - game_leaderboard（当月）：昵称 / 分数 / 月份 —— api/leaderboard.php 已公开返回
  *   - announcements（is_active=1）：标题 / 正文(截断) / 时间 —— api/announcement.php 已公开返回
  *   - game_mj_rooms（麻将房间）：状态 / 人数 / 上限 / 类型
- *          —— **仅登录用户可查**，且非房间成员只返回聚合字段（不含他人昵称与 uid）
+ *          —— 仅登录用户可查，且非房间成员只返回聚合字段（不含他人昵称与 uid）
  *
  * [禁止]（与 site_digest_lib.php 完全一致，勿放宽）
  *   - users：email / phone / password / 登录与验证记录
@@ -27,12 +27,11 @@
  *   - likes / favorites 的用户级明细（仅允许聚合数量）
  *   - game_mj_players 的 uid 列表（除“是否本人”以外的成员身份）
  *   - visit_logs / mail_logs / error_log / feedback / 一切密钥与凭据
- * ==================================================================
- *
+
  * 安全约定：
  *   1. 所有进入提示词的文本字段先经 site_digest_clean()（= ai_guard_neutralize）中和，
  *      调用方再经 ai_guard_wrap() 作为独立消息投喂（OWASP LLM01：结构化隔离）。
- *   2. 本文件**所有函数绝不抛异常**：工具失败只返回 ok=false + error，由调用方决定
+ *   2. 本文件所有函数绝不抛异常：工具失败只返回 ok=false + error，由调用方决定
  *      是继续对话还是兜底，绝不能因为一个数据源抖动而中断整个对话流。
  *   3. 结果体积有硬上限（AI_TOOL_MAX_CHARS），超出即截断并置 truncated，防止
  *      单次工具调用把上下文顶爆。
@@ -177,7 +176,7 @@ function ai_tools_names(): array {
 /**
  * 执行一次工具调用。
  *
- * 本函数**绝不抛异常**：任何失败都以 ok=false + error 返回，让调用方继续对话。
+ * 本函数绝不抛异常：任何失败都以 ok=false + error 返回，让调用方继续对话。
  *
  * @param string $name 工具名（会做白名单校验）
  * @param array  $args 模型给出的参数（不可信，逐个白名单取值 + 类型钳制）
@@ -237,7 +236,7 @@ function ai_tools_dispatch(string $name, array $args, array $ctx = []): array {
 /**
  * 把工具结果渲染成投喂给模型的文本（紧凑 JSON，已中和、已限长）。
  *
- * 调用方必须再经 ai_guard_wrap() 包裹，并放在**独立消息**中
+ * 调用方必须再经 ai_guard_wrap() 包裹，并放在独立消息中
  * （工具结果含用户投稿内容，属不可信数据）。
  */
 function ai_tools_result_text(array $result): string {
@@ -308,7 +307,7 @@ function ai_tools_summary_line(string $name, array $args, array $result): string
 /**
  * 从工具结果里抽取「回答依据」来源（P0-7 前端溯源）。
  *
- * 只提取**标题级**信息（标题 / 链接 / 一行摘要），不回显工具返回的正文——
+ * 只提取标题级信息（标题 / 链接 / 一行摘要），不回显工具返回的正文——
  * 与 ai_tools_result_text 的边界一致：来源列表只作可点击索引，不给注入内容展示位。
  * 返回结构对齐前端 AiSourceList 的 { kind, title, href, snippet }。
  *
@@ -369,13 +368,13 @@ function ai_tool_sources(string $name, array $result): array {
 }
 
 /**
- * P1-11 生成式 UI：把工具结果转成**结构化 UI 块**（而不是只回一段文字）。
+ * P1-11 生成式 UI：把工具结果转成结构化 UI 块（而不是只回一段文字）。
  *
  * 与 ai_tool_sources() 的分工：
  *   - sources：标题级「依据」索引，供 P0-7 溯源展示；
- *   - ui_blocks：可供前端**渲染成卡片 / 列表**的数据（作品卡片、热度榜、公告列表）。
+ *   - ui_blocks：可供前端渲染成卡片 / 列表的数据（作品卡片、热度榜、公告列表）。
  *
- * 安全边界：只透出**已公开**的标题级字段（标题 / 分类 / 标签 / 热度 / 站内链接），
+ * 安全边界：只透出已公开的标题级字段（标题 / 分类 / 标签 / 热度 / 站内链接），
  * 不含正文、邮箱、用户信息；每块限量，避免客服弹窗里堆成一片。
  * 前端只按 type 白名单渲染，未知 type 一律忽略（老前端遇新块不崩）。
  */
@@ -462,10 +461,10 @@ function ai_tools_now_ms(): int {
  * 取站点摘要里的作品清单。
  *
  * ⚠️ 形状兼容（本函数存在的唯一原因）：
- *   site_digest_build() 把作品列表**直接**放在 $digest['artworks']（是一个列表），
+ *   site_digest_build() 把作品列表直接放在 $digest['artworks']（是一个列表），
  *   而 site_digest_artworks() 的原始返回值是 ['items'=>[], 'stats'=>[]]。
  *   此前的实现只认 ['items']，于是 $digest['artworks']['items'] 恒为 null，
- *   检索工具**永远返回 0 条**（静默失效：不报错，只是没结果）。
+ *   检索工具永远返回 0 条（静默失效：不报错，只是没结果）。
  *   这里同时兼容两种形状，避免再次踩到同一坑。
  */
 function ai_tools_digest_artworks(array $digest): array {
@@ -784,7 +783,7 @@ function ai_tool_get_announcements(array $args, array $result): array {
  *
  * 隐私边界（本工具最敏感）：
  *   - 未登录 → 直接拒绝（房间信息仅对已登录访客开放）；
- *   - 已登录但**不是房间成员** → 只返回聚合字段（状态 / 人数 / 上限 / 类型），
+ *   - 已登录但不是房间成员 → 只返回聚合字段（状态 / 人数 / 上限 / 类型），
  *     不返回任何其他玩家昵称、uid、房主 uid；
  *   - 是房间成员 → 额外返回是否本人为房主与当前人数（成员在大厅/房间内本就看得到）。
  */

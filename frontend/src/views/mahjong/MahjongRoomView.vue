@@ -254,7 +254,7 @@ async function startGame() {
  * 等待 WS 的 `add_bot` 回执（后端会回 `{type:'add_bot', ok:true|…}`）。
  *
  * 背景（冒烟测试发现的缺陷）：原实现对 WS 分支「发出去就 return」，
- * 既不校验回执也不看 `_send` 是否因为连接未就绪而**静默入队**，
+ * 既不校验回执也不看 `_send` 是否因为连接未就绪而静默入队，
  * 于是一旦 WS 侧失败，用户看到的就是「点了没反应」——无提示、无兜底。
  */
 function waitForAddBotAck(ws, timeoutMs = 1500) {
@@ -270,7 +270,7 @@ function waitForAddBotAck(ws, timeoutMs = 1500) {
     }
     const onAck = (msg) => finish(msg && msg.ok ? 'ok' : 'error', '服务端未接受该座位')
     // 关键：后端失败时会回 `error` 帧（如「只有房主可以添加人机」）。
-    // 原来只监听 add_bot 会把错误回执**吞掉**，表现就是「点了没反应」且查不到原因。
+    // 原来只监听 add_bot 会把错误回执吞掉，表现就是「点了没反应」且查不到原因。
     const onErr = (msg) => finish('error', (msg && msg.message) || '实时通道返回错误')
     const timer = setTimeout(() => finish('timeout'), timeoutMs)
     ws.on('add_bot', onAck)
@@ -280,7 +280,7 @@ function waitForAddBotAck(ws, timeoutMs = 1500) {
 
 async function addBot(pos) {
   // 优先走 WS 广播：后端会向房间内全员推送最新 state_sync，房主界面即时显示新 AI 并解锁「开始游戏」。
-  // WS 侧**报错或超时都回落 HTTP**：实测 WS 连接虽已认证，但服务端认为「未在任何房间」
+  // WS 侧报错或超时都回落 HTTP：实测 WS 连接虽已认证，但服务端认为「未在任何房间」
   // （见 handleAddBot 的 roomId 判定），此时房间内所有 WS 动作都会失败；
   // 而 HTTP 路径带会话是好的 —— 先保证功能可用，再把 WS 的原因作为提示带出来，便于定位。
   let wsReason = ''

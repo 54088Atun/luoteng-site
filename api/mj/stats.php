@@ -22,7 +22,7 @@ $now = time();
 $weekStart = date('Y-m-d 00:00:00', $now - ($days - 1) * 86400);
 $weekEnd   = date('Y-m-d 23:59:59', $now);
 
-// ===== 1. 近7天胡牌次数榜（按玩家）=====
+// ---- 1. 近7天胡牌次数榜（按玩家） ----
 $stmt = $db->prepare(
     "SELECT winner_uid, winner_name, COUNT(*) AS cnt
      FROM " . TABLE_GAMES . "
@@ -69,7 +69,7 @@ foreach ($winners as $i => $w) {
     ];
 }
 
-// ===== 2. 连庄纪录（同一房间按时间序连续胡牌同一人）=====
+// ---- 2. 连庄纪录（同一房间按时间序连续胡牌同一人） ----
 $stmt = $db->prepare(
     "SELECT room_id, winner_uid, winner_name, created_at
      FROM " . TABLE_GAMES . "
@@ -107,7 +107,7 @@ if ($curUid !== null && $curCount > 1) {
 usort($streaks, fn($a, $b) => $b['count'] - $a['count']);
 $streaks = array_slice(array_values($streaks), 0, 5);
 
-// ===== 3. 最热牌局（番数高 / 特色牌）=====
+// ---- 3. 最热牌局（番数高 / 特色牌） ----
 $stmt = $db->prepare(
     "SELECT room_id, winner_name, fan_type, fan_multiplier, chicken_count,
             golden_chicken, full_house, is_self_draw, created_at
@@ -133,7 +133,7 @@ foreach ($stmt->fetchAll() as $r) {
     ];
 }
 
-// ===== 4. 每日趋势 =====
+// ---- 4. 每日趋势 ----
 $daily = [];
 $stmt = $db->prepare(
     "SELECT DATE(created_at) AS d, COUNT(*) AS cnt

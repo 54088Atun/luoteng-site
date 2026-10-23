@@ -32,7 +32,7 @@ $db->exec("CREATE TABLE IF NOT EXISTS " . TABLE_BONUS . " (
     UNIQUE KEY idx_uid_ym_m (uid, year, month, milestone_days)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-// ===== 里程碑配置 =====
+// ---- 里程碑配置 ----
 $MILESTONES = [
     5  => 100,
     10 => 150,
@@ -42,7 +42,7 @@ $MILESTONES = [
     30 => 350,
 ];
 
-// ===== GET：返回当月签到数据 + 里程碑 =====
+// ---- GET：返回当月签到数据 + 里程碑 ----
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $year  = isset($_GET['y']) ? (int)$_GET['y'] : (int)date('Y');
     $month = isset($_GET['m']) ? (int)$_GET['m'] : (int)date('m');
@@ -103,10 +103,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     exit;
 }
 
-// ===== POST =====
+// ---- POST ----
 $action = post('action', '');
 
-// === 每日签到 ===
+// ---- 每日签到 ----
 if ($action === 'sign') {
     $today = date('Y-m-d');
     $year  = (int)date('Y');
@@ -142,7 +142,7 @@ if ($action === 'sign') {
     exit;
 }
 
-// === 领取里程碑 ===
+// ---- 领取里程碑 ----
 if ($action === 'claim_bonus') {
     $milestone = (int)post('milestone', 0);
     if (!isset($MILESTONES[$milestone])) {

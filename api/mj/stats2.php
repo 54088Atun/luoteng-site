@@ -23,7 +23,7 @@ $now = time();
 $start = date('Y-m-d 00:00:00', $now - ($days - 1) * 86400);
 $end   = date('Y-m-d 23:59:59', $now);
 
-// ===== 1. 汇总 =====
+// ---- 1. 汇总 ----
 $stmt = $db->prepare(
     "SELECT COUNT(*) AS total,
             SUM(winner_uid > 0) AS win_count,
@@ -39,7 +39,7 @@ $s = $stmt->fetch();
 $total = (int)$s['total'];
 $winCount = (int)$s['win_count'];
 
-// ===== 2. 和牌类型分布（自摸/点炮/其他）=====
+// ---- 2. 和牌类型分布（自摸/点炮/其他） ----
 $stmt = $db->prepare(
     "SELECT is_self_draw, COUNT(*) AS cnt
      FROM " . TABLE_GAMES . "
@@ -53,7 +53,7 @@ foreach ($stmt->fetchAll() as $r) {
     else $winTypes['discard'] = (int)$r['cnt'];
 }
 
-// ===== 3. 番型分布 TOP8 =====
+// ---- 3. 番型分布 TOP8 ----
 $stmt = $db->prepare(
     "SELECT fan_type, COUNT(*) AS cnt
      FROM " . TABLE_GAMES . "
@@ -66,7 +66,7 @@ foreach ($stmt->fetchAll() as $r) {
     $fanTypeDist[] = ['type' => $r['fan_type'], 'count' => (int)$r['cnt']];
 }
 
-// ===== 4. 每日胡牌数 =====
+// ---- 4. 每日胡牌数 ----
 $stmt = $db->prepare(
     "SELECT DATE(created_at) AS d, COUNT(*) AS cnt
      FROM " . TABLE_GAMES . "

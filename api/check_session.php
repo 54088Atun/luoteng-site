@@ -20,7 +20,7 @@ $stmt->execute([$_SESSION['user_id']]);
 $user = $stmt->fetch();
 
 if (!$user) {
-    // user_id 指向已不存在的用户：清空会话，并下发**新会话的**令牌。
+    // user_id 指向已不存在的用户：清空会话，并下发新会话的令牌。
     // 旧写法先取 $csrf 再 session_destroy()，等于把已销毁会话的令牌发给客户端，
     // 客户端后续所有写操作都会 403（表现为「怎么点都失败」）。
     json_out(['ok' => true, 'logged_in' => false, 'csrf_token' => session_fresh_start()]);

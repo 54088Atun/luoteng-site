@@ -1,7 +1,7 @@
 <?php
 /**
  * RAG 一期 · 关键词检索库（BM25）
- * ==================================================================
+
  * 目标（传智杯优化方案 P0-5 / P0-6）：
  *   把站点公开内容切分成语义段落 → 建关键词索引 → 检索 TOP-K → 重排取 TOP-N
  *   → 注入 AI 客服提示词，并保留「来源」字段供前端做检索溯源（P0-7，W4）。
@@ -181,7 +181,7 @@ function rag_plain_text(string $text, int $max = 0): string {
  * 不可信内容中和（防提示注入，OWASP LLM01）。
  *
  * 语料里作品标题/标签/作者昵称、小页面名称与描述、公告与作品正文都可能由用户撰写，
- * 因此**任何进入索引与提示词的文本都必须先过这一层**。
+ * 因此任何进入索引与提示词的文本都必须先过这一层。
  * 注意：只在拼装完文本后统一调用一次，避免逐字段调用导致截断点被反复迁移。
  */
 function rag_clean(string $text): string {
@@ -207,7 +207,7 @@ function rag_stopwords(): array {
  * 中文场景下的轻量分词（不引入词典与扩展）。
  *
  * 策略：
- *   1) CJK 连续段 → **二元组（bigram）**；单字段落退化为该单字。
+ *   1) CJK 连续段 → 二元组（bigram）；单字段落退化为该单字。
  *      例：「作品集」→ 作品 / 品集。查询「作品在哪」→ 作品 / 品在 / 在哪，
  *      与文档的「作品」命中，无需词典即可获得可用的中文召回。
  *   2) 拉丁字母 / 数字连续段 → 整词（长度 ≥ 2），小写化。
@@ -333,9 +333,9 @@ function rag_chunk_text(string $text, ?int $min = null, ?int $max = null, ?int $
 /* ------------------------------------------------------------------ */
 
 /**
- * 组装检索语料（**不含缓存**，每次都真实读取；缓存发生在 rag_index() 层）。
+ * 组装检索语料（不含缓存，每次都真实读取；缓存发生在 rag_index() 层）。
  *
- * 主源复用 site_digest()（已含各数据源的独立容错）；在其基础上**加取正文**：
+ * 主源复用 site_digest()（已含各数据源的独立容错）；在其基础上加取正文：
  *   作品 description/content、公告 content、更新日志 content
  * ——这三处此前只被摘要当作标题用，正文对问答价值更高。
  *
@@ -815,7 +815,7 @@ function rag_search(string $query, array $filters = [], ?int $topN = null, ?int 
 }
 
 /**
- * 在**给定索引**上检索（纯函数，便于自测注入合成索引）。
+ * 在给定索引上检索（纯函数，便于自测注入合成索引）。
  *
  * 与 rag_search() 拆开的原因同 rag_index_build()：检索算法不该被「语料怎么来的」绑住，
  * 否则离线自测只能连库跑，断言不可复现。
@@ -904,7 +904,7 @@ function rag_search_in(array $index, string $query, array $filters = [], ?int $t
 /**
  * 把命中结果渲染为可注入提示词的文本。
  *
- * 重要：返回值是**未包裹的原始数据文本**。调用方必须用 `ai_guard_wrap()`
+ * 重要：返回值是未包裹的原始数据文本。调用方必须用 `ai_guard_wrap()`
  * 包裹后放入独立消息，不得直接拼进 system prompt（OWASP LLM01）。
  */
 function rag_format_context(array $hits, ?int $maxChars = null): string {

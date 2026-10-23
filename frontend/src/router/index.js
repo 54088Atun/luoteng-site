@@ -206,7 +206,7 @@ const routes = [
     component: MaintenanceView,
     meta: { title: '网站维护中 - 陆筒工作室', layout: null }
   },
-  // ==== 邮箱验证 / 找回密码（公开或半公开页面）====
+  // ---- 邮箱验证 / 找回密码（公开或半公开页面） ----
   {
     path: '/forgot-password',
     name: 'ForgotPassword',

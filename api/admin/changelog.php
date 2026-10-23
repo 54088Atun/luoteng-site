@@ -15,7 +15,7 @@ require __DIR__ . '/../config.php';
 $pdo = db();
 $method = $_SERVER['REQUEST_METHOD'];
 
-// ===== 查询（列表分页 / 单条）=====
+// ---- 查询（列表分页 / 单条） ----
 if ($method === 'GET') {
     require_backend();
 
@@ -67,7 +67,7 @@ if ($method === 'GET') {
     ]);
 }
 
-// ===== 输入校验（新增 / 修改共用）=====
+// ---- 输入校验（新增 / 修改共用） ----
 function validate_changelog_input(array $data, ?int $excludeId, PDO $pdo): array {
     $version    = trim($data['version'] ?? '');
     $title      = trim($data['title'] ?? '');
@@ -124,7 +124,7 @@ function validate_changelog_input(array $data, ?int $excludeId, PDO $pdo): array
     return [$version, $title, $content, $is_active, $created_at];
 }
 
-// ===== 新增 =====
+// ---- 新增 ----
 if ($method === 'POST') {
     require_admin();
     verify_csrf();
@@ -137,7 +137,7 @@ if ($method === 'POST') {
     json_out(['ok' => true, 'id' => $id, 'msg' => '日志已创建']);
 }
 
-// ===== 状态切换（仅更新 is_active）=====
+// ---- 状态切换（仅更新 is_active） ----
 elseif ($method === 'PATCH') {
     require_admin();
     verify_csrf();
@@ -156,7 +156,7 @@ elseif ($method === 'PATCH') {
     json_out(['ok' => true, 'msg' => '状态已更新']);
 }
 
-// ===== 修改 =====
+// ---- 修改 ----
 elseif ($method === 'PUT') {
     require_admin();
     verify_csrf();
@@ -172,7 +172,7 @@ elseif ($method === 'PUT') {
     json_out(['ok' => true, 'msg' => '日志已更新']);
 }
 
-// ===== 删除 =====
+// ---- 删除 ----
 elseif ($method === 'DELETE') {
     require_admin();
     verify_csrf();

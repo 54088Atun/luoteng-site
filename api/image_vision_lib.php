@@ -2,12 +2,12 @@
 /**
  * P0-8（2026-10-15 升级）：站内图片 → 多模态 image_url 部件。
  *
- * 为什么单独成 lib 而不是写在 ai_writer.php 里：这是一个**安全边界**（路径穿越 / SSRF），
+ * 为什么单独成 lib 而不是写在 ai_writer.php 里：这是一个安全边界（路径穿越 / SSRF），
  * 必须能被 scripts/image_vision_selftest.php 直接断言；端点脚本一 include 就会跑鉴权与 SSE，
  * 无法做单元级负向用例覆盖。
  *
  * 为什么不接受任意 URL：一旦允许外部地址，调用方立刻变成 SSRF 跳板。
- * 这里只认站内 /uploads/ 相对路径，读**本地文件**再转 data URL，不发起任何外部请求。
+ * 这里只认站内 /uploads/ 相对路径，读本地文件再转 data URL，不发起任何外部请求。
  *
  * 安全口径（逐条都要有）：
  *   - 前缀必须是 /uploads/，且路径中不得出现 ..（挡目录穿越）
@@ -64,7 +64,7 @@ function image_vision_part(string $url, ?string $siteRoot = null): ?array
         return null;
     }
 
-    // 候选：1280x 缩略图 + 原图，取**实际体积更小**的那份。
+    // 候选：1280x 缩略图 + 原图，取实际体积更小的那份。
     // 不能无条件信任缩略图：实测 PNG 场景下重编码的 1280x 反而比原图更大
     // （1400x760 原图 35.6KB → 同图 1280x 缩略图 49.2KB），所以按字节数择优而不是按命名。
     $pi    = pathinfo($full);

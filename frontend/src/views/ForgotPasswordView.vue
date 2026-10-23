@@ -95,7 +95,7 @@ const captchaMode = ref('image')
 const captchaUrl = ref('')
 const captchaQuestion = ref('')
 
-// ===== 限流倒计时 =====
+// ---- 限流倒计时 ----
 // 后端超限时返回 code='rate_limited' 与 retry_after（剩余秒数）。
 // 这里展示倒计时并禁用提交，避免用户反复点击却始终失败。
 const waitSeconds = ref(0)
@@ -188,7 +188,7 @@ async function submit() {
 
     if (code === 'rate_limited') {
       // 限流：与验证码无关。
-      // 关键：这里**不能**刷新验证码 —— 旧实现对所有失败都调 loadCaptcha()，
+      // 关键：这里不能刷新验证码 —— 旧实现对所有失败都调 loadCaptcha()，
       // 于是限流的 429 也会让验证码闪一下，用户看到的现象就是「验证码一直在变、
       // 怎么点都没反应」，从而误判成验证码故障。
       startWait(res.retry_after)

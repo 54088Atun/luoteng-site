@@ -236,8 +236,8 @@
  * 多模态输入 / 语音 / 悬浮球拖动都集中在此。
  *
  * 类型边界（迁移时踩到的两处，值得记住）：
- *   1. store 的 `AiSessionMessage` **有意保持宽松**（`{role, content, [extra]: unknown}`，
- *      「元素结构由消费方定义」），故本文件在**消费侧**收紧为 `ChatMessage`；
+ *   1. store 的 `AiSessionMessage` 有意保持宽松（`{role, content, [extra]: unknown}`，
+ *      「元素结构由消费方定义」），故本文件在消费侧收紧为 `ChatMessage`；
  *   2. SSE 回调载荷是 `Record<string, unknown>`，赋给具体字段前一律 `String()/Number()` 收窄，
  *      否则 `unknown` 不能直接写进有类型的字段。
  */
@@ -290,7 +290,7 @@ interface ChatAttachment {
 
 // 必须走 storeToRefs：直接写 `const busy = ai.busy` 只会快照一个布尔值，之后不再响应。
 const { busy, messages: rawMessages } = storeToRefs(ai)
-// `messages` 在 store 里是**已解包的数组**（Pinia 解包 state ref），元素结构由消费方定义，
+// `messages` 在 store 里是已解包的数组（Pinia 解包 state ref），元素结构由消费方定义，
 // 故此处按本组件的 `ChatMessage` 收紧；其余代码与模板照旧用 `messages.value`。
 const messages = rawMessages as unknown as Ref<ChatMessage[]>
 
@@ -320,11 +320,11 @@ const open = ref(false)
 const draft = ref('')
 
 /* ---- P1-12 多模态输入：拖拽 / 粘贴 / 选择图片提问 ----
- * 边界（重要）：图片**只在端侧分析**（尺寸 / 比例 / 清晰度，复用 P0-15 的 imageLocalCheck），
- * 图片本身**不上传**；分析结论作为「线索」并入提问文字。
+ * 边界（重要）：图片只在端侧分析（尺寸 / 比例 / 清晰度，复用 P0-15 的 imageLocalCheck），
+ * 图片本身不上传；分析结论作为「线索」并入提问文字。
  * 注：站内另有独立的图片理解链路（后台投稿审核 P0-8，多模态直读作品图片），与本处「提问附图」不是同一条路。
  *     2026-10-15 实测站内 deepseek 通道本身具备多模态能力，故这里不再用「本站未接视觉供应商」作理由 ——
- *     本处不上传是**产品选择**（端侧预检即可满足诉求），而非能力缺失。
+ *     本处不上传是产品选择（端侧预检即可满足诉求），而非能力缺失。
  */
 const attached = ref<ChatAttachment | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
@@ -621,7 +621,7 @@ function pokePet(): void {
 }
 
 /**
- * 跟随参数。位移值是 **viewBox 用户单位**（不是屏幕像素）：SVG 元素的 CSS
+ * 跟随参数。位移值是 viewBox 用户单位（不是屏幕像素）：SVG 元素的 CSS
  * transform 走用户坐标系，viewBox 120 宽渲染成 76px 时 1 单位 ≈ 0.63px，
  * 所以这里的数字看着偏大，实际落到屏幕上才是合适的幅度。
  * AIM_GAIN < 1 表示「光标还没到球心就已经看满」，跟随显得更机灵。
@@ -714,7 +714,7 @@ function removeAttach(): void {
   attached.value = null
 }
 
-/** 接收图片并在**端侧**分析；图片不落服务器 */
+/** 接收图片并在端侧分析；图片不落服务器 */
 async function acceptImage(file?: File | null): Promise<void> {
   if (!file || !String(file.type || '').startsWith('image/')) return
   if (file.size > 6 * 1024 * 1024) {
@@ -735,7 +735,7 @@ async function acceptImage(file?: File | null): Promise<void> {
 
 /**
  * 把图片线索并入提问文字。
- * 口径：只带**端侧可得的客观结论**（尺寸 / 比例 / 清晰度），不臆测画面内容。
+ * 口径：只带端侧可得的客观结论（尺寸 / 比例 / 清晰度），不臆测画面内容。
  */
 function attachLine(question: string): string {
   const a = attached.value

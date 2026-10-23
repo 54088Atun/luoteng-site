@@ -27,7 +27,7 @@ if (!empty($_SESSION['captcha_ts']) && time() - $_SESSION['captcha_ts'] > 300) {
     unset($_SESSION['captcha'], $_SESSION['captcha_ts']);
 }
 
-// ========== 模式一：GD 图片验证码 ==========
+// ---- 模式一：GD 图片验证码 ----
 if (function_exists('imagecreatetruecolor')) {
     $width  = 120;
     $height = 40;
@@ -76,7 +76,7 @@ if (function_exists('imagecreatetruecolor')) {
     exit;
 }
 
-// ========== 模式二：数学题验证码（无 GD 兜底） ==========
+// ---- 模式二：数学题验证码（无 GD 兜底） ----
 $a = random_int(2, 9);
 $b = random_int(1, 9);
 $op = random_int(0, 2); // 0:+ 1:- 2:*

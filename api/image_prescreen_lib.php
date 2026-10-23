@@ -3,12 +3,12 @@
  * api/image_prescreen_lib.php - 投稿图片预筛（AI 优化清单 P2-2）
  *
  * 要解决的问题
- *   投稿审核链路对**文本**是完整闭环（敏感词 + AI 判定），但图片一直是盲区：
+ *   投稿审核链路对文本是完整闭环（敏感词 + AI 判定），但图片一直是盲区：
  *   带图片的投稿被「一律强制转人工」（moderation_requires_manual），
  *   审核员只能看到缩略图，没有任何机器给出的线索。
  *
  * 本库做什么
- *   在强制转人工的既有硬保障之上，**只增加参考标记**，不改变放行决策。
+ *   在强制转人工的既有硬保障之上，只增加参考标记，不改变放行决策。
  *   三类可本地复现的信号：
  *     ① 感知哈希黑名单：曾被人工判定违规的图（或近似图）再次投稿；
  *     ② 图片内嵌文本：PNG tEXt/iTXt/zTXt、JPEG COM/EXIF/XMP、GIF 注释块、
@@ -16,7 +16,7 @@
  *     ③ OCR 文本：由 CLI worker（scripts/ocr_prescreen_worker.php）异步产出后回填。
  *
  * 能力边界（务必如实告知审核员，勿高估）
- *   - **不做视觉理解**：画面本身是否露骨/违法，本库判不出来，仍需人工看图；
+ *   - 不做视觉理解：画面本身是否露骨/违法，本库判不出来，仍需人工看图；
  *   - 图片在上传时会经 GD 重新压缩（lib/image_utils.php），绝大多数元数据会被剥离，
  *     因此信号②命中率天然很低——它是低成本兜底，不是主力；
  *   - 黑名单只在「人工已判定违规」时增长，冷启动期必然为空。
@@ -24,7 +24,7 @@
  * 设计约束
  *   - 纯函数为主（无 DB、无副作用），便于 scripts/image_prescreen_selftest.php 直接单测；
  *   - 只读 uploads/images/ 下白名单命名（sub_/u_）的文件，不接受任意路径；
- *   - web 请求内**不得**调用外部进程（FPM 的 disable_functions 已禁 exec 系列），
+ *   - web 请求内不得调用外部进程（FPM 的 disable_functions 已禁 exec 系列），
  *     OCR 必须走 CLI worker，本库只负责消费其产出。
  */
 
@@ -176,11 +176,11 @@ function image_prescreen_clean_strings(array $items): array {
  * 在二进制块中提取可打印串，三种编码：
  *   ASCII / UTF-8 混合串（含中文）、UTF-16LE 串。
  *
- * 关键点：**不能只扫 `[\x20-\x7E]`**。XMP/EXIF 里的中文是 UTF-8 多字节（≥0x80），
+ * 关键点：不能只扫 `[\x20-\x7E]`。XMP/EXIF 里的中文是 UTF-8 多字节（≥0x80），
  * 会被 ASCII 字符集切断，导致「中文违禁词明明写在元数据里却扫不到」。
  * 因此这里把「ASCII 单字节 + 合法 UTF-8 多字节序列」合并为一个字符类。
  *
- * 仅用于**已知文本段**（EXIF/XMP/IPTC/注释块等）内部，不对整个文件扫描——
+ * 仅用于已知文本段（EXIF/XMP/IPTC/注释块等）内部，不对整个文件扫描——
  * 压缩数据里的随机字节会产生大量假命中。
  */
 function image_prescreen_scan_strings(string $bin, int $minLen = 4): array {
@@ -307,7 +307,7 @@ function image_prescreen_webp_text(string $bin): array {
     $len = strlen($bin);
     $off = 12; // RIFF(4) size(4) WEBP(4)
     while ($off + 8 <= $len) {
-        // RIFF 的 chunk size 是**小端**（V）；写成大端（N）会把尺寸读成天文数字，
+        // RIFF 的 chunk size 是小端（V）；写成大端（N）会把尺寸读成天文数字，
         // 于是第一个 chunk 就越界 break，EXIF/XMP 永远扫不到。
         $hdr = unpack('a4four/Vsize', substr($bin, $off, 8));
         if (!is_array($hdr)) break;
@@ -387,7 +387,7 @@ function image_prescreen_text_hits(string $text): array {
  *
  * @param array $payload   投稿 payload
  * @param array $blocklist 黑名单条目 [['file'=>,'dhash'=>,'sha256'=>,'submission_id'=>,'reason'=>], ...]
- * @param int   $selfSubmissionId 当前投稿 ID；>0 时**排除黑名单里属于该投稿自己的条目**（见下方注释）
+ * @param int   $selfSubmissionId 当前投稿 ID；>0 时排除黑名单里属于该投稿自己的条目（见下方注释）
  * @return array{
  *   files:int, hashes:array<string,string>, hash_hits:array, meta_hits:array,
  *   unreadable:array, notes:array, scanned_at:string
@@ -432,8 +432,8 @@ function image_prescreen_scan(array $payload, array $blocklist = [], int $selfSu
             // 背景：图片被驳回时其指纹会写进黑名单（条目里记着 submission_id），此后同一投稿
             // 再被重扫（worker 回填 / 重新打开）必然命中自己，产出「与历史违规图片相似度约 100%」
             // 这种自引用结论——判定结果虽不算错（本来就已驳回），但表述会让人误以为发现了另一张违规图。
-            // 处理：不计为可疑线索，但**保留信息**，改以 note 说明「该图曾因 X 被驳回」。
-            // 注意：只在传入了自己的 id 时才排除；**他人重投同一张图必须继续被拦住**。
+            // 处理：不计为可疑线索，但保留信息，改以 note 说明「该图曾因 X 被驳回」。
+            // 注意：只在传入了自己的 id 时才排除；他人重投同一张图必须继续被拦住。
             if ($selfSubmissionId > 0 && (int)($entry['submission_id'] ?? 0) === $selfSubmissionId) {
                 $selfTracked[] = trim((string)($entry['reason'] ?? ''));
                 continue;
@@ -480,7 +480,7 @@ function image_prescreen_scan(array $payload, array $blocklist = [], int $selfSu
  * 等级语义（供审核员判断先看哪条）：
  *   high    - 与历史违规图高度相似，建议优先看
  *   low     - 文字线索命中（元数据/OCR），噪音较多，作为辅助
- *   none    - 实际检查过图片且未发现可疑特征（**不等于安全**：画面违法特征本库判不出来）
+ *   none    - 实际检查过图片且未发现可疑特征（不等于安全：画面违法特征本库判不出来）
  *   unknown - 压根没有可解析的图片（如仅有 zip、或图片全部解码失败）。
  *            这一档必须与 none 分开：把「没看」显示成「正常」会让审核员放松警惕，
  *            是本功能最容易造成的安全倒退，故单独表示为「未检查」。

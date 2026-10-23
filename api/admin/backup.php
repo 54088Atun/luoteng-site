@@ -44,7 +44,7 @@ $stamp = date('Ymd_His');
 $skipped = [];
 
 if ($type === 'json') {
-    // ===== JSON 备份：每表一个顶层 key =====
+    // ---- JSON 备份：每表一个顶层 key ----
     $metaTables = [];
     $payload = ['meta' => [
         'exported_at' => date('Y-m-d H:i:s'),
@@ -72,7 +72,7 @@ if ($type === 'json') {
     exit;
 }
 
-// ===== SQL 备份：CREATE TABLE IF NOT EXISTS + INSERT 语句 =====
+// ---- SQL 备份：CREATE TABLE IF NOT EXISTS + INSERT 语句 ----
 header('Content-Type: application/sql; charset=utf-8');
 header("Content-Disposition: attachment; filename=\"backup_{$stamp}.sql\"");
 header('Cache-Control: no-store');

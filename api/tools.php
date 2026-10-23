@@ -1,16 +1,16 @@
 <?php
 /**
- * P1-6 / P1-9 双形态工具层的 **HTTP 执行面**：公开只读工具执行端点
+ * P1-6 / P1-9 双形态工具层的 HTTP 执行面：公开只读工具执行端点
  *
  * 背景（双形态 = 同一份工具定义，两种暴露方式）：
  *   - 形态 A（站内）：`ai_tools_definitions()` 直接作为 `tools` 字段给上游模型做 function calling；
- *   - 形态 B（站外）：本端点 + `mcp/server.mjs`，让**任何 MCP 客户端**都能查询站点公开数据。
- *   两种形态共用**同一份定义**（`ai_tools_definitions()`）与**同一套实现**（`ai_tools_dispatch()`），
+ *   - 形态 B（站外）：本端点 + `mcp/server.mjs`，让任何 MCP 客户端都能查询站点公开数据。
+ *   两种形态共用同一份定义（`ai_tools_definitions()`）与同一套实现（`ai_tools_dispatch()`），
  *   不存在"两套工具、两份行为"的漂移。
  *
  * 安全边界（本端点对外公开，故刻意收窄）：
- *   1. 只允许**只读**工具（白名单来自 `ai_tools_definitions()`，无写工具）；
- *   2. 只回传**已公开的标题级投影**（`ai_tool_ui_blocks()` / `ai_tool_sources()`），
+ *   1. 只允许只读工具（白名单来自 `ai_tools_definitions()`，无写工具）；
+ *   2. 只回传已公开的标题级投影（`ai_tool_ui_blocks()` / `ai_tool_sources()`），
  *      与站内客服同一边界 —— 不回传工具内部原始 payload、不含正文与用户隐私；
  *   3. 轻量 IP 限流（60 次/分），避免被当作免费数据接口刷；
  *   4. 参数由工具内部逐项钳制（`ai_tool_arg_str/int`），模型或外部客户端给的参数一律不可信。
@@ -37,7 +37,7 @@ if (!is_array($in)) {
 $tool = (string)($in['tool'] ?? '');
 $args = is_array($in['args'] ?? null) ? $in['args'] : [];
 
-// 工具名必须落在**同一份定义**里（这是"双形态单一定义源"的硬约束）
+// 工具名必须落在同一份定义里（这是"双形态单一定义源"的硬约束）
 $names = [];
 foreach (ai_tools_definitions() as $d) {
     $names[] = (string)($d['function']['name'] ?? '');

@@ -29,9 +29,9 @@ export interface MahjongMeld {
 
 /**
  * 对局状态。
- * 说明（诚实的取舍）：后端 state 形状较大且会随玩法演进，前端**只约束自己真正读写的字段**，
+ * 说明（诚实的取舍）：后端 state 形状较大且会随玩法演进，前端只约束自己真正读写的字段，
  * 其余以索引签名放行；`normalizeClientState()` 内部按 `Record<string, unknown>` 做归一后
- * **在出口断言**为本类型，避免为每个新增字段改类型。
+ * 在出口断言为本类型，避免为每个新增字段改类型。
  */
 export interface MahjongGameState {
   hands?: number[][]
@@ -100,14 +100,14 @@ export const useMahjongStore = defineStore('mahjong', () => {
   const { get, post } = useApi()
   const router = useRouter()
 
-  // ===== WebSocket =====
+  // ---- WebSocket ----
   const ws = ref<InstanceType<typeof MahjongWSClient> | null>(null)
   const connected = ref(false)
   const authed = ref(false)
   const reconnecting = ref(false)
   const wsError = ref<string | null>(null)
 
-  // ===== 房间 =====
+  // ---- 房间 ----
   const roomId = ref('')
   const gameType = ref('guizhou')
   const roomMode = ref('private')
@@ -116,25 +116,25 @@ export const useMahjongStore = defineStore('mahjong', () => {
   const myUid = ref(0)
   const players = ref<MahjongPlayer[]>([])
 
-  // ===== 对局状态 =====
+  // ---- 对局状态 ----
   const gameState = ref<MahjongGameState | null>(null)
   const selectedTileIdx = ref(-1)
   const pendingAction = ref<string | null>(null)
   const turnDeadline = ref(0)
   const turnTimerId = ref<MjTimerId>(null)
 
-  // ===== 用户资产 =====
+  // ---- 用户资产 ----
   const beans = ref<number | null>(null)
 
-  // ===== 邀请通知 =====
+  // ---- 邀请通知 ----
   const currentInvite = ref<MahjongInvite | null>(null)
   const inviteCountdown = ref(0)
   const inviteTimerId = ref<MjTimerId>(null)
 
-  // ===== 结算 =====
+  // ---- 结算 ----
   const showSettlement = ref(false)
 
-  // ===== 计算属性 =====
+  // ---- 计算属性 ----
   const myPos = computed(() => {
     for (let i = 0; i < players.value.length; i++) {
       // 取局部常量：这样才能让 `position !== undefined` 的收窄生效（否则计算属性会退化成 number | undefined）
@@ -194,7 +194,7 @@ export const useMahjongStore = defineStore('mahjong', () => {
     return (gameState.value?.tingPlayers || []).includes(pos)
   }
 
-  // ===== HTTP API =====
+  // ---- HTTP API ----
   /**
    * 确保存在可用的麻将 JWT（基于主站 Session 签发）
    * 主站登录不会自动产生 mj_jwt，进入房间前必须签发一次，
@@ -331,7 +331,7 @@ export const useMahjongStore = defineStore('mahjong', () => {
     return res.data || res
   }
 
-  // ===== WebSocket =====
+  // ---- WebSocket ----
   function connectWS(id?: string, options: Record<string, unknown> = {}) {
     if (ws.value) {
       ws.value.close()
@@ -411,7 +411,7 @@ export const useMahjongStore = defineStore('mahjong', () => {
     stopTurnTimer()
   }
 
-  // ===== 状态同步 =====
+  // ---- 状态同步 ----
   /**
    * 归一化后端下发的对局状态。
    * 实现口径：内部按 `Record<string, unknown>` 逐字段兜底（与原 JS 行为一致），
@@ -493,7 +493,7 @@ export const useMahjongStore = defineStore('mahjong', () => {
     if (changed) players.value = [...players.value]
   }
 
-  // ===== 回合倒计时 =====
+  // ---- 回合倒计时 ----
   function startTurnTimer(): void {
     stopTurnTimer()
     turnDeadline.value = Date.now() + 20000
@@ -529,7 +529,7 @@ export const useMahjongStore = defineStore('mahjong', () => {
     selectedTileIdx.value = -1
   }
 
-  // ===== 自动操作与按钮显示 =====
+  // ---- 自动操作与按钮显示 ----
   function findBuGangTile(): number | null {
     if (!gameState.value) return null
     const hand = gameState.value.hands?.[myPos.value] || []
@@ -643,7 +643,7 @@ export const useMahjongStore = defineStore('mahjong', () => {
     ws.value.sendAction(finalAction, finalTile)
   }
 
-  // ===== 邀请 =====
+  // ---- 邀请 ----
   function showInviteNotify(invite: MahjongInvite): void {
     if (currentInvite.value) return
     currentInvite.value = invite
@@ -753,7 +753,7 @@ export const useMahjongStore = defineStore('mahjong', () => {
     }
   }
 
-  // ===== 工具 =====
+  // ---- 工具 ----
   function formatTile(tile: number): string | number {
     if (!tile) return '--'
     const suit = Math.floor(tile / 100)

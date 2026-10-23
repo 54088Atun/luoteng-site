@@ -30,7 +30,7 @@ if (php_sapi_name() !== 'cli') {
     header('Access-Control-Allow-Credentials: true');
 }
 
-// === JWT 认证 ===
+// ---- JWT 认证 ----
 define('JWT_SECRET', 'Lut0_G4me_MJ_K3y_2024_Secure!XyZ');
 define('JWT_EXPIRE', 7 * 24 * 3600); // 7天
 
@@ -82,7 +82,7 @@ function verifyJWT($token) {
     return $data;
 }
 
-// === 麻将子系统专属表名 ===
+// ---- 麻将子系统专属表名 ----
 define('TABLE_USERS', 'game_mj_users');
 define('TABLE_ROOMS', 'game_mj_rooms');
 define('TABLE_PLAYERS', 'game_mj_players');
@@ -90,7 +90,7 @@ define('TABLE_GAMES', 'game_mj_games');
 define('TABLE_FRIENDS', 'game_mj_friends');
 define('TABLE_INVITES', 'game_mj_invites');
 
-// === 麻将子系统专属函数 ===
+// ---- 麻将子系统专属函数 ----
 
 /** 麻将子系统鉴权：优先 JWT Bearer，fallback Session */
 function auth() {

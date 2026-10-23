@@ -17,7 +17,7 @@ $weekEnd   = date('Y-m-d 23:59:59', $now);
 $prevStart = date('Y-m-d 00:00:00', $now - 13 * 86400);
 $prevEnd   = date('Y-m-d 23:59:59', $now - 7 * 86400);
 
-// ===== 本周浏览数（按作品）=====
+// ---- 本周浏览数（按作品） ----
 $stmt = $pdo->prepare(
     "SELECT artwork_id, COUNT(*) AS cnt
      FROM artwork_views
@@ -69,7 +69,7 @@ foreach ($stmt->fetchAll() as $r) {
     $weekLikes[(int)$r['target_id']] = (int)$r['cnt'];
 }
 
-// ===== 热度榜：本周浏览 + 点赞*5 加权排序 =====
+// ---- 热度榜：本周浏览 + 点赞*5 加权排序 ----
 $stmt = $pdo->prepare(
     "SELECT id, title, image_url FROM artworks
      WHERE status = 'published'

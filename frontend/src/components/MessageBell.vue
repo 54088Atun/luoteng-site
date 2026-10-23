@@ -74,7 +74,7 @@ let toastTimer = null
 
 const unreadText = computed(() => (unread.value > 99 ? '99+' : String(unread.value)))
 
-// ==== 工具：兼容后端可能的返回结构 ====
+// ---- 工具：兼容后端可能的返回结构 ----
 function pickList(res) {
   if (!res) return []
   if (Array.isArray(res)) return res
@@ -120,7 +120,7 @@ function fmtTime(t) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
-// ==== 数据拉取 ====
+// ---- 数据拉取 ----
 async function loadRecent() {
   if (!auth.isLoggedIn) return
   try {
@@ -173,7 +173,7 @@ async function refreshAll() {
   }
 }
 
-// ==== 轮询（30s 刷新未读数）====
+// ---- 轮询（30s 刷新未读数） ----
 let pollTimer = null
 function startPoll() {
   stopPoll()
@@ -186,7 +186,7 @@ function stopPoll() {
   }
 }
 
-// ==== 面板开合 ====
+// ---- 面板开合 ----
 function togglePanel() {
   open.value = !open.value
   // 每次展开都拉最新未读与消息（点过已读后计数即时修正）
@@ -201,7 +201,7 @@ function onDocClick() {
   if (open.value) open.value = false
 }
 
-// ==== 操作 ====
+// ---- 操作 ----
 async function markAllRead() {
   try {
     await api.markAllRead()
@@ -241,7 +241,7 @@ function goAll() {
   router.push('/messages')
 }
 
-// ==== 生命周期 ====
+// ---- 生命周期 ----
 // MessageBell 自身不做登录判断（父级 v-if 控制），但等 auth.user 出现后再拉取
 watch(
     () => auth.isLoggedIn,

@@ -121,7 +121,7 @@ const EMPTY_TEXT = { '': '暂无消息', announcement: '暂无公告', submissio
 const emptyText = computed(() => EMPTY_TEXT[activeKind.value] || '暂无消息')
 const hasMore = computed(() => items.value.length < total.value)
 
-// ==== 工具：兼容后端可能的返回结构 ====
+// ---- 工具：兼容后端可能的返回结构 ----
 function pickList(res) {
   if (!res) return []
   if (Array.isArray(res)) return res
@@ -173,7 +173,7 @@ function fmtTime(t) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
-// ==== 数据加载 ====
+// ---- 数据加载 ----
 async function load(reset = false) {
   if (!auth.isLoggedIn) return
   if (reset) {
@@ -212,7 +212,7 @@ function switchTab(kind) {
   load(true)
 }
 
-// ==== 操作 ====
+// ---- 操作 ----
 async function markAllRead() {
   if (!window.confirm('确认将所有消息标记为已读吗？')) return
   marking.value = true

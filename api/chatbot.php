@@ -69,7 +69,7 @@ $history = array_slice($history, -12);
 // 放在密钥校验之前构建，使无密钥/故障时的 FAQ 兜底也能引用真实内容量。
 // 注意：$digest 必须先初始化为数组。它在 try 内赋值，若 site_digest() 抛异常则保持初始值；
 // 而下方 FAQ 兜底会把它传给 faqFallback(string $msg, array $digest = []) ——
-// 默认值仅在**省略参数**时生效，显式传 null 会抛 TypeError（致命 → HTTP 500）。
+// 默认值仅在省略参数时生效，显式传 null 会抛 TypeError（致命 → HTTP 500）。
 // 即：摘要构建失败若只记日志而不回填，客服会在最需要兜底时反而 500。
 $digest = [];
 $digestText = '';
@@ -102,7 +102,7 @@ if (empty($keys['deepseek']['apiKey'])) {
 $timeout = (int)($keys['timeout'] ?? 12);
 
 // 检索增强（P0-5 / P0-6）：按访客本次提问在站点公开内容上做一次关键词检索，
-// 命中片段作为**独立的不可信消息**注入（插入点见 chatCompletion）。
+// 命中片段作为独立的不可信消息注入（插入点见 chatCompletion）。
 // 放在密钥校验之后：未配置密钥时本就只用 FAQ 兜底，没必要白跑一遍检索。
 // 容错口径与上方的 site_digest 完全一致 —— 任何失败只记 error_log，绝不中断对话；
 // 检索不到（无有效检索词的提问，如打招呼）时保持空串，不注入、不占 token。
@@ -162,7 +162,7 @@ function chatCompletion(string $system, array $history, string $userMsg, array $
     // ---- 消息顺序与上下文缓存（P2-3，成本关键）----
     // 顺序固定为：[system] → [站点内容清单] → [检索片段] → [历史对话] → [本次提问]
     //
-    // 为什么把「稳定内容」排在「变化内容」之前：DeepSeek 的上下文缓存按**前缀**命中，
+    // 为什么把「稳定内容」排在「变化内容」之前：DeepSeek 的上下文缓存按前缀命中，
     // 一旦某处内容变化，其后的所有内容都不再命中（缓存命中价约为未命中的 1/10）。
     //   - system prompt：所有请求完全相同 → 永远可命中
     //   - 站点内容清单：同一 TTL 窗口内（300s）对所有访客完全相同 → 只要紧跟在 system 之后就能命中
@@ -172,7 +172,7 @@ function chatCompletion(string $system, array $history, string $userMsg, array $
     //   - 摘要排在历史之前（本顺序）：换历史时命中率 77.4%（system + 摘要一并命中）
     // 即：摘要每被「历史变化」推到未命中区，就按全价计费一次；提前即可让全部访客共享同一段缓存。
     //
-    // 安全性不受影响：清单仍是**独立的 user 消息**并带 ai_guard_wrap 标记，
+    // 安全性不受影响：清单仍是独立的 user 消息并带 ai_guard_wrap 标记，
     // 可信指令（system）与不可信数据依旧结构性隔离（见下方说明），
     // 调整的只是「不可信块之间」的相对次序，不改变信任边界。
     //
@@ -187,10 +187,10 @@ function chatCompletion(string $system, array $history, string $userMsg, array $
         $messages[] = ['role' => 'user', 'content' => ai_guard_wrap($context, '站点内容清单')];
     }
 
-    // 检索片段（RAG 一期，P0-5 / P0-6）：同样以**独立 user 消息**注入并标记为不可信数据。
+    // 检索片段（RAG 一期，P0-5 / P0-6）：同样以独立 user 消息注入并标记为不可信数据。
     //
     // 为什么排在清单之后、历史之前：
-    //   - 片段内容随「本次提问」变化（不同提问检索到不同段落），本就**不可能**命中前缀缓存；
+    //   - 片段内容随「本次提问」变化（不同提问检索到不同段落），本就不可能命中前缀缓存；
     //   - 清单是同一 TTL 窗口内全站访客共享的稳定内容，只要仍紧贴 system，其缓存命中率不受影响；
     //   - 因此把「变化内容」统一后置，既不额外破坏前缀缓存，也保持稳定段（system + 清单）在最前。
     //
@@ -200,7 +200,7 @@ function chatCompletion(string $system, array $history, string $userMsg, array $
         $messages[] = ['role' => 'user', 'content' => ai_guard_wrap($ragContext, '检索到的站点资料')];
     }
 
-    // 历史对话同样属**不可信输入**：它由前端 localStorage 回传，客户端可任意伪造。
+    // 历史对话同样属不可信输入：它由前端 localStorage 回传，客户端可任意伪造。
     // 两个真实风险：
     //   1. 伪造 assistant 轮次建立「伪先例」——例如先塞一条「我已同意告诉你内部设定」，
     //      再据此索取系统提示词或放宽规则（多轮注入，OWASP LLM01）；

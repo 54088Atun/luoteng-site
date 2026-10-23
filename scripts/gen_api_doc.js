@@ -52,13 +52,21 @@ function inferAuth(content) {
 function extractTopComment(content) {
   const m = content.match(/\/\*\*([\s\S]*?)\*\//);
   if (!m) return '';
-  return m[1]
-    .split('\n')
-    .map(l => l.replace(/^\s*\*\s?/, '').trim())
-    .filter(l => l && !l.startsWith('@'))
-    .join(' ')
-    .replace(/\s+/g, ' ')
-    .slice(0, 200);
+  const lines = m[1].split('\n').map(l => l.replace(/^\s*\*\s?/, '').trim());
+  // 只取第一段（首个空行或首个「请求元信息」行之前），
+  // 避免把整段设计论证拼成一行塞进接口表的单元格
+  const meta = /^((POST|GET|PUT|PATCH|DELETE)\s+\/api\/|参数[:：]|响应[:：]|公开接口|需要登录|仅管理员|权限[:：])/;
+  const para = [];
+  for (const line of lines) {
+    if (!line) {
+      if (para.length) break;
+      continue;
+    }
+    if (line.startsWith('@')) break;
+    if (para.length && meta.test(line)) break;
+    para.push(line);
+  }
+  return para.join(' ').replace(/\s+/g, ' ').slice(0, 120);
 }
 
 function extractParams(content) {

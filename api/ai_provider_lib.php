@@ -97,7 +97,7 @@ function ai_provider_cooldown(array $keys): int {
  *
  * 语义（半开熔断 / half-open）：
  *   - 连续失败计数 >= threshold 且距最近一次失败不足 cooldown 秒 → 熔断（跳过该供应商）；
- *   - 冷却窗口过后放行**一次**探测：成功则计数清零复活，失败则重新计时。
+ *   - 冷却窗口过后放行一次探测：成功则计数清零复活，失败则重新计时。
  *     若没有这层冷却，被熔断的供应商永远不会再被选中，「主供应商恢复后自动回切」就无法实现。
  *   - cooldown <= 0 → 关闭自动恢复：计数达阈值后永久熔断（运维兜底开关）。
  *
@@ -165,7 +165,7 @@ function ai_provider_cfg(array $keys, string $provider): array {
 /**
  * 计算本次实际要尝试的供应商序列。
  *
- * 与 ai_provider_chain() 的区别：本函数只保留**已配置密钥**的供应商，并按熔断状态过滤。
+ * 与 ai_provider_chain() 的区别：本函数只保留已配置密钥的供应商，并按熔断状态过滤。
  *
  * 关键语义（fail-open）：熔断的本意是「主供应商挂了就换备用」。但如果过滤后一个都不剩
  * （典型场景：生产环境只配了一家供应商），继续跳过就等于「连试都不试直接报错」，
@@ -215,18 +215,18 @@ function ai_provider_first_available(array $keys, ?string $requested = null): ?s
 const AI_VISION_DEFAULT_PROVIDERS = ['deepseek'];
 
 /**
- * P0-8：识图（多模态）候选序列 —— 返回「供应商 + **视觉模型**」的组合。
+ * P0-8：识图（多模态）候选序列 —— 返回「供应商 + 视觉模型」的组合。
  *
  * 与 ai_provider_attempts() 的两点差异：
- *   1. 识图常常要用**同一家的另一个模型**（如 qwen 用 qwen3-vl-plus 而不是 qwen-plus），
+ *   1. 识图常常要用同一家的另一个模型（如 qwen 用 qwen3-vl-plus 而不是 qwen-plus），
  *      故模型名优先取该供应商配置里的 `visionModel`，缺省回退 `model`；
- *   2. 只把**显式列入识图顺序**的供应商当候选，避免把纯文本模型拿去收 image_url。
+ *   2. 只把显式列入识图顺序的供应商当候选，避免把纯文本模型拿去收 image_url。
  *
  * 候选来源 `$keys['vision']['providers']`（缺省 AI_VISION_DEFAULT_PROVIDERS）：
  * 按顺序保留已配密钥者 → 按熔断状态过滤 → 过滤后为空则 fail-open 回退到已配密钥的全量
  * （语义与 ai_provider_attempts 一致，避免单供应商环境被熔断成「连试都不试」）。
  *
- * 返回空数组表示「一个可用的识图供应商都没有」，调用方应据此**退回纯文本兜底**，
+ * 返回空数组表示「一个可用的识图供应商都没有」，调用方应据此退回纯文本兜底，
  * 而不是把图片理解整体报错。
  *
  * @param array $keys ai-keys.local.php 返回的数组

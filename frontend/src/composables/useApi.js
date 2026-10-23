@@ -5,7 +5,7 @@ import { reportError } from '@/utils/errorMonitor.js'
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 
 /**
- * ===== CSRF 令牌自愈 =====
+ * ---- CSRF 令牌自愈 ----
  *
  * 会话会在多条路径上被清空（退出登录、登录后空闲超 30 分钟、user_id 失效），
  * 客户端缓存的 window.CSRF_TOKEN 随之作废。后端此时返回 403 + code=csrf。

@@ -101,7 +101,7 @@ if ($method === 'POST') {
         }
         json_out(['ok' => true, 'status' => $res['status'], 'reason' => $res['reason'], 'msg' => 'AI 复核完成']);
     }
-    // P0-8：把「AI 图片理解」产出的简介/标签**人工采纳**写入投稿 payload。
+    // P0-8：把「AI 图片理解」产出的简介/标签人工采纳写入投稿 payload。
     // 这是唯一由管理员显式点击触发的写路径；AI 自身不写库（LLM06 无过度代理）。
     if ($action === 'apply_meta') {
         if ($id <= 0) json_out(['ok' => false, 'msg' => 'ID无效'], 400);

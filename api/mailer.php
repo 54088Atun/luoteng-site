@@ -130,7 +130,7 @@ function send_mail(string $to, string $subject, string $html, ?array &$meta = nu
             : PHPMailer::ENCRYPTION_SMTPS;
         $mail->Timeout    = 15;
 
-        // ===== SMTP 应答采集 =====
+        // ---- SMTP 应答采集 ----
         //
         // 为什么必须开 DEBUG 才能拿到有意义的应答：
         // getLastReply() 返回「最后一次」应答，而发信成功后 PHPMailer 会发 QUIT，

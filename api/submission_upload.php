@@ -62,7 +62,7 @@ try {
         json_out(['ok' => true, 'url' => '/uploads/files/' . $name, 'msg' => '上传成功']);
     }
 
-    // ===== 图片分支（原逻辑） =====
+    // ---- 图片分支（原逻辑） ----
     $allowed = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
     $info = @getimagesize($file['tmp_name']);
     if (!$info || !in_array($info['mime'], $allowed, true)) {

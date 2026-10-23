@@ -104,7 +104,7 @@ const playing = ref(false)
 
 const activeScene = computed(() => scenes.find((s) => s.id === activeId.value) || scenes[0])
 
-// ===== AI：写一句此时的话 =====
+// ---- AI：写一句此时的话 ----
 const aiLoading = ref(false)
 const aiText = ref('')
 const aiError = ref('')
@@ -142,7 +142,7 @@ function goLogin() {
   router.push({ query: { ...route.query, action: 'login' } })
 }
 
-// ===== 音频播放：本地环境音 MP3（源自 rivea0/ambient-sounds-web-components，MIT）=====
+// ---- 音频播放：本地环境音 MP3（源自 rivea0/ambient-sounds-web-components，MIT） ----
 let audioEl = null
 
 function ensureAudio() {

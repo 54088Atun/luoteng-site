@@ -21,7 +21,7 @@ require __DIR__ . '/../config.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 
-// ===== POST：清理（破坏性，仅超级管理员）=====
+// ---- POST：清理（破坏性，仅超级管理员） ----
 if ($method === 'POST') {
     require_admin();
     verify_csrf();
@@ -117,7 +117,7 @@ if ($dateTo !== '') {
 $where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
 $baseSql = 'SELECT id, admin_id, admin_name, action, detail, ip, created_at FROM admin_logs' . $where;
 
-// ===== CSV 导出（A-05）：仅管理员/超管可下载（观察者只读不导出）=====
+// ---- CSV 导出（A-05）：仅管理员/超管可下载（观察者只读不导出） ----
 if ($export) {
     require_admin();
     $stmt = db()->prepare($baseSql . ' ORDER BY created_at DESC, id DESC LIMIT 50000');
@@ -161,10 +161,10 @@ if ($export) {
     exit;
 }
 
-// ===== 分页查询 =====
+// ---- 分页查询 ----
 $result = db_paginate($baseSql . ' ORDER BY created_at DESC, id DESC', $params, $page, 30);
 
-// 观察者仅查看：IP 属隐私数据，列表按 **** 脱敏
+// 观察者仅查看：IP 属隐私数据，列表按  脱敏
 $rows = $result['rows'];
 foreach ($rows as &$row) {
     $row['ip'] = mask_privacy($row['ip']);

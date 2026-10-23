@@ -4,7 +4,7 @@ import { reportError } from '@/utils/errorMonitor.js'
 // WS 地址：优先显式环境变量，否则按当前站点域名自动派生。
 //
 // 生产域名（luoteng.top / www.luoteng.top）已接入阿里云 ESA 边缘加速，而 ESA 免费版
-// **不支持 WebSocket**。因此生产必须走旁路子域 ws.luoteng.top —— 该子域以 A 记录
+// 不支持 WebSocket。因此生产必须走旁路子域 ws.luoteng.top —— 该子域以 A 记录
 // 直连源站（不经 ESA），与主站同一台服务器、同一个 Workerman(8282) 与数据库。
 //
 // 其余来源（测试站 test.luoteng.top、本机 dev、预发节点 IP + 本地 Host）仍按

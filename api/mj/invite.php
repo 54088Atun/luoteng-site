@@ -28,7 +28,7 @@ $db->exec("CREATE TABLE IF NOT EXISTS " . TABLE_INVITES . " (
 
 $action = post('action', '');
 
-// === 发送邀请 ===
+// ---- 发送邀请 ----
 if ($action === 'send') {
     $inviteeUid = (int)post('invitee_uid', 0);
     $roomId = trim(post('room_id', ''));
@@ -61,7 +61,7 @@ if ($action === 'send') {
     exit;
 }
 
-// === 响应邀请 ===
+// ---- 响应邀请 ----
 if ($action === 'respond') {
     $inviteId = (int)post('invite_id', 0);
     $response = post('response', ''); // accept / reject

@@ -9,17 +9,17 @@
  *       （契约见 api/sse_stream_lib.php，与 chatbot_stream.php / ai_writer.php 同构）
  * 需管理员登录，且具备 review 模块权限（见 config.php current_admin_module）。
  *
- * ==================== 为什么单独开一个端点 ====================
+ * ---- 为什么单独开一个端点 ----
  * 审核 / 策展 Agent 的执行过程（多轮工具调用）逻辑全部收敛在 api/ai_agent_lib.php，
  * 本文件只负责「传输层守卫 + 入参校验 + 分发」，与 ai_writer.php 保持完全一致的
  * 守卫顺序，避免出现「一个端点记得关缓冲、另一个忘了」这类只在生产暴露的差异。
  *
- * ==================== 注意：json_error 不可用于前置校验 ====================
+ * ---- 注意：json_error 不可用于前置校验 ----
  * 本端点响应头已是 text/event-stream，json_error() 会 echo 一段 JSON 再 exit，
  * 那截 JSON 会拼进事件流尾部被前端解析器当坏帧丢弃 —— 症状是「一直转圈」。
  * 因此鉴权 / CSRF / 限流 / 入参错误一律走 sse_* 版本。
  *
- * ==================== 保留的既有能力（不得回归） ====================
+ * ---- 保留的既有能力（不得回归） ----
  *   - 模块级权限：current_admin_module() 把 ai_agent.php 映射到 review 模块；
  *   - P0-1 限流：每管理员每分钟 6 次（Agent 一轮最多 3 次上游 + N 次工具，成本高于单次文案生成）；
  *   - P0-2 用量记录：库内每轮上游记 scene=agent_step、每次工具记 scene=tool_call；
@@ -35,7 +35,7 @@ sse_boot();
 // ---- 鉴权：顺序与 ai_writer.php 一致（先管理员 + 模块权限，再 CSRF）----
 // 失败时走 error+done 帧；未登录的 done 帧带 need_login=true（等价于 HTTP 401）
 //
-// 与 ai_writer.php 的唯一差别：这里显式放行**观察者**（传 true）。
+// 与 ai_writer.php 的唯一差别：这里显式放行观察者（传 true）。
 // 因为本端点是只读的（两个 action 都只产出建议，ai_agent_lib.php 内无写语句），
 // 而方案要求评审账号能「可投稿 + 后台只读 + 可体验策展 Agent」。采纳等写操作在
 // 另一个端点（admin/submissions.php 的 apply_meta），观察者在那里仍被 403 拦住。

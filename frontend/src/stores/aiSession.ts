@@ -13,10 +13,10 @@ import { reportError } from '@/utils/errorMonitor.js'
  * 同一类问题（限流、未登录、上游异常）在不同页面表现不一致，改一处漏一处。
  *
  * 本 store 收拢三件事：
- *   1) **流式状态机**：idle → connecting → streaming → done | error（`phase` / `busy`）；
- *   2) **错误边界**：把 useAi 的原始结果归一成 { code, message, retryable, needLogin }，
- *      并保证**绝不把裸错误码渲染到界面**（对外只给 `describeError()` 的可读文案）；
- *   3) **会话**：消息列表（`messages`）+ 追加/清空。
+ *   1) 流式状态机：idle → connecting → streaming → done | error（`phase` / `busy`）；
+ *   2) 错误边界：把 useAi 的原始结果归一成 { code, message, retryable, needLogin }，
+ *      并保证绝不把裸错误码渲染到界面（对外只给 `describeError()` 的可读文案）；
+ *   3) 会话：消息列表（`messages`）+ 追加/清空。
  *
  * 边界说明：本 store 以「同一时刻只有一条在途流」为模型（单 `active` 句柄）。前台
  * 客服与后台各页不在同一路由下同时发起，因此够用；若将来需要并发多路，应改为
@@ -38,7 +38,7 @@ export interface AiSessionError {
 }
 
 /**
- * 会话消息。**元素结构由消费方定义**（客服气泡还有 ai/steps/sources/ui 等字段），
+ * 会话消息。元素结构由消费方定义（客服气泡还有 ai/steps/sources/ui 等字段），
  * store 只负责持有与增删，故此处只约束最小公共面。
  */
 export interface AiSessionMessage {
@@ -187,7 +187,7 @@ export const useAiSessionStore = defineStore('aiSession', () => {
   }
 
   /**
-   * 给用户看的一句话。**绝不返回裸错误码**（P0-29③ 的既有约束）。
+   * 给用户看的一句话。绝不返回裸错误码（P0-29③ 的既有约束）。
    * 口径：后端已给可读 message → 用它；否则错误码映射；再否则通用兜底。
    */
   function describeError(res?: AiStreamResult): string {

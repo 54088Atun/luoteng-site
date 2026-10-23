@@ -11,7 +11,7 @@
  *   - 调用方必须用 ai_guard_wrap() 包裹，并放在独立消息中，
  *     不得直接拼进 system prompt（这些字段含用户可控文本）。
  *
- * ================== 数据边界（新增数据源前必读） ==================
+ * ---- 数据边界（新增数据源前必读） ----
  * 只允许读取「访客未登录、直接打开页面就能看到」的内容：
  *   [允许] artworks（status='published'）：标题 / 分类 / 标签 / 点赞数 / 评论数 / 作者昵称
  *          —— 作者昵称、点赞与评论数已由 api/get_artworks.php 公开返回，属既有公开信息
@@ -33,7 +33,6 @@
  *   [禁止] confessions / moods：用户 UGC 正文（含匿名投稿标识）
  *   [禁止] visit_logs / mail_logs / error_log / feedback：日志与反馈
  *   [禁止] config/db_config.php、api/ai-keys.local.php 等一切密钥与凭据
- * ==================================================================
  */
 
 require_once __DIR__ . '/config.php';
@@ -110,7 +109,7 @@ function site_digest(bool $force = false): array {
 /**
  * 构建站点内容摘要（每次都真实读取，不含缓存逻辑）。
  *
- * 设计原则：**任何单个数据源失败都不影响整体**——统一 try/catch 收集到 errors，
+ * 设计原则：任何单个数据源失败都不影响整体——统一 try/catch 收集到 errors，
  * 保证 AI 客服在部分表缺失／DB 抖动时仍能正常工作（只是知识少一块）。
  */
 function site_digest_build(): array {
@@ -493,8 +492,8 @@ function site_digest_games(): array {
 /**
  * 把摘要渲染成紧凑文本，供 AI 客服消费。
  *
- * 重要：本函数返回的是**未包裹的原始数据文本**。调用方必须通过
- * `ai_guard_wrap()` 包裹成「不可信数据」块，并放在**独立消息**中，
+ * 重要：本函数返回的是未包裹的原始数据文本。调用方必须通过
+ * `ai_guard_wrap()` 包裹成「不可信数据」块，并放在独立消息中，
  * 不得直接拼进 system prompt —— 这些字段含用户可控内容（OWASP LLM01）。
  *
  * 字段已在渲染时逐项经过 `site_digest_clean()` 中和。

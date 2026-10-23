@@ -435,7 +435,7 @@ function handleExport() {
   ElMessage.success('已开始导出 CSV')
 }
 
-// ===== 清理日志（仅超管）=====
+// ---- 清理日志（仅超管） ----
 // 两种方式：按保留天数清理 / 清空全部（后者需输入确认词）。
 // keep_days 下限为 1，故「按天数」永远删不掉当天记录，彻底清空走 purge_all。
 const purgeVisible = ref(false)

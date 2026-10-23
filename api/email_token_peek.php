@@ -22,8 +22,8 @@ require_once __DIR__ . '/email_token_lib.php';
 require_once __DIR__ . '/mail_log_lib.php';
 
 /**
- * 邮箱掩码：本地部分保留首字符，其余以 *** 代替。
- * 例：l***@163.com / liu@gmail.com → l***@gmail.com
+ * 邮箱掩码：本地部分保留首字符，其余以 * 代替。
+ * 例：l*@163.com / liu@gmail.com → l*@gmail.com
  */
 function email_token_peek_mask(string $email): string {
     $email = trim($email);

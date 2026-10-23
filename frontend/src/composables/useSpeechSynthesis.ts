@@ -9,7 +9,7 @@ import { ref, onBeforeUnmount } from 'vue'
  * - 代价（如实说）：音色取决于用户系统语音库，质量不如商用 TTS；不支持的环境下
  *   调用方应隐藏入口（见 `supported`）。
  *
- * 长文本按句切块顺序播报：Chrome 对超长 utterance 会在约 15s 后**静默截断**，
+ * 长文本按句切块顺序播报：Chrome 对超长 utterance 会在约 15s 后静默截断，
  * 切块后既避免截断，也让「停止」更快生效。
  */
 

@@ -483,7 +483,7 @@ const animated = reactive({
   total_comments: 0
 })
 
-// ===== 窄屏标记 =====
+// ---- 窄屏标记 ----
 // 图表文字/标签密度需按屏宽收缩，而 echarts 的 autoresize 只重算画布尺寸、
 // 不会改字号，故这里用 matchMedia 同步一个响应式标记供 option 消费。
 const narrow = ref(false)
@@ -492,7 +492,7 @@ function onNarrowChange(e) {
   narrow.value = e.matches
 }
 
-// ===== 站点 KPI（含今日增量，消费后端 today_artworks / today_comments）=====
+// ---- 站点 KPI（含今日增量，消费后端 today_artworks / today_comments） ----
 const statList = computed(() => [
   { key: 'total_users', label: '用户总数', icon: User, delta: '' },
   { key: 'admin_count', label: '管理员', icon: UserFilled, delta: '' },
@@ -517,7 +517,7 @@ const showEmpty = computed(
   () => !loading.value && !loadError.value && !statList.value.some((i) => data.stats[i.key])
 )
 
-// ===== 邮件与邮箱验证 KPI =====
+// ---- 邮件与邮箱验证 KPI ----
 // 任一侧就绪即展示该区块；未迁移的一侧对应卡片显示 0/—，并给出降级说明。
 const mailSectionVisible = computed(
   () => !!(data.mail_ready || data.email_verified_ready)
@@ -586,7 +586,7 @@ const mailStatList = computed(() => {
   ]
 })
 
-// ===== AI 调用用量（P2-5）=====
+// ---- AI 调用用量（P2-5） ----
 const aiHasData = computed(() => Number(data.ai_stats?.total) > 0)
 
 // 老库尚未补列时，明确告知哪些指标暂不可用，而不是让用户对着 0 猜

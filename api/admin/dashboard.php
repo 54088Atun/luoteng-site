@@ -55,7 +55,7 @@ $todayComments = (int)$pdo->query("SELECT COUNT(*) FROM comments WHERE DATE(crea
 // 角色分布
 $roleDist = $pdo->query("SELECT role, COUNT(*) as cnt FROM users GROUP BY role")->fetchAll();
 
-// ===== 访问分析（全站口径：visit_logs 含匿名访客）=====
+// ---- 访问分析（全站口径：visit_logs 含匿名访客） ----
 // 与旧版 page_visits（仅登录用户）的差异：
 //   - visit_logs 记录全站浏览流，含未登录访客，PV/UV 更接近真实站点流量；
 //   - visit_logs 表未迁移时降级：返回零值 + visits_ready=false，前端提示，绝不 500。
@@ -149,7 +149,7 @@ if ($visitsReady) {
     unset($t);
 }
 
-// ===== 内容趋势（作品 / 评论，近 30 日双序列）=====
+// ---- 内容趋势（作品 / 评论，近 30 日双序列） ----
 $artRows = $pdo->query("
     SELECT DATE(created_at) AS date, COUNT(*) AS cnt
     FROM artworks
@@ -183,7 +183,7 @@ $recentLogs = $pdo->query(
     'SELECT admin_name, action, detail, created_at FROM admin_logs ORDER BY created_at DESC LIMIT 10'
 )->fetchAll();
 
-// ===== A-11 邮件与邮箱验证（对应邮箱认证/邮件去向追踪功能）=====
+// ---- A-11 邮件与邮箱验证（对应邮箱认证/邮件去向追踪功能） ----
 // 降级原则：mail_logs 表或 users.email_verified 列尚未迁移时，
 // 相关统计一律返回零值 + 就绪标记，前端据此隐藏该区块，绝不 500。
 require_once __DIR__ . '/../mail_log_lib.php';
@@ -252,15 +252,15 @@ if ($mailReady) {
     )->fetchAll();
 }
 
-// ===== AI 调用用量（P2-5）=====
+// ---- AI 调用用量（P2-5） ----
 // 降级原则与上方邮件区块一致：ai_usage 表或相关列尚未迁移时，返回零值 + 就绪标记，
-// 前端据此隐藏/降级该区块，**绝不 500**。
+// 前端据此隐藏/降级该区块，绝不 500。
 //
 // 口径说明（重要，避免误读面板）：
-//   - `prompt_tokens` 是上游返回的**总输入**，其中 `prompt_cached_tokens` 命中上下文缓存
+//   - `prompt_tokens` 是上游返回的总输入，其中 `prompt_cached_tokens` 命中上下文缓存
 //     （P2-3，按约 1/10 计价）。因此「真实计费输入」= prompt_tokens - prompt_cached_tokens。
 //     只看 prompt_tokens 会明显高估成本。
-//   - `cache_hit = 1` 的行表示**本地响应缓存命中**（P2-4），根本没调用上游：
+//   - `cache_hit = 1` 的行表示本地响应缓存命中（P2-4），根本没调用上游：
 //     其 token 为 NULL、latency 为本地读取耗时（通常 <1ms）。
 //     故统计平均上游耗时与平均 token 时必须排除这些行，否则会被拉低而失真。
 $aiReady        = false;

@@ -103,7 +103,7 @@ if ($legacyPrompt || $user['legacy_6digit']) {
     $response['msg'] = '登录成功。您的账户仍使用原 6 位密码，系统已自动在末尾补两个 0 以兼容新规则，建议尽快修改密码。';
 }
 
-// ===== 邮箱验证状态（D4 懒验证）=====
+// ---- 邮箱验证状态（D4 懒验证） ----
 // 登录不因未验证被拦截（验证状态交由前端守卫引导），仅在需要时补发一封验证邮件。
 $userEmail = trim((string)($user['email'] ?? ''));
 $ready = email_auth_ready();   // 迁移完成（email_verified 列 + email_tokens 表都在）

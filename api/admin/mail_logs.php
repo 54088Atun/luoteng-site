@@ -86,7 +86,7 @@ if ($method === 'GET') {
                 LEFT JOIN users u ON u.id = mail_logs.user_id'
              . $where . ' ORDER BY mail_logs.created_at DESC, mail_logs.id DESC';
 
-    // ===== CSV 导出（仅管理员/超管；观察者只读不导出）=====
+    // ---- CSV 导出（仅管理员/超管；观察者只读不导出） ----
     if ($export) {
         require_admin();
         $rows = [];
@@ -146,7 +146,7 @@ if ($method === 'GET') {
         ]);
     }
 
-    // ===== 分页查询 =====
+    // ---- 分页查询 ----
     $result = db_paginate($listSql, $params, $page, $perPage);
 
     $rows = $result['rows'];
@@ -156,7 +156,7 @@ if ($method === 'GET') {
         $row['click_count']     = (int)$row['click_count'];
         $row['purpose_label']   = mail_log_purpose_label((string)$row['purpose']);
         $row['status_label']    = mail_log_status_label((string)$row['status']);
-        // 观察者仅查看：触发 IP 属隐私数据，按 **** 脱敏
+        // 观察者仅查看：触发 IP 属隐私数据，按  脱敏
         if (is_observer()) {
             $row['ip'] = mask_privacy($row['ip']);
         }

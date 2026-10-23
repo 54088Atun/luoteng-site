@@ -43,7 +43,7 @@ export const useAuthStore = defineStore('auth', () => {
   const isObserver = computed(() => user.value?.role === 'observer')
   const isSuperAdmin = computed(() => user.value?.role === 'super_admin')
 
-  // ==== 邮箱验证状态（D1/D2：仅 super_admin / admin 豁免）====
+  // ---- 邮箱验证状态（D1/D2：仅 super_admin / admin 豁免） ----
   // 是否已绑定邮箱
   const hasEmail = computed(() => !!user.value?.email)
   // 是否已完成验证（豁免角色视为已通过）

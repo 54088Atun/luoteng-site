@@ -633,7 +633,7 @@ function onPickArtImages(e) {
     })
     addedCount += 1
   })
-  // 关键：push 进去的是**原始对象**，而 `pending.value[i]` 才是响应式代理。
+  // 关键：push 进去的是原始对象，而 `pending.value[i]` 才是响应式代理。
   // 必须用 slice 取回代理引用再赋值，否则 `it.local = …` 绕过代理、不触发更新
   // （表现为：缩略图正常但预检结果永远不显示）。
   if (addedCount) runLocalCheck(pending.value.slice(-addedCount))

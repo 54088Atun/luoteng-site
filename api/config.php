@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../config.php';
 
-// ===== A-09 后台可写模块集合（key → 展示名）=====
+// ---- A-09 后台可写模块集合（key → 展示名） ----
 const ADMIN_MODULES = [
     'users'         => '用户管理',
     'mail'          => '邮件管理',
@@ -101,7 +101,7 @@ function ensure_perms_column(): void {
 // @param bool $allowObserverReadonly 调用点显式声明「本端点只读」，从而放行观察者。
 //   背景（2026-10-15）：评审专用账号用 observer 角色，需要「可投稿 + 后台只读 + 可体验
 //   策展 Agent」三者同时成立；而观察者此前一律被拒，前端「Agent 审核」按钮可见却点不动。
-//   **采用调用点声明而不是按脚本名推断白名单**：改名 / 重写 / 软链都不会让它意外放行，
+//   采用调用点声明而不是按脚本名推断白名单：改名 / 重写 / 软链都不会让它意外放行，
 //   放行范围在代码里一眼可见（当前仅 api/admin/ai_agent.php 一处）。
 //   放行前提是该端点确实只读——ai_agent_lib.php 内无任何 INSERT/UPDATE/DELETE，
 //   两个 action 都只产出建议，采纳走另一个写端点；该不变量由
@@ -169,7 +169,7 @@ function require_super_admin(): void {
     }
 }
 
-// ===== 邮箱验证门禁（D1/D2：仅 super_admin / admin 豁免，observer 必须验证）=====
+// ---- 邮箱验证门禁（D1/D2：仅 super_admin / admin 豁免，observer 必须验证） ----
 
 /** 豁免邮箱验证的角色 */
 const EMAIL_VERIFY_EXEMPT_ROLES = ['super_admin', 'admin'];
@@ -216,7 +216,7 @@ function email_auth_ready(): bool {
  * 归一化「邮箱验证态」，供接口返回给前端（login / check_session / get_profile 共用）。
  *
  * 灰度关键点：M2 迁移尚未执行时 users.email_verified 列不存在。
- * 若此时照常返回 email_verified=0，前端路由守卫会把**所有**非管理员用户
+ * 若此时照常返回 email_verified=0，前端路由守卫会把所有非管理员用户
  * 引导到 /bind-email；而该页依赖的 email_tokens 表同样不存在，重发按钮会报错，
  * 形成全站性的错误引导。
  *
@@ -315,7 +315,7 @@ function require_verified_email(): void {
     ], 403);
 }
 
-// ===== 观察者只读策略工具（A-09）=====
+// ---- 观察者只读策略工具（A-09） ----
 
 /** 当前会话是否观察者（仅查看角色） */
 function is_observer(): bool {
@@ -323,7 +323,7 @@ function is_observer(): bool {
 }
 
 /**
- * 隐私字段掩码：观察者视角下非空值一律替换为 ****。
+ * 隐私字段掩码：观察者视角下非空值一律替换为 。
  * 用于在读取接口响应层做权威脱敏（手机 / 邮箱 / IP / 联系方式等）。
  */
 function mask_privacy($value) {

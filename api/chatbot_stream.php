@@ -12,7 +12,7 @@
  *     - 逐字流式输出（P0-17）：首字延迟从「等完整回复」降到「等首 token」；
  *     - Function Calling（P0-12）：模型按需调用站点数据工具，前端呈现为工具胶囊（P0-18）。
  *
- * ==================== SSE 事件契约（W2 冻结，改动需同步 output/API接口文档.md） ====================
+ * ---- SSE 事件契约（W2 冻结，改动需同步 output/API接口文档.md） ----
  * 响应头：Content-Type: text/event-stream; charset=utf-8
  * 所有帧均为 `event: <名>\ndata: <JSON>\n\n`，JSON 用 UTF-8 原样编码（不转义中文）。
  *
@@ -28,19 +28,18 @@
  * 约定：
  *   1. 无论成功、降级还是失败，响应体都以此序列收尾（error 可选，done 必有）——
  *      前端只需一套解析逻辑，不必区分「限流 / 未配置密钥 / 上游抽风」。
- *   2. 出错时 **绝不** 把上游原始报错透给访客，只给稳定的错误码与一句兜底文案
+ *   2. 出错时绝不把上游原始报错透给访客，只给稳定的错误码与一句兜底文案
  *      （OWASP LLM07：内部机制细节不外泄）。
  *   3. 已经流出去的正文无法收回；失败时前端应保留已显示内容并追加兜底提示。
  *
- * ==================== 为什么本文件处处「自己兜」 ====================
- * 根 config.php 的全局兜底是**为 JSON 接口**设计的：
+ * ---- 为什么本文件处处「自己兜」 ----
+ * 根 config.php 的全局兜底是为 JSON 接口设计的：
  *   - 全局设了 `Content-Type: application/json`（line 19），本端点必须在 require 之后覆盖；
  *   - 未捕获异常处理器会 echo 一段 JSON 并 exit（line 72-80），若异常逃逸到那里，
  *     就会把 JSON 拼到已发出的 SSE 流尾部，前端解析器会当成坏帧丢弃 —— 表现为「一直转圈」；
  *   - 致命错误由 shutdown 函数补 JSON（line 84-94），同样会污染流。
  * 所以：主流程整体 try/catch(Throwable) 全包，另加一个 shutdown 守卫补发收尾帧。
- * =============================================================================================
- *
+
  * 提示词防护（P0-6 / OWASP LLM07）：安全约束与写入红线见 chatbot_prompt_lib.php 的
  * buildSystemPrompt() 注释；历史对话、站点清单、检索片段、工具返回结果四者都按
  * 「不可信数据」处理（ai_guard_neutralize / ai_guard_wrap），结构性隔离于 system 指令之外。
@@ -212,7 +211,7 @@ function chat_stream_round(array $messages, array $cfg, int $timeout, bool $useT
         // 带工具时参数本身也吃 token，比非流式的 400 放宽一些
         'max_tokens'  => 600,
         'stream'      => true,
-        // 不带这项时流式响应**不会**返回 usage，token 统计会整段丢失（P0-2 依赖它）
+        // 不带这项时流式响应不会返回 usage，token 统计会整段丢失（P0-2 依赖它）
         'stream_options' => ['include_usage' => true],
     ];
     if ($useTools) {
@@ -250,7 +249,7 @@ function chat_stream_round(array $messages, array $cfg, int $timeout, bool $useT
         return strlen($chunk);
     };
 
-    // 静默保活必须走**进度回调**，不能只靠 $write：写回调只在有字节到达时触发，
+    // 静默保活必须走进度回调，不能只靠 $write：写回调只在有字节到达时触发，
     // 而模型「思考 / 排队」期间上游一个字节都没有 —— 写回调根本不会被调用，
     // 这段时间恰恰是 nginx / CDN 判定回源连接已死（回 524）的时候。
     // libcurl 的进度回调「无论是否在传输数据都约每秒调用一次」，正好用来做静默计时。
@@ -371,7 +370,7 @@ function chat_stream_consume_line(string $line, array &$state): void {
                 $state['calls'][$idx]['name'] .= $frag;
             }
         }
-        // arguments 是 JSON 字符串，必须**严格按序累积**，不能去重
+        // arguments 是 JSON 字符串，必须严格按序累积，不能去重
         if (isset($fn['arguments']) && is_string($fn['arguments'])) {
             $state['calls'][$idx]['args'] .= $fn['arguments'];
         }
@@ -408,7 +407,7 @@ try {
     }
 
     // 限流：刻意用 peek + hit，而不是 config.php 的 ratelimit()。
-    // 原因：ratelimit() 超限时输出的是 **JSON 体**，而本端点响应头是
+    // 原因：ratelimit() 超限时输出的是 JSON 体，而本端点响应头是
     // text/event-stream —— 前端的 SSE 解析器会把那一段当坏帧丢掉，
     // 表现为「一直转圈、没有任何提示」。这里自己发 error 帧，前端才能显示倒计时。
     $wait = ratelimit_peek('chatbot_stream', 10, 60);
@@ -433,7 +432,7 @@ try {
         exit;
     }
 
-    // 会话号（P0-26 实验二）：前端随机生成的**不透明**标识，只为把同一会话的多次调用聚合起来，
+    // 会话号（P0-26 实验二）：前端随机生成的不透明标识，只为把同一会话的多次调用聚合起来，
     // 用于计算「客服一轮解决率」。归一化（白名单过滤）在 ai_usage_lib 内统一做；
     // 这里设一次上下文，本请求内所有 ai_usage_record() 都会自动带上（含 tool_call 行）。
     $sessionId = (string)($body['session_id'] ?? '');
@@ -456,7 +455,7 @@ try {
     session_write_close();
 
     /* ---- 4.2 站点公开内容摘要（失败不影响可用性） ---- */
-    // $digest 必须先初始化为数组：faqFallback(array $digest) 的默认值只在**省略参数**时
+    // $digest 必须先初始化为数组：faqFallback(array $digest) 的默认值只在省略参数时
     // 生效，显式传 null 会抛 TypeError（→ HTTP 500），偏偏在摘要故障时最容易踩到。
     $digest     = [];
     $digestText = '';
@@ -494,7 +493,7 @@ try {
     // 为什么是「服务端先检索、结果自动注入」而不是让模型主动调工具：
     //   1. 工具契约已在 W2 冻结（5 个工具 / 6 个 SSE 事件名），新增 rag_search 会让
     //      前端解析器、文档冻结段与契约自测同时漂移；
-    //   2. 检索是**每轮对话都要做**的固定动作，交给模型决策要多一次上游往返（成本 + 延迟），
+    //   2. 检索是每轮对话都要做的固定动作，交给模型决策要多一次上游往返（成本 + 延迟），
     //      而本地 BM25 检索是毫秒级，直接做更划算；
     //   3. 模型拿不到「片段来自哪次检索」的时序信息也无妨 —— 片段与清单同属只读素材。
     //
@@ -555,7 +554,7 @@ try {
         // 检索片段紧跟在清单之后、历史之前，理由同 P2-3 的缓存顺序（见 chatbot.php）：
         //   - 清单在同一 TTL 窗口内对所有访客完全相同，必须紧贴 system 才能命中前缀缓存；
         //   - 检索片段随每次提问变化，本就不可能命中缓存，排在清单之后不会再额外破坏缓存。
-        // 信任边界与清单一致：同样是**不可信数据**（片段含用户可控的作品标题/标签/昵称），
+        // 信任边界与清单一致：同样是不可信数据（片段含用户可控的作品标题/标签/昵称），
         // 因此独立成条 + ai_guard_wrap，绝不拼进 system 或与 system 同处一条消息。
         $messages[] = ['role' => 'user', 'content' => ai_guard_wrap($ragContext, '检索到的站点资料')];
     }
@@ -588,7 +587,7 @@ try {
         $upstreamRounds++;
         $aggModel = $res['model'] !== '' ? $res['model'] : $aggModel;
 
-        // 上游 usage 是 token 计费的唯一可信来源；取不到留 null，**不伪造估算值**
+        // 上游 usage 是 token 计费的唯一可信来源；取不到留 null，不伪造估算值
         [$pt, $rt, $cached] = ai_usage_extract_tokens(
             $res['usage'] !== null ? ['usage' => $res['usage']] : null
         );

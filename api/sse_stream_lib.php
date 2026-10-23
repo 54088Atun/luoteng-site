@@ -13,29 +13,29 @@
  *     4. 鉴权 / CSRF / 限流的「SSE 化」前置校验（失败也走帧，而不是 JSON）
  *     5. 单轮上游流式调用 + 上游 SSE 行解析（sse_upstream_round）
  *
- * ==================== 与 chatbot_stream.php 的关系（重要） ====================
- * api/chatbot_stream.php 是 W2 冻结的契约参考实现，本文件**刻意不重构它**
+ * ---- 与 chatbot_stream.php 的关系（重要） ----
+ * api/chatbot_stream.php 是 W2 冻结的契约参考实现，本文件刻意不重构它
  * （它的 chat_stream_* 函数与 $GLOBALS['__chat_stream_closed'] 保持原样）。
  * 为避免将来它改为 require 本文件时发生「重复定义 → Fatal」，
  * 本文件所有函数统一 sse_ 前缀、全局键统一 __sse_ 前缀，两者互不冲突。
  *
- * ==================== SSE 事件契约（W2 冻结，改动需同步 output/API接口文档.md）====================
- * 可用事件名**只有 6 个**：meta / thinking / tool_call / delta / error / done。
+ * ---- SSE 事件契约（W2 冻结，改动需同步 output/API接口文档.md） ----
+ * 可用事件名只有 6 个：meta / thinking / tool_call / delta / error / done。
  * 本文件用白名单强制这一点（见 sse_send）：多出一个事件名 = 前端解析器不认 = 静默丢帧，
  * 且会让契约自测失败。新增端点不得新增事件名，也不得新增工具。
  *
  * 帧格式统一为 `event: <名>\ndata: <JSON>\n\n`，JSON 以 UTF-8 原样编码（不转义中文）。
  * 无论成功、降级还是失败，响应体都以此序列收尾（error 可选，done 必有）。
  *
- * ==================== 为什么本文件处处「自己兜」 ====================
- * 根 config.php 的兜底是**为 JSON 接口设计的**：
+ * ---- 为什么本文件处处「自己兜」 ----
+ * 根 config.php 的兜底是为 JSON 接口设计的：
  *   - 全局设了 `Content-Type: application/json`，流式端点必须在 require 之后覆盖；
  *   - 未捕获异常处理器会 echo 一段 JSON 并 exit，异常逃逸到那里就会把 JSON 拼到
  *     已发出的 SSE 流尾部，前端解析器当坏帧丢弃 —— 表现为「一直转圈」；
  *   - 致命错误由 shutdown 函数补 JSON，同样会污染流。
  * 所以：sse_boot() 覆盖响应头，并注册只发收尾帧、不发 JSON 的守卫。
  * 另外 json_out() / json_error() 会 echo JSON 并 exit —— 因此鉴权、CSRF、限流这三类
- * 前置校验**不能**直接调用 require_admin() / verify_csrf() / ratelimit()，
+ * 前置校验不能直接调用 require_admin() / verify_csrf() / ratelimit()，
  * 必须走本文件的 sse_require_admin() / sse_verify_csrf() / sse_ratelimit_guard()。
  *
  * 使用顺序（缺一不可）：
@@ -77,7 +77,7 @@ const SSE_KEEPALIVE_SECONDS = 15;
  * 进入流式模式：覆盖 JSON 响应头、关掉一切缓冲与压缩、注册致命错误守卫。
  *
  * 幂等：重复调用只生效一次（避免重复注册 shutdown 函数导致补两遍收尾帧）。
- * 必须在**任何输出之前**调用。
+ * 必须在任何输出之前调用。
  */
 function sse_boot(): void {
     if (!empty($GLOBALS['__sse_stream_booted'])) return;
@@ -143,7 +143,7 @@ function sse_events(): array {
 /**
  * 输出一个 SSE 帧并立即 flush。
  *
- * 事件名不在白名单内时**拦截并记日志**：宁可少发一帧，也不让契约漂移。
+ * 事件名不在白名单内时拦截并记日志：宁可少发一帧，也不让契约漂移。
  * （多出的名字前端本来就不认，发出去只会让排错更难。）
  */
 function sse_send(string $event, array $data): void {
@@ -265,7 +265,7 @@ function sse_verify_csrf(): bool {
 /**
  * 限流（peek + hit 原子封装）。
  *
- * 刻意**不用** config.php 的 ratelimit()：它超限时输出 JSON 体，而本端点响应头是
+ * 刻意不用 config.php 的 ratelimit()：它超限时输出 JSON 体，而本端点响应头是
  * text/event-stream，前端的 SSE 解析器会把那一段当坏帧丢掉，表现为「一直转圈」。
  * 这里自己发 error 帧，前端才能显示倒计时。
  *
@@ -296,11 +296,11 @@ function sse_ratelimit_guard(string $action, int $max, int $window = 60, string 
 /**
  * 发起一轮流式上游调用，边收边把正文增量推给前端。
  *
- * 与 chatbot_stream.php 的 chat_stream_round() 的区别：本函数**不带工具**
+ * 与 chatbot_stream.php 的 chat_stream_round() 的区别：本函数不带工具
  * （带工具的多轮循环只有客服端点需要，且工具契约已冻结在那边）。
  *
  * 自动补上 `stream: true` 与 `stream_options.include_usage`：
- * 不开启 include_usage 时流式响应**不会**返回 usage，token 统计会整段丢失（P0-2 依赖它）。
+ * 不开启 include_usage 时流式响应不会返回 usage，token 统计会整段丢失（P0-2 依赖它）。
  *
  * @param array $cfg     上游配置（endpoint / apiKey / model）
  * @param array $payload 请求体（messages / temperature / max_tokens 等）
@@ -346,7 +346,7 @@ function sse_upstream_round(array $cfg, array $payload, int $timeout): array {
         return strlen($chunk);
     };
 
-    // 静默保活必须走**进度回调**，不能只靠 $write：写回调只在有字节到达时触发，
+    // 静默保活必须走进度回调，不能只靠 $write：写回调只在有字节到达时触发，
     // 而模型「思考 / 排队」期间上游一个字节都没有 —— 写回调根本不会被调用，
     // 这段时间恰恰是 nginx / CDN 判定回源连接已死（回 524）的时候。
     // libcurl 的进度回调「无论是否在传输数据都约每秒调用一次」，正好用来做静默计时。

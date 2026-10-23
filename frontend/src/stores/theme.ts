@@ -9,7 +9,7 @@ import { defineStore } from 'pinia'
  *   - `resolved`实际生效（system 会被解析为 light / dark，写入 <html data-theme>）
  *   - `accent`  强调色（gold / teal / rose，写入 <html data-accent>）
  *
- * 说明：`data-theme` / `data-accent` 的**首帧取值**由 index.html 的内联预热脚本完成，
+ * 说明：`data-theme` / `data-accent` 的首帧取值由 index.html 的内联预热脚本完成，
  * 本 store 只负责后续切换与持久化，两者必须使用同一组 key（见下方常量）。
  */
 export type ThemeMode = 'light' | 'dark' | 'system'

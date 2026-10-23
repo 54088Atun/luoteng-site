@@ -45,7 +45,7 @@ const ambientFireworks = computed(() => {
   return !AMBIENT_EXCLUDE.some((prefix) => p.startsWith(prefix))
 })
 
-// === 卡片 spotlight：鼠标在 .fx-card 上移动时写入 --mx/--my，供全局光晕使用 ===
+// ---- 卡片 spotlight：鼠标在 .fx-card 上移动时写入 --mx/--my，供全局光晕使用 ----
 // 事件委托 + 仅 hover 设备注册，避免触摸设备与减少动效偏好下的无效开销
 let spotlightHandler = null
 

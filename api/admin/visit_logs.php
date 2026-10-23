@@ -85,7 +85,7 @@ if ($method === 'GET') {
                 LEFT JOIN users u ON u.id = visit_logs.user_id'
              . $where . ' ORDER BY visit_logs.visited_at DESC, visit_logs.id DESC';
 
-    // ===== CSV 导出（仅管理员/超管；观察者只读不导出）=====
+    // ---- CSV 导出（仅管理员/超管；观察者只读不导出） ----
     if ($export) {
         require_admin();
         $rows = [];

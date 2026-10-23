@@ -5,8 +5,8 @@
  * 目的：为全站 AI 调用建立可观测性 —— 记调用次数、耗时、字符量与上游 token 消耗，
  *       使成本可度量、异常可排查（此前只能靠 error_log 捞异常，成本完全不可见）。
  *
- * ================== 隐私约束（硬性，改动前必读） ==================
- * 本库**只记录度量指标，绝不落库对话正文**：
+ * ---- 隐私约束（硬性，改动前必读） ----
+ * 本库只记录度量指标，绝不落库对话正文：
  *   [记录] scene / user_id / provider / model / 字符数 / token 数 / 耗时 / 成败 / 错误码 / 会话号
  *   [禁止] prompt 文本、回复文本、用户输入内容、任何可还原对话正文的字段
  * 原因：ai_usage 会长期留存，一旦落库正文即等同于建立「用户对话内容库」，
@@ -14,11 +14,10 @@
  * 新增字段前请自问：这个字段能否反推出用户说了什么？能，就不要加。
  *
  * 关于 session_id（2026-10-14 新增，P0-26 实验二）：它是前端随机生成的不透明标识，
- * 仅为把同一会话的多次调用聚合起来（用于算「客服一轮解决率」）。它**不含**用户身份、
+ * 仅为把同一会话的多次调用聚合起来（用于算「客服一轮解决率」）。它不含用户身份、
  * 也不含任何输入内容；入库前经 ai_usage_normalize_session() 白名单过滤，防止有人把正文塞进来。
- * ==================================================================
- *
- * 容错约定：所有函数**绝不抛异常**。记录失败只写 error_log，
+
+ * 容错约定：所有函数绝不抛异常。记录失败只写 error_log，
  * 因为记录是旁路功能，不能因它失败而影响 AI 回复返回给用户。
  */
 
@@ -62,7 +61,7 @@ function ai_usage_normalize_scene(?string $scene): string {
  * 归一化会话号（P0-26 实验二）。
  *
  * 只保留 [A-Za-z0-9_-]，其余字符丢弃并截断到 64。前端生成的是随机不透明标识
- * （形如 2026-10-14-<uuid>），本身不承载任何内容；这层白名单是**防注入**——
+ * （形如 2026-10-14-<uuid>），本身不承载任何内容；这层白名单是防注入——
  * 避免有人把对话正文塞进这个字段，绕过「ai_usage 不落正文」的硬约束。
  * 缺失或全非法字符 → 记空串（不影响其它字段记录）。
  */
@@ -74,7 +73,7 @@ function ai_usage_normalize_session(?string $s): string {
 /**
  * 设置「当前请求的会话号」上下文。
  *
- * 与 user_id 的「不传则取当前会话登录用户」是同一套**上下文默认值**约定：
+ * 与 user_id 的「不传则取当前会话登录用户」是同一套上下文默认值约定：
  * 入口处调用一次，本请求内所有未显式传 session_id 的 ai_usage_record() 都会带上它。
  * 这样深层函数（如 chatbot.php 里发起上游调用的那个）无需为其加参数就能记录会话号。
  */
@@ -165,11 +164,11 @@ function ai_usage_ensure_schema(PDO $pdo): void {
  *   scene        string   调用场景（白名单外归一为 generic）
  *   provider     string   服务商
  *   model        string   模型名
- *   prompt_chars int      提示词字符数（**不是提示词本身**）
- *   reply_chars  int      回复字符数（**不是回复本身**）
+ *   prompt_chars int      提示词字符数（不是提示词本身）
+ *   reply_chars  int      回复字符数（不是回复本身）
  *   prompt_tokens/reply_tokens int|null  上游返回的 token，取不到传 null
  *   prompt_cached_tokens int|null        prompt_tokens 中命中上下文缓存的部分（P2-3），取不到传 null
- *   cache_hit    bool     true 表示本地 L1 缓存命中、**未调用上游**（P2-4）；
+ *   cache_hit    bool     true 表示本地 L1 缓存命中、未调用上游（P2-4）；
  *                         此时 prompt_tokens/reply_tokens 应传 null 或 0，避免虚增上游用量
  *   latency_ms   int      耗时
  *   ok           bool     成败
@@ -263,7 +262,7 @@ function ai_usage_prompt_chars(array $messages): int {
  *
  * 上游为 DeepSeek/OpenAI 格式：usage.prompt_tokens / usage.completion_tokens
  *   —— 缓存命中额依次尝试 prompt_cache_hit_tokens、prompt_tokens_details.cached_tokens
- * 取不到一律返回 null —— **不伪造估算值**，否则报表会失真。
+ * 取不到一律返回 null —— 不伪造估算值，否则报表会失真。
  * （原 Gemini 分支的 usageMetadata 解析随 Gemini 下线一并移除。）
  *
  * 关于 cached 的意义（P2-3）：DeepSeek 缓存命中价约为未命中的 1/10，

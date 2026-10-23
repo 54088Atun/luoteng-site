@@ -175,7 +175,7 @@ export interface AiUiAnnouncementItem {
 
 /**
  * 生成式 UI 块。
- * 前端**只按 type 白名单渲染**，未知 type 一律忽略（老前端遇新块不崩）。
+ * 前端只按 type 白名单渲染，未知 type 一律忽略（老前端遇新块不崩）。
  */
 export type AiUiBlock =
   | { type: 'artwork_cards'; title?: string; items: AiUiArtworkItem[] }
@@ -191,8 +191,8 @@ export const AI_UI_BLOCK_TYPES = ['artwork_cards', 'ranking_list', 'announcement
 
 /**
  * 思考轨迹中的一步。
- * 注意与 `AgentStep` 的区别：那个是**落库/日志**用的模型（`type` + `tool`），
- * 本类型是**渲染时间线**用的形状（`kind` + `phase`/`text`/`name`），二者字段名不同，
+ * 注意与 `AgentStep` 的区别：那个是落库/日志用的模型（`type` + `tool`），
+ * 本类型是渲染时间线用的形状（`kind` + `phase`/`text`/`name`），二者字段名不同，
  * 由 ChatBot 在收到 SSE 帧时转换（勿混用）。
  */
 export interface AiTraceStep {

@@ -36,7 +36,7 @@ $db->exec("CREATE TABLE IF NOT EXISTS " . TABLE_FRIENDS . " (
     INDEX idx_friend_uid (friend_uid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-// ===== GET：好友列表 + 待处理请求 =====
+// ---- GET：好友列表 + 待处理请求 ----
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     // 已接受的好友（双向查询，统一返回 friend_id）
     $stmt = $db->prepare(
@@ -91,10 +91,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     exit;
 }
 
-// ===== POST =====
+// ---- POST ----
 $action = post('action', '');
 
-// === 搜索用户 ===
+// ---- 搜索用户 ----
 if ($action === 'search') {
     $nickname = trim(post('nickname', ''));
     if (mb_strlen($nickname) < 1) {
@@ -124,7 +124,7 @@ if ($action === 'search') {
     exit;
 }
 
-// === 发送好友申请 ===
+// ---- 发送好友申请 ----
 if ($action === 'request') {
     $targetUid = (int)post('target_uid', 0);
     if ($targetUid <= 0 || $targetUid === $uid) {
@@ -168,7 +168,7 @@ if ($action === 'request') {
     exit;
 }
 
-// === 接受申请 ===
+// ---- 接受申请 ----
 if ($action === 'accept') {
     $requesterUid = (int)post('requester_uid', 0);
 
@@ -191,7 +191,7 @@ if ($action === 'accept') {
     exit;
 }
 
-// === 拒绝申请 ===
+// ---- 拒绝申请 ----
 if ($action === 'reject') {
     $requesterUid = (int)post('requester_uid', 0);
 
@@ -214,7 +214,7 @@ if ($action === 'reject') {
     exit;
 }
 
-// === 删除好友 ===
+// ---- 删除好友 ----
 if ($action === 'remove') {
     $friendUid = (int)post('friend_uid', 0);
 
