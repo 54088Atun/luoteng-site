@@ -54,7 +54,7 @@
   .kpi b { display: block; font-family: "Source Han Sans SC", "Noto Sans SC", sans-serif; font-size: 15pt; color: var(--accent); line-height: 1.2; }
   .kpi span { font-size: 8.6pt; color: var(--ink-3); }
   figure { margin: 1.4mm 0; page-break-inside: avoid; }
-  figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); }
+  figure img { display: block; width: auto; max-width: 100%; max-height: 186mm; height: auto; margin: 0 auto; border: 1px solid var(--line); }
   figcaption { font-size: 8.6pt; color: var(--ink-3); margin: 0 0 1mm; text-align: center; order: -1; }
   .two-col { display: flex; gap: 4mm; align-items: flex-start; margin: 1.4mm 0; }
   .two-col > div { flex: 1; }
@@ -1216,12 +1216,12 @@
   <figure>
     <figcaption>图 6　「AI 调用用量」区块：场景调用分布、30 日 token 趋势、明细表（含本地缓存命中与上下文缓存命中额）</figcaption>
 
-    <img src="screenshots/p0-26-ai-usage-panel.png" alt="AI 调用用量面板" />
+    <img src="screenshots/p0-26-ai-usage-panel.png" alt="AI 调用用量面板" style="max-height:150mm" />
   </figure>
   <figure>
     <figcaption>图 7　投稿审核页（筛选「已通过」）：审核分布与真实投稿行——与上表数值完全一致</figcaption>
 
-    <img src="screenshots/p0-25-admin-review.png" alt="投稿审核页" />
+    <img src="screenshots/p0-25-admin-review.png" alt="投稿审核页" style="max-height:100mm" />
   </figure>
 </section>
 
