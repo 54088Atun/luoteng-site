@@ -5,7 +5,7 @@
 <title>陆筒工作室 · 技术文档</title>
 <style>
   /* ===================== 打印基线（A4） ===================== */
-  @page { size: A4; margin: 18mm 16mm 16mm 16mm; }
+  @page { size: A4; margin: 16mm 14mm 14mm 14mm; }
   :root {
     --ink: #1c1a17;
     --ink-2: #4a463f;
@@ -1357,13 +1357,12 @@
   </p>
 
   <h3 id="s9-3">C　可复现命令</h3>
-  <p class="small">本文档中的自测结论与运营数据均可复跑，各项用法写在对应脚本头部注释：</p>
-  <ul class="small">
-    <li><span class="mono">php scripts/sse_stream_selftest.php</span> —— SSE 帧契约与 7 处前台入口的渲染接线（136 项）</li>
-    <li><span class="mono">php scripts/ai_provider_selftest.php</span> —— 供应商候选链、熔断与降级（47 项）</li>
-    <li><span class="mono">node scripts/gen_api_doc.js</span> —— 重新生成接口文档，与代码自动对齐</li>
-    <li><span class="mono">php scripts/collect_metrics.php</span> —— 只读采集线上运营数据（不写库）</li>
-  </ul>
+  <p class="small">
+    本文档中的自测结论与运营数据均可复跑，各项用法写在对应脚本头部注释：<span class="mono">php scripts/sse_stream_selftest.php</span>
+    （SSE 帧契约与 7 处前台入口的渲染接线，136 项）、<span class="mono">php scripts/ai_provider_selftest.php</span>（供应商候选链、熔断与降级，47 项）、
+    <span class="mono">node scripts/gen_api_doc.js</span>（重新生成接口文档，与代码自动对齐）、
+    <span class="mono">php scripts/collect_metrics.php</span>（只读采集线上运营数据，不写库）。
+  </p>
 </section>
 
 </body>
