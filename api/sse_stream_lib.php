@@ -2,16 +2,15 @@
 /**
  * api/sse_stream_lib.php - 共享 SSE 流式基建（P0-17）
  *
- * 为什么要有这个文件：
- *   流式化最初只落在客服（api/chatbot_stream.php）。P0-17 要把「文案助手 / 写签解签」
- *   一类同样「用户等一句话」的接口也流式化，如果每个端点各抄一份 SSE 样板，
- *   迟早会出现「一个端点记得覆盖 Content-Type、另一个忘了」这类只在生产才暴露的差异。
- *   故把与业务无关的传输层细节集中到这里：
- *     1. 响应头 / 输出缓冲 / 压缩的覆盖（.boot）
- *     2. 帧推送与收尾（send / flush / keepalive / fail / closed）
- *     3. 致命错误守卫（shutdown）
- *     4. 鉴权 / CSRF / 限流的「SSE 化」前置校验（失败也走帧，而不是 JSON）
- *     5. 单轮上游流式调用 + 上游 SSE 行解析（sse_upstream_round）
+ * 职责边界：流式化最初只落在客服（api/chatbot_stream.php）。P0-17 要把「文案助手 /
+ * 写签解签」一类同样「用户等一句话」的接口也流式化，若每个端点各抄一份 SSE 样板，
+ * 迟早会出现「一个端点记得覆盖 Content-Type、另一个忘了」这类只在生产才暴露的差异。
+ * 与业务无关的传输层细节集中在这里：
+ *   1. 响应头 / 输出缓冲 / 压缩的覆盖（.boot）
+ *   2. 帧推送与收尾（send / flush / keepalive / fail / closed）
+ *   3. 致命错误守卫（shutdown）
+ *   4. 鉴权 / CSRF / 限流的「SSE 化」前置校验（失败也走帧，而不是 JSON）
+ *   5. 单轮上游流式调用 + 上游 SSE 行解析（sse_upstream_round）
  *
  * ---- 与 chatbot_stream.php 的关系（重要） ----
  * api/chatbot_stream.php 是 W2 冻结的契约参考实现，本文件刻意不重构它
@@ -27,16 +26,14 @@
  * 帧格式统一为 `event: <名>\ndata: <JSON>\n\n`，JSON 以 UTF-8 原样编码（不转义中文）。
  * 无论成功、降级还是失败，响应体都以此序列收尾（error 可选，done 必有）。
  *
- * ---- 为什么本文件处处「自己兜」 ----
- * 根 config.php 的兜底是为 JSON 接口设计的：
- *   - 全局设了 `Content-Type: application/json`，流式端点必须在 require 之后覆盖；
- *   - 未捕获异常处理器会 echo 一段 JSON 并 exit，异常逃逸到那里就会把 JSON 拼到
- *     已发出的 SSE 流尾部，前端解析器当坏帧丢弃 —— 表现为「一直转圈」；
- *   - 致命错误由 shutdown 函数补 JSON，同样会污染流。
- * 所以：sse_boot() 覆盖响应头，并注册只发收尾帧、不发 JSON 的守卫。
- * 另外 json_out() / json_error() 会 echo JSON 并 exit —— 因此鉴权、CSRF、限流这三类
- * 前置校验不能直接调用 require_admin() / verify_csrf() / ratelimit()，
- * 必须走本文件的 sse_require_admin() / sse_verify_csrf() / sse_ratelimit_guard()。
+ * ---- 全局兜底会污染流 ----
+ * 根 config.php 的兜底是为 JSON 接口设计的：全局设了 Content-Type: application/json；
+ * 未捕获异常处理器会 echo 一段 JSON 并 exit，异常逃逸到那里就会把 JSON 拼到已发出的
+ * SSE 流尾部，前端解析器当坏帧丢弃，表现为「一直转圈」；致命错误的 shutdown 补丁同样
+ * 会污染流。所以 sse_boot() 覆盖响应头，并注册只发收尾帧、不发 JSON 的守卫。
+ * 同理 json_out() / json_error() 会 echo JSON 并 exit，鉴权、CSRF、限流这三类前置校验
+ * 不能直接调用 require_admin() / verify_csrf() / ratelimit()，必须走本文件的
+ * sse_require_admin() / sse_verify_csrf() / sse_ratelimit_guard()。
  *
  * 使用顺序（缺一不可）：
  *   require_once __DIR__ . '/config.php';

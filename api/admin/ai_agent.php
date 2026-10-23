@@ -9,7 +9,7 @@
  *       （契约见 api/sse_stream_lib.php，与 chatbot_stream.php / ai_writer.php 同构）
  * 需管理员登录，且具备 review 模块权限（见 config.php current_admin_module）。
  *
- * ---- 为什么单独开一个端点 ----
+ * ---- 单独开端点的理由 ----
  * 审核 / 策展 Agent 的执行过程（多轮工具调用）逻辑全部收敛在 api/ai_agent_lib.php，
  * 本文件只负责「传输层守卫 + 入参校验 + 分发」，与 ai_writer.php 保持完全一致的
  * 守卫顺序，避免出现「一个端点记得关缓冲、另一个忘了」这类只在生产暴露的差异。

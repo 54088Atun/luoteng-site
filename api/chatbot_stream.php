@@ -32,17 +32,17 @@
  *      （OWASP LLM07：内部机制细节不外泄）。
  *   3. 已经流出去的正文无法收回；失败时前端应保留已显示内容并追加兜底提示。
  *
- * ---- 为什么本文件处处「自己兜」 ----
- * 根 config.php 的全局兜底是为 JSON 接口设计的：
- *   - 全局设了 `Content-Type: application/json`（line 19），本端点必须在 require 之后覆盖；
- *   - 未捕获异常处理器会 echo 一段 JSON 并 exit（line 72-80），若异常逃逸到那里，
- *     就会把 JSON 拼到已发出的 SSE 流尾部，前端解析器会当成坏帧丢弃 —— 表现为「一直转圈」；
- *   - 致命错误由 shutdown 函数补 JSON（line 84-94），同样会污染流。
- * 所以：主流程整体 try/catch(Throwable) 全包，另加一个 shutdown 守卫补发收尾帧。
-
- * 提示词防护（P0-6 / OWASP LLM07）：安全约束与写入红线见 chatbot_prompt_lib.php 的
- * buildSystemPrompt() 注释；历史对话、站点清单、检索片段、工具返回结果四者都按
- * 「不可信数据」处理（ai_guard_neutralize / ai_guard_wrap），结构性隔离于 system 指令之外。
+ * ---- 全局兜底会污染流 ----
+ * 根 config.php 的兜底是为 JSON 接口设计的：全局设了 Content-Type: application/json
+ * （line 19），本端点必须在 require 之后覆盖；未捕获异常处理器（line 72-80）与 shutdown
+ * 补丁（line 84-94）都会 echo 一段 JSON，若异常逃逸到那里，就会把 JSON 拼到已发出的
+ * SSE 流尾部，前端解析器当坏帧丢弃，表现为「一直转圈」。所以主流程整体
+ * try/catch(Throwable) 全包，另加一个 shutdown 守卫补发收尾帧。
+ *
+ * ---- 提示词防护（P0-6 / OWASP LLM07） ----
+ * 安全约束与写入红线见 chatbot_prompt_lib.php 的 buildSystemPrompt() 注释；历史对话、
+ * 站点清单、检索片段、工具返回结果四者都按「不可信数据」处理（ai_guard_neutralize /
+ * ai_guard_wrap），结构性隔离于 system 指令之外。
  */
 
 require_once __DIR__ . '/config.php';
