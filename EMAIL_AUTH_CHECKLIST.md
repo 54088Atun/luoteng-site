@@ -350,7 +350,7 @@ php scripts/m2_fix_dup_email.php --fix-keep=<ID> --yes
         `requiresVerifiedEmail` 标记的路由（当前为 `/upload`）与后台路由；
         普通浏览（首页/画廊/作品详情等）不阻断，符合 D3「验证前可浏览」。
         `AdminLoginView` 登录后亦做同样引导。
-- [x] 5.8 改造 `frontend/src/stores/auth.js`
+- [x] 5.8 改造 `frontend/src/stores/auth.ts`
   - 新增 `hasEmail` / `emailVerified` / `needsEmailVerify` 三个计算属性供守卫使用
   - 依赖 `check_session.php` 返回的 `email_verified` / `email_verify_exempt`（见 3.8）
 - [x] 5.9 改造 `frontend/src/views/ProfileView.vue`
@@ -361,7 +361,7 @@ php scripts/m2_fix_dup_email.php --fix-keep=<ID> --yes
 - [x] 5.10 手机端适配
   - 4 个新增页面全部采用 `768px` + `480px` 双断点，小屏按钮满宽、验证码框收窄
 
-**M5 交付物**：4 个新页面，改造 `api/auth.js` / `AuthModal.vue` / `router/index.js` / `stores/auth.js` / `ProfileView.vue` / `AdminLoginView.vue`
+**M5 交付物**：4 个新页面，改造 `api/auth.js` / `AuthModal.vue` / `router/index.js` / `stores/auth.ts` / `ProfileView.vue` / `AdminLoginView.vue`
 
 ---
 
@@ -767,7 +767,7 @@ cd /www/wwwroot/luoteng.top
 
 前端：
 - `useApi.js` 新增 CSRF 自愈：遇 403 + `code=csrf` 自动重取令牌并重试一次（并发去重）
-- `stores/auth.js` 新增 `syncCsrfToken()`；`logout()` 同步新令牌，缺失时回退 `checkSession`
+- `stores/auth.ts` 新增 `syncCsrfToken()`；`logout()` 同步新令牌，缺失时回退 `checkSession`
 
 **验证（生产环境实测）**
 
@@ -899,7 +899,7 @@ cd /www/wwwroot/luoteng.top
 | `frontend/src/api/auth.js` | 新增 5 个方法（含 `bindEmail`） | ✅ 已完成 |
 | `frontend/src/components/AuthModal.vue` | 忘记密码入口、注册删昵称、邮箱必填、手机选填、登录后引导 | ✅ 已完成 |
 | `frontend/src/router/index.js` | 4 条新路由 + 邮箱验证守卫（写操作/后台） | ✅ 已完成 |
-| `frontend/src/stores/auth.js` | `hasEmail` / `emailVerified` / `needsEmailVerify` | ✅ 已完成 |
+| `frontend/src/stores/auth.ts` | `hasEmail` / `emailVerified` / `needsEmailVerify` | ✅ 已完成 |
 | `frontend/src/views/ProfileView.vue` | 验证徽标 + 重发按钮 + 改邮箱后刷新 | ✅ 已完成 |
 | `frontend/src/views/admin/AdminLoginView.vue` | 观察者登录后引导到绑定页 | ✅ 已完成 |
 
