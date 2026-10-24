@@ -117,3 +117,6 @@ frontend/dist_bak_*/
 /output/luoteng_*.sql
 # AI 评测报告（过程留证；本地留存，不入库）
 /docs/ai-eval-*.md
+
+# === 内部实施清单（含服务器绝对路径与内部运维细节，不入库；本地留存） ===
+/EMAIL_AUTH_CHECKLIST.md

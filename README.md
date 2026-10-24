@@ -176,7 +176,6 @@ node scripts/gen_api_doc.js
 | [output/API接口文档.md](output/API接口文档.md) | 全量 API 接口清单 |
 | [deploy/README.md](deploy/README.md) | Webhook 自动部署链路 |
 | [PRODUCTION_SETUP.md](PRODUCTION_SETUP.md) | 生产环境上线落位清单 |
-| [EMAIL_AUTH_CHECKLIST.md](EMAIL_AUTH_CHECKLIST.md) | 邮箱验证 + 忘记密码实施清单 |
 | [output/技术文档.pdf](output/技术文档.pdf)（[HTML 源文件](output/技术文档-源.html)） | 传智杯省赛技术文档：架构、AI 方案、实测数据 |
 
 ## 团队信息
