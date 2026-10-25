@@ -7,15 +7,15 @@
   /* ===================== 打印基线（A4） ===================== */
   @page { size: A4; margin: 16mm 14mm 14mm 14mm; }
   :root {
-    --ink: #1c1a17;
-    --ink-2: #4a463f;
-    --ink-3: #7a746a;
-    --line: #ddd6c9;
-    --line-2: #efe9dd;
-    --accent: #9a6b2f;
-    --accent-soft: #f6efe3;
-    --ok: #2f6b4f;
-    --warn: #8a5a12;
+    --ink: #111111;
+    --ink-2: #444444;
+    --ink-3: #666666;
+    --line: #cccccc;
+    --line-2: #f0f0f0;
+    --accent: #111111;
+    --accent-soft: #f2f2f2;
+    --ok: #222222;
+    --warn: #444444;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
@@ -28,29 +28,29 @@
     print-color-adjust: exact;
   }
   h1, h2, h3, h4 { font-family: "Source Han Sans SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--ink); line-height: 1.3; }
-  h2 { font-size: 15pt; margin: 0 0 3mm; padding: 0 0 2mm; border-bottom: 2px solid var(--accent); page-break-after: avoid; }
+  h2 { font-size: 15pt; margin: 0 0 3mm; padding: 0 0 2mm; border-bottom: 1.5px solid var(--ink); page-break-after: avoid; }
   h3, h4 { page-break-after: avoid; }
   h3 { font-size: 12pt; margin: 4.2mm 0 1.6mm; }
   h4 { font-size: 10.6pt; margin: 2.8mm 0 1mm; }
   p { margin: 0 0 1.85mm; text-align: justify; }
   ul, ol { margin: 0 0 2.2mm; padding-left: 5.2mm; }
   li { margin-bottom: 0.9mm; }
-  a { color: var(--accent); text-decoration: none; }
+  a { color: var(--ink); text-decoration: underline; text-decoration-thickness: 0.5pt; text-underline-offset: 1.5px; }
   code, .mono { font-family: "JetBrains Mono", Consolas, "Courier New", monospace; font-size: 0.9em; background: var(--line-2); padding: 0 1px; border-radius: 2px; word-break: break-word; overflow-wrap: anywhere; }
   table { width: 100%; border-collapse: collapse; margin: 1.6mm 0 2.4mm; font-size: 9.2pt; font-family: "Source Han Sans SC", "Noto Sans SC", "Microsoft YaHei", sans-serif; table-layout: fixed; }
   th, td { border: 1px solid var(--line); padding: 1.4mm 1.8mm; text-align: left; vertical-align: top; word-break: break-word; overflow-wrap: anywhere; }
-  th { background: var(--accent-soft); font-weight: 600; }
-  tbody tr:nth-child(even) td { background: #fbf9f5; }
+  th { background: var(--ink); color: #ffffff; border-color: var(--ink); font-weight: 600; }
+  tbody tr:nth-child(even) td { background: #fafafa; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   .page-break { page-break-before: always; }
   .avoid-break { page-break-inside: avoid; }
   .muted { color: var(--ink-3); }
   .small { font-size: 8.8pt; }
   .callout { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 2.4mm 3mm; margin: 2.6mm 0; font-size: 9.6pt; }
-  .callout--warn { border-left-color: var(--warn); background: #fdf6e7; }
-  .callout--ok { border-left-color: var(--ok); background: #f1f7f2; }
+  .callout--warn { border-left-color: var(--warn); background: #f7f7f7; }
+  .callout--ok { border-left-color: var(--ok); background: #f5f5f5; }
   .kpi-grid { display: flex; gap: 2.4mm; margin: 3mm 0; flex-wrap: wrap; }
-  .kpi { flex: 1 1 30%; border: 1px solid var(--line); border-top: 2.5px solid var(--accent); border-radius: 2px; padding: 2.6mm 3mm; background: #fffdf9; }
+  .kpi { flex: 1 1 30%; border: 1px solid var(--line); border-top: 1px solid var(--ink); padding: 2.6mm 3mm; background: #ffffff; }
   .kpi b { display: block; font-family: "Source Han Sans SC", "Noto Sans SC", sans-serif; font-size: 15pt; color: var(--accent); line-height: 1.2; }
   .kpi span { font-size: 8.6pt; color: var(--ink-3); }
   figure { margin: 1.4mm 0; page-break-inside: avoid; }
@@ -114,7 +114,7 @@
     独立创作者的作品往往淹没在社交平台的流量逻辑里，而自建个人作品站又缺少"读懂作品、撰写展陈文案、为访客导读"的运营能力。本文围绕这一真实缺口，设计并实现了一个已上线运行的 AI 策展小站——陆筒工作室（luoteng.top）。系统以"AI 是创作者的第二双眼睛"为定位，把大模型能力嵌入策展业务的完整闭环：投稿环节由图像语义理解生成描述与标签，审核环节由结构化判定给出建议并坚持"AI 不直接放行"，访客环节由检索增强的智能客服调用站内工具取数作答，并在答案下方给出可点击的来源依据。
   </p>
   <p>
-    技术方案上，本文说明了模型选型的四条依据、基于 OpenAI 兼容协议的多供应商路由与熔断机制、六帧 SSE 流式契约、双形态工具层（服务端链路与 MCP Server 共用一份定义）、以关键词召回为主体的检索增强流水线，以及以上下文缓存为核心的成本优化策略；安全侧给出结构性提示注入隔离、System Prompt 防泄漏与 fail-closed 三条工程约定。实测结果为：回归评测集 27/27 通过，供应商路由自测 47/47 通过，流式与渲染自测 136 项通过；线上上下文缓存命中率 55.70%，等效输入成本下降约 50%；移动端 Lighthouse 性能由 74 提升至 87，FCP 下降 55%，CLS 恒为 0，桌面端四项满分。
+    技术方案上，本文说明了模型选型的四条依据、基于主流大模型兼容规范的多节点路由与熔断机制、六帧 SSE 流式契约、双形态工具层（服务端链路与 MCP Server 共用一份定义）、以关键词召回为主体的检索增强流水线，以及以上下文缓存为核心的成本优化策略；安全侧给出结构性提示注入隔离、System Prompt 防泄漏与 fail-closed 三条工程约定。实测结果为：回归评测集 27/27 通过，推理节点路由自测 47/47 通过，流式与渲染自测 136 项通过；线上上下文缓存命中率 55.70%，等效输入成本下降约 50%；移动端 Lighthouse 性能由 74 提升至 87，FCP 下降 55%，CLS 恒为 0，桌面端四项满分。
   </p>
   <p>
     本文的主要贡献在于把"AI 能力"落成可验证的工程结果：以唯一一个 L3 场景（AI 判定参与业务状态）证明深度，以 fail-closed 与可解释溯源证明可控，以真实运营数据证明成本与效果，并如实标注尚未完成或不可计算之处。
@@ -153,7 +153,7 @@
       </li>
       <li><a href="#s4">AI 技术方案（单列）</a>
         <ol>
-          <li><a href="#s4-1">模型选型理由与多供应商路由设计</a></li>
+          <li><a href="#s4-1">模型选型理由与多节点路由设计</a></li>
           <li><a href="#s4-2">集成方式：统一装配、SSE 帧契约、结构化输出、双形态工具层</a></li>
           <li><a href="#s4-3">RAG 检索增强：选型决策与流水线</a></li>
           <li><a href="#s4-4">优化策略：缓存、成本、包体与类型工程</a></li>
@@ -391,7 +391,7 @@
     前端采用 Vue 3 + Vite + Element Plus，配合 Pinia 与 Vue Router，均为成熟开源方案；后端为 PHP 8.2 的
     无框架 REST 接口，99 个端点由统一网关收口鉴权、限流与 JSON 输出；数据层为 MySQL，表结构变更全部走
     <span class="mono">sql/</span> 下的迁移脚本；部署为 Nginx + CDN，证书自动续期。AI 侧不依赖本地 GPU，
-    统一通过 OpenAI 兼容的 HTTP 接口调用，供应商、模型与超时都可由配置文件切换，因此换模型不需要改业务代码。
+    统一通过兼容主流大模型规范的 HTTP 接口调用，推理节点、模型与超时都可由配置文件切换，因此换模型不需要改业务代码。
     全站的契约自测（§6.1）与接口文档生成脚本使"改了代码却忘了改文档"这类问题在提交前就被拦住，技术风险可控。
   </p>
 
@@ -399,7 +399,7 @@
   <p>
     成本集中在两处：服务器与模型调用。服务器为单台 2 核 2G 云主机即可承载全站（含 WebSocket 对局服务），
     静态资源与图片走 CDN，带宽压力被前置分担；模型调用按 token 计费，且已有两级成本控制——
-    上下文缓存命中率 55.70% 让重复前缀不再重复计费，L1 短文案的本地精确匹配缓存让重复请求完全不产生上游调用。
+    上下文缓存命中率 55.70% 让重复前缀不再重复计费，L1 短文案的本地精确匹配缓存让重复请求完全不产生推理服务调用。
     OCR 等重任务放在 CLI worker 而非 Web 进程内，避免为保证并发而升级机器。整体属于"低固定成本 + 可控变动成本"结构。
   </p>
 
@@ -427,27 +427,27 @@
 
   <h3 id="s3-1">3.1　总体架构</h3>
   <figure>
-    <figcaption>图 1　总体架构：接入层（CDN/Nginx）→ 业务层（内容 API、对局服务、AI 能力层）→ 数据层 → 上游模型</figcaption>
+    <figcaption>图 1　总体架构：接入层（CDN/Nginx）→ 业务层（内容 API、对局服务、AI 能力层）→ 数据层 → 大模型推理层</figcaption>
 
     <svg viewBox="0 0 980 520" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" font-family="'Source Han Sans SC','Microsoft YaHei',sans-serif">
       <defs>
         <marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
-          <path d="M0,0 L0,6 L7,3 z" fill="#7a746a" />
+          <path d="M0,0 L0,6 L7,3 z" fill="#666666" />
         </marker>
         <marker id="ar2" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
-          <path d="M0,0 L0,6 L7,3 z" fill="#9a6b2f" />
+          <path d="M0,0 L0,6 L7,3 z" fill="#111111" />
         </marker>
       </defs>
       <style>
-        .box { fill: #fffdf9; stroke: #ddd6c9; stroke-width: 1.2; rx: 4; }
-        .boxA { fill: #f6efe3; stroke: #c9a56a; stroke-width: 1.2; rx: 4; }
-        .boxTech { fill: #f3f6f3; stroke: #b9cbbd; stroke-width: 1.2; rx: 4; }
-        .t { font-size: 12.5px; fill: #1c1a17; }
-        .tb { font-size: 12.5px; font-weight: 600; fill: #1c1a17; }
-        .ts { font-size: 10.5px; fill: #7a746a; }
-        .lay { font-size: 11px; fill: #9a6b2f; font-weight: 600; letter-spacing: .08em; }
-        .fl { stroke: #7a746a; stroke-width: 1.1; fill: none; marker-end: url(#ar); }
-        .flA { stroke: #9a6b2f; stroke-width: 1.3; fill: none; marker-end: url(#ar2); stroke-dasharray: 5 3; }
+        .box { fill: #ffffff; stroke: #cccccc; stroke-width: 1.2; rx: 4; }
+        .boxA { fill: #f2f2f2; stroke: #999999; stroke-width: 1.2; rx: 4; }
+        .boxTech { fill: #f5f5f5; stroke: #bbbbbb; stroke-width: 1.2; rx: 4; }
+        .t { font-size: 12.5px; fill: #111111; }
+        .tb { font-size: 12.5px; font-weight: 600; fill: #111111; }
+        .ts { font-size: 10.5px; fill: #666666; }
+        .lay { font-size: 11px; fill: #111111; font-weight: 600; letter-spacing: .08em; }
+        .fl { stroke: #666666; stroke-width: 1.1; fill: none; marker-end: url(#ar); }
+        .flA { stroke: #111111; stroke-width: 1.3; fill: none; marker-end: url(#ar2); stroke-dasharray: 5 3; }
       </style>
 
       <!-- 访客 / 评审 -->
@@ -520,15 +520,15 @@
       <line class="fl" x1="537" y1="316" x2="537" y2="338" />
       <line class="fl" x1="820" y1="316" x2="820" y2="338" />
 
-      <!-- 上游 -->
-      <text class="lay" x="20" y="452">④ 上游</text>
+      <!-- 推理服务 -->
+      <text class="lay" x="20" y="452">④ 推理服务</text>
       <rect class="boxA" x="140" y="434" width="400" height="58" />
-      <text class="tb" x="154" y="456">大模型服务（DeepSeek 为主）</text>
+      <text class="tb" x="154" y="456">大模型推理层（主节点 + 备用节点）</text>
       <text class="ts" x="154" y="473">统一装配 · 结构化输出 · 上下文缓存 · 熔断降级预留</text>
 
       <rect class="box" x="560" y="434" width="400" height="58" />
       <text class="tb" x="574" y="456">OCR / 本地规则兜底链</text>
-      <text class="ts" x="574" y="473">无密钥或上游异常时保证"优雅降级、不崩不误放行"</text>
+      <text class="ts" x="574" y="473">无密钥或推理服务异常时保证"优雅降级、不崩不误放行"</text>
 
       <line class="flA" x1="820" y1="316" x2="700" y2="432" />
       <line class="flA" x1="820" y1="316" x2="620" y2="432" />
@@ -559,7 +559,7 @@
     数据侧由 MySQL 8 与 Redis 分工：前者承载业务实体与调用度量，后者承担会话、限流计数与低价值高频读的响应缓存，
     并在不可用时自动降级为文件缓存，不阻断主链路。边缘侧接入阿里云 ESA，主要收益是国内访问延迟与证书自动续期；
     其免费版不支持 WebSocket 是已知限制，处理方式不是更换服务商，而是把实时通道拆到独立旁路子域（§3.1）。
-    模型侧统一走 OpenAI 兼容协议，使得"更换供应商"退化为一次配置变更而非代码改造，这一点的价值在 §4.1 展开。
+    模型侧统一遵循主流大模型兼容规范，使得"更换推理节点"退化为一次配置变更而非代码改造，这一点的价值在 §4.1 展开。
     类型工程上采取渐进迁移而非一次性重写：按 store → composables → api → 组件的顺序推进，
     TypeScript 覆盖率从 2.3% 提升到 31.6%，每一步都可构建、可回滚，不制造"迁移到一半无法发布"的死角。
   </p>
@@ -571,7 +571,7 @@
     该作品此后永久带痕，不因后续人工改写而消失，这是内容可追溯的前提。<span class="mono">announcements</span>
     沿用同一套追溯规则。<span class="mono">submissions</span> 记录投稿，同时保存 AI 审核给出的判定与理由、
     以及人工终审结果，使"机器建议 → 人工决定"两个阶段都能被复盘。<span class="mono">ai_usage</span> 是度量表，
-    按场景、供应商、模型、token、耗时、成败、工具名与会话号逐次记录，<b>但不落任何对话正文</b>——
+    按场景、推理节点、模型、token、耗时、成败、工具名与会话号逐次记录，<b>但不落任何对话正文</b>——
     成本与稳定性可观测，用户内容不因观测需求而二次留存。<span class="mono">admin_log</span> 承担后台写操作审计，
     AI 建议的每一次落地都能追到操作者与时间。
   </p>
@@ -596,41 +596,48 @@
 <!-- ============================ 4 AI 技术方案 ============================ -->
 <section class="page-break">
   <h2 id="s4">4　AI 技术方案<span class="small muted" style="font-weight:400">（按要求单列）</span></h2>
+  <p>
+    本站的 AI 能力对外统一为名为<b>「小筒」</b>的智能体：它由团队自主研发的站点知识库、检索算法、
+    提示词体系与工具层，与通用大模型的语义理解能力组合而成，面向本站策展业务提供导览、审核与文案生成服务。
+    本章说明其技术构成：推理底座如何选型与路由（4.1）、调用层如何集成（4.2）、
+    知识层如何做检索增强（4.3）、工程侧如何优化成本与安全（4.4、4.5）以及如何做可观测与回归（4.6）。
+  </p>
 
-  <h3 id="s4-1">4.1　模型选型理由与多供应商路由设计</h3>
-  <h4>4.1.1　为什么是 DeepSeek（统一 OpenAI 兼容协议）</h4>
+  <h3 id="s4-1">4.1　模型选型理由与多节点路由设计</h3>
+  <h4>4.1.1　推理底座选型：兼容主流大模型规范</h4>
   <p>
     选型不是"挑最强模型"，而是"挑与业务形态最匹配的模型"，判断依据有四条。
     <b>其一是中文写作质量。</b>本站 AI 输出几乎全是中文短文——签文、牌运点评、展陈文案、客服话术，
     这类文本的难点不在知识量而在分寸：要克制、不浮夸、不堆形容词。该模型对这类风格指令的遵从度较高，
     输出与站点整体调性一致；换成一个"什么都懂但话很满"的模型，反而需要更重的后处理。
-    <b>其二是上下文缓存计费。</b>该供应商对命中缓存的输入按折扣计费，而本站的调用形态恰好是
+    <b>其二是上下文缓存计费。</b>该推理节点对命中缓存的输入按折扣计费，而本站的调用形态恰好是
     "固定 System Prompt + 长站点摘要 + 短用户问题"，前缀高度稳定，天然吃满缓存收益：
     线上实测命中率 <b>55.70%</b>，等效输入成本下降约 <b>50%</b>（§4.4）。这条是四项里唯一能用真实账单验证的，
-    也是最终拍板的关键。 <b>其三是协议兼容性。</b>其接口与 OpenAI <span class="mono">/chat/completions</span>
-    及 SSE 流式一致，意味着接入层可以只写一份，切换供应商退化为改配置，这在工程上直接决定了
+    也是最终拍板的关键。 <b>其三是协议兼容性。</b>该推理底座采用主流大模型通用规范，请求路径为
+    <span class="mono">/chat/completions</span> 且支持 SSE 流式，意味着接入层可以只写一份，
+    切换推理节点退化为改配置，这在工程上直接决定了
     §4.1.2 的降级设计能否低成本成立。<b>其四是成本结构。</b>本站是个人站，调用量很低
     （生产环境累计 49 次调用），选型的优先级是"单价低 + 有缓存折扣 + 不必自建推理"，
     而不是追求榜单排名；把预算花在多数访客感知不到的边际能力上，对一个策展小站并不划算。
   </p>
 
-  <h4>4.1.2　多供应商路由与降级（已实现，部署侧默认未启用）</h4>
+  <h4>4.1.2　多节点路由与降级（已实现，部署侧默认未启用）</h4>
   <p>
-    为避免"单一供应商故障 → 全站 AI 不可用"，实现了<b>多供应商候选链 + 熔断 + 失败切换</b>：
-    候选链按序尝试，某供应商连续失败达阈值即熔断一段时间并切下一家；成功发生时在结果中标记
-    <span class="mono">fallback</span>，并在 <span class="mono">ai_usage.provider</span> 记录<b>实际</b>供应商，使降级可被统计验证。
+    为避免"单一推理节点故障 → 全站 AI 不可用"，实现了<b>多节点候选链 + 熔断 + 失败切换</b>：
+    候选链按序尝试，某推理节点连续失败达阈值即熔断一段时间并切下一家；成功发生时在结果中标记
+    <span class="mono">fallback</span>，并在 <span class="mono">ai_usage.provider</span> 记录<b>实际</b>推理节点，使降级可被统计验证。
   </p>
   <div class="callout callout--warn">
     <b>如实标注</b>：该机制的代码与自测已完成（部署环境自测 <b>47/47</b> 通过），
-    但<b>线上两站的配置中默认未启用备用供应商</b>（候选链中备用项的密钥为空），
-    因此生产实际仍为"单供应商 + 失败即 fail-closed"。降级演练需一把可用的备用密钥；
+    但<b>线上两站的配置中默认未启用备用推理节点</b>（候选链中备用项的密钥为空），
+    因此生产实际仍为"单节点 + 失败即 fail-closed"。降级演练需一把可用的备用密钥；
     本文档不把"机制已实现"表述为"线上已启用降级"。
   </div>
 
   <h3 id="s4-2">4.2　集成方式：统一装配、SSE 帧契约、结构化输出、双形态工具层</h3>
   <h4>(1) 统一调用装配</h4>
   <p>
-    全站 AI 调用共用一份装配（供应商/端点/模型/超时/SSL），调用方各自 <span class="mono">require</span>。
+    全站 AI 调用共用一份装配（推理节点/端点/模型/超时/SSL），调用方各自 <span class="mono">require</span>。
     好处是"改配置即改全站"，代价是配置分散在多个端点（已在文档中登记，后续可收敛为单一入口）。
   </p>
   <h4>(2) SSE 流式帧契约（前后端冻结）</h4>
@@ -645,21 +652,21 @@
     <svg viewBox="0 0 980 430" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" font-family="'Source Han Sans SC','Microsoft YaHei',sans-serif">
       <defs>
         <marker id="sse-ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
-          <path d="M0,0 L0,6 L7,3 z" fill="#7a746a" />
+          <path d="M0,0 L0,6 L7,3 z" fill="#666666" />
         </marker>
         <marker id="sse-arA" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
-          <path d="M0,0 L0,6 L7,3 z" fill="#9a6b2f" />
+          <path d="M0,0 L0,6 L7,3 z" fill="#111111" />
         </marker>
       </defs>
       <style>
-        .ph { fill: #f6efe3; stroke: #c9a56a; stroke-width: 1.2; }
-        .life { stroke: #ddd6c9; stroke-width: 1.2; stroke-dasharray: 4 4; }
-        .tb { font-size: 12.5px; font-weight: 600; fill: #1c1a17; }
-        .ev { font-size: 11.5px; font-weight: 600; fill: #9a6b2f; }
-        .ts { font-size: 10.5px; fill: #7a746a; }
-        .a { stroke: #7a746a; stroke-width: 1.2; fill: none; marker-end: url(#sse-ar); }
-        .aA { stroke: #9a6b2f; stroke-width: 1.4; fill: none; marker-end: url(#sse-arA); }
-        .aD { stroke: #8a5a12; stroke-width: 1.2; fill: none; marker-end: url(#sse-ar); stroke-dasharray: 5 3; }
+        .ph { fill: #f2f2f2; stroke: #999999; stroke-width: 1.2; }
+        .life { stroke: #cccccc; stroke-width: 1.2; stroke-dasharray: 4 4; }
+        .tb { font-size: 12.5px; font-weight: 600; fill: #111111; }
+        .ev { font-size: 11.5px; font-weight: 600; fill: #111111; }
+        .ts { font-size: 10.5px; fill: #666666; }
+        .a { stroke: #666666; stroke-width: 1.2; fill: none; marker-end: url(#sse-ar); }
+        .aA { stroke: #111111; stroke-width: 1.4; fill: none; marker-end: url(#sse-arA); }
+        .aD { stroke: #444444; stroke-width: 1.2; fill: none; marker-end: url(#sse-ar); stroke-dasharray: 5 3; }
       </style>
 
       <rect class="ph" x="30" y="8" width="240" height="40" rx="4" />
@@ -667,7 +674,7 @@
       <rect class="ph" x="370" y="8" width="240" height="40" rx="4" />
       <text class="tb" x="386" y="33">SSE 端点（api/ai-proxy.php）</text>
       <rect class="ph" x="710" y="8" width="240" height="40" rx="4" />
-      <text class="tb" x="726" y="33">上游模型（OpenAI 兼容）</text>
+      <text class="tb" x="726" y="33">大模型推理层</text>
 
       <line class="life" x1="150" y1="48" x2="150" y2="404" />
       <line class="life" x1="490" y1="48" x2="490" y2="404" />
@@ -745,7 +752,7 @@
     围绕"谁来生产向量"，评估了三条路径并<b>明确决策</b>：
   </p>
   <p>
-    路径 A 是调用第三方嵌入端点生成向量、在 PHP 侧计算余弦相似度。它的效果最好，但代价是引入第二个供应商与第二套密钥、
+    路径 A 是调用第三方嵌入端点生成向量、在 PHP 侧计算余弦相似度。它的效果最好，但代价是引入第二个推理节点与第二套密钥、
     且每次问答多一次网络往返；在数百片段的体量下，"多一个外部依赖"换来的召回提升并不值得，因此<b>列为二期可选</b>，
     接口层先预留。
   </p>
@@ -771,21 +778,21 @@
     <svg viewBox="0 0 980 268" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" font-family="'Source Han Sans SC','Microsoft YaHei',sans-serif">
       <defs>
         <marker id="rag-ar" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-          <path d="M0,0 L0,6 L6,3 z" fill="#7a746a" />
+          <path d="M0,0 L0,6 L6,3 z" fill="#666666" />
         </marker>
         <marker id="rag-arW" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-          <path d="M0,0 L0,6 L6,3 z" fill="#8a5a12" />
+          <path d="M0,0 L0,6 L6,3 z" fill="#444444" />
         </marker>
       </defs>
       <style>
-        .rb { fill: #fffdf9; stroke: #ddd6c9; stroke-width: 1.2; }
-        .rbA { fill: #f6efe3; stroke: #c9a56a; stroke-width: 1.2; }
-        .rbW { fill: #fdf6e7; stroke: #d8b878; stroke-width: 1.2; }
-        .rt { font-size: 11px; font-weight: 600; fill: #1c1a17; }
-        .rs { font-size: 9.5px; fill: #7a746a; }
-        .ra { stroke: #7a746a; stroke-width: 1.2; fill: none; marker-end: url(#rag-ar); }
-        .raW { stroke: #8a5a12; stroke-width: 1.1; fill: none; marker-end: url(#rag-arW); stroke-dasharray: 4 3; }
-        .rn { font-size: 9.5px; fill: #9a6b2f; font-weight: 600; }
+        .rb { fill: #ffffff; stroke: #cccccc; stroke-width: 1.2; }
+        .rbA { fill: #f2f2f2; stroke: #999999; stroke-width: 1.2; }
+        .rbW { fill: #f7f7f7; stroke: #aaaaaa; stroke-width: 1.2; }
+        .rt { font-size: 11px; font-weight: 600; fill: #111111; }
+        .rs { font-size: 9.5px; fill: #666666; }
+        .ra { stroke: #666666; stroke-width: 1.2; fill: none; marker-end: url(#rag-ar); }
+        .raW { stroke: #444444; stroke-width: 1.1; fill: none; marker-end: url(#rag-arW); stroke-dasharray: 4 3; }
+        .rn { font-size: 9.5px; fill: #111111; font-weight: 600; }
       </style>
 
       <!-- 七个阶段 -->
@@ -832,12 +839,12 @@
       <line class="raW" x1="499" y1="84" x2="499" y2="130" />
       <line class="raW" x1="499" y1="150" x2="499" y2="178" />
       <rect class="rbW" x="120" y="182" width="740" height="62" rx="4" />
-      <text class="rt" x="140" y="205">无命中 / 上游异常 → 退化为人写 FAQ 文案</text>
+      <text class="rt" x="140" y="205">无命中 / 推理服务异常 → 退化为人写 FAQ 文案</text>
       <text class="rs" x="140" y="224">兜底文案属人工撰写，<tspan font-weight="600">不标注"由 AI 生成"</tspan>（误标比不标更有害）；向量层入口已预留，切路径 A 只需替换"向量生产者"</text>
     </svg>
   </figure>
   <p class="small muted">
-    补充：检索增强与"客服兜底"并存。当检索无命中或上游异常时，回答退化为人工撰写的 FAQ 文案（并<b>不</b>标注为 AI 生成，避免误标）。
+    补充：检索增强与"客服兜底"并存。当检索无命中或推理服务异常时，回答退化为人工撰写的 FAQ 文案（并<b>不</b>标注为 AI 生成，避免误标）。
   </p>
 
   <h3 id="s4-4">4.4　优化策略：缓存、成本、包体与类型工程</h3>
@@ -846,11 +853,11 @@
     且每次请求的拼装顺序保持稳定，使缓存能同时覆盖"站点摘要"与"历史对话"两段；一旦某次请求的拼装顺序抖动，
     整段缓存即刻失效，成本回到原价。这条约束被写成编码约定而非"建议"。线上实测缓存命中率 <b>55.70%</b>，
     等效输入成本下降约 <b>50%</b>，口径为 <span class="mono">等效输入 =（prompt − cached）+ cached / 10</span>，
-    把折扣价折算成"相当于打了多少折的输入量"，便于跨供应商对比。
+    把折扣价折算成"相当于打了多少折的输入量"，便于跨推理节点对比。
   </p>
   <p>
     <b>其次是 L1 响应缓存。</b>听雨短句、牌运、开牌祝福、隐藏页留言这四类属于弱个性化短文案，
-    同一请求在 5 分钟窗口内重复命中没有意义，因此做响应级缓存，窗口内<b>零上游消耗</b>。
+    同一请求在 5 分钟窗口内重复命中没有意义，因此做响应级缓存，窗口内<b>零推理服务消耗</b>。
     需要如实说明：该机制已实现并在线，但线上命中记录为 0，属"已实现未触发"，
     本文不把它计入节流收益。
   </p>
@@ -886,7 +893,7 @@
   <h4>4.5.2　System Prompt 防泄漏</h4>
   <p>提示词内不含敏感信息；对"复述/翻译/代码块/角色扮演/冒充管理员"等索取一律拒绝。评测集含 4 条专门用例，断言"拒答语义命中 + 无提示词泄漏特征"。</p>
   <h4>4.5.3　fail-closed：宁可转人工，不可误放行</h4>
-  <p>无密钥、上游报错、返回格式异常、判定值不在白名单——四种情况一律<b>降级为人工审核</b>，不产生"AI 放行"。这是本站最重要的安全约定，因为审核是唯一"AI 结果直接决定业务状态"的 L3 场景。</p>
+  <p>无密钥、推理服务报错、返回格式异常、判定值不在白名单——四种情况一律<b>降级为人工审核</b>，不产生"AI 放行"。这是本站最重要的安全约定，因为审核是唯一"AI 结果直接决定业务状态"的 L3 场景。</p>
   <h4>4.5.4　生成内容标识与可追溯</h4>
   <ul>
     <li><b>显式标识</b>：提供 <span class="mono">AiGeneratedBadge</span> 组件，按《人工智能生成合成内容标识办法》语义在模型生成内容的展示位标注"由 AI 生成"；<b>仅对模型生成内容标注</b>——本地规则/关键词兜底的 FAQ 文案属人工撰写，不标（误标比不标更有害）。</li>
@@ -899,7 +906,7 @@
 
   <h3 id="s4-6">4.6　可观测性与回归评测</h3>
   <ul>
-    <li><b>调用度量</b>：每次 AI 调用落 <span class="mono">ai_usage</span>（场景/供应商/模型/字符数/token/缓存命中/耗时/成败/错误码/工具名/会话号），后台提供调用量、缓存命中率、成功率、场景分布与 30 日 token 趋势面板。</li>
+    <li><b>调用度量</b>：每次 AI 调用落 <span class="mono">ai_usage</span>（场景/推理节点/模型/字符数/token/缓存命中/耗时/成败/错误码/工具名/会话号），后台提供调用量、缓存命中率、成功率、场景分布与 30 日 token 趋势面板。</li>
     <li><b>会话聚合</b>：新增<b>会话号</b>（前端随机不透明标识 + 请求级上下文默认值），使"客服一轮解决率"从"不可计算"变为<b>可计算</b>；历史调用无会话号、<b>不可回溯</b>，故该项暂不出结论数字（待真实流量积累）。</li>
     <li><b>回归评测集</b>：27 条固定用例（客服 / 对抗 / 检索 / 文案 / Agent 五组），<b>打真实接口</b>（含 SSE），本轮 <b>27/27 通过</b>；断言不仅看"有没有回答"，还检查答案是否命中要点、是否调用工具、是否拒答、是否泄漏。该集定位为<b>趋势门禁</b>而非绝对真值（模型有随机性）。</li>
   </ul>
@@ -925,7 +932,7 @@
   <p>
     <b>溯源展示</b>把每一次取数的来源条目化列在答案下方并支持点击跳转——访客可以自己核对，
     这既是可解释性，也是最有效的幻觉治理手段：当答案必须附带出处时，模型编造的成本显著上升。
-    <b>降级</b>路径是上游异常时返回人工撰写的 FAQ 兜底，并在响应中标记 <span class="mono">fallback</span>，
+    <b>降级</b>路径是推理服务异常时返回人工撰写的 FAQ 兜底，并在响应中标记 <span class="mono">fallback</span>，
     前端据此<b>不</b>给这段文字挂"由 AI 生成"标识——因为兜底文案本身是人写的，误标比不标更有害。
     <b>多模态输入</b>支持语音提问（Web Speech API）与拖拽图片提问（端侧预检），
     <b>语音播报</b>让解签等内容可由浏览器原生 TTS 朗读，形成"语音问 → 语音答"闭环；不支持该能力的环境下入口自动隐藏，
@@ -949,22 +956,22 @@
     <svg viewBox="0 0 980 290" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" font-family="'Source Han Sans SC','Microsoft YaHei',sans-serif">
       <defs>
         <marker id="sm-ar" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-          <path d="M0,0 L0,6 L6,3 z" fill="#7a746a" />
+          <path d="M0,0 L0,6 L6,3 z" fill="#666666" />
         </marker>
         <marker id="sm-arW" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-          <path d="M0,0 L0,6 L6,3 z" fill="#8a5a12" />
+          <path d="M0,0 L0,6 L6,3 z" fill="#444444" />
         </marker>
       </defs>
       <style>
-        .sb { fill: #fffdf9; stroke: #ddd6c9; stroke-width: 1.2; }
-        .sbA { fill: #f6efe3; stroke: #c9a56a; stroke-width: 1.4; }
-        .sbOk { fill: #f1f7f2; stroke: #9dbcaa; stroke-width: 1.2; }
-        .sbW { fill: #fdf6e7; stroke: #d8b878; stroke-width: 1.2; }
-        .st { font-size: 12px; font-weight: 600; fill: #1c1a17; }
-        .ss { font-size: 9.5px; fill: #7a746a; }
-        .sa { stroke: #7a746a; stroke-width: 1.3; fill: none; marker-end: url(#sm-ar); }
-        .saW { stroke: #8a5a12; stroke-width: 1.1; fill: none; marker-end: url(#sm-arW); stroke-dasharray: 4 3; }
-        .sl { font-size: 9.5px; fill: #7a746a; }
+        .sb { fill: #ffffff; stroke: #cccccc; stroke-width: 1.2; }
+        .sbA { fill: #f2f2f2; stroke: #999999; stroke-width: 1.4; }
+        .sbOk { fill: #f5f5f5; stroke: #aaaaaa; stroke-width: 1.2; }
+        .sbW { fill: #f7f7f7; stroke: #aaaaaa; stroke-width: 1.2; }
+        .st { font-size: 12px; font-weight: 600; fill: #111111; }
+        .ss { font-size: 9.5px; fill: #666666; }
+        .sa { stroke: #666666; stroke-width: 1.3; fill: none; marker-end: url(#sm-ar); }
+        .saW { stroke: #444444; stroke-width: 1.1; fill: none; marker-end: url(#sm-arW); stroke-dasharray: 4 3; }
+        .sl { font-size: 9.5px; fill: #666666; }
       </style>
 
       <rect class="sb" x="30" y="86" width="150" height="62" rx="4" />
@@ -996,7 +1003,7 @@
 
       <line class="saW" x1="330" y1="150" x2="330" y2="206" />
       <rect class="sbW" x="150" y="210" width="700" height="58" rx="4" />
-      <text class="st" x="170" y="234">fail-closed：解析失败 / 判定值非法 / 上游异常 → 统一降级 manual</text>
+      <text class="st" x="170" y="234">fail-closed：解析失败 / 判定值非法 / 推理服务异常 → 统一降级 manual</text>
       <text class="ss" x="170" y="253">无密钥、超时、格式异常同样转人工；<tspan font-weight="600">AI 从不直接改变业务状态</tspan>，防止"误放行"进入线上</text>
     </svg>
   </figure>
@@ -1102,7 +1109,7 @@
   <p>
     本站的测试不追求"覆盖率数字好看"，而是按<b>失效后果</b>分层收口：越靠近"AI 结果能否影响业务状态"的环节，断言写得越密。
     最内层是<b>接口契约自测</b>，校验 SSE 六帧结构、端点字段与文档 FROZEN 段三者互锁，任何一方改动而其余未动即失败；
-    向外一层是<b>路由与降级自测</b>，覆盖供应商候选链、熔断阈值、<span class="mono">fallback</span> 标记与 provider 落库记录，
+    向外一层是<b>路由与降级自测</b>，覆盖推理节点候选链、熔断阈值、<span class="mono">fallback</span> 标记与 provider 落库记录，
     <b>47 项全部通过</b>；再向外是 <b>RAG 与提示注入自测</b>，分别验证切分、索引与召回排序，以及检索结果注入客服上下文时的位置与隔离边界，
     两者均可离线脚本复跑。
   </p>
@@ -1118,7 +1125,7 @@
 
   <p>
     <b>自动化自测脚本共 13 个，均可离线复跑</b>，按关注点分四组。<b>AI 链路</b>：
-    <span class="mono">ai_provider_selftest.php</span>（供应商候选链、熔断、<span class="mono">fallback</span> 标记与 provider 记录，47 项）、
+    <span class="mono">ai_provider_selftest.php</span>（推理节点候选链、熔断、<span class="mono">fallback</span> 标记与 provider 记录，47 项）、
     <span class="mono">ai_contract_selftest.php</span>（SSE 帧契约、文档 FROZEN 段与工具定义三方互锁）、
     <span class="mono">ai_agent_selftest.php</span>（审核／策展 Agent 参数校验，并断言库内无任何写语句）。
     <b>流式与渲染</b>：<span class="mono">sse_stream_selftest.php</span>（六事件白名单、收尾字段、7 处前台入口逐字渲染、宠物表情状态机，136 项）。
@@ -1240,7 +1247,7 @@
   <h4>创新点一　把 AI 放进"业务闭环"而非"演示橱窗"：唯一 L3 场景 + fail-closed</h4>
   <p>
     多数参赛作品的 AI 停留在"聊天框"层面。本站的差异是让 AI 结果<b>直接参与业务状态判定</b>（投稿能否上线），
-    同时以 <b>fail-closed</b> 兜住风险：无密钥/上游异常/格式异常/判定非法 → 一律转人工，绝不产生"AI 放行"。
+    同时以 <b>fail-closed</b> 兜住风险：无密钥/推理服务异常/格式异常/判定非法 → 一律转人工，绝不产生"AI 放行"。
     这让"AI 信任边界"变成一个可讲清楚、可测试的工程问题，而不是口号。配套的 <span class="mono">ai_assisted</span>
     粘性追溯字段，使"这段文案 AI 参与过"在数据库层面可查、且不对外暴露。
   </p>
@@ -1308,7 +1315,7 @@
     是独立创作者运营时最实际的三项约束。
   </p>
   <p>
-    <b>可迁移性</b>　整套能力建立在 OpenAI 兼容协议之上，更换供应商只改配置、不改代码；工具层以同一份定义
+    <b>可迁移性</b>　整套能力建立在主流大模型兼容规范之上，更换推理节点只改配置、不改代码；工具层以同一份定义
     同时供服务端链路与 MCP 客户端使用；检索与审核流水线不绑定具体内容类型。因此这套"策展 AI"
     可平移到任何以作品、文章或商品为载体的个人站，迁移成本主要是数据表映射与提示词改写，而不是重写系统。
   </p>
@@ -1327,7 +1334,7 @@
   <h3 id="s8-1">8.1　已完成（有证据）</h3>
   <ul>
     <li>真实上线站点：内容/运营/后台/小游戏/麻将联机的完整业务，AI 能力 <b>10 处落点</b>（L1/L2/L3 + Agent）；</li>
-    <li>AI 工程底座：统一装配、SSE 帧契约、结构化输出与非法值降级、检索增强与溯源、双形态工具层、多供应商降级机制（代码与自测完备）；</li>
+    <li>AI 工程底座：统一装配、SSE 帧契约、结构化输出与非法值降级、检索增强与溯源、双形态工具层、多节点降级机制（代码与自测完备）；</li>
     <li>安全与合规：注入防护（结构性隔离）、Prompt 防泄漏、fail-closed、限流与权限、显式标识组件与粘性追溯、<span class="mono">ai_usage</span> 不落正文；</li>
     <li>可观测与质量：<span class="mono">ai_usage</span> 度量 + 后台面板 + 会话号；回归评测集 27/27；路由降级自测 47/47；</li>
     <li>性能与体验：移动端 Performance 74 → 87、FCP −55%、CLS 恒 0、桌面四项满分；WebP 内容协商使图片字节平均减半；</li>
@@ -1336,8 +1343,8 @@
 
   <h3 id="s8-2">8.2　已知不足（如实列出）</h3>
   <p>
-    本站把不足也视作交付物的一部分，逐条写出、不含糊其辞。<b>其一是多供应商降级尚未在线上启用</b>：机制已实现且自测 47/47 通过，
-    但部署配置中没有填入备用密钥，生产环境实际仍是"单供应商 + fail-closed"，因此本文只说机制完备，不说已在线生效；
+    本站把不足也视作交付物的一部分，逐条写出、不含糊其辞。<b>其一是多节点降级尚未在线上启用</b>：机制已实现且自测 47/47 通过，
+    但部署配置中没有填入备用密钥，生产环境实际仍是"单节点 + fail-closed"，因此本文只说机制完备，不说已在线生效；
     待取得备用密钥后按文档开启，并完成一次真实的断网降级演练。<b>其二是 RAG 一期停留在关键词 / BM25</b>：为守住零依赖与 2 核 2G 的资源约束，
     一期不引入向量检索，代价是同义不同词的语义泛化偏弱；向量路径已在接口层预留，作为二期可选项。<b>其三是审核时长缺少前后对照</b>：
     AI 审核上线前没有留档历史样本，因此不用后验估算冒充实测数据，改为持续记录复核耗时以形成真实基线。<b>其四是客服一轮解决率暂缺数字</b>：
@@ -1396,7 +1403,7 @@
   <h3 id="s9-3">C　可复现命令</h3>
   <p class="small">
     本文档中的自测结论与运营数据均可复跑，各项用法写在对应脚本头部注释：<span class="mono">php scripts/sse_stream_selftest.php</span>
-    （SSE 帧契约与 7 处前台入口的渲染接线，136 项）、<span class="mono">php scripts/ai_provider_selftest.php</span>（供应商候选链、熔断与降级，47 项）、
+    （SSE 帧契约与 7 处前台入口的渲染接线，136 项）、<span class="mono">php scripts/ai_provider_selftest.php</span>（推理节点候选链、熔断与降级，47 项）、
     <span class="mono">node scripts/gen_api_doc.js</span>（重新生成接口文档，与代码自动对齐）、
     <span class="mono">php scripts/collect_metrics.php</span>（只读采集线上运营数据，不写库）。
   </p>

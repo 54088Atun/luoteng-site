@@ -16,7 +16,7 @@
 
 | 接口 | 方法 | 参数 | 说明 |
 | --- | --- | --- | --- |
-| `/api/ai-keys.example` | GET | - | AI 供应商配置示例（可入库） |
+| `/api/ai-keys.example` | GET | - | AI 推理节点配置示例（可入库） |
 | `/api/ai-keys.local` | GET | - | ai-keys.local.php |
 | `/api/artwork_hot` | GET | `limit` | 主页作品集 - 点击热度排行榜 API |
 | `/api/artwork_stats` | GET | - | 画廊 - 热度榜 + 历史对比 API（创新模块2） |
@@ -73,7 +73,7 @@
 | 接口 | 方法 | 权限 | 参数 | 说明 |
 | --- | --- | --- | --- | --- |
 | `/api/admin/artwork_images` | GET, POST, DELETE | CSRF | `id`, `artwork_id`, `image_url` | admin/artwork_images.php |
-| `/api/ai-proxy` | GET | login / RateLimit | - | AI 代理接口（SSE 流式） 前端不再直接调用上游模型（DeepSeek），统一由后端代理 |
+| `/api/ai-proxy` | GET | login / RateLimit | - | AI 代理接口（SSE 流式） 前端不接触推理密钥，统一由后端代理调用推理服务 |
 | `/api/chatbot` | GET | RateLimit | `choices` | AI 智能客服（AI-01） |
 | `/api/chatbot_stream` | GET | RateLimit | - | AI 智能客服 · 流式版（P0-17 / P0-18 / P0-12） |
 | `/api/comments` | GET | CSRF / RateLimit | `artwork_id`, `id`, `content`, `parent_id` | comments.php |
@@ -156,7 +156,7 @@
 | `/api/ai_agent_lib.php` | api/ai_agent_lib.php - Agent 循环公共库（P0-3 / P0-4 / P1-2 / P0-11） |
 | `/api/ai_cache_lib.php` | api/ai_cache_lib.php - L1 短文案的精确匹配响应缓存（P2-4） |
 | `/api/ai_guard_lib.php` | api/ai_guard_lib.php - AI 提示注入防护公共库（对应 OWASP LLM01: Prompt Injection） |
-| `/api/ai_provider_lib.php` | AI 供应商路由与降级（P0-1） |
+| `/api/ai_provider_lib.php` | AI 推理节点路由与降级（P0-1） |
 | `/api/ai_tools_lib.php` | api/ai_tools_lib.php - 站点数据工具层（Function Calling，供 AI 客服「小筒」按需调用） |
 | `/api/ai_usage_lib.php` | api/ai_usage_lib.php - AI 调用用量记录库（P0-2） |
 | `/api/chatbot_prompt_lib.php` | 客服提示词与 FAQ 兜底（api/chatbot.php 与 api/chatbot_stream.php 共用） |
@@ -209,7 +209,7 @@ JSON 以 UTF-8 原样编码（不转义中文、不转义斜杠），故 `data` 
 
 | event | 时机 | 字段 |
 | --- | --- | --- |
-| `meta` | 连接建立后的首帧，有且仅一帧 | `stream:true`；`configured:bool`（上游密钥是否就绪） |
+| `meta` | 连接建立后的首帧，有且仅一帧 | `stream:true`；`configured:bool`（推理服务密钥是否就绪） |
 | `thinking` | 思考态，可 0~多次 | `phase`：`analyze` \| `tool` \| `answer`；`text:string`（给访客看的一句话） |
 | `tool_call` | 每次工具执行后 | `name:string`、`label:string`（已本地化的说明，如「搜索作品：治愈」）、`ok:bool`、`ms:int` |
 | `delta` | 正文增量，可多次 | `text:string`（增量片段，前端按序累加，不可当作完整句） |
@@ -221,23 +221,23 @@ JSON 以 UTF-8 原样编码（不转义中文、不转义斜杠），故 `data` 
 ### 4. 收尾序列与 done 的三种形态
 
 统一收尾序列（成功、降级、失败均适用）：`...业务帧...` → `[error（可选）]` → `done`（必有，最后一帧）。
-前端只需一套解析逻辑，不必区分「限流 / 未配置密钥 / 上游故障」。
+前端只需一套解析逻辑，不必区分「限流 / 未配置密钥 / 推理服务故障」。
 
 | 场景 | 是否发 error | done 字段 |
 | --- | --- | --- |
 | 正常回答 | 否 | `ok:true`、`fallback:false`、`model`、`rounds`、`tool_calls`、`reply_chars`、`prompt_tokens`、`reply_tokens`、`cached_tokens`、`sources`、`ui` |
-| 未配置上游密钥（FAQ 兜底） | 否 | `ok:true`、`fallback:true`、`configured:false`、`tool_calls:0` |
-| 上游未产出正文（FAQ 兜底） | 否 | `ok:true`、`fallback:true`、`model`、`rounds`、`tool_calls` 等 |
+| 未配置推理服务密钥（FAQ 兜底） | 否 | `ok:true`、`fallback:true`、`configured:false`、`tool_calls:0` |
+| 推理服务未产出正文（FAQ 兜底） | 否 | `ok:true`、`fallback:true`、`model`、`rounds`、`tool_calls` 等 |
 | 参数 / 限流 / 服务异常 | 是 | `ok:false`、`fallback:true`（`rate_limited` 额外带 `retry_after`） |
 
 字段口径：
 
 - `fallback`：本次回答是否走了 FAQ 兜底；前端据此决定不挂「AI 生成」标记。
 - `model`：实际服务模型；取不到时为空串。
-- `rounds`：上游往返轮数（含工具轮），上限 `CHAT_STREAM_MAX_ROUNDS = 3`。
+- `rounds`：推理服务往返轮数（含工具轮），上限 `CHAT_STREAM_MAX_ROUNDS = 3`。
 - `tool_calls`：本次实际执行的工具次数。
 - `reply_chars`：正文总字符数（UTF-8）。
-- `prompt_tokens` / `reply_tokens` / `cached_tokens`：仅取上游 usage，**取不到为 `null`，不做估算**。
+- `prompt_tokens` / `reply_tokens` / `cached_tokens`：仅取推理服务 usage，**取不到为 `null`，不做估算**。
 - `sources`：本次回答的**依据**（工具命中的作品 / 公告），数组；无依据时为 `[]`。前端据此渲染检索溯源（P0-7），只含标题级字段，不回显工具正文。
 - `ui`：**生成式 UI 块**（P1-11），数组；无内容时为 `[]`。元素形如 `{ type, title, items }`，`type` 白名单为 `artwork_cards` / `ranking_list` / `announcement_list`，由后端 `api/ai_tools_lib.php` 的 `ai_tool_ui_blocks()` 从**工具结果**转换而来。前端**只按白名单 type 渲染**（组件 `AiUiBlocks.vue`），未知 type 一律忽略；只含已公开的标题级字段（标题 / 分类 / 标签 / 热度 / 站内链接），不含正文与用户隐私。
 
@@ -250,14 +250,14 @@ JSON 以 UTF-8 原样编码（不转义中文、不转义斜杠），故 `data` 
 | `empty_message` | `message` 为空 | 否 |
 | `message_too_long` | `message` 超过 500 字 | 否 |
 | `server_error` | 服务端异常或致命错误（shutdown 守卫补发） | 是 |
-| 其余 | `ai_usage_err_code()` 归一后的上游 / 网络类错误码 | 是 |
+| 其余 | `ai_usage_err_code()` 归一后的推理服务 / 网络类错误码 | 是 |
 
-约定：只返回稳定错误码与一句话文案，绝不透传上游原始报错（OWASP LLM07）。
+约定：只返回稳定错误码与一句话文案，绝不透传推理服务原始报错（OWASP LLM07）。
 已经流出去的正文无法收回，前端应保留已显示内容并追加兜底提示。
 
 ### 6. 工具调用契约
 
-工具定义见 `api/ai_tools_lib.php` 的 `ai_tools_definitions()`，与上游请求的 `tools` 字段同构（OpenAI 兼容 function calling）。
+工具定义见 `api/ai_tools_lib.php` 的 `ai_tools_definitions()`，与推理服务请求的 `tools` 字段同构（主流大模型通用 function calling 规范）。
 
 | 工具名 | 用途 | 入参 | 必填 |
 | --- | --- | --- | --- |
