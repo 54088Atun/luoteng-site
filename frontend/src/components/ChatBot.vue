@@ -1,7 +1,7 @@
 <template>
   <div class="chatbot" :style="fabStyle">
     <transition name="chat-panel">
-      <div v-if="open" class="chat-panel" role="dialog" aria-label="AI 导览 Agent 小筒">
+      <div v-if="open" class="chat-panel" role="dialog" aria-label="AI 导览智能体 小筒">
         <div class="chat-header">
           <div class="chat-title">
             <!-- 与悬浮球同一形象（团子本体），复用 pet__ 系列的形状与配色，
@@ -313,7 +313,7 @@ function onVoice() {
   })
 }
 
-const WELCOME = '你好呀！我是小筒，陆筒工作室的 AI 导览 Agent。想了解作品、小游戏，还是怎么登录？随时问我～'
+const WELCOME = '你好呀！我是小筒，陆筒工作室自主研发的 AI 导览智能体。想了解作品、小游戏，还是怎么登录？随时问我～'
 const IDLE_STATUS = '在线，随时问我'
 
 const open = ref(false)

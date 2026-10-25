@@ -11,7 +11,7 @@
             </h1>
             <div class="hero__baseline" aria-hidden="true"></div>
             <p class="hero__lead-text">
-              一处收纳设计、网页实验与零碎灵感的数字自留地。投稿由 AI 策展人读懂、补齐标签与展陈文案，访客由导览 Agent 沿知识库引领发现。接纳半成品，缓慢创作，永久在建。
+              一处收纳设计、网页实验与零碎灵感的数字自留地。投稿由 AI 策展人读懂、补齐标签与展陈文案，访客由本站自研智能体「小筒」沿站点知识库引领发现。接纳半成品，缓慢创作，永久在建。
             </p>
             <div class="hero__cta">
               <router-link
