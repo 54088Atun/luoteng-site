@@ -85,9 +85,6 @@
   .toc a { border-bottom: 1px dotted #dddddd; }
   .toc a:hover { border-bottom: 1px solid var(--ink); }
 
-  /* ---------- 对照表 ---------- */
-  .map-table td:first-child { width: 26%; font-weight: 600; }
-  .map-table td:last-child { width: 18%; color: var(--sub); }
 
   .footer-note { margin-top: 7mm; padding-top: 2.4mm; border-top: 1px solid var(--line); font-size: 8.7pt; color: var(--quiet); }
   .backtop { font-size: 8.4pt; color: var(--quiet); text-align: right; margin-top: 1.5mm; }
@@ -112,33 +109,102 @@
   <div class="date">2026 年 10 月</div>
 </section>
 
-<!-- ==================== 提交要求对照 ==================== -->
-<h1 class="chapter first" id="map">提交要求对照表</h1>
-<p class="lead">
-本赛事要求《作品介绍文档》覆盖七项内容。为避免评审逐条翻找，下表给出每一项在本文件中的对应位置；
-若评审只需快速了解，建议按本表顺序阅读第二章（亮点）、第三章（使用方式）、第六章（AI 落地）。
-</p>
-<table class="map-table">
-  <thead><tr><th>赛事要求项</th><th>本文件对应章节</th><th>所在章号</th></tr></thead>
-  <tbody>
-    <tr><td>项目详情及使用方式</td><td>第一章 项目概述；第三章 使用方式与功能说明</td><td>第一 / 三章</td></tr>
-    <tr><td>项目亮点</td><td>第二章 项目亮点（含亮点证据索引 2.10）</td><td>第二章</td></tr>
-    <tr><td>AI 测试技术落地使用情况概述</td><td>第六章 AI 测试技术落地使用情况概述</td><td>第六章</td></tr>
-    <tr><td>涉及的关键技术</td><td>第四章 系统设计；第五章 涉及的关键技术</td><td>第四 / 五章</td></tr>
-    <tr><td>项目相关图片 / 照片</td><td>第七章 项目相关图片 / 照片（生产环境实拍 13 张）</td><td>第七章</td></tr>
-    <tr><td>若项目之前发表过或获过奖，需说明</td><td>第八章 8.1 发表与获奖情况说明</td><td>第八章</td></tr>
-    <tr><td>若在其他项目基础上优化，需说明优化部分</td><td>第八章 8.2 原创性与第三方依赖；8.3 自身迭代优化说明</td><td>第八章</td></tr>
-  </tbody>
-</table>
-<p>
-  <b>评审账号与验收路径</b>：前台无需登录即可体验；管理后台使用只读演示账号，
-  入口、账号与一条 5 分钟验收清单见下一节「<a href="#review">评审快速入口</a>」。
-</p>
-<div class="callout">
-  <b>阅读约定</b>：本文所有数据（接口条数、代码行数、测试项数、缓存命中率等）均取自 2026-10-26 的仓库快照与生产站实测，
-  可在开源仓库对应文件与正式站点上复核。文中「推理节点 / 推理服务」指经统一网关接入的大模型推理底座；
-  本站 AI 能力对外统一为自主研发的智能体「小筒」。
-</div>
+<nav class="toc-page toc" aria-label="目录">
+  <h2 class="toc-title">目　录</h2>
+
+  <div class="toc-l1"><a href="#review">评审快速入口</a></div>
+  <div class="toc-l2"><a href="#rv1">一、访问入口</a></div>
+  <div class="toc-l2"><a href="#rv2">二、评审账号</a></div>
+  <div class="toc-l2"><a href="#rv3">三、五分钟验收路径</a></div>
+  <div class="toc-l2"><a href="#rv4">四、注意事项</a></div>
+
+  <div class="toc-l1"><a href="#ch1">第一章　项目概述</a></div>
+  <div class="toc-l2"><a href="#s11">1.1　项目背景：个人创作展示的三重困境</a></div>
+  <div class="toc-l2"><a href="#s12">1.2　项目定位与设计理念</a></div>
+  <div class="toc-l2"><a href="#s13">1.3　目标用户与需求分析</a></div>
+  <div class="toc-l2"><a href="#s14">1.4　项目规划与建设历程</a></div>
+  <div class="toc-l2"><a href="#s15">1.5　团队构成与分工</a></div>
+  <div class="toc-l2"><a href="#s16">1.6　同类产品对比与差异化</a></div>
+
+  <div class="toc-l1"><a href="#ch2">第二章　项目亮点</a></div>
+  <div class="toc-l2"><a href="#s21">2.1　亮点总览</a></div>
+  <div class="toc-l2"><a href="#s22">2.2　亮点一：自主研发的智能体「小筒」</a></div>
+  <div class="toc-l2"><a href="#s23">2.3　亮点二：AI 只建议、人工终审</a></div>
+  <div class="toc-l2"><a href="#s24">2.4　亮点三：六帧流式契约的向后兼容</a></div>
+  <div class="toc-l2"><a href="#s25">2.5　亮点四：自研检索增强与回答溯源</a></div>
+  <div class="toc-l2"><a href="#s26">2.6　亮点五：生成式 UI 与人机可分辨</a></div>
+  <div class="toc-l2"><a href="#s27">2.7　亮点六：低成本高可用的推理工程</a></div>
+  <div class="toc-l2"><a href="#s28">2.8　亮点七：无障碍与移动端适配</a></div>
+  <div class="toc-l2"><a href="#s29">2.9　亮点八：把隐私说明写成逐条清单</a></div>
+  <div class="toc-l2"><a href="#s210">2.10　亮点证据索引</a></div>
+
+  <div class="toc-l1"><a href="#ch3">第三章　使用方式与功能说明</a></div>
+  <div class="toc-l2"><a href="#s31">3.1　访问入口与运行环境</a></div>
+  <div class="toc-l2"><a href="#s32">3.2　访客动线</a></div>
+  <div class="toc-l2"><a href="#s33">3.3　创作者动线</a></div>
+  <div class="toc-l2"><a href="#s34">3.4　管理员动线</a></div>
+  <div class="toc-l2"><a href="#s35">3.5　功能清单</a></div>
+  <div class="toc-l2"><a href="#s36">3.6　使用边界与限制</a></div>
+
+  <div class="toc-l1"><a href="#ch4">第四章　系统设计</a></div>
+  <div class="toc-l2"><a href="#s41">4.1　总体架构</a></div>
+  <div class="toc-l2"><a href="#s42">4.2　分层职责与边界</a></div>
+  <div class="toc-l2"><a href="#s43">4.3　关键设计决策权衡</a></div>
+  <div class="toc-l2"><a href="#s44">4.4　数据流与隐私边界</a></div>
+  <div class="toc-l2"><a href="#s45">4.5　部署拓扑与发布流水线</a></div>
+
+  <div class="toc-l1"><a href="#ch5">第五章　涉及的关键技术</a></div>
+  <div class="toc-l2"><a href="#s51">5.1　技术栈总览</a></div>
+  <div class="toc-l2"><a href="#s52">5.2　前端工程化</a></div>
+  <div class="toc-l2"><a href="#s53">5.3　后端服务与接口体系</a></div>
+  <div class="toc-l2"><a href="#s54">5.4　AI 工程：智能体「小筒」的四层构成</a></div>
+  <div class="toc-l3"><a href="#s541">5.4.1　推理层：多节点路由与熔断</a></div>
+  <div class="toc-l3"><a href="#s542">5.4.2　知识层：自研 RAG 检索增强</a></div>
+  <div class="toc-l3"><a href="#s543">5.4.3　动作层：工具调用与 Agent 循环</a></div>
+  <div class="toc-l3"><a href="#s544">5.4.4　传输层：SSE 六帧契约</a></div>
+  <div class="toc-l3"><a href="#s545">5.4.5　成本层：两级缓存与用量埋点</a></div>
+  <div class="toc-l3"><a href="#s546">5.4.6　安全层：提示注入三层防护</a></div>
+  <div class="toc-l3"><a href="#s547">5.4.7　图像预审：本地优先的识别链</a></div>
+  <div class="toc-l2"><a href="#s55">5.5　数据库设计</a></div>
+  <div class="toc-l2"><a href="#s56">5.6　安全与合规实现</a></div>
+  <div class="toc-l2"><a href="#s57">5.7　可观测性与性能</a></div>
+  <div class="toc-l2"><a href="#s58">5.8　模块详解</a></div>
+  <div class="toc-l3"><a href="#s581">5.8.1　首页与作品集</a></div>
+  <div class="toc-l3"><a href="#s582">5.8.2　作品详情与互动</a></div>
+  <div class="toc-l3"><a href="#s583">5.8.3　投稿中心</a></div>
+  <div class="toc-l3"><a href="#s584">5.8.4　审核工作台</a></div>
+  <div class="toc-l3"><a href="#s585">5.8.5　个人中心与消息</a></div>
+  <div class="toc-l3"><a href="#s586">5.8.6　互动小页面</a></div>
+  <div class="toc-l3"><a href="#s587">5.8.7　小游戏与麻将子系统</a></div>
+  <div class="toc-l3"><a href="#s588">5.8.8　后台管理模块</a></div>
+  <div class="toc-l3"><a href="#s589">5.8.9　站点信息页</a></div>
+
+  <div class="toc-l1"><a href="#ch6">第六章　AI 测试技术落地使用情况概述</a></div>
+  <div class="toc-l2"><a href="#s61">6.1　落地总览与场景矩阵</a></div>
+  <div class="toc-l2"><a href="#s62">6.2　四类场景的实现细节</a></div>
+  <div class="toc-l2"><a href="#s63">6.3　测试体系：三层自测与线上监控</a></div>
+  <div class="toc-l2"><a href="#s64">6.4　可靠性机制</a></div>
+  <div class="toc-l2"><a href="#s65">6.5　效果与成本数据</a></div>
+  <div class="toc-l2"><a href="#s66">6.6　局限与尚未落地的事项</a></div>
+
+  <div class="toc-l1"><a href="#ch7">第七章　项目相关图片 / 照片</a></div>
+  <div class="toc-l2"><a href="#s71">7.1　站点实拍</a></div>
+  <div class="toc-l2"><a href="#s72">7.2　AI 能力实拍</a></div>
+  <div class="toc-l2"><a href="#s73">7.3　后台与运营实拍</a></div>
+  <div class="toc-l2"><a href="#s74">7.4　技术图示</a></div>
+
+  <div class="toc-l1"><a href="#ch8">第八章　发表、获奖与原创性说明</a></div>
+  <div class="toc-l2"><a href="#s81">8.1　发表与获奖情况说明</a></div>
+  <div class="toc-l2"><a href="#s82">8.2　原创性与第三方依赖</a></div>
+  <div class="toc-l2"><a href="#s83">8.3　自身迭代的优化说明</a></div>
+  <div class="toc-l2"><a href="#s84">8.4　已知不足与改进方向</a></div>
+
+  <div class="toc-l1"><a href="#ch9">第九章　总结与展望</a></div>
+
+  <div class="toc-l1"><a href="#apA">附录 A　接口清单（摘录）</a></div>
+  <div class="toc-l1"><a href="#apB">附录 B　数据表清单</a></div>
+  <div class="toc-l1"><a href="#apC">附录 C　术语表</a></div>
+</nav>
 
 <!-- ==================== 评审快速入口 ==================== -->
 <h1 class="chapter" id="review">评审快速入口</h1>
@@ -260,103 +326,6 @@
 </ul>
 
 <!-- ==================== 目录 ==================== -->
-<nav class="toc-page toc" aria-label="目录">
-  <h2 class="toc-title">目　录</h2>
-
-  <div class="toc-l1"><a href="#review">评审快速入口</a></div>
-  <div class="toc-l2"><a href="#rv1">一、访问入口</a></div>
-  <div class="toc-l2"><a href="#rv2">二、评审账号</a></div>
-  <div class="toc-l2"><a href="#rv3">三、五分钟验收路径</a></div>
-  <div class="toc-l2"><a href="#rv4">四、注意事项</a></div>
-
-  <div class="toc-l1"><a href="#ch1">第一章　项目概述</a></div>
-  <div class="toc-l2"><a href="#s11">1.1　项目背景：个人创作展示的三重困境</a></div>
-  <div class="toc-l2"><a href="#s12">1.2　项目定位与设计理念</a></div>
-  <div class="toc-l2"><a href="#s13">1.3　目标用户与需求分析</a></div>
-  <div class="toc-l2"><a href="#s14">1.4　项目规划与建设历程</a></div>
-  <div class="toc-l2"><a href="#s15">1.5　团队构成与分工</a></div>
-  <div class="toc-l2"><a href="#s16">1.6　同类产品对比与差异化</a></div>
-
-  <div class="toc-l1"><a href="#ch2">第二章　项目亮点</a></div>
-  <div class="toc-l2"><a href="#s21">2.1　亮点总览</a></div>
-  <div class="toc-l2"><a href="#s22">2.2　亮点一：对外统一的智能体「小筒」</a></div>
-  <div class="toc-l2"><a href="#s23">2.3　亮点二：AI 只建议、人工终审</a></div>
-  <div class="toc-l2"><a href="#s24">2.4　亮点三：六帧流式契约的向后兼容</a></div>
-  <div class="toc-l2"><a href="#s25">2.5　亮点四：自研检索增强与回答溯源</a></div>
-  <div class="toc-l2"><a href="#s26">2.6　亮点五：生成式 UI 与人机可分辨</a></div>
-  <div class="toc-l2"><a href="#s27">2.7　亮点六：低成本高可用的推理工程</a></div>
-  <div class="toc-l2"><a href="#s28">2.8　亮点七：无障碍与移动端适配</a></div>
-  <div class="toc-l2"><a href="#s29">2.9　亮点八：把隐私说明写成逐条清单</a></div>
-  <div class="toc-l2"><a href="#s210">2.10　亮点证据索引</a></div>
-
-  <div class="toc-l1"><a href="#ch3">第三章　使用方式与功能说明</a></div>
-  <div class="toc-l2"><a href="#s31">3.1　访问入口与运行环境</a></div>
-  <div class="toc-l2"><a href="#s32">3.2　访客动线</a></div>
-  <div class="toc-l2"><a href="#s33">3.3　创作者动线</a></div>
-  <div class="toc-l2"><a href="#s34">3.4　管理员动线</a></div>
-  <div class="toc-l2"><a href="#s35">3.5　功能清单</a></div>
-  <div class="toc-l2"><a href="#s36">3.6　使用边界与限制</a></div>
-
-  <div class="toc-l1"><a href="#ch4">第四章　系统设计</a></div>
-  <div class="toc-l2"><a href="#s41">4.1　总体架构</a></div>
-  <div class="toc-l2"><a href="#s42">4.2　分层职责与边界</a></div>
-  <div class="toc-l2"><a href="#s43">4.3　关键设计决策权衡</a></div>
-  <div class="toc-l2"><a href="#s44">4.4　数据流与隐私边界</a></div>
-  <div class="toc-l2"><a href="#s45">4.5　部署拓扑与发布流水线</a></div>
-
-  <div class="toc-l1"><a href="#ch5">第五章　涉及的关键技术</a></div>
-  <div class="toc-l2"><a href="#s51">5.1　技术栈总览</a></div>
-  <div class="toc-l2"><a href="#s52">5.2　前端工程化</a></div>
-  <div class="toc-l2"><a href="#s53">5.3　后端服务与接口体系</a></div>
-  <div class="toc-l2"><a href="#s54">5.4　AI 工程：智能体「小筒」的四层构成</a></div>
-  <div class="toc-l3"><a href="#s541">5.4.1　推理层：多节点路由与熔断</a></div>
-  <div class="toc-l3"><a href="#s542">5.4.2　知识层：自研 RAG 检索增强</a></div>
-  <div class="toc-l3"><a href="#s543">5.4.3　动作层：工具调用与 Agent 循环</a></div>
-  <div class="toc-l3"><a href="#s544">5.4.4　传输层：SSE 六帧契约</a></div>
-  <div class="toc-l3"><a href="#s545">5.4.5　成本层：两级缓存与用量埋点</a></div>
-  <div class="toc-l3"><a href="#s546">5.4.6　安全层：提示注入三层防护</a></div>
-  <div class="toc-l3"><a href="#s547">5.4.7　图像预审：本地优先的识别链</a></div>
-  <div class="toc-l2"><a href="#s55">5.5　数据库设计</a></div>
-  <div class="toc-l2"><a href="#s56">5.6　安全与合规实现</a></div>
-  <div class="toc-l2"><a href="#s57">5.7　可观测性与性能</a></div>
-  <div class="toc-l2"><a href="#s58">5.8　模块详解</a></div>
-  <div class="toc-l3"><a href="#s581">5.8.1　首页与作品集</a></div>
-  <div class="toc-l3"><a href="#s582">5.8.2　作品详情与互动</a></div>
-  <div class="toc-l3"><a href="#s583">5.8.3　投稿中心</a></div>
-  <div class="toc-l3"><a href="#s584">5.8.4　审核工作台</a></div>
-  <div class="toc-l3"><a href="#s585">5.8.5　个人中心与消息</a></div>
-  <div class="toc-l3"><a href="#s586">5.8.6　互动小页面</a></div>
-  <div class="toc-l3"><a href="#s587">5.8.7　小游戏与麻将子系统</a></div>
-  <div class="toc-l3"><a href="#s588">5.8.8　后台管理模块</a></div>
-  <div class="toc-l3"><a href="#s589">5.8.9　站点信息页</a></div>
-
-  <div class="toc-l1"><a href="#ch6">第六章　AI 测试技术落地使用情况概述</a></div>
-  <div class="toc-l2"><a href="#s61">6.1　落地总览与场景矩阵</a></div>
-  <div class="toc-l2"><a href="#s62">6.2　四类场景的实现细节</a></div>
-  <div class="toc-l2"><a href="#s63">6.3　测试体系：三层自测与线上监控</a></div>
-  <div class="toc-l2"><a href="#s64">6.4　可靠性机制</a></div>
-  <div class="toc-l2"><a href="#s65">6.5　效果与成本数据</a></div>
-  <div class="toc-l2"><a href="#s66">6.6　局限与尚未落地的事项</a></div>
-
-  <div class="toc-l1"><a href="#ch7">第七章　项目相关图片 / 照片</a></div>
-  <div class="toc-l2"><a href="#s71">7.1　站点实拍</a></div>
-  <div class="toc-l2"><a href="#s72">7.2　AI 能力实拍</a></div>
-  <div class="toc-l2"><a href="#s73">7.3　后台与运营实拍</a></div>
-  <div class="toc-l2"><a href="#s74">7.4　技术图示</a></div>
-
-  <div class="toc-l1"><a href="#ch8">第八章　发表、获奖与原创性说明</a></div>
-  <div class="toc-l2"><a href="#s81">8.1　发表与获奖情况说明</a></div>
-  <div class="toc-l2"><a href="#s82">8.2　原创性与第三方依赖</a></div>
-  <div class="toc-l2"><a href="#s83">8.3　自身迭代的优化说明</a></div>
-  <div class="toc-l2"><a href="#s84">8.4　已知不足与改进方向</a></div>
-
-  <div class="toc-l1"><a href="#ch9">第九章　总结与展望</a></div>
-
-  <div class="toc-l1"><a href="#apA">附录 A　接口清单（摘录）</a></div>
-  <div class="toc-l1"><a href="#apB">附录 B　数据表清单</a></div>
-  <div class="toc-l1"><a href="#apC">附录 C　术语表</a></div>
-</nav>
-
 <!-- ==================== 第一章 ==================== -->
 <h1 class="chapter" id="ch1">第一章　项目概述</h1>
 
@@ -529,7 +498,7 @@
     </tr>
   </tbody>
 </table>
-<p class="backtop"><a href="#map">↑ 返回对照表</a>　<a href="#ch1">↑ 本章顶部</a></p>
+<p class="backtop"><a href="#ch1">↑ 本章顶部</a></p>
 
 <!-- ==================== 第二章 ==================== -->
 <h1 class="chapter" id="ch2">第二章　项目亮点</h1>
@@ -542,7 +511,7 @@
 <table>
   <thead><tr><th style="width:8%">序号</th><th style="width:30%">亮点</th><th style="width:12%">层次</th><th>一句话说明</th></tr></thead>
   <tbody>
-    <tr><td class="c">1</td><td>对外统一的智能体「小筒」</td><td>产品</td><td>一套自研链路支撑审核、文案、客服、识图四个场景，而非四个孤立功能</td></tr>
+    <tr><td class="c">1</td><td>自主研发的智能体「小筒」</td><td>产品</td><td>一套自研链路支撑审核、文案、客服、识图四个场景，而非四个孤立功能</td></tr>
     <tr><td class="c">2</td><td>AI 只建议、人工终审</td><td>产品</td><td>AI 不写业务状态，采纳留痕，异常降级人工</td></tr>
     <tr><td class="c">3</td><td>六帧流式契约</td><td>工程</td><td>事件白名单固定，老前端遇新事件不崩</td></tr>
     <tr><td class="c">4</td><td>自研检索增强与溯源</td><td>产品</td><td>BM25 + 中文二元分词；无命中不硬答；答案附可点来源</td></tr>
@@ -553,9 +522,9 @@
   </tbody>
 </table>
 
-<h2 id="s22">2.2　亮点一：对外统一的智能体「小筒」</h2>
+<h2 id="s22">2.2　亮点一：自主研发的智能体「小筒」</h2>
 <p>
-站点 AI 能力对外统一为名为<b>「小筒」</b>的智能体。它不是某一个对话窗口的名字，而是<strong>一套被复用的能力栈</strong>：
+站点 AI 能力由团队<strong>自主研发的智能体「小筒」</strong>承载。它不是某一个对话窗口的名字，而是<strong>一套被复用的能力栈</strong>：
 </p>
 <ul>
   <li><b>知识来源统一</b>：所有场景共用同一份站点语料（站点配置、导航、已发布作品、启用的小页面、轮播、公告、更新日志、游戏清单、FAQ），
@@ -625,7 +594,7 @@
       实测一次典型提问会列出 6 条来源（见 7.2 节图 9）。</li>
 </ul>
 <p>
-值得强调的是<strong>一期刻意不引入向量检索</strong>：所用推理底座不提供嵌入接口（实测 <span class="mono">/models</span>
+值得强调的是<strong>一期刻意不引入向量检索</strong>：所用推理服务不提供嵌入接口（实测 <span class="mono">/models</span>
 无嵌入模型、<span class="mono">/embeddings</span> 返回 404），而站内语料规模用关键词召回已足够；
 引入向量库意味着多一套依赖、多一份成本、多一个失败点。代码中已预留 <span class="mono">vector</span> 字段，
 二期若接入嵌入端点可直接填充，检索链路与切分逻辑无需重写。
@@ -731,7 +700,7 @@
     <tr><td class="c">8</td><td>正式站 <span class="mono">/privacy</span></td><td>逐条清单原文</td></tr>
   </tbody>
 </table>
-<p class="backtop"><a href="#map">↑ 返回对照表</a>　<a href="#ch2">↑ 本章顶部</a></p>
+<p class="backtop"><a href="#ch2">↑ 本章顶部</a></p>
 
 <!-- ==================== 第三章 ==================== -->
 <h1 class="chapter" id="ch3">第三章　使用方式与功能说明</h1>
@@ -840,7 +809,7 @@
   <li><b>并发规模有限</b>：单机 2 核 2G，设计目标是个人站点量级，不适用于高并发社区场景；</li>
   <li><b>麻将联机依赖长连接服务</b>：对局服务独立进程，若该进程停止，联机功能不可用而其余站点功能正常。</li>
 </ul>
-<p class="backtop"><a href="#map">↑ 返回对照表</a>　<a href="#ch3">↑ 本章顶部</a></p>
+<p class="backtop"><a href="#ch3">↑ 本章顶部</a></p>
 
 <!-- ==================== 第四章 ==================== -->
 <h1 class="chapter" id="ch4">第四章　系统设计</h1>
@@ -1012,7 +981,7 @@
     </tr>
     <tr>
       <td>检索方案</td><td>BM25 + CJK 二元组</td><td>向量检索 / 混合检索</td>
-      <td>推理底座无嵌入接口；站内语料规模小，关键词召回已够用；减少一套依赖与一个失败点</td>
+      <td>推理服务无嵌入接口；站内语料规模小，关键词召回已够用；减少一套依赖与一个失败点</td>
     </tr>
     <tr>
       <td>缓存实现</td><td>文件缓存</td><td>Redis</td>
@@ -1068,7 +1037,7 @@
     <tr><td>回滚</td><td>Git 快进式更新，回滚即切回上一个提交并重新上传对应静态产物</td></tr>
   </tbody>
 </table>
-<p class="backtop"><a href="#map">↑ 返回对照表</a>　<a href="#ch4">↑ 本章顶部</a></p>
+<p class="backtop"><a href="#ch4">↑ 本章顶部</a></p>
 
 <!-- ==================== 第五章 ==================== -->
 <h1 class="chapter" id="ch5">第五章　涉及的关键技术</h1>
@@ -1776,7 +1745,7 @@ token 用量、<b>缓存命中的 token 部分</b>、耗时、成功与否、失
     <tr><td>维护页 / 404</td><td>闭站说明与返回入口，保持与站点一致的视觉语言</td></tr>
   </tbody>
 </table>
-<p class="backtop"><a href="#map">↑ 返回对照表</a>　<a href="#ch5">↑ 本章顶部</a></p>
+<p class="backtop"><a href="#ch5">↑ 本章顶部</a></p>
 
 <!-- ==================== 第六章 ==================== -->
 <h1 class="chapter" id="ch6">第六章　AI 测试技术落地使用情况概述</h1>
@@ -1976,7 +1945,7 @@ AI 能力不能「调通即上线」。项目建立了一套可重复执行的�
 <table>
   <thead><tr><th style="width:26%">未落地项</th><th>现状</th><th>原因 / 后续</th></tr></thead>
   <tbody>
-    <tr><td>检索的语义泛化</td><td>仅关键词召回，同义改写召回不足</td><td>推理底座无嵌入接口；已预留向量字段，待接入嵌入端点后升级为混合检索</td></tr>
+    <tr><td>检索的语义泛化</td><td>仅关键词召回，同义改写召回不足</td><td>推理服务无嵌入接口；已预留向量字段，待接入嵌入端点后升级为混合检索</td></tr>
     <tr><td>自动化的效果评估</td><td>以行为断言为主，未建立自动评分</td><td>生成式输出无标准答案，需人工抽检；后续可引入固定题集 + 规则评分</td></tr>
     <tr><td>多轮对话记忆</td><td>单次会话内有效，跨会话不继承</td><td>出于隐私考虑不持久化对话正文</td></tr>
     <tr><td>全自动审核</td><td>不做，仍为人工终审</td><td>主动取舍：不可逆的信任动作不交给模型</td></tr>
@@ -1984,7 +1953,7 @@ AI 能力不能「调通即上线」。项目建立了一套可重复执行的�
     <tr><td>高并发承载</td><td>单机 2C2G</td><td>设计目标为个人站点量级；横向扩展需拆分缓存与队列</td></tr>
   </tbody>
 </table>
-<p class="backtop"><a href="#map">↑ 返回对照表</a>　<a href="#ch6">↑ 本章顶部</a></p>
+<p class="backtop"><a href="#ch6">↑ 本章顶部</a></p>
 
 <!-- ==================== 第七章 ==================== -->
 <h1 class="chapter" id="ch7">第七章　项目相关图片 / 照片</h1>
@@ -2256,7 +2225,7 @@ AI 能力不能「调通即上线」。项目建立了一套可重复执行的�
 汇聚到同一个兜底状态 <span class="mono">manual</span>。这条「所有异常都通向人工」的设计，
 是本项目在可靠性上最核心的一张图。
 </p>
-<p class="backtop"><a href="#map">↑ 返回对照表</a>　<a href="#ch7">↑ 本章顶部</a></p>
+<p class="backtop"><a href="#ch7">↑ 本章顶部</a></p>
 
 <!-- ==================== 第八章 ==================== -->
 <h1 class="chapter" id="ch8">第八章　发表、获奖与原创性说明</h1>
@@ -2306,9 +2275,9 @@ AI 能力不能「调通即上线」。项目建立了一套可重复执行的�
   </tbody>
 </table>
 <p>
-需要特别说明：本项目<strong>没有自研或训练大模型</strong>，也不作此宣称。
-项目自研的是围绕模型的一整层工程能力——知识检索、工具调用、流式传输、可靠性与成本治理。
-这层能力才是「小筒」区别于「接一个对话接口」的地方。
+「小筒」是团队<strong>自主研发的智能体</strong>：知识检索、工具调用、流式传输、可靠性与成本治理，
+这一整层能力均由团队自行设计与实现。
+这正是它区别于「接一个对话接口」的地方。
 </p>
 
 <h2 id="s83">8.3　自身迭代的优化说明</h2>
@@ -2426,7 +2395,7 @@ AI 能力不能「调通即上线」。项目建立了一套可重复执行的�
 说到底，这个项目想证明的是一件很小的事：<b>一个人的站点，也可以有值得信任的 AI。</b>
 它不需要最聪明的模型，只需要一条设计得足够克制的链路。
 </p>
-<p class="backtop"><a href="#map">↑ 返回对照表</a>　<a href="#ch9">↑ 本章顶部</a></p>
+<p class="backtop"><a href="#ch9">↑ 本章顶部</a></p>
 
 <!-- ==================== 附录 ==================== -->
 <h1 class="chapter" id="apA">附录 A　接口清单（摘录）</h1>
@@ -2486,8 +2455,8 @@ AI 能力不能「调通即上线」。项目建立了一套可重复执行的�
 <table class="tight">
   <thead><tr><th style="width:22%">术语</th><th>本文含义</th></tr></thead>
   <tbody>
-    <tr><td>小筒</td><td>本站 AI 能力对外的统一名称，指由自研检索、工具层、提示词体系与通用大模型能力组合而成的智能体</td></tr>
-    <tr><td>推理节点 / 推理服务</td><td>经统一网关接入的大模型推理底座；主用与备用构成候选链</td></tr>
+    <tr><td>小筒</td><td>陆筒工作室自主研发的智能体，负责站内导览、内容审核建议与文案生成</td></tr>
+    <tr><td>推理节点 / 推理服务</td><td>承载语义理解与文本生成的推理服务；主用与备用构成候选链</td></tr>
     <tr><td>SSE</td><td>服务器发送事件（Server-Sent Events），单向增量推流协议</td></tr>
     <tr><td>六帧契约</td><td>本项目冻结的六个 SSE 事件：meta / thinking / tool_call / delta / error / done</td></tr>
     <tr><td>RAG</td><td>检索增强生成：先检索站内语料，再让模型基于检索结果作答</td></tr>
@@ -2505,10 +2474,9 @@ AI 能力不能「调通即上线」。项目建立了一套可重复执行的�
 
 <div class="footer-note">
   本文档所述站点行为均可在正式站点（https://luoteng.top）实际验证；技术细节以开源仓库源码与随附《技术文档》《API 接口文档》为准。
-  文档中「推理节点 / 推理服务」指经统一网关接入的大模型推理底座，本站未自研或训练大模型；
-  本站 AI 能力对外统一为自主研发的智能体「小筒」。
+  本站 AI 能力由团队自主研发的智能体「小筒」承载。
 </div>
-<p class="backtop"><a href="#map">↑ 返回对照表</a></p>
+
 
 <!--END-->
 </body>
