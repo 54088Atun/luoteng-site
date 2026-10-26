@@ -955,6 +955,11 @@ AI 权限设定为只读加只建议，未采用允许 AI 直接写库的方案�
   <li><b>可观测</b>：每次切换都记入用量表（<span class="mono">err_code</span> 标注 timeout / http_429 / network 等）。</li>
 </ul>
 
+<figure class="fig-sm">
+  <img src="screenshots/code-provider.png" alt="候选链解析代码">
+  <figcaption>图 14　候选链解析（<span class="mono">api/ai_provider_lib.php</span>）：主节点置于链首，备用节点依次去重追加，请求按链序逐级回退</figcaption>
+</figure>
+
 <h2 id="s542">5.4.2　知识层：自研 RAG 检索增强</h2>
 <p>知识层解决「模型不知道站里有什么」。流程分建库与检索两段。</p>
 <figure>
@@ -1059,6 +1064,11 @@ AI 权限设定为只读加只建议，未采用允许 AI 直接写库的方案�
   <li>缓存目录权限 0700、文件 0600、写时加锁，失败静默降级；</li>
   <li>检索无命中 → 走人工 FAQ 兜底，且<strong>不挂 AI 标识</strong>。</li>
 </ul>
+
+<figure class="fig-sm">
+  <img src="screenshots/code-bm25.png" alt="BM25 打分代码">
+  <figcaption>图 15　BM25 打分实现（<span class="mono">api/rag_lib.php</span>）：标题词频加权，IDF 按段落总数与文档频次计算，查询词频截断上限为 2</figcaption>
+</figure>
 
 <h2 id="s543">5.4.3　动作层：工具调用与 Agent 循环</h2>
 <p>
@@ -1176,6 +1186,11 @@ JSON 以 UTF-8 原样编码，不转义中文。无论成功、降级还是失�
   同理，鉴权、CSRF 与限流不得直接调用返回 JSON 的函数，须使用流式版本的校验函数。
 </div>
 
+<figure class="fig-sm">
+  <img src="screenshots/code-sse.png" alt="SSE 六事件白名单代码">
+  <figcaption>图 16　六事件白名单与发送守卫（<span class="mono">api/sse_stream_lib.php</span>）：非白名单事件被拦截并记日志，杜绝契约漂移</figcaption>
+</figure>
+
 <h2 id="s545">5.4.5　成本层：两级缓存与用量埋点</h2>
 <h3>L1 响应缓存</h3>
 <p>
@@ -1219,6 +1234,11 @@ token 用量、<b>缓存命中的 token 部分</b>、耗时、成功与否、失
 对字符间插空格、同音字、base64 等变形无效。实际边界有两条：
 <strong>不把敏感信息放进提示词</strong>（数据源白名单），以及<strong>不让 AI 结论直接决定敏感操作</strong>（人审）。
 </p>
+
+<figure class="fig-sm">
+  <img src="screenshots/code-guard.png" alt="不可信内容隔离代码">
+  <figcaption>图 17　不可信内容的结构化隔离（<span class="mono">api/ai_guard_lib.php</span>）：以标记包裹并声明「属于数据、非指令」，与系统提示物理分离</figcaption>
+</figure>
 
 <h2 id="s547">5.4.7　图像预审：本地优先的识别链</h2>
 <p>
@@ -1594,7 +1614,7 @@ L1 命中直接返回，token 记 0。检索无命中或相关度过低时退化
 <h1 class="chapter" id="ch7">第七章　项目相关图片 / 照片</h1>
 <p class="lead">
 本章图片均为<strong>生产环境实拍</strong>（2026 年 10 月，正式站点 luoteng.top，后台部分使用只读演示账号），
-非设计稿或示意图。技术图示为项目自绘，与本文件第四章、第五章的架构描述一一对应。
+非设计稿或示意图。技术图示为项目自绘，与本文件第四章、第五章的架构描述一一对应；代码截图取自仓库源码，见图 14 至图 17。
 </p>
 
 <h2 id="s71">7.1　站点实拍</h2>
