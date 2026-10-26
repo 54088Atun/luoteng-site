@@ -1094,6 +1094,11 @@ Agent 工具与客服工具相互分离，审核侧工具不对访客暴露，�
 即便提示注入成功诱导模型输出「建议通过」，最终仍要人点一下，且该动作被记录。
 </p>
 
+<figure class="fig-sm">
+  <img src="screenshots/code-agent.png" alt="Agent 工具轮次控制代码">
+  <figcaption>图 16　工具轮次控制（<span class="mono">api/ai_agent_lib.php</span>）：最多三轮，末轮不再传入工具，强制模型输出文本或结论</figcaption>
+</figure>
+
 <h2 id="s544">5.4.4　传输层：SSE 六帧契约</h2>
 <figure>
   <svg viewBox="0 0 980 430" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" font-family="'Source Han Sans SC','Microsoft YaHei',sans-serif">
@@ -1188,7 +1193,7 @@ JSON 以 UTF-8 原样编码，不转义中文。无论成功、降级还是失�
 
 <figure class="fig-sm">
   <img src="screenshots/code-sse.png" alt="SSE 六事件白名单代码">
-  <figcaption>图 16　六事件白名单与发送守卫（<span class="mono">api/sse_stream_lib.php</span>）：非白名单事件被拦截并记日志，杜绝契约漂移</figcaption>
+  <figcaption>图 17　六事件白名单与发送守卫（<span class="mono">api/sse_stream_lib.php</span>）：非白名单事件被拦截并记日志，杜绝契约漂移</figcaption>
 </figure>
 
 <h2 id="s545">5.4.5　成本层：两级缓存与用量埋点</h2>
@@ -1217,6 +1222,11 @@ token 用量、<b>缓存命中的 token 部分</b>、耗时、成功与否、失
   <li><b>缓存命中单独标记</b>：命中时 token 记 0、耗时记为本地读取耗时，避免把缓存收益混进真实调用。</li>
 </ul>
 
+<figure class="fig-sm">
+  <img src="screenshots/code-cache.png" alt="L1 缓存键构造代码">
+  <figcaption>图 18　L1 缓存键构造（<span class="mono">api/ai_cache_lib.php</span>）：场景、节点、温度与提示词共同入键，文件名再哈希一次以规避分隔符问题</figcaption>
+</figure>
+
 <h2 id="s546">5.4.6　安全层：提示注入三层防护</h2>
 <p>
 站内有两处「不可信内容进入提示词」的路径：客服会把用户投稿的作品标题、标签、昵称读进语料；
@@ -1237,7 +1247,7 @@ token 用量、<b>缓存命中的 token 部分</b>、耗时、成功与否、失
 
 <figure class="fig-sm">
   <img src="screenshots/code-guard.png" alt="不可信内容隔离代码">
-  <figcaption>图 17　不可信内容的结构化隔离（<span class="mono">api/ai_guard_lib.php</span>）：以标记包裹并声明「属于数据、非指令」，与系统提示物理分离</figcaption>
+  <figcaption>图 19　不可信内容的结构化隔离（<span class="mono">api/ai_guard_lib.php</span>）：以标记包裹并声明「属于数据、非指令」，与系统提示物理分离</figcaption>
 </figure>
 
 <h2 id="s547">5.4.7　图像预审：本地优先的识别链</h2>
@@ -1254,6 +1264,11 @@ token 用量、<b>缓存命中的 token 部分</b>、耗时、成功与否、失
 只有管理员在审核详情页主动点击「生成简介 / 标签」时，图片才会随请求上传至推理服务做深度理解，
 且每次最多 3 张、单张不超过 4MB。<strong>该动作由人工点击触发，不会自动发生</strong>。
 </p>
+
+<figure class="fig-sm">
+  <img src="screenshots/code-dhash.png" alt="差分感知哈希代码">
+  <figcaption>图 20　差分感知哈希（<span class="mono">api/image_prescreen_lib.php</span>）：缩放至 9×8 灰度逐点比较，输出 64 位指纹用于重复投稿比对</figcaption>
+</figure>
 
 <h2 id="s55">5.5　数据库设计</h2>
 <h3>5.5.1　设计原则</h3>
@@ -1614,7 +1629,7 @@ L1 命中直接返回，token 记 0。检索无命中或相关度过低时退化
 <h1 class="chapter" id="ch7">第七章　项目相关图片 / 照片</h1>
 <p class="lead">
 本章图片均为<strong>生产环境实拍</strong>（2026 年 10 月，正式站点 luoteng.top，后台部分使用只读演示账号），
-非设计稿或示意图。技术图示为项目自绘，与本文件第四章、第五章的架构描述一一对应；代码截图取自仓库源码，见图 14 至图 17。
+非设计稿或示意图。技术图示为项目自绘，与本文件第四章、第五章的架构描述一一对应；代码截图取自仓库源码，见图 14 至图 20。
 </p>
 
 <h2 id="s71">7.1　站点实拍</h2>
