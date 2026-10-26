@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>作品介绍文档 · 陆筒工作室 AI 策展小站</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm 14mm 14mm; }
+  :root {
+    --ink: #111111;
+    --sub: #444444;
+    --quiet: #666666;
+    --line: #cccccc;
+    --faint: #f2f2f2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Source Han Sans SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+    color: var(--ink);
+    font-size: 10.2pt;
+    line-height: 1.68;
+    margin: 0;
+  }
+  .cover { min-height: 245mm; display: flex; flex-direction: column; justify-content: center; page-break-after: always; }
+  .cover .comp { font-size: 11pt; letter-spacing: 2px; color: var(--sub); border-top: 2.5px solid var(--ink); border-bottom: 1px solid var(--ink); padding: 6px 0; text-align: center; }
+  .cover h1 { font-size: 30pt; letter-spacing: 6px; text-align: center; margin: 26mm 0 4mm; }
+  .cover .sub-title { font-size: 15pt; text-align: center; color: var(--sub); letter-spacing: 3px; margin-bottom: 16mm; }
+  .cover .meta { width: 86mm; margin: 0 auto; border-top: 1.5px solid var(--ink); padding-top: 5mm; font-size: 10.5pt; }
+  .cover .meta div { display: flex; justify-content: space-between; padding: 2.2mm 0; border-bottom: 1px dotted var(--line); }
+  .cover .meta span:first-child { color: var(--quiet); }
+  .cover .date { text-align: center; margin-top: 18mm; color: var(--quiet); font-size: 10pt; }
+
+  header.doc-header { display: none; }
+  .doc-page-header { position: running(header); }
+
+  h2 {
+    font-size: 14pt; margin: 8mm 0 3mm; padding-bottom: 2mm;
+    border-bottom: 1.5px solid var(--ink); page-break-after: avoid;
+  }
+  h3 { font-size: 11.5pt; margin: 5.5mm 0 2mm; page-break-after: avoid; }
+  h4 { font-size: 10.5pt; margin: 4mm 0 1.5mm; page-break-after: avoid; }
+  p { margin: 1.6mm 0; text-align: justify; }
+  ul, ol { margin: 1.5mm 0; padding-left: 6.5mm; }
+  li { margin: 1mm 0; }
+  b, strong { font-weight: 600; }
+  a { color: var(--ink); text-decoration: underline; text-decoration-thickness: 0.5pt; text-underline-offset: 1.5px; }
+  .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.2pt; background: var(--faint); padding: 0 3px; border-radius: 2px; }
+
+  table { width: 100%; border-collapse: collapse; margin: 2.5mm 0; font-size: 9.4pt; page-break-inside: auto; }
+  th { background: var(--ink); color: #ffffff; border: 1px solid var(--ink); font-weight: 600; padding: 1.6mm 2mm; text-align: left; }
+  td { border: 1px solid var(--line); padding: 1.5mm 2mm; vertical-align: top; }
+  tr:nth-child(even) td { background: #fafafa; }
+
+  figure { margin: 2.5mm 0; page-break-inside: avoid; text-align: center; }
+  figure img { display: block; width: auto; max-width: 100%; max-height: 118mm; height: auto; margin: 0 auto; border: 1px solid var(--line); }
+  figure.fig-sm img { max-height: 78mm; }
+  figcaption { font-size: 8.8pt; color: var(--quiet); margin-top: 1.2mm; text-align: center; }
+  .two-col { display: flex; gap: 4mm; }
+  .two-col figure { flex: 1; margin: 0; }
+  .three-col { display: flex; gap: 3mm; }
+  .three-col figure { flex: 1; margin: 0; }
+
+  .callout { border: 1px solid var(--line); border-left: 3px solid var(--ink); background: #f7f7f7; padding: 2.5mm 3.5mm; margin: 2.5mm 0; font-size: 9.6pt; }
+  .kpi-row { display: flex; gap: 3mm; margin: 3mm 0; }
+  .kpi { flex: 1; border: 1px solid var(--line); border-top: 1px solid var(--ink); background: #ffffff; padding: 2.5mm 3mm; text-align: center; page-break-inside: avoid; }
+  .kpi .num { font-size: 15pt; font-weight: 700; }
+  .kpi .lab { font-size: 8.6pt; color: var(--quiet); margin-top: 0.8mm; }
+
+  .toc { border: 1px solid var(--line); padding: 4mm 6mm; margin: 4mm 0; page-break-after: always; }
+  .toc h2 { border: none; margin: 0 0 2mm; padding: 0; }
+  .toc ol { margin: 0; padding-left: 7mm; }
+  .toc li { margin: 1.4mm 0; }
+
+  .footer-note { margin-top: 8mm; padding-top: 2.5mm; border-top: 1px solid var(--line); font-size: 8.8pt; color: var(--quiet); }
+</style>
+</head>
+<body>
+
+<!-- ================= 封面 ================= -->
+<section class="cover">
+  <div class="comp">2026 第九届传智杯 AI WEB 网页开发挑战赛</div>
+  <h1>作品介绍文档</h1>
+  <div class="sub-title">陆筒工作室 · AI 策展小站</div>
+  <div class="meta">
+    <div><span>作品名称</span><span>陆筒工作室（AI 策展小站）</span></div>
+    <div><span>参赛团队</span><span>LUTO（队伍编号 39941）</span></div>
+    <div><span>院校 / 赛道</span><span>重庆城市科技学院 · B 组</span></div>
+    <div><span>团队规模</span><span>2 人</span></div>
+    <div><span>正式站点</span><span>https://luoteng.top</span></div>
+    <div><span>开源仓库</span><span>gitee.com/Atun54088/luoteng-site</span></div>
+  </div>
+  <div class="date">2026 年 10 月</div>
+</section>
+
+<!-- ================= 目录 ================= -->
+<nav class="toc">
+  <h2>目　录</h2>
+  <ol>
+    <li>项目详情及使用方式</li>
+    <li>项目亮点</li>
+    <li>AI 测试技术落地使用情况概述</li>
+    <li>涉及的关键技术</li>
+    <li>项目相关图片 / 照片</li>
+    <li>项目发表与获奖情况说明</li>
+    <li>与其他项目的关系及优化说明</li>
+  </ol>
+</nav>
+
+<!-- ================= 一、项目详情及使用方式 ================= -->
+<h2>一、项目详情及使用方式</h2>
+
+<h3>1.1　项目简介</h3>
+<p>
+「陆筒工作室」是一座收纳设计、网页实验与零碎灵感的<strong>个人数字自留地</strong>，也是一套面向小型创作团队的
+<strong>AI 策展系统</strong>。站点把"策展"这件原本高度依赖人力的事拆成两条线：<strong>投稿侧</strong>由 AI 策展人
+读懂投稿、比对敏感内容、补齐标签与展陈文案建议；<strong>访客侧</strong>由本站自主研发的智能体
+<strong>「小筒」</strong>沿站点知识库引领发现——它能在站内检索作品与公告、组织回答、调用工具取数，
+并以流式对话的方式为访客导览。站点秉持"接纳半成品，缓慢创作，永久在建"的理念，当前版本 v0.3。
+</p>
+<p>
+项目全程由 2 人团队<strong>原创开发</strong>：前端 Vue 3 工程化构建，后端 PHP 8 无框架手写，
+AI 工程层（检索增强、工具调用、流式契约、路由熔断、用量埋点）全部自主实现，
+已部署于公网生产环境并稳定运行。
+</p>
+
+<h3>1.2　站点与仓库信息</h3>
+<table>
+  <thead><tr><th style="width:22%">项目</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>正式站点</td><td><a href="https://luoteng.top">https://luoteng.top</a>（公网生产环境，已备案，HTTPS）</td></tr>
+    <tr><td>测试站点</td><td><a href="https://test.luoteng.top">https://test.luoteng.top</a>（预发布验证环境）</td></tr>
+    <tr><td>开源仓库</td><td><a href="https://gitee.com/Atun54088/luoteng-site">gitee.com/Atun54088/luoteng-site</a>（公开仓库，含源码与文档）</td></tr>
+    <tr><td>内容与隐私说明</td><td><a href="https://luoteng.top/privacy">luoteng.top/privacy</a>（逐条披露数据流向与 AI 使用边界）</td></tr>
+  </tbody>
+</table>
+
+<h3>1.3　功能总览</h3>
+<table>
+  <thead><tr><th style="width:16%">角色</th><th style="width:30%">功能模块</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr>
+      <td rowspan="3">访客</td>
+      <td>浏览与互动</td>
+      <td>首页在建图版、作品集目录（分类 / 标签 / 点击热度排行）、作品详情（点赞、收藏、评论）</td>
+    </tr>
+    <tr>
+      <td>智能客服「小筒」</td>
+      <td>悬浮球对话：站内检索、作品推荐与解读、公告查询、来源溯源；支持语音输入与图片端侧分析提问</td>
+    </tr>
+    <tr>
+      <td>互动小页面 / 小游戏</td>
+      <td>多个独立小页面与经典小游戏合集（如 2048），均支持移动端与触控</td>
+    </tr>
+    <tr>
+      <td rowspan="2">创作者</td>
+      <td>注册登录</td>
+      <td>邮箱验证注册、找回密码；密码 bcrypt 单向哈希存储</td>
+    </tr>
+    <tr>
+      <td>投稿中心</td>
+      <td>上传作品（图片 / 附件 / 工程包）、填写说明与分类标签；AI 语义预审 + 人工终审，状态全程可追踪</td>
+    </tr>
+    <tr>
+      <td rowspan="4">管理员</td>
+      <td>审核工作台</td>
+      <td>投稿审核队列、AI 语义审核意见与相似度提示、一键"生成简介 / 标签"建议（人工采纳后落库并留 <span class="mono">ai_assisted</span> 痕）</td>
+    </tr>
+    <tr>
+      <td>数据看板</td>
+      <td>站点数据、访问趋势、热门页面、邮件与 AI 调用用量一屏总览</td>
+    </tr>
+    <tr>
+      <td>AI 用量面板</td>
+      <td>调用量曲线、推理节点分布、上下文缓存命中率等度量指标（不含对话正文）</td>
+    </tr>
+    <tr>
+      <td>权限体系</td>
+      <td>模块级权限细分（含只读观察者角色），隐私字段按角色脱敏</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>1.4　使用方式</h3>
+<h4>访客动线（无需注册）</h4>
+<ol>
+  <li>打开 <a href="https://luoteng.top">luoteng.top</a>，浏览首页在建图版与作品集；</li>
+  <li>点击右下角团子形象唤起智能体「小筒」，直接提问（如"推荐一个交互类作品"），回答附带可点击的作品来源；</li>
+  <li>进入「看看小页面」体验互动小页面与小游戏合集。</li>
+</ol>
+<h4>创作者动线</h4>
+<ol>
+  <li>邮箱注册并完成验证；</li>
+  <li>在「投稿中心」上传作品文件、填写说明与分类标签；</li>
+  <li>系统自动执行敏感词比对与 AI 语义审核，产出审核意见；</li>
+  <li>管理员终审通过后作品上架，全程状态可在个人中心追踪。</li>
+</ol>
+<h4>管理员动线</h4>
+<ol>
+  <li>登录后台审核工作台，查看投稿与 AI 审核意见；</li>
+  <li>对图片投稿可点击"生成简介 / 标签"获取 AI 建议，确认后才写入；</li>
+  <li>通过数据看板与 AI 用量面板掌握运营与成本。</li>
+</ol>
+
+<h3>1.5　运行环境与部署</h3>
+<table>
+  <thead><tr><th style="width:22%">环节</th><th>方案</th></tr></thead>
+  <tbody>
+    <tr><td>服务器</td><td>2 核 2G 云主机，宝塔面板 + Nginx 反向代理，HTTPS 全站</td></tr>
+    <tr><td>后端</td><td>PHP 8（无框架），长连接对局服务由 Workerman 承载</td></tr>
+    <tr><td>前端</td><td>Vue 3 + Vite 构建静态产物，本地构建后上传发布（服务器不参与构建）</td></tr>
+    <tr><td>数据库</td><td>MySQL，权限按模块细分，敏感字段脱敏</td></tr>
+    <tr><td>发布流水线</td><td>Gitee Webhook 自动同步代码；密钥文件置于站点根之外并由 Nginx 拦截</td></tr>
+  </tbody>
+</table>
+
+<!-- ================= 二、项目亮点 ================= -->
+<h2>二、项目亮点</h2>
+
+<h3>2.1　对外统一的智能体「小筒」：一套自研 AI 链路，四个业务场景</h3>
+<p>
+站点 AI 能力对外统一为名为<b>「小筒」</b>的智能体：由团队自主研发的<strong>站点知识库、检索算法、
+提示词体系与工具层</strong>，与通用大模型的语义理解能力组合而成。同一套链路支撑
+<strong>内容安全审核、文案生成、智能客服、图像理解</strong>四个场景，而不是四个孤立的功能点——
+这是"AI 策展小站"定位的工程化落地。
+</p>
+
+<h3>2.2　AI 策展工作流：AI 只建议，人工终审</h3>
+<p>
+投稿进入后先经<strong>敏感词比对 + AI 语义审核</strong>，管理员可一键让 AI 提取简介与标签建议；
+但 AI 产出<strong>永不直接写入</strong>业务状态，必须人工确认采纳，落库时留 <span class="mono">ai_assisted</span>
+痕迹。任何 AI 链路异常一律<strong>降级人工（fail-closed）</strong>——宁可慢一步，不可错一步。
+</p>
+
+<h3>2.3　六帧 SSE 流式契约：老前端遇新事件不崩</h3>
+<p>
+全部 AI 流式场景统一走自定六帧 SSE 事件契约，事件驱动、<span class="mono">done</span> 恒在最后；
+前端对未知事件一律忽略，实现"服务端演进、老前端不崩"的向后兼容，契约本身有专项自测覆盖。
+</p>
+
+<h3>2.4　自研检索增强（RAG）：无命中不硬答，回答可溯源</h3>
+<p>
+知识层采用自研 <strong>BM25 + CJK 二元分词</strong>检索方案，全部内容在 2C2G 服务器本地完成索引与召回，
+不依赖外部向量库。检索<strong>无命中时不硬答</strong>，退化为人工 FAQ 兜底且不误标"AI 生成"；
+命中时回答下方列出<strong>可点击的作品来源</strong>，访客可一键跳转核验——让 AI 的每句话可追溯。
+</p>
+
+<h3>2.5　生成式 UI 与可解释性</h3>
+<p>
+「小筒」的回答不止于文字：工具查询结果渲染为<strong>卡片 / 列表</strong>等结构化界面，
+思考过程以<strong>步骤轨迹</strong>呈现，所有模型生成内容挂 <strong>AI 生成标识</strong>，
+检索类回答附<strong>依据列表</strong>。生成式内容"看得见出处、分得清人机"。
+</p>
+
+<h3>2.6　低成本高可用的推理工程</h3>
+<p>
+自研<strong>多推理节点路由与熔断</strong>：主节点超时自动切换备用节点；两级响应缓存把高频重复问题
+挡在推理之前（<strong>上下文缓存命中率 55.70%</strong>）；请求级限流与<strong>用量埋点</strong>
+（只记长度、耗时、成败，不含对话正文）让成本与可用性可观测。整套系统在 2C2G 服务器上稳定运行。
+</p>
+
+<h3>2.7　无障碍与移动端适配</h3>
+<p>
+客服支持<strong>读屏播报</strong>（仅在关键里程碑更新，避免连读）、完整键盘操作、
+<strong>语音输入</strong>（浏览器原生语音识别）；全站响应式布局，小游戏支持触控。技术文档同步提供黑白打印版。
+</p>
+
+<h3>2.8　把隐私说明写成"逐条清单"</h3>
+<p>
+隐私页不做泛泛承诺，而是逐条列出<strong>每类内容在哪处理、是否离开本站</strong>：
+图片默认全程服务器本地处理（感知哈希比对、内嵌文本检查、本机 OCR）；客服里拖入的图片
+<strong>仅在浏览器端侧分析，不上传</strong>；AI 用量记录不含对话正文；并如实转述各推理服务商
+"是否将数据用于模型训练"的条款差异，提供"改用纯人工审核"的选项。
+</p>
+
+<!-- ================= 三、AI 测试技术落地使用情况 ================= -->
+<h2>三、AI 测试技术落地使用情况概述</h2>
+
+<h3>3.1　落地场景矩阵</h3>
+<table>
+  <thead><tr><th style="width:17%">场景</th><th style="width:26%">输入</th><th style="width:33%">处理链路</th><th>人机边界</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>内容安全审核</td>
+      <td>投稿标题与说明文字</td>
+      <td>敏感词比对 → AI 语义审核 → 审核意见</td>
+      <td>AI 出意见，管理员终审</td>
+    </tr>
+    <tr>
+      <td>文案生成</td>
+      <td>投稿图文（管理员点击触发）</td>
+      <td>图片上传 → 图像理解 → 简介 / 标签建议</td>
+      <td>建议仅填表单，确认后落库留痕</td>
+    </tr>
+    <tr>
+      <td>智能客服</td>
+      <td>访客提问（文字 / 语音转写）</td>
+      <td>站内知识库检索 → 工具调用取数 → 流式生成</td>
+      <td>回答附 AI 标识与来源；无命中退化 FAQ</td>
+    </tr>
+    <tr>
+      <td>图像理解（客服）</td>
+      <td>访客拖入的图片</td>
+      <td>浏览器端侧分析尺寸 / 比例 / 清晰度</td>
+      <td>不上传、不调视觉模型，仅作提问线索</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>3.2　质量保障与测试数据</h3>
+<p>
+AI 能力不是"调通即上线"，而是建立了<strong>三层自测 + 一层监控</strong>的保障体系：
+</p>
+<div class="kpi-row">
+  <div class="kpi"><div class="num">27/27</div><div class="lab">回归评测集全通过</div></div>
+  <div class="kpi"><div class="num">47/47</div><div class="lab">推理节点路由自测全通过</div></div>
+  <div class="kpi"><div class="num">136 项</div><div class="lab">流式与渲染自测全绿</div></div>
+  <div class="kpi"><div class="num">55.70%</div><div class="lab">上下文缓存命中率</div></div>
+</div>
+<ul>
+  <li><strong>回归评测集（27 项）</strong>：覆盖审核、文案、客服三大场景的代表性输入与期望行为，每次链路变更后全量回归；</li>
+  <li><strong>路由自测（47 项）</strong>：验证多推理节点优先级、超时切换、熔断与恢复的每种组合路径；</li>
+  <li><strong>流式与渲染自测（136 项）</strong>：覆盖六帧 SSE 契约、未知事件容错、前端流式渲染与降级显示；</li>
+  <li><strong>线上监控</strong>：<span class="mono">ai_usage</span> 埋点按场景记录调用量、耗时、成败与缓存命中（不含任何对话正文），后台看板可视化，异常触发熔断自动切换。</li>
+</ul>
+
+<h3>3.3　可靠性机制</h3>
+<table>
+  <thead><tr><th style="width:22%">机制</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>fail-closed 降级</td><td>AI 链路任何异常一律降级人工流程，绝不带病放行内容</td></tr>
+    <tr><td>多节点熔断</td><td>推理节点连续失败自动熔断，切换备用节点，恢复后自动回切</td></tr>
+    <tr><td>两级缓存</td><td>L1 响应缓存命中则不再调用推理服务，命中已稳定在 55% 以上</td></tr>
+    <tr><td>请求级限流</td><td>按用户与会话限流，防滥用与成本失控</td></tr>
+    <tr><td>提示注入防护</td><td>系统提示与用户输入结构性隔离，系统提示防泄漏，失败拒答</td></tr>
+  </tbody>
+</table>
+
+<!-- ================= 四、涉及的关键技术 ================= -->
+<h2>四、涉及的关键技术</h2>
+
+<h3>4.1　总体架构</h3>
+<figure>
+  <svg viewBox="0 0 980 520" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" font-family="'Source Han Sans SC','Microsoft YaHei',sans-serif">
+      <defs>
+        <marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L7,3 z" fill="#666666" />
+        </marker>
+        <marker id="ar2" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L7,3 z" fill="#111111" />
+        </marker>
+      </defs>
+      <style>
+        .box { fill: #ffffff; stroke: #cccccc; stroke-width: 1.2; rx: 4; }
+        .boxA { fill: #f2f2f2; stroke: #999999; stroke-width: 1.2; rx: 4; }
+        .boxTech { fill: #f5f5f5; stroke: #bbbbbb; stroke-width: 1.2; rx: 4; }
+        .t { font-size: 12.5px; fill: #111111; }
+        .tb { font-size: 12.5px; font-weight: 600; fill: #111111; }
+        .ts { font-size: 10.5px; fill: #666666; }
+        .lay { font-size: 11px; fill: #111111; font-weight: 600; letter-spacing: .08em; }
+        .fl { stroke: #666666; stroke-width: 1.1; fill: none; marker-end: url(#ar); }
+        .flA { stroke: #111111; stroke-width: 1.3; fill: none; marker-end: url(#ar2); stroke-dasharray: 5 3; }
+      </style>
+
+      <!-- 访客 / 评审 -->
+      <rect class="box" x="20" y="14" width="200" height="46" />
+      <text class="tb" x="34" y="34">访客 / 评审</text>
+      <text class="ts" x="34" y="49">桌面 · 移动浏览器</text>
+
+      <!-- CDN -->
+      <rect class="boxTech" x="300" y="14" width="230" height="46" />
+      <text class="tb" x="314" y="34">阿里云 ESA 边缘</text>
+      <text class="ts" x="314" y="49">HTTPS · 边缘缓存 · 证书</text>
+
+      <!-- 静态产物 -->
+      <rect class="box" x="610" y="14" width="200" height="46" />
+      <text class="tb" x="624" y="34">Vue 3 静态产物</text>
+      <text class="ts" x="624" y="49">Vite 构建 · 内容哈希</text>
+
+      <!-- WS 旁路 -->
+      <rect class="boxTech" x="300" y="92" width="230" height="46" />
+      <text class="tb" x="314" y="112">ws.luoteng.top（A 记录直连）</text>
+      <text class="ts" x="314" y="127">WebSocket 旁路（边缘不支持 WS）</text>
+
+      <line class="fl" x1="220" y1="37" x2="298" y2="37" />
+      <line class="fl" x1="530" y1="37" x2="608" y2="37" />
+      <line class="flA" x1="410" y1="60" x2="410" y2="90" />
+
+      <!-- 网关层 -->
+      <text class="lay" x="20" y="178">① 接入层</text>
+      <rect class="box" x="140" y="160" width="820" height="60" />
+      <text class="tb" x="156" y="182">Nginx + PHP-FPM（无框架 PHP 后端）</text>
+      <text class="ts" x="156" y="200">路由分发 · 静态资源 · 反代 WebSocket · gzip/brotli · WebP 内容协商（Vary: Accept）</text>
+      <line class="fl" x1="410" y1="138" x2="410" y2="158" />
+      <line class="fl" x1="410" y1="60" x2="410" y2="90" />
+
+      <!-- 业务层 -->
+      <text class="lay" x="20" y="258">② 业务层</text>
+      <rect class="box" x="140" y="240" width="255" height="76" />
+      <text class="tb" x="154" y="262">内容与运营 API</text>
+      <text class="ts" x="154" y="279">作品 / 公告 / 评论 / 小页面</text>
+      <text class="ts" x="154" y="294">投稿审核 · 后台管理 · 权限</text>
+
+      <rect class="box" x="410" y="240" width="255" height="76" />
+      <text class="tb" x="424" y="262">对局服务（Workerman）</text>
+      <text class="ts" x="424" y="279">房间 / 座位 / 出牌 / 碰杠胡</text>
+      <text class="ts" x="424" y="294">心跳 · 断线重连 · 人机补位</text>
+
+      <rect class="boxA" x="680" y="240" width="280" height="76" />
+      <text class="tb" x="694" y="262">AI 能力层</text>
+      <text class="ts" x="694" y="279">客服 / 审核 / 文案 / 图像 / 语音</text>
+      <text class="ts" x="694" y="294">检索增强(RAG) · 工具调用 · 溯源</text>
+
+      <line class="fl" x1="410" y1="220" x2="410" y2="238" />
+      <line class="fl" x1="537" y1="278" x2="678" y2="278" />
+
+      <!-- 数据层 -->
+      <text class="lay" x="20" y="358">③ 数据层</text>
+      <rect class="box" x="140" y="340" width="255" height="62" />
+      <text class="tb" x="154" y="362">MySQL 8</text>
+      <text class="ts" x="154" y="379">作品/公告/用户/对局记分/ai_usage</text>
+
+      <rect class="box" x="410" y="340" width="255" height="62" />
+      <text class="tb" x="424" y="362">Redis</text>
+      <text class="ts" x="424" y="379">会话 · 限流计数 · 响应缓存</text>
+
+      <rect class="box" x="680" y="340" width="280" height="62" />
+      <text class="tb" x="694" y="362">文件存储</text>
+      <text class="ts" x="694" y="379">原图 + 自动生成的 WebP 变体</text>
+
+      <line class="fl" x1="267" y1="316" x2="267" y2="338" />
+      <line class="fl" x1="537" y1="316" x2="537" y2="338" />
+      <line class="fl" x1="820" y1="316" x2="820" y2="338" />
+
+      <!-- 推理服务 -->
+      <text class="lay" x="20" y="452">④ 推理服务</text>
+      <rect class="boxA" x="140" y="434" width="400" height="58" />
+      <text class="tb" x="154" y="456">大模型推理层（主节点 + 备用节点）</text>
+      <text class="ts" x="154" y="473">统一装配 · 结构化输出 · 上下文缓存 · 熔断降级预留</text>
+
+      <rect class="box" x="560" y="434" width="400" height="58" />
+      <text class="tb" x="574" y="456">OCR / 本地规则兜底链</text>
+      <text class="ts" x="574" y="473">无密钥或推理服务异常时保证"优雅降级、不崩不误放行"</text>
+
+      <line class="flA" x1="820" y1="316" x2="700" y2="432" />
+      <line class="flA" x1="820" y1="316" x2="620" y2="432" />
+    </svg>
+  <figcaption>图 1　总体架构：接入层（CDN/Nginx）→ 业务层（内容 API、对局服务、AI 能力层）→ 数据层 → 推理服务层</figcaption>
+</figure>
+
+<h3>4.2　前端：Vue 3 工程化</h3>
+<ul>
+  <li><strong>技术栈</strong>：Vue 3 + Vite + Pinia + Vue Router，组件化与路由懒加载；</li>
+  <li><strong>流式渲染</strong>：SSE 消费与逐字渲染组件、思考轨迹组件、生成式 UI 区块组件；</li>
+  <li><strong>无障碍</strong>：读屏播报、键盘导航、语义化标签、AI 内容标识；</li>
+  <li><strong>交互细节</strong>：悬浮球可拖动且位置记忆、上滑暂停自动跟随、语音输入、图片端侧分析。</li>
+</ul>
+
+<h3>4.3　后端：PHP 8 无框架 + Workerman</h3>
+<ul>
+  <li><strong>内容 API</strong>：PHP 8 无框架手写 REST 服务，依赖少、可审计性强；</li>
+  <li><strong>对局服务</strong>：Workerman 长连接承载小游戏对战，独立进程；</li>
+  <li><strong>AI 能力层</strong>：统一网关承接四类 AI 场景，SSE 流式转发，六帧契约固定；</li>
+  <li><strong>MCP Server</strong>：与服务端链路共用同一份工具定义，一处修改两处生效。</li>
+</ul>
+
+<h3>4.4　AI 工程</h3>
+<ul>
+  <li><strong>推理层</strong>：兼容主流大模型规范（<span class="mono">/chat/completions</span> + SSE 流式），
+      多推理节点路由（DeepSeek 主用 / 智谱 / 千问容灾），优先级、超时、熔断、恢复全自研；</li>
+  <li><strong>知识层</strong>：自研 RAG——BM25 打分 + CJK 二元分词 + 摘要缓存，建库离线、检索在线，全程本地；</li>
+  <li><strong>动作层</strong>：Function Calling 工具集（作品检索、公告查询、热门榜单等），结果结构化回填生成式 UI；</li>
+  <li><strong>工程层</strong>：两级缓存、限流、用量埋点、成本核算。</li>
+</ul>
+<div class="two-col">
+  <figure>
+    <svg viewBox="0 0 980 430" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" font-family="'Source Han Sans SC','Microsoft YaHei',sans-serif">
+      <defs>
+        <marker id="sse-ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L7,3 z" fill="#666666" />
+        </marker>
+        <marker id="sse-arA" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L7,3 z" fill="#111111" />
+        </marker>
+      </defs>
+      <style>
+        .ph { fill: #f2f2f2; stroke: #999999; stroke-width: 1.2; }
+        .life { stroke: #cccccc; stroke-width: 1.2; stroke-dasharray: 4 4; }
+        .tb { font-size: 12.5px; font-weight: 600; fill: #111111; }
+        .ev { font-size: 11.5px; font-weight: 600; fill: #111111; }
+        .ts { font-size: 10.5px; fill: #666666; }
+        .a { stroke: #666666; stroke-width: 1.2; fill: none; marker-end: url(#sse-ar); }
+        .aA { stroke: #111111; stroke-width: 1.4; fill: none; marker-end: url(#sse-arA); }
+        .aD { stroke: #444444; stroke-width: 1.2; fill: none; marker-end: url(#sse-ar); stroke-dasharray: 5 3; }
+      </style>
+
+      <rect class="ph" x="30" y="8" width="240" height="40" rx="4" />
+      <text class="tb" x="46" y="33">浏览器（前端单一解析模块）</text>
+      <rect class="ph" x="370" y="8" width="240" height="40" rx="4" />
+      <text class="tb" x="386" y="33">SSE 端点（api/ai-proxy.php）</text>
+      <rect class="ph" x="710" y="8" width="240" height="40" rx="4" />
+      <text class="tb" x="726" y="33">大模型推理层</text>
+
+      <line class="life" x1="150" y1="48" x2="150" y2="404" />
+      <line class="life" x1="490" y1="48" x2="490" y2="404" />
+      <line class="life" x1="830" y1="48" x2="830" y2="404" />
+
+      <text class="ev" x="300" y="82" text-anchor="middle">meta</text>
+      <line class="aA" x1="490" y1="88" x2="150" y2="88" />
+      <text class="ts" x="300" y="103" text-anchor="middle">会话/模型/基线（首个事件）</text>
+
+      <text class="ev" x="300" y="128" text-anchor="middle">thinking</text>
+      <line class="aA" x1="490" y1="134" x2="150" y2="134" />
+      <text class="ts" x="300" y="149" text-anchor="middle">思考态开始，界面不假装已作答</text>
+
+      <line class="a" x1="490" y1="176" x2="826" y2="176" />
+      <text class="ts" x="660" y="170" text-anchor="middle">POST /chat/completions（stream:true）</text>
+
+      <line class="a" x1="830" y1="206" x2="494" y2="206" />
+      <text class="ts" x="660" y="200" text-anchor="middle">首 token</text>
+
+      <text class="ev" x="300" y="232" text-anchor="middle">tool_call</text>
+      <line class="aA" x1="490" y1="238" x2="150" y2="238" />
+      <text class="ts" x="300" y="253" text-anchor="middle">命中检索类工具时下发（工具名 + 入参摘要）</text>
+
+      <text class="ev" x="300" y="278" text-anchor="middle">delta × N</text>
+      <line class="aA" x1="490" y1="284" x2="150" y2="284" />
+      <text class="ts" x="300" y="299" text-anchor="middle">逐字增量，前端只追加不重排</text>
+
+      <text class="ev" x="300" y="324" text-anchor="middle">done</text>
+      <line class="aA" x1="490" y1="330" x2="150" y2="330" />
+      <text class="ts" x="300" y="345" text-anchor="middle">收尾帧：sources / ui / fallback 等一次性下发</text>
+
+      <text class="ev" x="300" y="372" text-anchor="middle">error</text>
+      <line class="aD" x1="490" y1="378" x2="150" y2="378" />
+      <text class="ts" x="300" y="393" text-anchor="middle">异常时替代 done（仍是最后一帧）</text>
+    </svg>
+    <figcaption>图 2　六帧 SSE 事件时序契约</figcaption>
+  </figure>
+  <figure>
+    <svg viewBox="0 0 980 268" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" font-family="'Source Han Sans SC','Microsoft YaHei',sans-serif">
+      <defs>
+        <marker id="rag-ar" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L6,3 z" fill="#666666" />
+        </marker>
+        <marker id="rag-arW" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L6,3 z" fill="#444444" />
+        </marker>
+      </defs>
+      <style>
+        .rb { fill: #ffffff; stroke: #cccccc; stroke-width: 1.2; }
+        .rbA { fill: #f2f2f2; stroke: #999999; stroke-width: 1.2; }
+        .rbW { fill: #f7f7f7; stroke: #aaaaaa; stroke-width: 1.2; }
+        .rt { font-size: 11px; font-weight: 600; fill: #111111; }
+        .rs { font-size: 9.5px; fill: #666666; }
+        .ra { stroke: #666666; stroke-width: 1.2; fill: none; marker-end: url(#rag-ar); }
+        .raW { stroke: #444444; stroke-width: 1.1; fill: none; marker-end: url(#rag-arW); stroke-dasharray: 4 3; }
+        .rn { font-size: 9.5px; fill: #111111; font-weight: 600; }
+      </style>
+
+      <!-- 七个阶段 -->
+      <text class="rn" x="100" y="20" text-anchor="middle">① 建库（离线/定时）</text>
+      <rect class="rb" x="40" y="28" width="120" height="56" rx="4" />
+      <text class="rt" x="100" y="50" text-anchor="middle">语料采集</text>
+      <text class="rs" x="100" y="66" text-anchor="middle">作品·公告·FAQ</text>
+
+      <rect class="rb" x="173" y="28" width="120" height="56" rx="4" />
+      <text class="rt" x="233" y="50" text-anchor="middle">清洗·分词</text>
+      <text class="rs" x="233" y="66" text-anchor="middle">去噪·同义词表</text>
+
+      <rect class="rb" x="306" y="28" width="120" height="56" rx="4" />
+      <text class="rt" x="366" y="50" text-anchor="middle">倒排索引</text>
+      <text class="rs" x="366" y="66" text-anchor="middle">词权重</text>
+
+      <rect class="rbA" x="439" y="28" width="120" height="56" rx="4" />
+      <text class="rt" x="499" y="50" text-anchor="middle">召回 TOP-K</text>
+      <text class="rs" x="499" y="66" text-anchor="middle">关键词打分</text>
+
+      <rect class="rbA" x="572" y="28" width="120" height="56" rx="4" />
+      <text class="rt" x="632" y="50" text-anchor="middle">元数据过滤</text>
+      <text class="rs" x="632" y="66" text-anchor="middle">分类·状态·时间</text>
+
+      <rect class="rbA" x="705" y="28" width="120" height="56" rx="4" />
+      <text class="rt" x="765" y="50" text-anchor="middle">重排 TOP-N</text>
+      <text class="rs" x="765" y="66" text-anchor="middle">相关性重排</text>
+
+      <rect class="rbA" x="838" y="28" width="120" height="56" rx="4" />
+      <text class="rt" x="898" y="50" text-anchor="middle">注入上下文</text>
+      <text class="rs" x="898" y="66" text-anchor="middle">附来源 ID</text>
+
+      <!-- 阶段箭头 -->
+      <line class="ra" x1="160" y1="56" x2="171" y2="56" />
+      <line class="ra" x1="293" y1="56" x2="304" y2="56" />
+      <line class="ra" x1="426" y1="56" x2="437" y2="56" />
+      <line class="ra" x1="559" y1="56" x2="570" y2="56" />
+      <line class="ra" x1="692" y1="56" x2="703" y2="56" />
+      <line class="ra" x1="825" y1="56" x2="836" y2="56" />
+
+      <text class="rn" x="499" y="104" text-anchor="middle">② 在线（每次提问，端到端 &lt; 1 次额外网络往返）</text>
+
+      <!-- 兜底分支 -->
+      <line class="raW" x1="499" y1="84" x2="499" y2="130" />
+      <line class="raW" x1="499" y1="150" x2="499" y2="178" />
+      <rect class="rbW" x="120" y="182" width="740" height="62" rx="4" />
+      <text class="rt" x="140" y="205">无命中 / 推理服务异常 → 退化为人写 FAQ 文案</text>
+      <text class="rs" x="140" y="224">兜底文案属人工撰写，<tspan font-weight="600">不标注"由 AI 生成"</tspan>（误标比不标更有害）；向量层入口已预留，切路径 A 只需替换"向量生产者"</text>
+    </svg>
+    <figcaption>图 3　自研 RAG 流水线</figcaption>
+  </figure>
+</div>
+<figure>
+  <svg viewBox="0 0 980 290" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" font-family="'Source Han Sans SC','Microsoft YaHei',sans-serif">
+      <defs>
+        <marker id="sm-ar" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L6,3 z" fill="#666666" />
+        </marker>
+        <marker id="sm-arW" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L6,3 z" fill="#444444" />
+        </marker>
+      </defs>
+      <style>
+        .sb { fill: #ffffff; stroke: #cccccc; stroke-width: 1.2; }
+        .sbA { fill: #f2f2f2; stroke: #999999; stroke-width: 1.4; }
+        .sbOk { fill: #f5f5f5; stroke: #aaaaaa; stroke-width: 1.2; }
+        .sbW { fill: #f7f7f7; stroke: #aaaaaa; stroke-width: 1.2; }
+        .st { font-size: 12px; font-weight: 600; fill: #111111; }
+        .ss { font-size: 9.5px; fill: #666666; }
+        .sa { stroke: #666666; stroke-width: 1.3; fill: none; marker-end: url(#sm-ar); }
+        .saW { stroke: #444444; stroke-width: 1.1; fill: none; marker-end: url(#sm-arW); stroke-dasharray: 4 3; }
+        .sl { font-size: 9.5px; fill: #666666; }
+      </style>
+
+      <rect class="sb" x="30" y="86" width="150" height="62" rx="4" />
+      <text class="st" x="105" y="110" text-anchor="middle">投稿入库</text>
+      <text class="ss" x="105" y="128" text-anchor="middle">状态=待审核</text>
+
+      <rect class="sbA" x="232" y="86" width="196" height="62" rx="4" />
+      <text class="st" x="330" y="110" text-anchor="middle">AI 结构化判定</text>
+      <text class="ss" x="330" y="128" text-anchor="middle">approved / rejected / manual</text>
+
+      <rect class="sb" x="488" y="86" width="150" height="62" rx="4" />
+      <text class="st" x="563" y="110" text-anchor="middle">人工终审</text>
+      <text class="ss" x="563" y="128" text-anchor="middle">后台一键确认</text>
+
+      <rect class="sbOk" x="712" y="42" width="140" height="46" rx="4" />
+      <text class="st" x="782" y="70" text-anchor="middle">已通过（上架）</text>
+      <rect class="sbW" x="712" y="140" width="140" height="46" rx="4" />
+      <text class="st" x="782" y="168" text-anchor="middle">已驳回</text>
+
+      <line class="sa" x1="182" y1="117" x2="228" y2="117" />
+      <text class="sl" x="205" y="108" text-anchor="middle">异步触发</text>
+
+      <line class="sa" x1="430" y1="117" x2="484" y2="117" />
+      <text class="sl" x="457" y="108" text-anchor="middle">仅建议</text>
+
+      <line class="sa" x1="640" y1="108" x2="748" y2="90" />
+      <line class="sa" x1="640" y1="126" x2="748" y2="158" />
+      <text class="sl" x="692" y="130" text-anchor="middle">写 admin_log</text>
+
+      <line class="saW" x1="330" y1="150" x2="330" y2="206" />
+      <rect class="sbW" x="150" y="210" width="700" height="58" rx="4" />
+      <text class="st" x="170" y="234">fail-closed：解析失败 / 判定值非法 / 推理服务异常 → 统一降级 manual</text>
+      <text class="ss" x="170" y="253">无密钥、超时、格式异常同样转人工；<tspan font-weight="600">AI 从不直接改变业务状态</tspan>，防止"误放行"进入线上</text>
+    </svg>
+  <figcaption>图 4　投稿审核状态机：AI 只产出建议，人工终审后才写业务状态，异常一律降级 manual</figcaption>
+</figure>
+
+<h3>4.5　安全与合规</h3>
+<ul>
+  <li>密码 bcrypt 单向哈希；CSRF Token 全表单覆盖；登录限流与 IP 锁定；</li>
+  <li>邮箱验证门禁、敏感词库、上传文件类型与体积校验；</li>
+  <li>推理密钥置于站点根之外并 Nginx 拦截，一律不入库、不入前端；</li>
+  <li>隐私说明逐条披露数据流向，AI 用量与对话正文隔离存储。</li>
+</ul>
+
+<h3>4.6　部署与运维</h3>
+<ul>
+  <li>宝塔 + Nginx 反代与静态托管；Gitee Webhook 推送即自动同步；</li>
+  <li>前端本地构建上传（2C2G 服务器不参与构建，节约资源）；</li>
+  <li>日志按体积轮转，访问 / 后台 / 邮件日志 90 天保留期，后台可调。</li>
+</ul>
+
+<!-- ================= 五、项目相关图片/照片 ================= -->
+<h2>五、项目相关图片 / 照片</h2>
+
+<h3>5.1　站点实拍（生产环境）</h3>
+<div class="two-col">
+  <figure class="fig-sm">
+    <img src="screenshots/doc-home.png" alt="首页">
+    <figcaption>图 5　首页（/）：在建图版、作品目录与右下角「小筒」</figcaption>
+  </figure>
+  <figure class="fig-sm">
+    <img src="screenshots/doc-gallery.png" alt="作品集">
+    <figcaption>图 6　作品集（/gallery）：分类筛选、标签浏览与作品卡片</figcaption>
+  </figure>
+</div>
+<div class="two-col">
+  <figure class="fig-sm">
+    <img src="screenshots/doc-artwork.png" alt="作品详情">
+    <figcaption>图 7　作品详情（/artwork/:id）：标签、互动与图像理解入口</figcaption>
+  </figure>
+  <figure class="fig-sm">
+    <img src="screenshots/doc-upload.png" alt="投稿中心">
+    <figcaption>图 8　投稿中心（/upload）：审核与隐私边界说明前置</figcaption>
+  </figure>
+</div>
+
+<h3>5.2　AI 能力实拍（生产环境）</h3>
+<div class="two-col">
+  <figure class="fig-sm">
+    <img src="screenshots/doc-chatbot-done.png" alt="智能客服小筒">
+    <figcaption>图 9　智能客服「小筒」：真实调用站内工具取数并流式作答，下方附 6 条可点击来源</figcaption>
+  </figure>
+  <figure class="fig-sm">
+    <img src="screenshots/doc-ai-extract.png" alt="AI 提取标签与摘要">
+    <figcaption>图 10　后台「AI 提取标签与摘要」：建议仅填入表单，确认后落库并留痕</figcaption>
+  </figure>
+</div>
+
+<h3>5.3　后台与运营</h3>
+<div class="three-col">
+  <figure class="fig-sm">
+    <img src="screenshots/p0-25-admin-dashboard-full.png" alt="后台数据概览">
+    <figcaption>图 11　后台数据概览整页</figcaption>
+  </figure>
+  <figure class="fig-sm">
+    <img src="screenshots/p0-25-admin-review.png" alt="审核工作台">
+    <figcaption>图 12　审核工作台</figcaption>
+  </figure>
+  <figure class="fig-sm">
+    <img src="screenshots/p0-26-ai-usage-panel.png" alt="AI 用量面板">
+    <figcaption>图 13　AI 用量面板：调用量、节点分布与缓存命中</figcaption>
+  </figure>
+</div>
+
+<!-- ================= 六、发表与获奖情况 ================= -->
+<h2>六、项目发表与获奖情况说明</h2>
+<p>
+本项目系团队为 <strong>2026 第九届传智杯 AI WEB 网页开发挑战赛</strong>原创开发并首次参赛。
+<strong>截至本文撰写（2026 年 10 月 26 日）</strong>：
+</p>
+<ul>
+  <li>项目未在期刊、会议或其他公开渠道<strong>发表</strong>；</li>
+  <li>项目未参加其他竞赛，<strong>暂无获奖记录</strong>；</li>
+  <li>站点源码托管于 Gitee 公开仓库（<a href="https://gitee.com/Atun54088/luoteng-site">gitee.com/Atun54088/luoteng-site</a>），
+      系为满足本赛事"公开可查"要求主动开源，不构成先行发表。</li>
+</ul>
+<p>若后续取得发表或获奖情况，将在提交材料中如实补充。</p>
+
+<!-- ================= 七、与其他项目的关系 ================= -->
+<h2>七、与其他项目的关系及优化说明</h2>
+<p>
+本项目<strong>不基于任何既有项目或开源项目二次开发</strong>，前端、后端、数据库、AI 工程层均由团队
+从零编写；未使用脚手架以外的成品模板或商用建站系统。
+</p>
+<p>
+就自身迭代而言，站点自首个版本起持续演进，当前处于 <strong>v0.3 阶段</strong>（"永久在建 · v0.3"）。
+相较早期版本（以静态内容展示为主），本阶段的核心<strong>增量建设</strong>集中于 AI 能力层：
+</p>
+<table>
+  <thead><tr><th style="width:26%">建设项</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>AI 能力层整体落地</td><td>统一网关 + 六帧 SSE 契约 + 工具调用层，支撑审核、文案、客服、识图四场景</td></tr>
+    <tr><td>智能体「小筒」</td><td>自研 RAG 知识层 + 溯源回答 + 生成式 UI，从"检索框"升级为"会导览的策展员"</td></tr>
+    <tr><td>推理可靠性工程</td><td>多节点路由与熔断、两级缓存、限流与用量埋点，形成可观测的成本/可用性闭环</td></tr>
+    <tr><td>后台运营能力</td><td>数据看板、AI 用量面板、模块级权限体系（含只读观察者）</td></tr>
+    <tr><td>合规与文档体系</td><td>逐条式隐私说明、AI 内容标识、技术 / API / 部署文档与黑白打印版齐备</td></tr>
+  </tbody>
+</table>
+
+<div class="footer-note">
+  本文档所述站点行为均可在正式站点（https://luoteng.top）实际验证；技术细节以开源仓库源码与随附《技术文档》《API 接口文档》为准。
+  文档中"推理节点 / 推理服务"指经统一网关接入的大模型推理底座，本站 AI 能力对外统一为自主研发的智能体「小筒」。
+</div>
+
+</body>
+</html>
