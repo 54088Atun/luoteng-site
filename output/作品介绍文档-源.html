@@ -108,7 +108,6 @@
     <div><span>团队规模</span><span>2 人</span></div>
     <div><span>正式站点</span><span>https://luoteng.top</span></div>
     <div><span>开源仓库</span><span>gitee.com/Atun54088/luoteng-site</span></div>
-    <div><span>文档版本</span><span>v1.0（2026-10-26）</span></div>
   </div>
   <div class="date">2026 年 10 月</div>
 </section>
@@ -131,15 +130,144 @@
     <tr><td>若在其他项目基础上优化，需说明优化部分</td><td>第八章 8.2 原创性与第三方依赖；8.3 自身迭代优化说明</td><td>第八章</td></tr>
   </tbody>
 </table>
+<p>
+  <b>评审账号与验收路径</b>：前台无需登录即可体验；管理后台使用只读演示账号，
+  入口、账号与一条 5 分钟验收清单见下一节「<a href="#review">评审快速入口</a>」。
+</p>
 <div class="callout">
   <b>阅读约定</b>：本文所有数据（接口条数、代码行数、测试项数、缓存命中率等）均取自 2026-10-26 的仓库快照与生产站实测，
   可在开源仓库对应文件与正式站点上复核。文中「推理节点 / 推理服务」指经统一网关接入的大模型推理底座；
   本站 AI 能力对外统一为自主研发的智能体「小筒」。
 </div>
 
+<!-- ==================== 评审快速入口 ==================== -->
+<h1 class="chapter" id="review">评审快速入口</h1>
+<p class="lead">
+评委无需注册即可体验全部前台功能；需要查看管理后台时，请使用下表提供的<strong>只读演示账号</strong>。
+本章给出入口、账号与一条 5 分钟验收路径，便于快速判断作品完成度。
+</p>
+
+<h2 id="rv1">一、访问入口</h2>
+<table>
+  <thead><tr><th style="width:22%">入口</th><th style="width:34%">地址</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>正式站点</td><td><a href="https://luoteng.top">https://luoteng.top</a></td><td>生产环境，数据真实，<b>请勿修改任何数据</b></td></tr>
+    <tr><td>测试站点</td><td><a href="https://test.luoteng.top">https://test.luoteng.top</a></td><td>预发布环境，数据与生产隔离，<b>可自由操作</b></td></tr>
+    <tr><td>管理后台</td><td><a href="https://luoteng.top/admin/login">https://luoteng.top/admin/login</a></td><td>独立登录入口，需使用下方演示账号</td></tr>
+    <tr><td>开源仓库</td><td><a href="https://gitee.com/Atun54088/luoteng-site">gitee.com/Atun54088/luoteng-site</a></td><td>全部源码，可对照本文技术章节核查</td></tr>
+  </tbody>
+</table>
+
+<h2 id="rv2">二、评审账号</h2>
+<div class="callout">
+  下表为只读演示账号。<b>该账号权限为「只读观察者」</b>：可浏览审核队列、日志与 AI 用量，
+  但不能执行任何写操作；手机号、邮箱、IP 等隐私字段对其<b>脱敏显示</b>。
+</div>
+<table>
+  <thead><tr><th style="width:20%">角色</th><th style="width:26%">获取方式</th><th>权限范围</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>访客</td>
+      <td><b>无需账号</b>，直接访问</td>
+      <td>浏览作品、检索筛选、向「小筒」提问、体验小页面与小游戏</td>
+    </tr>
+    <tr>
+      <td>创作者</td>
+      <td>站内自助注册（需邮箱验证）<br>或使用下方演示账号</td>
+      <td>投稿、查看投稿状态与驳回原因、评论、点赞、收藏、站内消息</td>
+    </tr>
+    <tr>
+      <td>管理员<br>（只读）</td>
+      <td>见下方演示账号</td>
+      <td>数据概览、审核队列与 AI 审核意见、作品 / 分类 / 评论 / 用户列表、邮件与访问日志、AI 用量面板</td>
+    </tr>
+  </tbody>
+</table>
+<table>
+  <thead><tr><th style="width:22%">项目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>后台登录地址</td><td><span class="mono">https://luoteng.top/admin/login</span></td></tr>
+    <tr><td>演示账号</td><td><span class="mono">PINGSHEN</span></td></tr>
+    <tr><td>演示密码</td><td><span class="mono">LUTO-PINGSHEN</span></td></tr>
+    <tr><td>账号角色</td><td>只读观察者（不可写、不可改、不可删）</td></tr>
+    <tr><td>失效处理</td><td>请通过站内「联系我们」页公示邮箱联系，我们将在收到后立即重置</td></tr>
+  </tbody>
+</table>
+
+<h2 id="rv3">三、五分钟验收路径</h2>
+<p>建议按以下顺序体验，每个环节都对应本文档中的一个亮点：</p>
+<table class="tight">
+  <thead><tr><th style="width:8%">步骤</th><th style="width:28%">操作</th><th style="width:30%">应看到什么</th><th>对应章节</th></tr></thead>
+  <tbody>
+    <tr>
+      <td class="c">1</td>
+      <td>打开首页，浏览在建图版与作品目录</td>
+      <td>轮播切换时右侧简介同步变化；热度榜按加权排序</td>
+      <td>5.8.1</td>
+    </tr>
+    <tr>
+      <td class="c">2</td>
+      <td>点击右下角团子，问「有没有交互类的作品」</td>
+      <td>思考轨迹展开 → 正文逐字流出 → 工具卡片 → 底部出现可点击的作品来源</td>
+      <td>2.2 / 2.5 / 5.4</td>
+    </tr>
+    <tr>
+      <td class="c">3</td>
+      <td>继续问一个站外问题，例如「今天天气怎么样」</td>
+      <td>明确说明只能回答站内内容，<b>不编造</b>；或退化为人工 FAQ</td>
+      <td>2.5 / 6.6</td>
+    </tr>
+    <tr>
+      <td class="c">4</td>
+      <td>进入作品集，切换分类与标签</td>
+      <td>目录实时筛选，卡片与统计同步更新</td>
+      <td>5.8.1</td>
+    </tr>
+    <tr>
+      <td class="c">5</td>
+      <td>打开「内容与隐私说明」页</td>
+      <td>逐条列出每类内容是否离开服务器，含图片端侧不上传的说明</td>
+      <td>2.9 / 5.6</td>
+    </tr>
+    <tr>
+      <td class="c">6</td>
+      <td>用演示账号登录后台，查看数据概览</td>
+      <td>站点数据、访问趋势、邮件与 AI 用量一屏可见</td>
+      <td>5.7</td>
+    </tr>
+    <tr>
+      <td class="c">7</td>
+      <td>打开审核队列，查看某条投稿的 AI 审核意见</td>
+      <td>AI 结论与业务状态分列；只读账号无终审按钮</td>
+      <td>2.3 / 5.8.4</td>
+    </tr>
+    <tr>
+      <td class="c">8</td>
+      <td>打开「AI 用量」面板</td>
+      <td>按场景的调用量、节点分布与缓存命中率</td>
+      <td>6.5 / 图 13</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="rv4">四、注意事项</h2>
+<ul>
+  <li><b>演示账号为只读</b>：写操作会被服务端拒绝，这本身是权限设计的体现（见 5.6 节）；</li>
+  <li><b>如需验证完整审核写流程</b>（通过 / 驳回 / 采纳 AI 建议），请使用测试站，生产站数据请勿修改；</li>
+  <li><b>AI 回答受站内语料限制</b>：只回答站内内容，不联网，这是设计取舍而非缺陷（见 6.6 节）；</li>
+  <li><b>多次提问可能命中缓存</b>：相同问题重复询问时响应明显更快，属正常现象（见 5.4.5 节）；</li>
+  <li><b>源码可复核</b>：本文档提到的接口、表结构、契约与自测脚本，均可在开源仓库对应文件中查到。</li>
+</ul>
+
 <!-- ==================== 目录 ==================== -->
 <nav class="toc-page toc" aria-label="目录">
   <h2 class="toc-title">目　录</h2>
+
+  <div class="toc-l1"><a href="#review">评审快速入口</a></div>
+  <div class="toc-l2"><a href="#rv1">一、访问入口</a></div>
+  <div class="toc-l2"><a href="#rv2">二、评审账号</a></div>
+  <div class="toc-l2"><a href="#rv3">三、五分钟验收路径</a></div>
+  <div class="toc-l2"><a href="#rv4">四、注意事项</a></div>
 
   <div class="toc-l1"><a href="#ch1">第一章　项目概述</a></div>
   <div class="toc-l2"><a href="#s11">1.1　项目背景：个人创作展示的三重困境</a></div>
