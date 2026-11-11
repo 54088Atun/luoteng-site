@@ -1,0 +1,77 @@
+# STATE.md — 当前状态
+
+> 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
+> 每次收尾必须更新；连续两次不更新，这套机制就失效了。
+
+_最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `feat/share-core`（陆筒分享 W1）_
+
+## 当前目标
+
+站点已上线并完成省赛材料递交，本阶段转为**稳定运营 + 补齐邮箱验证链路验收**，新功能暂缓。
+
+## 已完成
+
+- [x] 省赛技术文档 v1.3（25 页 A4）+ 作品介绍 PPT 23 页，目录可点击跳转（`bb995d1`）
+- [x] 前台文案与文档统一为自研智能体「小筒」口径（2026-10-25）
+- [x] 仓库公开：补 LICENSE、README 重写、分工细化到模块（2026-10-23 / 10-24）
+- [x] 内容与隐私说明页（13 节）+ 令牌清理计划任务（2026-10-15）
+- [x] 投稿图 OCR + LLM 生成简介 / 标签 + 人工一键采纳 `apply_meta`（P0-8）
+- [x] 双形态工具层：`api/tools.php` 公开只读端点 + `mcp/` 零依赖 Server，同一份定义含漂移校验
+- [x] 响应式图片管线 + 骨架屏 / Toast / 语音输入 + 设计系统页（P1-1x）
+- [x] 真实客户端 IP 归一化（弃用 realip 模块，改 nginx map + PHP `client_ip()`）
+
+- [x] Vibe Coding 协作文件落位：`AGENTS.md` + `PROJECT/STACK/RULES/STATE/CHECKLIST` + `.trae/rules/` 四条规则（2026-11-11，纯新增 md，未动业务代码）
+- [x] 陆筒分享 W1 §1：`sql/2026_11_16_share_core.sql`（8 表 + 10 条许可 + 5 个源种子），本机库与服务器测试库 `luoteng_test` 均已执行，6 条验收全过（2026-11-11）
+- [x] 陆筒分享 W1 §2：`api/license_lib.php`（8 函数 + 6 错误码，进程内静态缓存）+ `scripts/license_selftest.php`（20 条断言全绿，PHP 8.2 语法校验通过）
+- [x] 陆筒分享 W2 §3–§5：`crawler/run.php` + `lib/http.php` + `lib/normalize.php` + `sources/met.php` + `sources/iconpark.php` + `README.md`；服务器测试库实测 Met 5 条（cc0 / license_checked）、IconPark 10 条（SVG 落 `uploads/share/iconpark/`），`--dry-run`、幂等、退出码 0/1/2 均验证
+- [x] 陆筒分享 W1/W2 生产库同步：`luoteng` 已建 8 表 + 种子（连续执行两次无报错、6 条验收全过，原有 32 张业务表未动，总数 32→40）；`docs/licenses/` 5 份快照已齐（met / iconpark / polyhaven 已取证，smithsonian / openverse 标注未取证，W3 接入前补原文）；IconPark 的 Apache LICENSE 已放 `assets/licenses/iconpark/`
+
+## 进行中
+
+- [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
+  - 卡点：7.16 要等 SPF / DKIM / MX 生效，7.19 要观察 48 小时发信日志，属外部依赖 + 时间窗
+
+## 下一步
+
+1. 陆筒分享 W2：`crawler/run.php` 骨架 + `crawler/sources/met.php`（v1.1/search）+ `crawler/sources/iconpark.php`（npm 包解包）；W1 生产库同步放在 W2 验收后
+2. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
+3. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
+4. 渐进 TS：AI 域已完成，其余按模块迁移；先跑 `node scripts/ts_coverage.mjs` 拿基线再排期
+
+## 已知坑
+
+| 现象 | 原因 | 绕过方式 |
+|---|---|---|
+| 本地代理下 POST 全变 GET，接口莫名 401 | `VITE_API_PROXY_TARGET` 写成 `http://`，301 到 https 后浏览器把 POST 降级为 GET | 代理目标必须写 `https://` |
+| `127.0.0.1:5173` 打不开，`localhost` 能开 | Windows 上 Node 把 localhost 解析成 `::1`，只绑 IPv6 | `vite.config.js` 已设 `server.host: true` |
+| 本地登录后立刻掉登录态 | 代理透传了带 `Secure` 的 Set-Cookie，http 下浏览器丢弃 | dev 代理里剥掉 `Secure`（仅开发环境） |
+| 麻将 `join_room` 500，连接一直"未在任何房间" | 长驻 WS 进程复用 `static $pdo`，MySQL `wait_timeout` 回收后 2006 gone away | `config.php` 的 `db()` 已探活重连；别自己 `new PDO` |
+| 限流把所有人当同一个 IP，互相误伤 | 接 CDN 后 `REMOTE_ADDR` 是回源 IP | 一律 `client_ip()`（`lib/client_ip.php`），文件缺失时保持 off 模式 |
+| 组件里拿 store 字段不更新，或 `undefined.push` | Pinia setup store 取属性是快照不是 ref | 用 `storeToRefs(store)` 再 `.value` |
+| 本地 AI 流式接口卡死、整个后端排队 | Windows PHP 内置服务器不 fork，单进程被 SSE 长连接占满 | 必须走 `scripts/dev_api_pool.js`（`dev-up.ps1`），不要直接 `php -S` |
+| AI 接口报"未配置密钥"但文件明明在 | `*.local.php` 属主是 root 或权限不对，PHP-FPM 读不到 | `www:www` + `640` |
+| OCR worker 报"识别失败"但图片正常 | 用进程退出码当唯一判据，取值方式错了 | 已修为读真实失败原因；排查时先看日志正文，别看 exit code |
+| SSE 接口返回 JSON 或直接 500 断流 | 已发出 `text/event-stream` 后仍有 `json_out()` / 输出缓冲 | 发送前 `ob_end_flush` 类处理，错误只走 `error` / `done` 帧 |
+| `asset_files` 同档位文件可重复插入、唯一键不生效 | `uk_asset_variant` 含 `width`，MySQL 唯一索引对 NULL 不作比较 | 写文件时强制 `width` 非零；W2 若确认 SVG 无宽度，补 `MODIFY width INT NOT NULL DEFAULT 0` |
+| 服务器 `/usr/bin/php` 跑 HTTP 自测全红 | 它是 PHP 8.3 且未启用 curl，与站点 php-fpm 不是同一安装 | 走 HTTP 的自测显式用 `/www/server/php/82/bin/php`；纯 PDO 脚本两者皆可 |
+| Met 采集返回 404 / 空结果 | `/public/collection/v1/search` 已于 2026-10-01 下线 | 改用 `/public/collection/v1.1/search`，且 `offset + limit ≤ 10000` |
+| 采集插库报 1064，错误指向 `cursor` 附近 | `cursor` 是 MySQL 8.0 保留字，SQL 里列名未加反引号 | `ingest_jobs` 相关 SQL 的列名一律用反引号包裹 |
+| 采集报 `Call to undefined function mb_strtolower()` | 服务器 `/usr/bin/php` 8.3 未启用 mbstring，站点 php-fpm 8.2 才有 | 采集用 `/www/server/php/82/bin/php`；代码已加 `function_exists` 降级 |
+| IconPark 落盘 SVG 是半截、含 `' + '` 或 `props.xxx` | npm 包 ES 模块里 SVG 是字符串拼接，带 `props.size` 等占位 | 抽 `<svg>` 后先替换 props 默认值，再删 `' + '` 连接符 |
+| IconPark 的 SVG 写到 `/tmp/uploads` 而非站点目录 | 适配器在 `crawler/sources/`，到项目根是 2 层却写了 3 层 | 用 `dirname(__DIR__, 2)` |
+
+## 决策记录
+
+- 不用 PHP 框架 / ORM：2C2G + 2 人团队，框架带来的运维成本大于收益
+- 表变更只走 `sql/` 脚本：双站 + 无迁移工具，手改线上必冲突
+- 前台不引 Element Plus：控首屏体积（移动端 Lighthouse 74 → 87）
+- `dist` 本地构建后上传：线上构建会 OOM
+- AI 用量只记指标不落正文：合规成本最低，也避免隐私风险
+- 双远端（test / prod）分轨发布：测试站故障不污染生产
+
+## 暂缓事项
+
+- 端侧模型推理（P1-3 / P1-4）
+- 全量 TypeScript 迁移
+- 访问 / 操作 / 邮件日志的自动清理：`/privacy` 明确写"无计划任务，后台手动触发"，加任务就得同步改文案
+- 任何移动端 App / 小程序形态
