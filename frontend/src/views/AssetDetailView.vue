@@ -1,0 +1,311 @@
+<template>
+  <section class="detail">
+    <router-link to="/assets" class="detail__back">← 返回素材库</router-link>
+
+    <div v-if="loading" class="detail__state">加载中…</div>
+    <div v-else-if="error" class="detail__state">{{ error }}</div>
+
+    <div v-else-if="asset" class="detail__grid">
+      <div class="detail__media">
+        <img v-if="preview" :src="preview" :alt="asset.title" />
+        <span v-else class="detail__ph">{{ kindLabel(asset.kind) }} · 无预览图</span>
+      </div>
+
+      <div class="detail__info">
+        <h1 class="detail__title">{{ asset.title }}</h1>
+        <p class="detail__author">{{ asset.author || '未知作者' }}</p>
+
+        <dl class="specs">
+          <div class="specs__row">
+            <dt>来源</dt>
+            <dd>
+              <a v-if="asset.source_url" :href="asset.source_url" target="_blank" rel="noopener noreferrer">
+                {{ sourceName }}
+              </a>
+              <span v-else>{{ sourceName }}</span>
+            </dd>
+          </div>
+          <div class="specs__row">
+            <dt>类型</dt>
+            <dd>{{ kindLabel(asset.kind) }}</dd>
+          </div>
+          <div v-if="asset.width && asset.height" class="specs__row">
+            <dt>尺寸</dt>
+            <dd>{{ asset.width }} × {{ asset.height }}</dd>
+          </div>
+          <div v-if="asset.bytes" class="specs__row">
+            <dt>大小</dt>
+            <dd>{{ formatBytes(asset.bytes) }}</dd>
+          </div>
+        </dl>
+
+        <div class="license">
+          <div class="license__head">
+            <span class="license__name">{{ license.name || license.code }}</span>
+            <span class="pill" :class="license.commercial ? 'pill--ok' : 'pill--no'">
+              {{ license.commercial ? '可商用' : '不可商用' }}
+            </span>
+            <span v-if="license.attribution" class="pill">需署名</span>
+          </div>
+
+          <p v-if="license.attribution_text" class="license__text">
+            {{ license.attribution_text }}
+            <button class="license__copy" @click="copyText">复制</button>
+          </p>
+          <p v-else class="license__text license__text--muted">该许可无需署名。</p>
+
+          <a
+            v-if="license.license_url"
+            class="license__link"
+            :href="license.license_url"
+            target="_blank"
+            rel="noopener noreferrer"
+          >查看许可原文 →</a>
+        </div>
+
+        <div v-if="tags.length" class="detail__tags">
+          <span v-for="t in tags" :key="t.slug" class="tag">{{ t.name }}</span>
+        </div>
+
+        <a
+          v-if="canDownload && asset.original_url"
+          class="detail__download"
+          :href="asset.original_url"
+          target="_blank"
+          rel="noopener noreferrer"
+        >下载原文件</a>
+        <p v-else-if="!canDownload" class="detail__note">该许可不提供站内下载，请通过来源页获取。</p>
+      </div>
+    </div>
+  </section>
+</template>
+
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+import { useAssetApi, assetPreview, formatBytes } from '@/api/assets.js'
+
+const route = useRoute()
+const { getAsset } = useAssetApi()
+
+const asset = ref(null)
+const license = ref({})
+const tags = ref([])
+const sourceName = ref('')
+const loading = ref(true)
+const error = ref('')
+
+const preview = computed(() => assetPreview(asset.value))
+const canDownload = computed(() => !!license.value.download)
+
+function kindLabel(k) {
+  const map = { photo: '图片', icon: '图标', texture: '纹理', model: '模型', audio: '音频', video: '视频' }
+  return map[k] || '素材'
+}
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    const res = await getAsset(route.params.id)
+    if (!res || res.success === false) {
+      error.value = (res && res.message) || '素材不存在'
+      return
+    }
+    const data = res.data || {}
+    asset.value = data.asset || null
+    license.value = data.license || {}
+    tags.value = data.tags || []
+    sourceName.value = data.source?.name || data.asset?.source_name || '来源'
+  } catch (e) {
+    error.value = '加载失败，请稍后重试'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function copyText() {
+  try {
+    await navigator.clipboard.writeText(license.value.attribution_text || '')
+  } catch (e) {
+    // 剪贴板不可用时静默失败，用户仍可手动选中文本
+  }
+}
+
+onMounted(load)
+</script>
+
+<style scoped>
+.detail {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 28px 20px 64px;
+}
+.detail__back {
+  display: inline-block;
+  margin-bottom: 20px;
+  color: #6b7280;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+.detail__back:hover {
+  color: #111827;
+}
+.detail__state {
+  padding: 60px 0;
+  text-align: center;
+  color: #6b7280;
+}
+.detail__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 32px;
+}
+.detail__media {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 320px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  background: #f3f4f6;
+  overflow: hidden;
+}
+.detail__media img {
+  max-width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+}
+.detail__ph {
+  color: #9ca3af;
+  font-size: 0.9rem;
+}
+.detail__title {
+  margin: 0 0 6px;
+  font-size: 1.6rem;
+  line-height: 1.3;
+}
+.detail__author {
+  margin: 0 0 20px;
+  color: #6b7280;
+  font-size: 0.95rem;
+}
+.specs {
+  margin: 0 0 20px;
+  padding: 0;
+  border-top: 1px solid #f0f2f4;
+}
+.specs__row {
+  display: flex;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid #f0f2f4;
+  font-size: 0.9rem;
+}
+.specs__row dt {
+  flex: 0 0 56px;
+  color: #9ca3af;
+}
+.specs__row dd {
+  margin: 0;
+  color: #374151;
+  word-break: break-all;
+}
+.specs__row a {
+  color: #2563eb;
+  text-decoration: none;
+}
+.license {
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fafafa;
+}
+.license__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.license__name {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef2f7;
+  color: #4b5563;
+  font-size: 0.72rem;
+}
+.pill--ok {
+  background: #ecfdf5;
+  color: #047857;
+}
+.pill--no {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+.license__text {
+  margin: 0 0 8px;
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: #374151;
+  word-break: break-word;
+}
+.license__text--muted {
+  color: #9ca3af;
+}
+.license__copy {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border: 1px solid #d7dde3;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.license__link {
+  font-size: 0.82rem;
+  color: #2563eb;
+  text-decoration: none;
+}
+.detail__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0;
+}
+.tag {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f3f4f6;
+  color: #4b5563;
+  font-size: 0.76rem;
+}
+.detail__download {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 10px 20px;
+  border-radius: 8px;
+  background: #111827;
+  color: #fff;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+.detail__note {
+  margin: 0;
+  color: #9ca3af;
+  font-size: 0.84rem;
+}
+@media (max-width: 760px) {
+  .detail__grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .detail__media {
+    min-height: 220px;
+  }
+}
+</style>

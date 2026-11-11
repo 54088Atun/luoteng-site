@@ -3,6 +3,8 @@ import { useAuthStore } from '@/stores/auth'
 import { useMaintenance } from '@/composables/useMaintenance.js'
 import HomeView from '@/views/HomeView.vue'
 import GalleryView from '@/views/GalleryView.vue'
+import AssetsView from '@/views/AssetsView.vue'
+import AssetDetailView from '@/views/AssetDetailView.vue'
 import ArtworkDetailView from '@/views/ArtworkDetailView.vue'
 import ContactView from '@/views/ContactView.vue'
 import ExtrasView from '@/views/ExtrasView.vue'
@@ -66,6 +68,18 @@ const routes = [
     name: 'Gallery',
     component: GalleryView,
     meta: { title: '作品集 - 陆筒工作室', maintenanceKey: 'gallery-page' }
+  },
+  {
+    path: '/assets',
+    name: 'Assets',
+    component: AssetsView,
+    meta: { title: '素材库 - 陆筒分享' }
+  },
+  {
+    path: '/assets/:id',
+    name: 'AssetDetail',
+    component: AssetDetailView,
+    meta: { title: '素材详情 - 陆筒分享' }
   },
   {
     path: '/artwork/:id',

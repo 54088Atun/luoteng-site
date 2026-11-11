@@ -1,0 +1,299 @@
+<template>
+  <section class="assets">
+    <header class="assets__head">
+      <h1>素材库</h1>
+      <p class="assets__sub">开放许可的图片、图标与纹理，许可与来源都写在明处。</p>
+    </header>
+
+    <div class="assets__filters">
+      <input
+        v-model.trim="q"
+        class="assets__input"
+        type="search"
+        placeholder="搜索标题…"
+        @keyup.enter="search"
+      />
+      <select v-model="kind" class="assets__select" @change="search">
+        <option value="">全部类型</option>
+        <option value="photo">图片</option>
+        <option value="icon">图标</option>
+        <option value="texture">纹理</option>
+      </select>
+      <label class="assets__check">
+        <input v-model="commercial" type="checkbox" @change="search" />
+        仅看可商用
+      </label>
+      <button class="assets__btn" @click="search">搜索</button>
+    </div>
+
+    <div v-if="loading" class="assets__state">加载中…</div>
+    <div v-else-if="error" class="assets__state">{{ error }}</div>
+    <div v-else-if="!list.length" class="assets__state">还没有匹配的素材</div>
+
+    <div v-else class="assets__grid">
+      <router-link v-for="item in list" :key="item.id" :to="`/assets/${item.id}`" class="card fx-card">
+        <div class="card__media">
+          <img v-if="assetPreview(item)" :src="assetPreview(item)" :alt="item.title" loading="lazy" />
+          <span v-else class="card__ph">{{ kindLabel(item.kind) }}</span>
+        </div>
+        <div class="card__body">
+          <h3 class="card__title">{{ item.title }}</h3>
+          <p class="card__meta">{{ item.author || '未知作者' }} · {{ item.source_name }}</p>
+          <div class="card__tags">
+            <span class="badge" :class="item.commercial_ok ? 'badge--ok' : 'badge--no'">
+              {{ item.commercial_ok ? '可商用' : '非商用' }}
+            </span>
+            <span v-if="item.attribution_required" class="badge">需署名</span>
+          </div>
+        </div>
+      </router-link>
+    </div>
+
+    <div v-if="totalPages > 1" class="assets__pager">
+      <button :disabled="page <= 1" @click="go(page - 1)">上一页</button>
+      <span class="assets__pageinfo">{{ page }} / {{ totalPages }}</span>
+      <button :disabled="page >= totalPages" @click="go(page + 1)">下一页</button>
+    </div>
+  </section>
+</template>
+
+<script setup>
+import { ref, onMounted } from 'vue'
+import { useAssetApi, assetPreview } from '@/api/assets.js'
+
+const { getAssets } = useAssetApi()
+
+const list = ref([])
+const total = ref(0)
+const page = ref(1)
+const totalPages = ref(1)
+const loading = ref(false)
+const error = ref('')
+
+const q = ref('')
+const kind = ref('')
+const commercial = ref(false)
+
+const LIMIT = 24
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    const res = await getAssets({
+      page: page.value,
+      limit: LIMIT,
+      q: q.value,
+      kind: kind.value,
+      commercial: commercial.value ? 1 : ''
+    })
+    if (!res || res.success === false) {
+      error.value = (res && res.message) || '加载失败'
+      list.value = []
+      return
+    }
+    const data = res.data || {}
+    list.value = data.list || []
+    total.value = data.total || 0
+    totalPages.value = data.totalPages || 1
+  } catch (e) {
+    error.value = '加载失败，请稍后重试'
+    list.value = []
+  } finally {
+    loading.value = false
+  }
+}
+
+function search() {
+  page.value = 1
+  load()
+}
+
+function go(p) {
+  if (p < 1 || p > totalPages.value) return
+  page.value = p
+  load()
+  window.scrollTo({ top: 0 })
+}
+
+function kindLabel(k) {
+  const map = { photo: '图片', icon: '图标', texture: '纹理', model: '模型', audio: '音频', video: '视频' }
+  return map[k] || '素材'
+}
+
+onMounted(load)
+</script>
+
+<style scoped>
+.assets {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 32px 20px 64px;
+}
+.assets__head h1 {
+  margin: 0 0 6px;
+  font-size: 2rem;
+  letter-spacing: 0.02em;
+}
+.assets__sub {
+  margin: 0 0 24px;
+  color: #6b7280;
+  font-size: 0.95rem;
+}
+.assets__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 24px;
+}
+.assets__input,
+.assets__select {
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid #d7dde3;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 0.9rem;
+}
+.assets__input {
+  flex: 1 1 240px;
+  min-width: 180px;
+}
+.assets__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  color: #374151;
+  cursor: pointer;
+}
+.assets__btn {
+  height: 38px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 8px;
+  background: #111827;
+  color: #fff;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.assets__btn:hover {
+  background: #374151;
+}
+.assets__state {
+  padding: 48px 0;
+  text-align: center;
+  color: #6b7280;
+}
+.assets__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(17, 24, 39, 0.08);
+}
+.card__media {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f3f4f6;
+  overflow: hidden;
+}
+.card__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.card__ph {
+  color: #9ca3af;
+  font-size: 0.85rem;
+}
+.card__body {
+  padding: 10px 12px 12px;
+}
+.card__title {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.card__meta {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  color: #6b7280;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f3f4f6;
+  color: #4b5563;
+  font-size: 0.72rem;
+}
+.badge--ok {
+  background: #ecfdf5;
+  color: #047857;
+}
+.badge--no {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+.assets__pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 32px;
+}
+.assets__pager button {
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid #d7dde3;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+.assets__pager button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.assets__pageinfo {
+  font-size: 0.88rem;
+  color: #6b7280;
+}
+@media (max-width: 640px) {
+  .assets {
+    padding: 20px 14px 48px;
+  }
+  .assets__grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+  }
+}
+</style>
