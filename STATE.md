@@ -24,6 +24,7 @@ _最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `fe
 - [x] 陆筒分享 W1 §1：`sql/2026_11_16_share_core.sql`（8 表 + 10 条许可 + 5 个源种子），本机库与服务器测试库 `luoteng_test` 均已执行，6 条验收全过（2026-11-11）
 - [x] 陆筒分享 W1 §2：`api/license_lib.php`（8 函数 + 6 错误码，进程内静态缓存）+ `scripts/license_selftest.php`（20 条断言全绿，PHP 8.2 语法校验通过）
 - [x] 陆筒分享 W2 §3–§5：`crawler/run.php` + `lib/http.php` + `lib/normalize.php` + `sources/met.php` + `sources/iconpark.php` + `README.md`；服务器测试库实测 Met 5 条（cc0 / license_checked）、IconPark 10 条（SVG 落 `uploads/share/iconpark/`），`--dry-run`、幂等、退出码 0/1/2 均验证
+- [x] 陆筒分享 W3 起手：`docs/audits/2026-11-20-w1w2.md` 验收报告（3158 条入库、通过率 96.6%、抽样 3/3 一致）；`crawler/sources/polyhaven.php` 适配器（HDRI + 纹理，CC0，不落原始资产），测试库实测 20 条、同批复跑 accepted=0
 - [x] 陆筒分享 W1/W2 生产库同步：`luoteng` 已建 8 表 + 种子（连续执行两次无报错、6 条验收全过，原有 32 张业务表未动，总数 32→40）；`docs/licenses/` 5 份快照已齐（met / iconpark / polyhaven 已取证，smithsonian / openverse 标注未取证，W3 接入前补原文）；IconPark 的 Apache LICENSE 已放 `assets/licenses/iconpark/`
 
 ## 进行中
@@ -33,7 +34,7 @@ _最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `fe
 
 ## 下一步
 
-1. 陆筒分享 W2：`crawler/run.php` 骨架 + `crawler/sources/met.php`（v1.1/search）+ `crawler/sources/iconpark.php`（npm 包解包）；W1 生产库同步放在 W2 验收后
+1. 陆筒分享 W3 剩余：Smithsonian 适配器（key 已有）→ 前台素材列表/详情页 → Openverse（待解决网络可达性）；三源接入前补 `docs/licenses/` 未取证的两份
 2. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 3. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
 4. 渐进 TS：AI 域已完成，其余按模块迁移；先跑 `node scripts/ts_coverage.mjs` 拿基线再排期
@@ -59,6 +60,8 @@ _最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `fe
 | 采集报 `Call to undefined function mb_strtolower()` | 服务器 `/usr/bin/php` 8.3 未启用 mbstring，站点 php-fpm 8.2 才有 | 采集用 `/www/server/php/82/bin/php`；代码已加 `function_exists` 降级 |
 | IconPark 落盘 SVG 是半截、含 `' + '` 或 `props.xxx` | npm 包 ES 模块里 SVG 是字符串拼接，带 `props.size` 等占位 | 抽 `<svg>` 后先替换 props 默认值，再删 `' + '` 连接符 |
 | IconPark 的 SVG 写到 `/tmp/uploads` 而非站点目录 | 适配器在 `crawler/sources/`，到项目根是 2 层却写了 3 层 | 用 `dirname(__DIR__, 2)` |
+| Poly Haven 取文件时键名对不上 | `files` 树里纹理是 `Diffuse`（大写），HDRI 是 `hdri`（小写）；分辨率分 1k/2k/4k/8k | 按类型分别取路径并逐级回退，不要用统一键名 |
+| Poly Haven 的 `type` 含义不明 | 0 = HDRI、1 = 纹理、2 = 模型（实测） | 模型暂不接，遇 type=2 记 `unsupported_type` |
 
 ## 决策记录
 
