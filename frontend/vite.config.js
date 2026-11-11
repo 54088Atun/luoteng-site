@@ -72,7 +72,9 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       outDir: 'dist',
-      assetsDir: 'assets',
+      // 产物目录不能叫 assets：前台新路由 /assets（素材库）会与 dist/assets 目录
+      // 同名，nginx 的 $uri/ 会先把 /assets 301 到目录，SPA 路由永远进不去。
+      assetsDir: 'static',
       sourcemap: isDev,
       // 产物按路由拆块，降低首屏体积
       rollupOptions: {
