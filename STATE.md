@@ -30,6 +30,8 @@ _最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `fe
 - [x] 陆筒分享 W1/W2 生产库同步：`luoteng` 已建 8 表 + 种子（连续执行两次无报错、6 条验收全过，原有 32 张业务表未动，总数 32→40）；`docs/licenses/` 5 份快照已齐（met / iconpark / polyhaven 已取证，smithsonian / openverse 标注未取证，W3 接入前补原文）；IconPark 的 Apache LICENSE 已放 `assets/licenses/iconpark/`
 - [x] 陆筒分享 W3 知识库骨架（2026-11-12）：`sql/2026_11_23_share_kb.sql`（`kb_entries` 表 + 3 条 seed）+ `sql/2026_11_23_share_kb_fix.sql`（5 步 ALTER 修复：license_code 默认值 `by`、`uk_title`、`idx_status_published`、collate 0900_ai_ci、id BIGINT）；测试库已执行并核验（EXPLAIN 走复合索引、无 filesort）。后端 `api/kb.php`（list / detail 只读 + `?action=save_translation` 写回 `ai_translation` JSON 列）；前端 `api/kb.js` + `KbListView.vue` + `KbDetailView.vue`（marked + DOMPurify 渲染 Markdown，详情页内置 AI 翻译按钮：`/ai-proxy.php` scene=`kb_translate` 流式生成 → done 后 POST 保存）；路由 `/kb`、`/kb/:id`，NavBar 默认导航加「知识库」。`ai_usage_lib.php` 与 `ai-proxy.php` 补 `kb_translate` scene 白名单与 `max_tokens=1600`（默认 500 会截断长文翻译）。前端 type-check 0 error，ESLint 0 error（仅 2 条 v-html 预期警告），PHP 语法全绿。测试站（`luoteng.top.test` 目录）经 webhook 自动部署后实测：列表 / 详情 / `type` 筛选 / `q` 搜索 / 分页越界 / 404 / 未登录 401 全部符合预期；期间修掉一个真 bug——带筛选条件时列表 SQL 用 `query()` 直跑含 `?` 占位符导致 500，已改 `prepare` + `execute`。生产已上线（生产目录 HEAD `b26e280`，产物替换至 `frontend/dist`，旧版备份 `dist.bak.1794480104`；`/tmp/dist_new` 由 root:root 0707 改为 www:www 755/644）：`/kb` 200、列表 / 筛选 / 搜索 / 分页越界 / 详情 / 未登录 401 全部符合预期，生产库 `kb_entries` 3 条 published。译文落库需登录后人工验收（`SELECT ai_translation, ai_assisted FROM kb_entries WHERE id=1;`）
 
+- [x] 生产库账号拆分（2026-11-12）：新建 `luoteng_app`（扩权版：SELECT/INSERT/UPDATE/DELETE/CREATE/ALTER/INDEX/REFERENCES/LOCK TABLES/SHOW VIEW/TRIGGER/CREATE TEMPORARY TABLES，无 DROP/GRANT/FILE/SUPER），`db_config.php` 切到该账号（`www:www 640`），root 凭据彻底离开 www 可读范围；原配置备份 `/root/db_config.php.bak.20261112_185932`，新密码存 `/root/.luoteng_app_pwd`（0600）。`scripts/backup_db.php` 去掉 `--routines`（生产库 routines/events/views/triggers 全为 0；MySQL 8.0.13 无 SHOW_ROUTINE，导出 routines 需全局 SELECT）。实测：`kb/assets/announcement/changelog` 均 200，`?id=999` 404（JSON）、后台未登录 401，`mysqldump` 备份成功 90KB
+
 ## 进行中
 
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
@@ -80,6 +82,10 @@ _最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `fe
 | 生产 404 时 JSON 被换成 nginx 的 404 页 | 站点级 `error_page 404 /404.html` + 全局 `fastcgi_intercept_errors on`，PHP 的 404 响应体被拦截替换，而 dist 无 404.html | 已注释该行并 reload（`nginx -t` 通过）。**属面板管理的配置，面板重写站点配置可能覆盖，改完要复查** |
 | 写接口把 `action` 放进 body 后静默失效 | `api/kb.php` 读 `$_GET['action']`（与 feedback/changelog 等既有接口一致），body 里的 action 会被忽略，请求退化成普通列表 GET 语义 | 调用时 action 必须挂在 URL query：`POST /api/kb.php?action=save_translation` |
 | 以为 push 到 gitee 就会上生产 | 双远端：`origin` = `luoteng-site-test`（测试站 webhook），`prod` = `luoteng-site`（生产站）；README/PRODUCTION_SETUP 里写的是 prod | 上线必须显式 `git push prod master`，或从生产目录 `git push origin`（该目录 origin 指向 luoteng-site）；部署产物路径是 `frontend/dist`，不是站点根 `dist` |
+| 给应用账号只授 DML 后 AI 接口 / 后台报 500 | 运行时有 4 处惰性 DDL：`ai_usage_lib.php` 建 `ai_usage`、`admin/extra_pages.php` 建表+改列、`admin/taxonomy.php` 与 `admin/artworks.php` 给 artworks 加列、`ws/MessageHandler.php` 建表；`CREATE TABLE IF NOT EXISTS` 即使表已存在也要 CREATE 权限 | app 账号必须含 CREATE/ALTER；彻底解法是把这些 DDL 移进 `sql/` 脚本后再收回权限 |
+| `mysqldump --routines` 用普通账号报权限不足 | MySQL 8.0.13 没有 `SHOW_ROUTINE`（8.0.20 才有），导出 routines 需**全局** SELECT（可读 `mysql.user` 密码哈希） | 库内 routines/events 为 0 时直接去掉 `--routines`；否则只能保留 root 或给全局 SELECT |
+| 换 `db_config.php` 后 Web 立刻报错 | 中间状态「配置已改、账号未建好」会让全站 500；opcache 还有约 2 秒重校验延迟 | 顺序必须是「先建账号并用新凭据实测 → 再改配置 → 改完立即复验」，并保留 `/root/db_config.php.bak.*` 一键回滚 |
+| WS（麻将）进程仍按旧凭据连库 | 长驻进程在启动时加载配置，改 `db_config.php` 不会热更新已建立的连接 | 改动后需重启 WS 进程才会用新账号；本次已验证 app 有 CREATE 权限，重启不会因惰性建表失败 |
 
 ## 决策记录
 
@@ -89,6 +95,7 @@ _最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `fe
 - `dist` 本地构建后上传：线上构建会 OOM
 - AI 用量只记指标不落正文：合规成本最低，也避免隐私风险
 - 双远端（test / prod）分轨发布：测试站故障不污染生产
+- 数据库账号拆分：Web 用 `luoteng_app`（扩权版，含 CREATE/ALTER 以支撑运行时惰性 DDL），root 只留在 `/root` 下；备份脚本继续用同一份 app 配置（已去掉 `--routines`）。后续若把运行时 DDL 全挪进 `sql/` 脚本，可收回 CREATE/ALTER 回到纯 DML
 
 ## 暂缓事项
 
