@@ -12,7 +12,21 @@
       </div>
 
       <div class="detail__info">
-        <h1 class="detail__title">{{ asset.title }}</h1>
+        <div class="detail__title-row">
+          <h1 class="detail__title">{{ asset.title }}</h1>
+          <button
+            class="detail__trans"
+            :disabled="translating || !canAiTranslate"
+            :title="canAiTranslate ? '' : '需登录才能使用 AI 翻译'"
+            @click="toggleTranslate"
+          >
+            <span v-if="translating">翻译中…</span>
+            <span v-else-if="translated">{{ showTranslated ? '收起译文' : '查看译文' }}</span>
+            <span v-else>译文（AI）</span>
+          </button>
+        </div>
+        <p v-if="translated && showTranslated" class="detail__title-trans">{{ translated }}</p>
+        <p v-if="transError" class="detail__trans-err">{{ transError }}</p>
         <p class="detail__author">{{ asset.author || '未知作者' }}</p>
 
         <dl class="specs">
@@ -84,9 +98,12 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAssetApi, assetPreview, formatBytes } from '@/api/assets.js'
+import { streamAiRequest } from '@/composables/useAi.js'
+import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
 const { getAsset } = useAssetApi()
+const auth = useAuthStore()
 
 const asset = ref(null)
 const license = ref({})
@@ -94,6 +111,15 @@ const tags = ref([])
 const sourceName = ref('')
 const loading = ref(true)
 const error = ref('')
+
+// 标题 AI 翻译（英→中 / 中→英 自动判断方向）
+const translated = ref('')
+const showTranslated = ref(false)
+const translating = ref(false)
+const transError = ref('')
+
+const canAiTranslate = computed(() => auth.isLoggedIn)
+const titleHasCjk = computed(() => /[\u4e00-\u9fa5]/.test(asset.value?.title || ''))
 
 const preview = computed(() => assetPreview(asset.value))
 const canDownload = computed(() => !!license.value.download)
@@ -132,7 +158,56 @@ async function copyText() {
   }
 }
 
-onMounted(load)
+/** 已翻译 → 切换显示；未翻译 → 流式生成 */
+async function toggleTranslate() {
+  if (translated.value && !translating.value) {
+    showTranslated.value = !showTranslated.value
+    return
+  }
+  if (!canAiTranslate.value || !asset.value || translating.value) return
+
+  translating.value = true
+  translated.value = ''
+  transError.value = ''
+
+  const target = titleHasCjk.value ? 'English' : '简体中文'
+  const prompt = `把下面这个素材标题翻译成${target}，只输出译文本身，不要引号、不要解释：\n\n${asset.value.title}`
+
+  try {
+    const result = await streamAiRequest(
+      '/ai-proxy.php',
+      { scene: 'asset_translate', prompt },
+      {
+        timeoutMs: 60_000,
+        onDelta({ text }) {
+          translated.value = text
+        }
+      }
+    )
+
+    if (result.needLogin) {
+      transError.value = '登录已过期，请重新登录后再试'
+      translated.value = ''
+      return
+    }
+    if (!result.ok) {
+      transError.value = result.message || '翻译失败，请稍后再试'
+      translated.value = ''
+      return
+    }
+    showTranslated.value = true
+  } catch (e) {
+    transError.value = '翻译失败：' + (e?.message || '未知错误')
+    translated.value = ''
+  } finally {
+    translating.value = false
+  }
+}
+
+onMounted(async () => {
+  if (!auth.user) await auth.checkSession()
+  await load()
+})
 </script>
 
 <style scoped>
@@ -180,10 +255,47 @@ onMounted(load)
   color: var(--text-3);
   font-size: 0.9rem;
 }
+.detail__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 6px;
+}
 .detail__title {
-  margin: 0 0 6px;
+  margin: 0;
   font-size: 1.6rem;
   line-height: 1.3;
+}
+.detail__trans {
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-dim);
+  font-size: 0.74rem;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.detail__trans:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--text-dim);
+}
+.detail__trans:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.detail__title-trans {
+  margin: 0 0 8px;
+  color: var(--text-dim);
+  font-size: 1.02rem;
+  line-height: 1.5;
+}
+.detail__trans-err {
+  margin: 0 0 8px;
+  color: #b91c1c;
+  font-size: 0.8rem;
 }
 .detail__author {
   margin: 0 0 20px;
