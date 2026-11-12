@@ -24,6 +24,7 @@ _最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `fe
 - [x] 陆筒分享 W1 §1：`sql/2026_11_16_share_core.sql`（8 表 + 10 条许可 + 5 个源种子），本机库与服务器测试库 `luoteng_test` 均已执行，6 条验收全过（2026-11-11）
 - [x] 陆筒分享 W1 §2：`api/license_lib.php`（8 函数 + 6 错误码，进程内静态缓存）+ `scripts/license_selftest.php`（20 条断言全绿，PHP 8.2 语法校验通过）
 - [x] 陆筒分享 W2 §3–§5：`crawler/run.php` + `lib/http.php` + `lib/normalize.php` + `sources/met.php` + `sources/iconpark.php` + `README.md`；服务器测试库实测 Met 5 条（cc0 / license_checked）、IconPark 10 条（SVG 落 `uploads/share/iconpark/`），`--dry-run`、幂等、退出码 0/1/2 均验证
+- [x] 陆筒分享 W3 前台：`/assets` 素材库列表与 `/assets/:id` 详情页（搜索/类型/仅可商用/分页 + 许可卡/署名复制/下载），导航入口由「作品集」改为「素材库」；Poly Haven HDRI 补 tonemapped 预览图；两页样式全部改用主题变量，深色主题对比度 14.39:1
 - [x] 陆筒分享 W3 起手：`docs/audits/2026-11-20-w1w2.md` 验收报告（3158 条入库、通过率 96.6%、抽样 3/3 一致）；`crawler/sources/polyhaven.php` 适配器（HDRI + 纹理，CC0，不落原始资产），测试库实测 20 条、同批复跑 accepted=0
 - [x] 陆筒分享 W1/W2 生产库同步：`luoteng` 已建 8 表 + 种子（连续执行两次无报错、6 条验收全过，原有 32 张业务表未动，总数 32→40）；`docs/licenses/` 5 份快照已齐（met / iconpark / polyhaven 已取证，smithsonian / openverse 标注未取证，W3 接入前补原文）；IconPark 的 Apache LICENSE 已放 `assets/licenses/iconpark/`
 
@@ -34,7 +35,7 @@ _最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `fe
 
 ## 下一步
 
-1. 陆筒分享 W3 剩余：Smithsonian 适配器（key 已有）→ 前台素材列表/详情页 → Openverse（待解决网络可达性）；三源接入前补 `docs/licenses/` 未取证的两份
+1. 陆筒分享 W3 剩余：Smithsonian 取图方案（API 不含 `online_media`，需查 IIIF/ids 服务）→ 知识库 `/kb` 骨架 → Openverse（待解决网络可达性）
 2. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 3. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
 4. 渐进 TS：AI 域已完成，其余按模块迁移；先跑 `node scripts/ts_coverage.mjs` 拿基线再排期
@@ -62,6 +63,9 @@ _最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `fe
 | IconPark 的 SVG 写到 `/tmp/uploads` 而非站点目录 | 适配器在 `crawler/sources/`，到项目根是 2 层却写了 3 层 | 用 `dirname(__DIR__, 2)` |
 | Poly Haven 取文件时键名对不上 | `files` 树里纹理是 `Diffuse`（大写），HDRI 是 `hdri`（小写）；分辨率分 1k/2k/4k/8k | 按类型分别取路径并逐级回退，不要用统一键名 |
 | Poly Haven 的 `type` 含义不明 | 0 = HDRI、1 = 纹理、2 = 模型（实测） | 模型暂不接，遇 type=2 记 `unsupported_type` |
+| 新页面在深色主题下浅底浅字 | 样式写死 `#fff`/`#fafafa` 背景，文字继承暗色主题的浅色 `--text`，对比度低至 1.17:1 | 素材相关页面一律用 `var(--surface)/var(--text)/var(--text-dim)/var(--text-3)/var(--line)`，禁止写死浅色 |
+| 发版后访客仍看到旧样式 | `index.html` 响应只有 `ETag`/`Last-Modified`，没有 `Cache-Control`，浏览器缓存旧 HTML 引用旧 CSS | 发版后需硬刷新；后续给 HTML 加 `Cache-Control: no-cache` |
+| `/assets` 路由打不开（301 到目录） | 构建产物目录默认叫 `dist/assets`，nginx `try_files $uri $uri/` 先把 `/assets` 301 到物理目录 | `vite.config.js` 的 `assetsDir` 已改为 `static`，勿改回 |
 
 ## 决策记录
 

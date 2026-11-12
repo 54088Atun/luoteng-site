@@ -137,7 +137,7 @@ onMounted(load)
 }
 .assets__sub {
   margin: 0 0 24px;
-  color: #6b7280;
+  color: var(--text-dim);
   font-size: 0.95rem;
 }
 .assets__filters {
@@ -151,9 +151,9 @@ onMounted(load)
 .assets__select {
   height: 38px;
   padding: 0 12px;
-  border: 1px solid #d7dde3;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--surface);
   font-size: 0.9rem;
 }
 .assets__input {
@@ -165,7 +165,7 @@ onMounted(load)
   align-items: center;
   gap: 6px;
   font-size: 0.9rem;
-  color: #374151;
+  color: var(--text);
   cursor: pointer;
 }
 .assets__btn {
@@ -173,18 +173,18 @@ onMounted(load)
   padding: 0 18px;
   border: none;
   border-radius: 8px;
-  background: #111827;
-  color: #fff;
+  background: var(--text);
+  color: var(--bg);
   font-size: 0.9rem;
   cursor: pointer;
 }
 .assets__btn:hover {
-  background: #374151;
+  opacity: 0.86;
 }
 .assets__state {
   padding: 48px 0;
   text-align: center;
-  color: #6b7280;
+  color: var(--text-dim);
 }
 .assets__grid {
   display: grid;
@@ -195,9 +195,9 @@ onMounted(load)
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
   text-decoration: none;
   color: inherit;
   transition: transform 0.18s ease, box-shadow 0.18s ease;
@@ -212,7 +212,7 @@ onMounted(load)
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f3f4f6;
+  background: var(--surface-hover);
   overflow: hidden;
 }
 .card__media img {
@@ -221,7 +221,7 @@ onMounted(load)
   object-fit: cover;
 }
 .card__ph {
-  color: #9ca3af;
+  color: var(--text-3);
   font-size: 0.85rem;
 }
 .card__body {
@@ -229,6 +229,7 @@ onMounted(load)
 }
 .card__title {
   margin: 0 0 4px;
+  color: var(--text);
   font-size: 0.95rem;
   line-height: 1.35;
   overflow: hidden;
@@ -239,7 +240,7 @@ onMounted(load)
 .card__meta {
   margin: 0 0 8px;
   font-size: 0.78rem;
-  color: #6b7280;
+  color: var(--text-dim);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -252,8 +253,8 @@ onMounted(load)
 .badge {
   padding: 2px 7px;
   border-radius: 999px;
-  background: #f3f4f6;
-  color: #4b5563;
+  background: var(--surface-hover);
+  color: var(--text-dim);
   font-size: 0.72rem;
 }
 .badge--ok {
@@ -274,9 +275,9 @@ onMounted(load)
 .assets__pager button {
   height: 36px;
   padding: 0 16px;
-  border: 1px solid #d7dde3;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--surface);
   cursor: pointer;
 }
 .assets__pager button:disabled {
@@ -285,7 +286,7 @@ onMounted(load)
 }
 .assets__pageinfo {
   font-size: 0.88rem;
-  color: #6b7280;
+  color: var(--text-dim);
 }
 @media (max-width: 640px) {
   .assets {
