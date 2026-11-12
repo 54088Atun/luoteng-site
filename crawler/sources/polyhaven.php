@@ -126,6 +126,11 @@ function src_normalize(array $raw, int $sourceId): array {
              ?? polyhaven_pick($files, ['hdri', '1k', 'hdr'])
              ?? polyhaven_pick($files, ['hdri', '4k', 'hdr']);
         $dim = $info['max_resolution'] ?? null;
+        // HDRI 原文件是 .hdr/.exr，浏览器无法直显；tonemapped 是官方给的正片预览 JPG。
+        // 目前 thumb_path 存远程 URL（尚未落盘），前端 assetPreview() 会优先取它。
+        if (!empty($files['tonemapped']['url'])) {
+            $row['thumb_path'] = (string)$files['tonemapped']['url'];
+        }
     } else {
         $row['status']        = 'blocked';
         $row['reject_reason'] = 'unsupported_type';
