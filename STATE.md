@@ -87,6 +87,9 @@ _最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `fe
 | 换 `db_config.php` 后 Web 立刻报错 | 中间状态「配置已改、账号未建好」会让全站 500；opcache 还有约 2 秒重校验延迟 | 顺序必须是「先建账号并用新凭据实测 → 再改配置 → 改完立即复验」，并保留 `/root/db_config.php.bak.*` 一键回滚 |
 | WS（麻将）进程仍按旧凭据连库 | 长驻进程在启动时加载配置，改 `db_config.php` 不会热更新已建立的连接 | 改动后需重启 WS 进程才会用新账号；本次已验证 app 有 CREATE 权限，重启不会因惰性建表失败 |
 | 误判 `config/db_config.php` 的 640 被重置 | 站点根目录另有一个 8 月遗留的游离 `db_config.php`（644、零引用、未进 git、含 root 明文），`ls` 时容易看错对象 | 游离件已删除；`config/db_config.php` 实际一直是 640；`deploy-worker.sh` 无 chmod/chown，不存在定时重置 |
+| 公网 HTTPS 打不开、浏览器报证书错误 | CDN 节点证书与源站证书是两套：源站 LE 证书有效期到 2027-01-17，但 **CDN 上那张 `CN=www.luoteng.top` 于 2026-11-10 过期** | 需在 CDN 控制台重新签发/上传证书；排查时分别用 `openssl s_client -connect 127.0.0.1:443` 与 CDN IP 对比 `-dates` |
+| 改了 `NavBar.vue` 默认导航却看不到新入口 | 前台导航以 `nav_items.json` 为准（`api/nav.php` 读取，后台「导航管理」写它），默认数组只在接口失败时兜底 | 新增入口要改 `nav_items.json`（或在后台导航管理里加），不是只改前端默认值 |
+| 页面已更新但访客仍看到旧路由/404 页 | SPA 的 `index.html` 与实际 chunk 都可能被浏览器缓存，旧 JS 里没有新路由 → 渲染 NotFound | 先硬刷新；用干净浏览器上下文复验（无缓存）再判断是代码问题还是缓存问题 |
 
 ## 决策记录
 
