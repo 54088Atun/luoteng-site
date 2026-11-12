@@ -24,6 +24,7 @@ _最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `fe
 - [x] 陆筒分享 W1 §1：`sql/2026_11_16_share_core.sql`（8 表 + 10 条许可 + 5 个源种子），本机库与服务器测试库 `luoteng_test` 均已执行，6 条验收全过（2026-11-11）
 - [x] 陆筒分享 W1 §2：`api/license_lib.php`（8 函数 + 6 错误码，进程内静态缓存）+ `scripts/license_selftest.php`（20 条断言全绿，PHP 8.2 语法校验通过）
 - [x] 陆筒分享 W2 §3–§5：`crawler/run.php` + `lib/http.php` + `lib/normalize.php` + `sources/met.php` + `sources/iconpark.php` + `README.md`；服务器测试库实测 Met 5 条（cc0 / license_checked）、IconPark 10 条（SVG 落 `uploads/share/iconpark/`），`--dry-run`、幂等、退出码 0/1/2 均验证
+- [x] 陆筒分享 W3 新增 NASA 源：`crawler/sources/nasa.php` + `sql/2026_11_12_add_nasa_source.sql` + `docs/licenses/nasa-20261112.md`；测试库 23 条 `photo|pd`，缩略图全部可加载，限速 0.25 req/s 实测约 4s/条；顺带修复限速一直读全局 1 req/s 的偏差
 - [x] 陆筒分享 W3 前台：`/assets` 素材库列表与 `/assets/:id` 详情页（搜索/类型/仅可商用/分页 + 许可卡/署名复制/下载），导航入口由「作品集」改为「素材库」；Poly Haven HDRI 补 tonemapped 预览图；两页样式全部改用主题变量，深色主题对比度 14.39:1
 - [x] 陆筒分享 W3 起手：`docs/audits/2026-11-20-w1w2.md` 验收报告（3158 条入库、通过率 96.6%、抽样 3/3 一致）；`crawler/sources/polyhaven.php` 适配器（HDRI + 纹理，CC0，不落原始资产），测试库实测 20 条、同批复跑 accepted=0
 - [x] 陆筒分享 W1/W2 生产库同步：`luoteng` 已建 8 表 + 种子（连续执行两次无报错、6 条验收全过，原有 32 张业务表未动，总数 32→40）；`docs/licenses/` 5 份快照已齐（met / iconpark / polyhaven 已取证，smithsonian / openverse 标注未取证，W3 接入前补原文）；IconPark 的 Apache LICENSE 已放 `assets/licenses/iconpark/`
@@ -35,7 +36,7 @@ _最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `fe
 
 ## 下一步
 
-1. 陆筒分享 W3 剩余：Smithsonian 取图方案（API 不含 `online_media`，需查 IIIF/ids 服务）→ 知识库 `/kb` 骨架 → Openverse（待解决网络可达性）
+1. 陆筒分享 W3 剩余：知识库 `/kb` 骨架（表 + 列表/详情页）→ Openverse（网络可达性待解决）；`docs/licenses/` 里 smithsonian / openverse 两份仍标注未取证
 2. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 3. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
 4. 渐进 TS：AI 域已完成，其余按模块迁移；先跑 `node scripts/ts_coverage.mjs` 拿基线再排期
@@ -66,6 +67,10 @@ _最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `fe
 | 新页面在深色主题下浅底浅字 | 样式写死 `#fff`/`#fafafa` 背景，文字继承暗色主题的浅色 `--text`，对比度低至 1.17:1 | 素材相关页面一律用 `var(--surface)/var(--text)/var(--text-dim)/var(--text-3)/var(--line)`，禁止写死浅色 |
 | 发版后访客仍看到旧样式 | `index.html` 响应只有 `ETag`/`Last-Modified`，没有 `Cache-Control`，浏览器缓存旧 HTML 引用旧 CSS | 发版后需硬刷新；后续给 HTML 加 `Cache-Control: no-cache` |
 | `/assets` 路由打不开（301 到目录） | 构建产物目录默认叫 `dist/assets`，nginx `try_files $uri $uri/` 先把 `/assets` 301 到物理目录 | `vite.config.js` 的 `assetsDir` 已改为 `static`，勿改回 |
+| Smithsonian Open Access 取不到图 | API 的 search / content 都不返回 `online_media`；记录页 403；`/media/{id}` 404；只有 `online_media_type` 标记与 `guid` | 素材库不接 Smithsonian；若以后拿到 `idsId` 再评估 IIIF |
+| Wikimedia Commons 在服务器完全不通 | DNS 解析到 IPv6，IPv6 超时、强制 IPv4 也超时 | 需要图源时改用 NASA / Poly Haven / Met；Commons 相关方案作废 |
+| 采集限速一直是 1 req/s | `http_get()` 内部无参调用 `crawler_throttle()`，只读全局 `req_per_sec`，没读 `sources.rate_per_sec` | 已加 `crawler_set_rate()`，`run.php` 在加载源后按其 `rate_per_sec` 设置 |
+| NASA 部分直链含空格 | 少数 `nasa_id` 自带空格（如 `Moon to Mars ...`），直链原样带空格 | 适配器统一替换为 `%20`，历史数据已回填 |
 
 ## 决策记录
 
