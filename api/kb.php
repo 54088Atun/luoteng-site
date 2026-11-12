@@ -168,9 +168,11 @@ $sql = "SELECT k.id, k.type, k.title, k.summary, k.author, k.license_code, k.tag
         LEFT JOIN licenses l ON l.code = k.license_code"
        . $whereSql
        . ' ORDER BY k.published_at DESC LIMIT ' . $limit . ' OFFSET ' . $offset;
-// LIMIT/OFFSET 已强转整数，无注入面
 
-$stmt = $pdo->query($sql);
+// WHERE 段带 ? 占位符，必须 prepare + execute 传参；
+// 用 query() 直跑会在带筛选条件时抛 500（LIMIT/OFFSET 已强转整数，无注入面）
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
 $rows = $stmt->fetchAll();
 
 foreach ($rows as &$r) {
