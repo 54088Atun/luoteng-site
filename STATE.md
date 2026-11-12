@@ -32,6 +32,8 @@ _最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `fe
 
 - [x] 生产库账号拆分（2026-11-12）：新建 `luoteng_app`（扩权版：SELECT/INSERT/UPDATE/DELETE/CREATE/ALTER/INDEX/REFERENCES/LOCK TABLES/SHOW VIEW/TRIGGER/CREATE TEMPORARY TABLES，无 DROP/GRANT/FILE/SUPER），`db_config.php` 切到该账号（`www:www 640`），root 凭据彻底离开 www 可读范围；原配置备份 `/root/db_config.php.bak.20261112_185932`，新密码存 `/root/.luoteng_app_pwd`（0600）。`scripts/backup_db.php` 去掉 `--routines`（生产库 routines/events/views/triggers 全为 0；MySQL 8.0.13 无 SHOW_ROUTINE，导出 routines 需全局 SELECT）。实测：`kb/assets/announcement/changelog` 均 200，`?id=999` 404（JSON）、后台未登录 401，`mysqldump` 备份成功 90KB。站点根目录 8 月遗留的游离 `db_config.php`（644、零引用、含 root 明文、未进 git）已删除，删除前后接口均 200；`config/db_config.php` 为 640 未变
 
+- [x] 素材详情页标题 AI 翻译（2026-11-12）：`AssetDetailView.vue` 标题右侧加「译文（AI）」小按钮，按标题是否含中文自动决定英→中 / 中→英；复用 `ai-proxy.php` 流式链路，新增 `asset_translate` 场景（`max_tokens=200`）。素材表只有 `title` 一个自然语言字段（无 description），故只翻标题；结果仅前端展示不落库，避免为短文本做表结构变更。浏览器实测：`/assets/3246` 按钮渲染正常、未登录禁用并提示「需登录才能使用 AI 翻译」，`type-check` / ESLint / PHP 语法全绿
+
 ## 进行中
 
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
