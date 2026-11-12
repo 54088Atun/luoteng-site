@@ -91,6 +91,9 @@ function src_normalize(array $raw, int $sourceId): array {
 
     $nasaId = (string)($data['nasa_id'] ?? '');
     $href   = (string)($item['links'][0]['href'] ?? '');
+    // 部分 nasa_id 含空格（如 "Moon to Mars Multidisciplinary Science"），
+    // 直链里也是原文空格；统一编码，避免代理/浏览器对空格的处理不一致
+    $href = str_replace(' ', '%20', $href);
 
     if ($nasaId === '') {
         return ['status' => 'blocked', 'reject_reason' => 'missing_id'];
