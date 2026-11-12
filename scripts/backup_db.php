@@ -22,7 +22,7 @@ if (php_sapi_name() !== 'cli') {
 $siteDir = dirname(__DIR__);                     // /www/wwwroot/luoteng.top
 $configFile = $siteDir . '/config/db_config.php';
 if (!is_file($configFile)) {
-    fwrite(STDERR, "错误：找不到 $configFile（请先在站点目录放置数据库配置）\n");
+    fwrite(STDERR, "错误：找不到 {$configFile}（请先在站点目录放置数据库配置）\n");
     exit(1);
 }
 require $configFile;
