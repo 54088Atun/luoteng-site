@@ -207,6 +207,11 @@ try {
         if (!$source) crawler_out(['source' => $sourceCode, 'error' => 'source_not_registered'], 2);
     }
 
+    // 限速以源注册表为准（sources.rate_per_sec）。
+    // 此前 http_get 内部无参调用 crawler_throttle()，实际一直按全局 1 req/s 跑，
+    // 与 NASA（官方 1000 次/小时）等源的配额不一致。
+    crawler_set_rate(isset($source['rate_per_sec']) ? (float)$source['rate_per_sec'] : null);
+
     if ((int)$source['enabled'] !== 1) {
         crawler_out(['source' => $sourceCode, 'error' => 'source_disabled'], 2);
     }

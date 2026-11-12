@@ -41,11 +41,22 @@ function crawler_config(): array {
 }
 
 /**
- * 单进程节流：按 req_per_sec 保证两次请求之间的最小间隔。
- * 2C2G 只跑一个 worker，不做多进程令牌桶。
+ * 设置本次运行的限速（以 sources.rate_per_sec 为准）。
+ * 传 null 表示回到 config/crawler_local.php 的全局值。
  */
+function crawler_set_rate(?float $rps): void {
+    if ($rps === null) {
+        unset($GLOBALS['__crawler_rate_override']);
+    } else {
+        $GLOBALS['__crawler_rate_override'] = $rps;
+    }
+}
+
 function crawler_throttle(?float $rps = null): void {
     static $last = 0.0;
+    if ($rps === null && array_key_exists('__crawler_rate_override', $GLOBALS)) {
+        $rps = (float)$GLOBALS['__crawler_rate_override'];
+    }
     $rps = $rps ?? (float)(crawler_config()['req_per_sec'] ?? 1.0);
     if ($rps <= 0) return;
 
