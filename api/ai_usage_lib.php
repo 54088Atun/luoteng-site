@@ -35,6 +35,8 @@ function ai_usage_scenes(): array {
         'chatbot',
         // 前台小页面（L1 短文案，经 ai-proxy.php）
         'sign', 'unlock', 'luck', 'countdown', 'rain', 'secret',
+        // W3：知识库条目的 AI 翻译（长文本，需独立 max_tokens 额度）
+        'kb_translate',
         // 后台文案助手（ai_writer.php 的各 action）
         'polish', 'expand', 'simplify', 'translate_en', 'translate_ja', 'extract_tags',
         // P0-8：投稿图片 → 简介/标签建议（有图直读画面，无图退回 OCR + 元数据）

@@ -28,6 +28,7 @@ _最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `fe
 - [x] 陆筒分享 W3 前台：`/assets` 素材库列表与 `/assets/:id` 详情页（搜索/类型/仅可商用/分页 + 许可卡/署名复制/下载），导航入口由「作品集」改为「素材库」；Poly Haven HDRI 补 tonemapped 预览图；两页样式全部改用主题变量，深色主题对比度 14.39:1
 - [x] 陆筒分享 W3 起手：`docs/audits/2026-11-20-w1w2.md` 验收报告（3158 条入库、通过率 96.6%、抽样 3/3 一致）；`crawler/sources/polyhaven.php` 适配器（HDRI + 纹理，CC0，不落原始资产），测试库实测 20 条、同批复跑 accepted=0
 - [x] 陆筒分享 W1/W2 生产库同步：`luoteng` 已建 8 表 + 种子（连续执行两次无报错、6 条验收全过，原有 32 张业务表未动，总数 32→40）；`docs/licenses/` 5 份快照已齐（met / iconpark / polyhaven 已取证，smithsonian / openverse 标注未取证，W3 接入前补原文）；IconPark 的 Apache LICENSE 已放 `assets/licenses/iconpark/`
+- [x] 陆筒分享 W3 知识库骨架（2026-11-12）：`sql/2026_11_23_share_kb.sql`（`kb_entries` 表 + 3 条 seed）+ `sql/2026_11_23_share_kb_fix.sql`（5 步 ALTER 修复：license_code 默认值 `by`、`uk_title`、`idx_status_published`、collate 0900_ai_ci、id BIGINT）；测试库已执行并核验（EXPLAIN 走复合索引、无 filesort）。后端 `api/kb.php`（list / detail 只读 + `?action=save_translation` 写回 `ai_translation` JSON 列）；前端 `api/kb.js` + `KbListView.vue` + `KbDetailView.vue`（marked + DOMPurify 渲染 Markdown，详情页内置 AI 翻译按钮：`/ai-proxy.php` scene=`kb_translate` 流式生成 → done 后 POST 保存）；路由 `/kb`、`/kb/:id`，NavBar 默认导航加「知识库」。`ai_usage_lib.php` 与 `ai-proxy.php` 补 `kb_translate` scene 白名单与 `max_tokens=1600`（默认 500 会截断长文翻译）。前端 type-check 0 error，ESLint 0 error（仅 2 条 v-html 预期警告），PHP 语法全绿
 
 ## 进行中
 
@@ -36,7 +37,7 @@ _最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `fe
 
 ## 下一步
 
-1. 陆筒分享 W3 剩余：知识库 `/kb` 骨架（表 + 列表/详情页）→ Openverse（网络可达性待解决）；`docs/licenses/` 里 smithsonian / openverse 两份仍标注未取证
+1. 陆筒分享 W3 剩余：`/kb` 骨架已落地（表 + 列表/详情 + AI 翻译），待做 —— 生产库执行 `sql/2026_11_23_share_kb.sql`；`/kb` 页面上线后人工验收（列表分页/类型筛选/Markdown 渲染/翻译按钮流式与缓存回读）；Openverse（网络可达性待解决）；`docs/licenses/` 里 smithsonian / openverse 两份仍标注未取证
 2. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 3. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
 4. 渐进 TS：AI 域已完成，其余按模块迁移；先跑 `node scripts/ts_coverage.mjs` 拿基线再排期
@@ -71,6 +72,11 @@ _最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `fe
 | Wikimedia Commons 在服务器完全不通 | DNS 解析到 IPv6，IPv6 超时、强制 IPv4 也超时 | 需要图源时改用 NASA / Poly Haven / Met；Commons 相关方案作废 |
 | 采集限速一直是 1 req/s | `http_get()` 内部无参调用 `crawler_throttle()`，只读全局 `req_per_sec`，没读 `sources.rate_per_sec` | 已加 `crawler_set_rate()`，`run.php` 在加载源后按其 `rate_per_sec` 设置 |
 | NASA 部分直链含空格 | 少数 `nasa_id` 自带空格（如 `Moon to Mars ...`），直链原样带空格 | 适配器统一替换为 `%20`，历史数据已回填 |
+| 新表 `license_code` 默认值查不到许可 | 凭印象写成 `'cc-by-4.0'`，而 `licenses.code` 实际是 `cc0` / `pd` / `by` / `by-sa` / `by-nc` / `by-nd` / `apache-2` / `custom` / `mixed` / `unknown` | 写任何 `license_code` 前先查 `licenses` 表；CC BY 4.0 对应 `by` |
+| 调 `json_error()` 报参数过多 / 文案错位 | 该函数签名是 `json_error($message, $data, $code)`，不是 `($code, $message, ...)` | 只传 3 个参数，第一个就是给人看的文案 |
+| AI 长文翻译被截断在半句话 | `ai-proxy.php` 的 `ai_proxy_max_tokens()` 未登记新场景 → 落 `generic` 默认 500 tokens | 新增长文本场景必须同时改 `ai_usage_scenes()` 白名单与 `ai_proxy_max_tokens()` 额度 |
+| `sql/` 脚本用 mysql CLI 执行报 errno 1064 | seed 的 content 正文里有未转义 ASCII 单引号（如 `str_replace(' ', ...)`），提前闭合字符串；参数绑定写入不触发，所以测试库看不出问题 | 正文里的单引号一律写 `\'`；执行前可用"去转义后引号数是否为偶数"快速自检 |
+| 重跑 seed 脚本把列表顺序打乱 | `ON DUPLICATE KEY UPDATE` 里带 `published_at=VALUES(...)` + `NOW()`，行数不变但发布时间被推后 | seed 的更新列不要包含 `published_at`（`status=VALUES(...)` 同理会覆盖人工下架，按需保留） |
 
 ## 决策记录
 

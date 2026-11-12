@@ -131,12 +131,13 @@ const menuOpen = ref(false)
 const navItems = ref([
   { id: 'home', label: '首页', type: 'internal', path: '/', match: 'exact' },
   { id: 'assets', label: '素材库', type: 'internal', path: '/assets', match: 'prefix' },
+  { id: 'kb', label: '知识库', type: 'internal', path: '/kb', match: 'prefix' },
   { id: 'extras', label: '小小众页面', type: 'internal', path: '/extras', match: 'prefix' },
   { id: 'contact', label: '联系我们', type: 'internal', path: '/contact', match: 'prefix' }
 ])
 
 // 默认菜单的英文小字提示；后台自定义菜单无对应翻译时留空
-const EN_HINTS = { 首页: 'Home', 素材库: 'Assets', 作品集: 'Works', '小小众页面': 'Extras', 联系我们: 'Contact' }
+const EN_HINTS = { 首页: 'Home', 素材库: 'Assets', 知识库: 'KB', 作品集: 'Works', '小小众页面': 'Extras', 联系我们: 'Contact' }
 const enHint = (nav) => EN_HINTS[nav.label] || ''
 
 // 固定「投稿」入口紧随「小小众页面」之后（后台若改导航名，按路径 /extras 兜底识别）

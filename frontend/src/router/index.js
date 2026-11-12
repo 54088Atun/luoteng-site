@@ -5,6 +5,8 @@ import HomeView from '@/views/HomeView.vue'
 import GalleryView from '@/views/GalleryView.vue'
 import AssetsView from '@/views/AssetsView.vue'
 import AssetDetailView from '@/views/AssetDetailView.vue'
+import KbListView from '@/views/KbListView.vue'
+import KbDetailView from '@/views/KbDetailView.vue'
 import ArtworkDetailView from '@/views/ArtworkDetailView.vue'
 import ContactView from '@/views/ContactView.vue'
 import ExtrasView from '@/views/ExtrasView.vue'
@@ -80,6 +82,18 @@ const routes = [
     name: 'AssetDetail',
     component: AssetDetailView,
     meta: { title: '素材详情 - 陆筒分享' }
+  },
+  {
+    path: '/kb',
+    name: 'KbList',
+    component: KbListView,
+    meta: { title: '知识库 - 陆筒分享' }
+  },
+  {
+    path: '/kb/:id',
+    name: 'KbDetail',
+    component: KbDetailView,
+    meta: { title: '知识条目 - 陆筒分享' }
   },
   {
     path: '/artwork/:id',

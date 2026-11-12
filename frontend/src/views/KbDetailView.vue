@@ -1,0 +1,415 @@
+<template>
+  <section class="kdetail">
+    <router-link to="/kb" class="kdetail__back">← 返回知识库</router-link>
+
+    <div v-if="loading" class="kdetail__state">加载中…</div>
+    <div v-else-if="error" class="kdetail__state">{{ error }}</div>
+
+    <div v-else-if="entry" class="kdetail__body">
+      <div class="kdetail__meta">
+        <span class="kdetail__type">{{ kbTypeLabel(entry.type) }}</span>
+        <span v-if="entry.author" class="kdetail__author">{{ entry.author }}</span>
+        <span v-if="entry.published_at" class="kdetail__date">· {{ formatDate(entry.published_at) }}</span>
+      </div>
+
+      <h1 class="kdetail__title">{{ entry.title }}</h1>
+
+      <div class="kdetail__lic">
+        <span class="kdetail__lic-name">{{ license.name || license.code }}</span>
+        <span class="pill" :class="license.commercial ? 'pill--ok' : 'pill--no'">
+          {{ license.commercial ? '可商用' : '不可商用' }}
+        </span>
+        <span v-if="license.attribution" class="pill">需署名</span>
+      </div>
+
+      <div class="kdetail__content">
+        <!-- 原文 -->
+        <div v-show="showOriginal" class="markdown-body" v-html="renderMarkdown(entry.content)"></div>
+        <!-- 翻译：要么是已缓存的，要么是流式刚生成的 -->
+        <div
+          v-show="!showOriginal && (currentTranslation || translating)"
+          class="markdown-body"
+          v-html="renderMarkdown(currentTranslation || '')"
+        ></div>
+      </div>
+
+      <div class="kdetail__bar">
+        <button
+          class="translate-btn"
+          :disabled="translating || !canAiTranslate"
+          @click="toggleTranslation"
+        >
+          <span v-if="translating">翻译中…</span>
+          <span v-else-if="currentTranslation">
+            {{ showOriginal ? '查看英文翻译' : '查看原文' }}
+          </span>
+          <span v-else>翻译成英文（AI）</span>
+        </button>
+        <span v-if="!canAiTranslate" class="kdetail__hint">需登录才能使用 AI 翻译</span>
+        <span v-if="entry.ai_assisted" class="pill">曾用 AI 辅助</span>
+      </div>
+
+      <div v-if="entry.tags && entry.tags.length" class="kdetail__tags">
+        <span v-for="t in entry.tags" :key="t" class="tag">{{ t }}</span>
+      </div>
+
+      <!-- 关联素材 -->
+      <div v-if="assetLinks.length" class="kdetail__assets">
+        <p class="kdetail__assets-head">关联素材（{{ assetLinks.length }}）</p>
+        <div class="kdetail__assets-row">
+          <router-link v-for="aid in assetLinks" :key="aid" :to="`/assets/${aid}`" class="tag">
+            #{{ aid }} → 素材详情
+          </router-link>
+        </div>
+      </div>
+    </div>
+  </section>
+</template>
+
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+import { marked } from 'marked'
+import DOMPurify from 'dompurify'
+import { useKbApi, kbTypeLabel } from '@/api/kb.js'
+import { streamAiRequest } from '@/composables/useAi.js'
+import { useAuthStore } from '@/stores/auth'
+
+const route = useRoute()
+const { getEntry, saveTranslation } = useKbApi()
+const auth = useAuthStore()
+
+// ---- 数据 ----
+const entry = ref(null)
+const license = ref({})
+const loading = ref(true)
+const error = ref('')
+
+// ---- 翻译状态 ----
+const showOriginal = ref(true)
+const translating = ref(false)
+/** 当前在屏幕上显示的翻译：优先用缓存的 ai_translation.en，其次是流式生成中的 */
+const currentTranslation = ref('')
+
+const canAiTranslate = computed(() => auth.isLoggedIn)
+
+// asset_ids → 链接
+const assetLinks = computed(() => {
+  const ids = entry.value?.asset_ids
+  if (!Array.isArray(ids)) return []
+  return ids.filter((x) => Number.isInteger(x) && x > 0)
+})
+
+// ---- Markdown 渲染 ----
+marked.setOptions({ breaks: true, gfm: true })
+function renderMarkdown(md) {
+  if (!md) return ''
+  const rawHtml = marked.parse(md)
+  // dompurify 防 XSS：允许 markdown 产生的合法标签，拒绝 script/iframe 等
+  // href 保留（DOMPurify 默认会拦掉 javascript: 等危险协议），否则正文里的链接全失效
+  return DOMPurify.sanitize(rawHtml, {
+    ADD_ATTR: ['target', 'rel'],
+    FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'style', 'link'],
+    FORBID_ATTR: ['onerror', 'onclick', 'onload', 'onmouseover']
+  })
+}
+
+// ---- 日期格式化 ----
+function formatDate(s) {
+  if (!s) return ''
+  const d = new Date(s)
+  if (isNaN(d.getTime())) return s
+  return d.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
+}
+
+// ---- 加载 ----
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    const res = await getEntry(route.params.id)
+    if (!res || res.success === false) {
+      error.value = (res && res.message) || '条目不存在'
+      return
+    }
+    const data = res.data || {}
+    entry.value = data.entry || null
+    license.value = data.license || {}
+    // 预取已缓存的翻译
+    const cached = entry.value?.ai_translation
+    if (cached && typeof cached === 'object' && cached.en) {
+      currentTranslation.value = cached.en
+    }
+  } catch (e) {
+    error.value = '加载失败，请稍后重试'
+  } finally {
+    loading.value = false
+  }
+}
+
+// ---- 翻译 ----
+async function toggleTranslation() {
+  // 如果已有翻译（缓存的或刚刚生成的），直接切换显示
+  if (currentTranslation.value && !translating.value) {
+    showOriginal.value = !showOriginal.value
+    return
+  }
+  // 没翻译 → 流式生成
+  if (!canAiTranslate.value) return
+  await doTranslate()
+}
+
+async function doTranslate() {
+  if (!entry.value || translating.value) return
+  translating.value = true
+  currentTranslation.value = ''
+
+  const prompt =
+    '把下面这段 Markdown 知识条目翻译成英文。' +
+    '要求：保留所有 Markdown 结构（标题、表格、代码块、列表等），' +
+    '自然流畅，专业术语准确。' +
+    '\n\n---\n\n' +
+    entry.value.content
+
+  try {
+    const result = await streamAiRequest(
+      '/ai-proxy.php',
+      { scene: 'kb_translate', prompt },
+      {
+        timeoutMs: 120_000,
+        onDelta({ text }) {
+          currentTranslation.value = text
+        }
+      }
+    )
+
+    if (result.needLogin) {
+      error.value = '登录已过期，请重新登录后再试'
+      return
+    }
+
+    if (!result.ok) {
+      error.value = result.message || '翻译失败，请稍后再试'
+      return
+    }
+
+    // 保存到后端（幂等：JSON_SET 覆盖 en 键，重复保存不产生新行）
+    if (entry.value && currentTranslation.value) {
+      await saveTranslation(entry.value.id, 'en', currentTranslation.value)
+      // 回填 ai_assisted（后端 SET 过，但前端没重新拉，手动置 true 避免界面上 "曾用 AI 辅助" 不显示）
+      entry.value.ai_assisted = true
+    }
+    // 显示翻译
+    showOriginal.value = false
+  } catch (e) {
+    error.value = '翻译失败：' + (e?.message || '未知错误')
+  } finally {
+    translating.value = false
+  }
+}
+
+onMounted(async () => {
+  // 确保登录态已加载（store 没有 checked 标记，用 user 是否为 null 判断）
+  if (!auth.user) await auth.checkSession()
+  await load()
+})
+</script>
+
+<style scoped>
+.kdetail {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 28px 20px 64px;
+}
+.kdetail__back {
+  display: inline-block;
+  margin-bottom: 16px;
+  color: var(--text-dim);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+.kdetail__back:hover { color: var(--text); }
+.kdetail__state {
+  padding: 60px 0;
+  text-align: center;
+  color: var(--text-dim);
+}
+.kdetail__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 10px;
+  font-size: 0.82rem;
+  color: var(--text-3);
+}
+.kdetail__type {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--text-dim);
+  font-size: 0.72rem;
+}
+.kdetail__author { color: var(--text-dim); }
+.kdetail__title {
+  margin: 0 0 10px;
+  font-size: 1.6rem;
+  line-height: 1.35;
+}
+.kdetail__lic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  margin-bottom: 24px;
+}
+.kdetail__lic-name { font-weight: 600; font-size: 0.88rem; }
+.pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--text-dim);
+  font-size: 0.72rem;
+}
+.pill--ok { background: #ecfdf5; color: #047857; }
+.pill--no { background: #fef2f2; color: #b91c1c; }
+
+/* ---- Markdown 渲染 ---- */
+.kdetail__content {
+  margin-bottom: 24px;
+}
+.markdown-body {
+  font-size: 1rem;
+  line-height: 1.75;
+  color: var(--text);
+}
+.markdown-body :deep(h1),
+.markdown-body :deep(h2),
+.markdown-body :deep(h3) {
+  margin-top: 1.6em;
+  margin-bottom: 0.5em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.markdown-body :deep(h1) { font-size: 1.4rem; }
+.markdown-body :deep(h2) { font-size: 1.2rem; }
+.markdown-body :deep(h3) { font-size: 1.08rem; }
+.markdown-body :deep(p) { margin: 0.8em 0; }
+.markdown-body :deep(a) { color: var(--accent); text-decoration: none; }
+.markdown-body :deep(a:hover) { text-decoration: underline; }
+.markdown-body :deep(ul),
+.markdown-body :deep(ol) { padding-left: 1.6em; margin: 0.6em 0; }
+.markdown-body :deep(li) { margin: 0.25em 0; }
+.markdown-body :deep(blockquote) {
+  margin: 1em 0;
+  padding: 0.4em 1em;
+  border-left: 3px solid var(--line);
+  background: var(--surface-hover);
+  color: var(--text-dim);
+  border-radius: 0 8px 8px 0;
+}
+.markdown-body :deep(code) {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface-hover);
+  font-size: 0.86em;
+  font-family: 'Consolas', 'Fira Code', monospace;
+}
+.markdown-body :deep(pre) {
+  margin: 1em 0;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  overflow-x: auto;
+}
+.markdown-body :deep(pre code) {
+  padding: 0;
+  background: transparent;
+  font-size: 0.85rem;
+}
+.markdown-body :deep(table) {
+  width: 100%;
+  margin: 1em 0;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.markdown-body :deep(th),
+.markdown-body :deep(td) {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.markdown-body :deep(th) {
+  background: var(--surface-hover);
+  font-weight: 600;
+}
+.markdown-body :deep(hr) {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin: 1.6em 0;
+}
+
+/* ---- 翻译控制条 ---- */
+.kdetail__bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  margin-bottom: 20px;
+}
+.translate-btn {
+  padding: 8px 18px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent, #6366f1);
+  color: #fff;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.translate-btn:hover:not(:disabled) { opacity: 0.88; }
+.translate-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.kdetail__hint {
+  font-size: 0.78rem;
+  color: var(--text-3);
+}
+
+/* ---- tags + assets ---- */
+.kdetail__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+.tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--text-3);
+  font-size: 0.72rem;
+}
+.kdetail__assets {
+  margin-top: 12px;
+}
+.kdetail__assets-head {
+  margin: 0 0 8px;
+  font-size: 0.82rem;
+  color: var(--text-dim);
+}
+.kdetail__assets-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+</style>
