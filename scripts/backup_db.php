@@ -53,8 +53,15 @@ echo '[' . date('Y-m-d H:i:s') . "] 开始备份数据库 " . DB_NAME . " ...\n"
 // 通过环境变量传密码，避免出现在进程列表
 putenv('MYSQL_PWD=' . DB_PASS);
 
+// 用应用账号（非 root）连接：2026-11-12 起 db_config.php 只保留最小权限账号，
+// root 凭据不再落在 www 可读的配置文件里。
+//
+// 刻意不加 --routines：MySQL 8.0.13 没有 SHOW_ROUTINE 权限，导出 routines 需要
+// 全局 SELECT（能读 mysql.user 的密码哈希），与最小权限目标冲突。
+// 实测生产库 routines=0 / events=0 / views=0 / triggers=0，故去掉后备份覆盖度不变。
+// 若将来引入存储过程/函数，需单独给备份账号全局 SELECT，或改用 root 计划任务。
 $dumpCmd = sprintf(
-    'mysqldump -h%s -u%s --single-transaction --routines --triggers --quick %s 2>&1',
+    'mysqldump -h%s -u%s --single-transaction --triggers --quick %s 2>&1',
     escapeshellarg(DB_HOST),
     escapeshellarg(DB_USER),
     escapeshellarg(DB_NAME)
