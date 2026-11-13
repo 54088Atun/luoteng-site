@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`9005c69`（master）+ 未提交改动：STATE 记录 TS 第 4 批（utils）_
+_最后更新：2026-11-13　基线：`1369788`（master）+ 未提交改动：STATE 记录 TS 第 5 批（plugins/directives）与后台 TDZ 修复_
 
 ## 当前目标
 
@@ -46,6 +46,10 @@ _最后更新：2026-11-13　基线：`9005c69`（master）+ 未提交改动：S
 
 - [x] 渐进 TS 第 4 批（2026-11-13）：`utils/` 全部 5 个文件迁移（`errorMonitor` / `visitor` / `imageUrl` / `imageLocalCheck` / `html`），补 `MonitorOptions` / `ErrorDetail` / `ReportPayload` / `ImageCheckOptions` / `ImageCheckResult` / `VisitTrackingOptions` / `VisitPayload` 等类型，`resolvePageName` 用 vue-router 的 `RouteLocationNormalized`；13 个调用点改为无扩展名导入。同时把未使用的 `catch (e)` 改为可选绑定 `catch`（否则 TS 文件会新增 8 条 lint 警告）。`type-check` / `lint` 全绿（仅 KbDetailView 2 条 v-html 警告），覆盖率 34.0% → **37.5%（54/144）**。本地构建 22.6s，测试站 `.build-info` = `2026-11-13 12:28 / 9005c69`。浏览器回归首页：主内容与图片正常、console 0、`/api/visit_log.php` 经 beacon 上报且返回 200；另开 `/assets` 26 张图片 0 破图
 
+- [x] 渐进 TS 第 5 批（2026-11-13）：`plugins/elementPlus` / `plugins/ep-instance` / `directives/magnet` 迁移到 TS（`App` / `Directive` 类型，`MagnetElement` 扩展私有字段；locale 改用带类型声明的 `element-plus/es/locale/lang/zh-cn`，动态导入改为 `import('./ep-instance')`）。3 个调用点改无扩展名。`type-check` / `lint` 全绿，覆盖率 37.5% → **39.6%（57/144）**；构建后确认 EP 仍是独立懒加载 chunk（`ep-instance-*.js` 425 KB，未进首屏）。部署 `.build-info` = `12:34 / 56affb6`，`/admin/login` 实测 EP chunk 200、样式正常、console 0
+
+- [x] 后台登录回归 + 修复数据概览 TDZ（2026-11-13）：用测试账号 `test3` 登录后台，发现 `AdminDashboardView` 稳定报 `ReferenceError: Cannot access '_' before initialization`。根因是既有代码：`sourcesOption` 里先读 `data.sources`，同一作用域后面又声明 `const data = list.map(...)`，变量遮蔽导致前面的 `data` 命中 TDZ（与 TS 迁移无关，之前没有账号无法发现）。改为 `pieData` 并加注释说明。修复后部署 `.build-info` = `12:40 / 1369788`，重新登录实测：跳转 `/admin/dashboard`、console **0 条**、访客来源分布环形图正常绘制，KPI/表格/邮件/AI 区块均渲染
+
 ## 进行中
 
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
@@ -57,7 +61,7 @@ _最后更新：2026-11-13　基线：`9005c69`（master）+ 未提交改动：S
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：AI 域、`api/`、`utils/` 已全部 TS 化；**基线 2026-11-13：37.5%（54/144）**，剩余 15 个 `.js` 集中在 `composables/`（`useApi` / `useAi` / `useMahjongWS` 等）/ `router/` / `plugins/` / `directives/`，按依赖顺序逐批迁移
+5. 渐进 TS：AI 域、`api/`、`utils/`、`plugins/`、`directives/` 已完成；**基线 2026-11-13：39.6%（57/144）**，剩余 12 个 `.js` 集中在 `composables/`（`useApi` / `useAi` / `useMahjongWS` 等）与 `router/`、`constants/`、`stores/` 少量文件
 
 ## 已知坑
 
@@ -110,6 +114,7 @@ _最后更新：2026-11-13　基线：`9005c69`（master）+ 未提交改动：S
 | `.js` 改名 `.ts` 后构建报模块找不到 | 引用处写了显式后缀（如 `@/api/kb.js`），改名后文件已不存在 | 与既有 `.ts` 模块一致改成无扩展名导入；改名先 `grep` 全部引用，别只改文件本身 |
 | 推了代码、测试站页面却没变 | `frontend/dist` 不入库，服务器也**不构建**前端；webhook 只同步源码，旧 dist 会一直留着 | 本地 `npm run build` 后上传 dist（`deploy/publish-frontend.sh --site=test --apply`，或 tar + scp）；用线上 `frontend/dist/.build-info` 核对实际构建的提交，别只看 git HEAD |
 | TS 迁移后突然多出 `'e' is defined but never used` 警告 | JS 文件里 `catch (e)` 不触发该规则，转成 `.ts` 后 `@typescript-eslint/no-unused-vars` 会逐条报 | 改成可选 catch 绑定 `catch {`；确实要用错误对象时才保留 `(e)` 并读取它 |
+| 后台报 `Cannot access '_' before initialization` | 同一作用域内先引用外层同名 reactive，后面又 `const data = ...` 遮蔽，前面的引用命中 TDZ；压缩后变量名会变成 `_`，很难认 | 局部变量不要与外层 `data` / `props` 同名；按报错 chunk 的字节偏移回源码定位（`head -c N \| tail -c M`） |
 | 测试站 `/gallery` 显示「暂无作品」 | 测试库 `artworks` 中 `status='published'` 为 0 条（接口 200 且 `ok:true`），属数据为空而非接口故障 | 要验证作品列表需先导入已发布作品；不要把空态当成前端回归 |
 | 公网 HTTPS 打不开、浏览器报证书错误 | CDN 节点证书与源站证书是两套：源站 LE 证书有效期到 2027-01-17，但 **CDN 上那张 `CN=www.luoteng.top` 于 2026-11-10 过期** | 需在 CDN 控制台重新签发/上传证书；排查时分别用 `openssl s_client -connect 127.0.0.1:443` 与 CDN IP 对比 `-dates` |
 | 改了 `NavBar.vue` 默认导航却看不到新入口 | 前台导航以 `nav_items.json` 为准（`api/nav.php` 读取，后台「导航管理」写它），默认数组只在接口失败时兜底 | 新增入口要改 `nav_items.json`（或在后台导航管理里加），不是只改前端默认值 |
