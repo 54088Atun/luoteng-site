@@ -103,24 +103,41 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useArtworkApi } from '@/api/artworks'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal'
 import SmartImage from '@/components/SmartImage.vue'
 import GallerySkeleton from '@/components/GallerySkeleton.vue'
 
+/** 作品卡片（列表接口投影，字段按模板实际使用声明） */
+interface ArtworkItem {
+  id: number
+  title?: string
+  category?: string
+  description?: string
+  tags?: string[]
+  images?: Array<{ image_url: string }>
+  image_url?: string
+}
+
+/** 标签筛选项 */
+interface TaxonomyTag {
+  name: string
+  count?: number
+}
+
 const { getArtworks, getTaxonomy } = useArtworkApi()
 
-const artworks = ref([])
+const artworks = ref<ArtworkItem[]>([])
 const loading = ref(false)
 const search = ref('')
 const currentPage = ref(1)
 const perPage = ref(9)
 const icons = ['🎨', '📷', '✏️', '🖌️', '📐', '🖊️']
 
-const categories = ref([])
-const tags = ref([])
+const categories = ref<string[]>([])
+const tags = ref<TaxonomyTag[]>([])
 const activeCategory = ref('')
 const activeTag = ref('')
 
@@ -133,7 +150,7 @@ const visibleTags = computed(() =>
 
 const totalPages = computed(() => Math.ceil(artworks.value.length / perPage.value) || 1)
 
-const gridRef = ref(null)
+const gridRef = ref<HTMLElement | null>(null)
 
 // 双向滚动显现：卡片进视口渐入、出视口渐出；列表为异步加载，容器用 ref 让 mutation 自动接管
 useScrollRevealGroup(gridRef, { selector: '.gallery-card', once: false })
@@ -148,7 +165,7 @@ onMounted(() => {
   loadArtworks()
 })
 
-async function loadTaxonomy() {
+async function loadTaxonomy(): Promise<void> {
   const res = await getTaxonomy()
   if (res.success && res.data) {
     categories.value = res.data.categories || []
@@ -156,32 +173,32 @@ async function loadTaxonomy() {
   }
 }
 
-let searchTimer = null
-function onSearchInput() {
-  clearTimeout(searchTimer)
+let searchTimer: ReturnType<typeof setTimeout> | null = null
+function onSearchInput(): void {
+  if (searchTimer) clearTimeout(searchTimer)
   searchTimer = setTimeout(() => {
     currentPage.value = 1
     loadArtworks()
   }, 300)
 }
 
-function onPerPageChange() {
+function onPerPageChange(): void {
   currentPage.value = 1
 }
 
-function selectCategory(cat) {
+function selectCategory(cat: string): void {
   activeCategory.value = cat
   currentPage.value = 1
   loadArtworks()
 }
 
-function selectTag(tag) {
+function selectTag(tag: string): void {
   activeTag.value = activeTag.value === tag ? '' : tag
   currentPage.value = 1
   loadArtworks()
 }
 
-async function loadArtworks() {
+async function loadArtworks(): Promise<void> {
   loading.value = true
   const res = await getArtworks(search.value.trim(), {
     category: activeCategory.value,
@@ -195,14 +212,14 @@ async function loadArtworks() {
   }
 }
 
-function firstImage(work) {
+function firstImage(work: ArtworkItem): string {
   if (work.images && work.images.length > 0) {
     return work.images[0].image_url
   }
   return work.image_url || ''
 }
 
-function goPage(action) {
+function goPage(action: 'first' | 'prev' | 'next' | 'last'): void {
   switch (action) {
     case 'first':
       currentPage.value = 1

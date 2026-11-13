@@ -84,7 +84,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useMaintenance } from '@/composables/useMaintenance'
@@ -101,9 +101,9 @@ const { state, load } = useMaintenance()
 const welfareOpen = ref(false)
 
 const now = ref(Date.now())
-let timer = null
+let timer: ReturnType<typeof setInterval> | null = null
 
-function parseDT(s) {
+function parseDT(s?: string | null): Date | null {
   if (!s) return null
   const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(s))
   if (!m) return null
@@ -113,7 +113,7 @@ function parseDT(s) {
 
 const resumeTarget = computed(() => parseDT(state.resumeAt))
 
-const pad = (n) => String(n).padStart(2, '0')
+const pad = (n: number): string => String(n).padStart(2, '0')
 
 const segments = computed(() => {
   const t = resumeTarget.value
@@ -156,8 +156,8 @@ const countdownText = computed(() => {
 })
 
 // 站点重新开放 → 自动回首页
-let pollTimer = null
-async function tick() {
+let pollTimer: ReturnType<typeof setInterval> | null = null
+async function tick(): Promise<void> {
   now.value = Date.now()
   await load(true)
   if (!state.closed) {
@@ -173,8 +173,8 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
-  clearInterval(timer)
-  clearInterval(pollTimer)
+  if (timer) clearInterval(timer)
+  if (pollTimer) clearInterval(pollTimer)
 })
 </script>
 
