@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useMaintenance } from '@/composables/useMaintenance'
 import HomeView from '@/views/HomeView.vue'
@@ -58,7 +58,19 @@ const AdminBannersView = () => import('@/views/admin/AdminBannersView.vue')
 const AdminExtraPagesView = () => import('@/views/admin/AdminExtraPagesView.vue')
 const AdminReviewView = () => import('@/views/admin/AdminReviewView.vue')
 
-const routes = [
+// 自定义路由元信息（meta）字段：统一声明，避免各页面各自 as any
+declare module 'vue-router' {
+  interface RouteMeta {
+    title?: string
+    maintenanceKey?: string
+    requiresAuth?: boolean
+    requiresVerifiedEmail?: boolean
+    requiresAdmin?: boolean
+    layout?: string | null
+  }
+}
+
+const routes: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'Home',
@@ -448,13 +460,14 @@ router.beforeEach(async (to) => {
 
   // 页面维护开关：目标页面对应的 key 被后台关闭 → 弹维护提示并回首页
   // 管理员/超管放行（可预览被维护页面）；会话未加载时先确认身份再判定
-  if (to.meta.maintenanceKey) {
+  const maintenanceKey = to.meta.maintenanceKey
+  if (maintenanceKey) {
     if (!auth.user) await auth.checkSession()
     const role = auth.user?.role
     if (role !== 'super_admin' && role !== 'admin') {
       await loadMaintenance()
-      if (!pageOpen(to.meta.maintenanceKey)) {
-        openPageNotice(to.meta.maintenanceKey)
+      if (!pageOpen(maintenanceKey)) {
+        openPageNotice(maintenanceKey)
         return { path: '/' }
       }
     }
@@ -501,8 +514,8 @@ router.beforeEach(async (to) => {
 })
 
 // 后台路径 → 模块（A-09，与后端 current_admin_module 语义一致）
-function adminPathPerm(path) {
-  const map = [
+function adminPathPerm(path: string): string | null {
+  const map: Array<[string, string]> = [
     ['/admin/users', 'users'],
     ['/admin/mail-logs', 'mail'],
     ['/admin/visit-logs', 'visits'],
