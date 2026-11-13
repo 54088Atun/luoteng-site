@@ -64,7 +64,7 @@ import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 // P0-17：/admin/ai_writer.php 已改为 SSE 流式端点，useApi().post() 会把整条流
 // 当 JSON 解析而失败，因此改走通用流式客户端 streamAiRequest。
-import { streamAiRequest } from '@/composables/useAi.js'
+import { streamAiRequest } from '@/composables/useAi'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()

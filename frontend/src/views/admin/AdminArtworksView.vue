@@ -268,7 +268,7 @@ import { useAdminApi } from '@/api/admin'
 import { useAuthStore } from '@/stores/auth'
 // P0-17：/admin/ai_writer.php 已改为 SSE 流式端点，useApi().post() 会把整条流当
 // JSON 解析而失败，故改用通用流式客户端。
-import { streamAiRequest } from '@/composables/useAi.js'
+import { streamAiRequest } from '@/composables/useAi'
 import AiWriterBar from '@/components/admin/AiWriterBar.vue'
 
 const adminApi = useAdminApi()

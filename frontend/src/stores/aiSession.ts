@@ -1,6 +1,6 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
-import { streamChat, streamAiRequest } from '@/composables/useAi.js'
+import { streamChat, streamAiRequest } from '@/composables/useAi'
 import { reportError } from '@/utils/errorMonitor'
 
 /**

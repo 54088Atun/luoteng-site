@@ -150,7 +150,7 @@
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { useAi } from '@/composables/useAi.js'
+import { useAi } from '@/composables/useAi'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 
 const route = useRoute()

@@ -98,7 +98,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAssetApi, assetPreview, formatBytes } from '@/api/assets'
-import { streamAiRequest } from '@/composables/useAi.js'
+import { streamAiRequest } from '@/composables/useAi'
 import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()

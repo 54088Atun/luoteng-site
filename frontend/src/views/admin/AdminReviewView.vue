@@ -588,7 +588,7 @@ import { storeToRefs } from 'pinia'
 import { useAdminApi } from '@/api/admin'
 import { useAuthStore } from '@/stores/auth'
 import { useAiSessionStore } from '@/stores/aiSession'
-import { streamAiRequest } from '@/composables/useAi.js'
+import { streamAiRequest } from '@/composables/useAi'
 import AiThinkingTrace from '@/components/AiThinkingTrace.vue'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 

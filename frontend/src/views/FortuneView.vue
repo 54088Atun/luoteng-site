@@ -119,7 +119,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useAi } from '@/composables/useAi.js'
+import { useAi } from '@/composables/useAi'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 import SpeakButton from '@/components/SpeakButton.vue'
 

@@ -5,6 +5,73 @@
 import { buildApiUrl, buildApiHeaders, refreshCsrfToken } from '@/composables/useApi'
 import { reportError } from '@/utils/errorMonitor'
 
+/** 单个 SSE 帧：data 为解析后的 JSON，raw 保留原文便于诊断 */
+export interface SSEFrame {
+  event: string
+  data: any
+  raw: string
+}
+
+export type SSECallback = (data: any) => void
+
+export interface StreamChatOptions {
+  message?: string
+  history?: Array<{ role: string; content: string }>
+  onMeta?: SSECallback
+  onThinking?: SSECallback
+  onToolCall?: SSECallback
+  onDelta?: SSECallback
+  onError?: SSECallback
+  onDone?: SSECallback
+  timeoutMs?: number
+}
+
+export interface StreamAiOptions {
+  onMeta?: SSECallback
+  onThinking?: SSECallback
+  onToolCall?: SSECallback
+  onDelta?: SSECallback
+  onError?: SSECallback
+  onDone?: SSECallback
+  timeoutMs?: number
+}
+
+/**
+ * 流式结果：字段随端点与中断时机而不同，全部可选；
+ * 索引签名保留端点自定义字段（如 done 的 fallback / 用量）。
+ */
+export interface StreamResult {
+  ok?: boolean
+  cancelled?: boolean
+  streamUnavailable?: boolean
+  httpStatus?: number
+  message?: string
+  errorCode?: string
+  needLogin?: boolean
+  done?: any
+  text?: string
+  raw?: string
+  [key: string]: any
+}
+
+export type Cancellable<T> = Promise<T> & { cancel: () => void }
+
+export interface AskOptions {
+  provider?: string
+  temperature?: number
+  scene?: string
+  onDelta?: SSECallback
+  onMeta?: SSECallback
+  timeoutMs?: number
+}
+
+export interface AskResult {
+  ok: boolean
+  text?: string
+  message?: string
+  needLogin?: boolean
+}
+
 /* ================================================================== */
 /* SSE 解析                                                            */
 /* ================================================================== */
@@ -15,7 +82,7 @@ import { reportError } from '@/utils/errorMonitor'
  * 逐块规整对「\r 与 \n 被切在两个 chunk 里」是安全的，前者变成 \n、后者本来是 \n，
  * 拼接后依然是 \n\n，帧边界不会丢。若改成只在整段缓冲上 replace，就会漏掉这一刀。
  */
-function normalizeNewlines(text) {
+function normalizeNewlines(text: string): string {
   return text.replace(/\r\n?/g, '\n')
 }
 
@@ -25,9 +92,9 @@ function normalizeNewlines(text) {
  * 只取 event / data 两个字段：本端点的契约里没有 id / retry，多写就是无用假设。
  * 注释帧（以 : 开头，如保活 `: ping`）返回 null，由调用方忽略。
  */
-function parseFrame(block) {
+function parseFrame(block: string): SSEFrame | null {
   let event = 'message'
-  const dataLines = []
+  const dataLines: string[] = []
 
   for (const line of block.split('\n')) {
     if (!line || line.charAt(0) === ':') continue
@@ -43,10 +110,10 @@ function parseFrame(block) {
   if (!dataLines.length) return null
 
   const raw = dataLines.join('\n')
-  let data = null
+  let data: any = null
   try {
     data = JSON.parse(raw)
-  } catch (e) {
+  } catch {
     // 非法 JSON 不抛：宁可丢一帧，也不能让整段对话炸掉
     data = null
   }
@@ -54,8 +121,8 @@ function parseFrame(block) {
 }
 
 /** 从缓冲中切出所有完整帧，返回剩余的不完整尾巴 */
-function extractFrames(buffer) {
-  const frames = []
+function extractFrames(buffer: string): { frames: SSEFrame[]; rest: string } {
+  const frames: SSEFrame[] = []
   let rest = buffer
   let idx = rest.indexOf('\n\n')
 
@@ -92,7 +159,7 @@ const STREAM_TIMEOUT_MS = 180000
 const SESSION_KEY = 'luto_chat_session_id'
 
 /** 取当前客服会话号（按需生成并缓存） */
-export function chatSessionId() {
+export function chatSessionId(): string {
   try {
     const today = new Date().toISOString().slice(0, 10)
     const raw = sessionStorage.getItem(SESSION_KEY) || ''
@@ -104,7 +171,7 @@ export function chatSessionId() {
     const id = today + '-' + rnd
     sessionStorage.setItem(SESSION_KEY, id)
     return id
-  } catch (e) {
+  } catch {
     return ''
   }
 }
@@ -116,23 +183,12 @@ export function chatSessionId() {
  * 当成 JSON 解析，SSE 流会被一次性吞掉（首帧之前就报错）。流式必须自己拿
  * ReadableStream 逐块读。
  *
- * @param {object}   opts
- * @param {string}   opts.message   本轮问题
- * @param {Array}    [opts.history] 历史轮次 [{role, content}]
- * @param {Function} [opts.onMeta]      (meta)                  {stream, configured}
- * @param {Function} [opts.onThinking]  ({phase, text})         思考轨迹
- * @param {Function} [opts.onToolCall]  ({name, label, ok, ms}) 工具调用轨迹
- * @param {Function} [opts.onDelta]     ({text})                正文增量
- * @param {Function} [opts.onError]     ({code, msg, ...})      服务端错误帧
- * @param {Function} [opts.onDone]      (done)                  收尾帧（含 fallback / 用量）
- * @param {number}   [opts.timeoutMs]   覆盖默认超时上限（STREAM_TIMEOUT_MS）
- * @returns {Promise<object> & {cancel: Function}}
- *   resolve: { ok, cancelled, streamUnavailable, httpStatus, message, errorCode, done, text }
- *   streamUnavailable=true 表示「这个端点根本没给出 SSE」（网络异常、405、致命错误
- *   的 JSON 兜底），调用方可以安全降级到非流式 /chatbot.php；而服务端明确回了
- *   error 帧（如 rate_limited）时不会置位，降级重试只会再撞一次墙。
+ * 返回：resolve { ok, cancelled, streamUnavailable, httpStatus, message, errorCode, done, text }。
+ * streamUnavailable=true 表示「这个端点根本没给出 SSE」（网络异常、405、致命错误
+ * 的 JSON 兜底），调用方可以安全降级到非流式 /chatbot.php；而服务端明确回了
+ * error 帧（如 rate_limited）时不会置位，降级重试只会再撞一次墙。
  */
-export function streamChat(opts = {}) {
+export function streamChat(opts: StreamChatOptions = {}): Cancellable<StreamResult> {
   const {
     message,
     history = [],
@@ -151,13 +207,13 @@ export function streamChat(opts = {}) {
     controller.abort()
   }, Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : STREAM_TIMEOUT_MS)
 
-  const finish = (result) => {
+  const finish = (result: StreamResult): StreamResult => {
     clearTimeout(timer)
     return result
   }
 
-  const run = async () => {
-    let res
+  const run = async (): Promise<StreamResult> => {
+    let res: Response
     try {
       res = await fetch(buildApiUrl(STREAM_PATH), {
         method: 'POST',
@@ -173,6 +229,7 @@ export function streamChat(opts = {}) {
         signal: controller.signal
       })
     } catch (e) {
+      const err = e as { message?: string } | null
       if (controller.signal.aborted) {
         return finish({
           ok: false,
@@ -182,7 +239,7 @@ export function streamChat(opts = {}) {
           message: timedOut ? '回答超时了，请再试一次～' : ''
         })
       }
-      reportError('api', { message: e?.message || '流式请求异常', source: STREAM_PATH })
+      reportError('api', { message: err?.message || '流式请求异常', source: STREAM_PATH })
       return finish({
         ok: false,
         streamUnavailable: true,
@@ -199,7 +256,7 @@ export function streamChat(opts = {}) {
       let detail = ''
       try {
         detail = (await res.text()).slice(0, 300)
-      } catch (e) {
+      } catch {
         // ignore
       }
       if (!res.ok) {
@@ -228,7 +285,7 @@ export function streamChat(opts = {}) {
     const decoder = new TextDecoder('utf-8')
     let buffer = ''
     let text = ''
-    let done = null
+    let done: any = null
     let errorCode = ''
     let errorMsg = ''
 
@@ -244,7 +301,7 @@ export function streamChat(opts = {}) {
 
         let sawDone = false
         for (const frame of frames) {
-          const data = frame.data || {}
+          const data: any = frame.data || {}
           switch (frame.event) {
             case 'meta':
               if (onMeta) onMeta(data)
@@ -281,6 +338,7 @@ export function streamChat(opts = {}) {
         if (sawDone) break
       }
     } catch (e) {
+      const err = e as { message?: string } | null
       if (controller.signal.aborted) {
         return finish({
           ok: false,
@@ -292,7 +350,7 @@ export function streamChat(opts = {}) {
           text
         })
       }
-      reportError('api', { message: e?.message || '流式读取异常', source: STREAM_PATH })
+      reportError('api', { message: err?.message || '流式读取异常', source: STREAM_PATH })
       return finish({
         ok: false,
         streamUnavailable: false,
@@ -305,7 +363,7 @@ export function streamChat(opts = {}) {
       // 已 break 时主动取消读端，避免连接悬着不释放
       try {
         reader.cancel()
-      } catch (e) {
+      } catch {
         // ignore
       }
     }
@@ -322,7 +380,7 @@ export function streamChat(opts = {}) {
     })
   }
 
-  const promise = run()
+  const promise = run() as Cancellable<StreamResult>
   // 供 UI 挂「停止生成」按钮
   promise.cancel = () => controller.abort()
   return promise
@@ -348,26 +406,19 @@ const AI_STREAM_TIMEOUT_MS = 90000
  * ⚠️ 不复用 useApi().post()：request() 内部 `await res.json()` 会把整个响应体
  * 当 JSON 解析，SSE 流会被一次性吞掉。
  *
- * @param {string} path  API 相对路径，如 '/ai-proxy.php'
- * @param {object} body  JSON 请求体
- * @param {object} [opts]
- * @param {Function} [opts.onMeta]     (data)      meta 帧（如 cached=true）
- * @param {Function} [opts.onThinking] (data)      thinking 帧
- * @param {Function} [opts.onToolCall] (data)      tool_call 帧
- * @param {Function} [opts.onDelta]    ({text})    正文增量（可做边生成边显示）
- * @param {Function} [opts.onError]    ({code,msg}) 服务端错误帧
- * @param {Function} [opts.onDone]     (data)      收尾帧
- * @param {number}   [opts.timeoutMs]  覆盖默认上限
- * @returns {Promise<object> & {cancel: Function}}
- *   resolve: { ok, cancelled, streamUnavailable, httpStatus, message, errorCode,
- *              needLogin, done, text }
+ * 返回：{ ok, cancelled, streamUnavailable, httpStatus, message, errorCode,
+ *        needLogin, done, text }
  *   - ok            : done.ok === true
  *   - needLogin     : 未登录（后端 error/done 帧带 need_login=true）
  *   - message       : 服务端 error 帧文案；消费方自行兜默认提示语
  *   - text          : 累积的 delta 正文（ai-proxy 的 done 帧不带 text，只能这样拿）
  *   - streamUnavailable: 端点没给出 SSE（网络异常 / 非 POST / 致命 JSON 兜底）
  */
-export function streamAiRequest(path, body, opts = {}) {
+export function streamAiRequest(
+  path: string,
+  body: unknown,
+  opts: StreamAiOptions = {}
+): Cancellable<StreamResult> {
   const { onMeta, onThinking, onToolCall, onDelta, onError, onDone } = opts
 
   const controller = new AbortController()
@@ -378,7 +429,7 @@ export function streamAiRequest(path, body, opts = {}) {
     controller.abort()
   }, timeoutMs)
 
-  const finalize = (partial) =>
+  const finalize = (partial: StreamResult): StreamResult =>
     Object.assign(
       {
         ok: false,
@@ -394,9 +445,14 @@ export function streamAiRequest(path, body, opts = {}) {
       partial
     )
 
+  interface AttemptResult {
+    csrf: boolean
+    partial: StreamResult
+  }
+
   /** 单次尝试；返回 { csrf, partial } —— csrf=true 表示「令牌失效，值得重试一次」 */
-  const runOnce = async () => {
-    let res
+  const runOnce = async (): Promise<AttemptResult> => {
+    let res: Response
     try {
       res = await fetch(buildApiUrl(path), {
         method: 'POST',
@@ -411,10 +467,11 @@ export function streamAiRequest(path, body, opts = {}) {
         signal: controller.signal
       })
     } catch (e) {
+      const err = e as { message?: string } | null
       if (controller.signal.aborted) {
         return { csrf: false, partial: { cancelled: true, message: timedOut ? '请求超时了，请再试一次～' : '' } }
       }
-      reportError('api', { message: e?.message || '流式请求异常', source: path })
+      reportError('api', { message: err?.message || '流式请求异常', source: path })
       return { csrf: false, partial: { streamUnavailable: true, message: '网络异常，请稍后再试' } }
     }
 
@@ -425,11 +482,11 @@ export function streamAiRequest(path, body, opts = {}) {
     // 兜底以 403 抢先输出，此时必须识别出来重试，否则会呈现为「AI 无缘无故失败」。
     if (!contentType.includes('text/event-stream')) {
       let raw = ''
-      let data = null
+      let data: any = null
       try {
         raw = (await res.text()).slice(0, 500)
         data = JSON.parse(raw)
-      } catch (e) {
+      } catch {
         // ignore：非 JSON 体只留 raw 供诊断
       }
       const code = (data && data.code) || ''
@@ -461,7 +518,7 @@ export function streamAiRequest(path, body, opts = {}) {
     const decoder = new TextDecoder('utf-8')
     let buffer = ''
     let text = ''
-    let done = null
+    let done: any = null
     let errorCode = ''
     let errorMsg = ''
     let needLogin = false
@@ -478,7 +535,7 @@ export function streamAiRequest(path, body, opts = {}) {
 
         let sawDone = false
         for (const frame of frames) {
-          const data = frame.data || {}
+          const data: any = frame.data || {}
           switch (frame.event) {
             case 'meta':
               if (onMeta) onMeta(data)
@@ -522,6 +579,7 @@ export function streamAiRequest(path, body, opts = {}) {
         if (sawDone) break
       }
     } catch (e) {
+      const err = e as { message?: string } | null
       if (controller.signal.aborted) {
         return {
           csrf: false,
@@ -534,7 +592,7 @@ export function streamAiRequest(path, body, opts = {}) {
           }
         }
       }
-      reportError('api', { message: e?.message || '流式读取异常', source: path })
+      reportError('api', { message: err?.message || '流式读取异常', source: path })
       return {
         csrf: false,
         partial: {
@@ -548,7 +606,7 @@ export function streamAiRequest(path, body, opts = {}) {
       // 已 break 时主动取消读端，避免连接悬着不释放
       try {
         reader.cancel()
-      } catch (e) {
+      } catch {
         // ignore
       }
     }
@@ -567,10 +625,10 @@ export function streamAiRequest(path, body, opts = {}) {
     }
   }
 
-  const run = async () => {
+  const run = async (): Promise<StreamResult> => {
     let out = await runOnce()
 
-    // CSRF 自愈：与 useApi.js 的 request() 同一口径（刷新令牌 + 只重试一次）。
+    // CSRF 自愈：与 useApi 的 request() 同一口径（刷新令牌 + 只重试一次）。
     // 少了这一步，登录态空闲超 30 分钟后会出现「普通接口能自愈、AI 接口一直失败」的分裂。
     if (out.csrf) {
       const fresh = await refreshCsrfToken()
@@ -585,7 +643,7 @@ export function streamAiRequest(path, body, opts = {}) {
     return finalize(out.partial)
   }
 
-  const promise = run()
+  const promise = run() as Cancellable<StreamResult>
   // 供 UI 挂「停止生成」按钮
   promise.cancel = () => controller.abort()
   return promise
@@ -603,15 +661,14 @@ export function useAi() {
    * 用 post() 会把整个流当 JSON 解析而失败）。外部签名与返回结构保持不变，
    * 因此 6 处前台视图（写签/解签/牌运/倒计时/听雨/隐藏页）无需改动。
    *
-   * @param {string} system  系统指令（角色设定 / 输出约束）
-   * @param {string} user    用户内容
-   * @param {object} [opts]  { provider, temperature, scene, onDelta }
-   *                         scene 用于后端用量统计分账（P0-2），需为后端白名单值；
-   *                         未传则归为 generic，不影响功能。
-   *                         onDelta 可选：想「边生成边显示」的视图可挂它。
-   * @returns {Promise<{ok:boolean, text?:string, message?:string, needLogin?:boolean}>}
+   * @param system  系统指令（角色设定 / 输出约束）
+   * @param user    用户内容
+   * @param opts    { provider, temperature, scene, onDelta }
+   *                scene 用于后端用量统计分账（P0-2），需为后端白名单值；
+   *                未传则归为 generic，不影响功能。
+   *                onDelta 可选：想「边生成边显示」的视图可挂它。
    */
-  async function ask(system, user, opts = {}) {
+  async function ask(system: string, user: string, opts: AskOptions = {}): Promise<AskResult> {
     const prompt = (system ? `${system}\n\n${user}` : user).trim()
     const res = await streamAiRequest(
       '/ai-proxy.php',

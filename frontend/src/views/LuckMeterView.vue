@@ -106,7 +106,7 @@
 <script setup>
 import { ref, computed, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useAi } from '@/composables/useAi.js'
+import { useAi } from '@/composables/useAi'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 
 const route = useRoute()

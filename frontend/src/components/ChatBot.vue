@@ -245,7 +245,7 @@ import { ref, reactive, computed, nextTick, watch, onMounted, onBeforeUnmount } 
 import type { Ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useApi } from '@/composables/useApi'
-import { chatSessionId } from '@/composables/useAi.js'
+import { chatSessionId } from '@/composables/useAi'
 import { useAiSessionStore } from '@/stores/aiSession'
 import type { AiSessionMessage, AiStreamResult } from '@/stores/aiSession'
 import { useVoiceInput } from '@/composables/useVoiceInput'

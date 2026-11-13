@@ -72,7 +72,7 @@ import { useRoute } from 'vue-router'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import { useKbApi, kbTypeLabel } from '@/api/kb'
-import { streamAiRequest } from '@/composables/useAi.js'
+import { streamAiRequest } from '@/composables/useAi'
 import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
