@@ -65,18 +65,36 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted } from 'vue'
+import type { CSSProperties } from 'vue'
 import { useSiteApi } from '@/api/site'
 import { thumbSrcset } from '@/utils/imageUrl'
 
+/** 后台轮播项（api/nav 配置） */
+interface Banner {
+  id: number | string
+  image: string
+  title?: string
+  subtitle?: string
+  /** 'external' 走新窗口，其余按站内路由 */
+  type?: string
+  path?: string
+  url?: string
+  fit?: string
+  position?: string
+  ratio?: string
+}
+
 const { getBanners } = useSiteApi()
-const banners = ref([])
+const banners = ref<Banner[]>([])
 const idx = ref(0)
-let timer = null
+let timer: ReturnType<typeof setInterval> | null = null
 
 // 向父组件通报当前激活的轮播项：主页右侧「详细简介」需跟随图片切换
-const emit = defineEmits(['change'])
+const emit = defineEmits<{
+  change: [payload: { index: number; total: number; banner: Banner | null }]
+}>()
 
 watch(
   [idx, banners],
@@ -93,8 +111,8 @@ watch(
 // 轮播图按需加载：仅加载当前帧、下一帧与首帧（首帧常为 LCP），
 // 避免 visibility:hidden 堆叠的隐藏帧被全部下载（实测 4 张全下 ≈400KB）。
 // 已加载的索引累加保留，防止切换时旧帧丢图造成闪烁。
-const loadedIdx = ref(new Set([0]))
-function shouldLoad(i) { return loadedIdx.value.has(i) }
+const loadedIdx = ref(new Set<number>([0]))
+function shouldLoad(i: number): boolean { return loadedIdx.value.has(i) }
 watch(
   [idx, banners],
   () => {
@@ -108,17 +126,21 @@ watch(
   { immediate: true }
 )
 
-const FIT_MAP = {
+const FIT_MAP: Record<string, CSSProperties['objectFit']> = {
   cover: 'cover',
   contain: 'contain',
   fill: 'fill',
   none: 'none',
   'scale-down': 'scale-down'
 }
-const POS_MAP = { center: 'center', top: 'top', bottom: 'bottom' }
+const POS_MAP: Record<string, CSSProperties['objectPosition']> = {
+  center: 'center',
+  top: 'top',
+  bottom: 'bottom'
+}
 
 // 比例字符串（16/9 / 1/1）→ CSS aspect-ratio；空或 auto 返回空（按原图比例）
-function ratioValue(ratio) {
+function ratioValue(ratio?: string): string {
   const r = ratio || ''
   if (!r || r === 'auto') return ''
   const m = /^\s*([\d.]+)\s*\/\s*([\d.]+)\s*$/.exec(r)
@@ -130,41 +152,41 @@ function ratioValue(ratio) {
 }
 
 // 固定比例帧：仅给 <a> 自身 aspect-ratio（class=fixed 时图片 absolute 填充）
-function slideStyle(b) {
+function slideStyle(b: Banner): CSSProperties {
   const rv = ratioValue(b.ratio)
   return rv ? { aspectRatio: rv } : {}
 }
 
 // 图片填充方式与对齐
-function imageStyle(b) {
-  const fit = FIT_MAP[b.fit] || 'cover'
-  const pos = POS_MAP[b.position] || 'center'
+function imageStyle(b: Banner): CSSProperties {
+  const fit = FIT_MAP[b.fit || ''] || 'cover'
+  const pos = POS_MAP[b.position || ''] || 'center'
   return { objectFit: fit, objectPosition: pos }
 }
 
-function linkOf(b) {
+function linkOf(b: Banner): string | undefined {
   if (!b.path && !b.url) return undefined
   return b.type === 'external' ? b.url : b.path
 }
 
-function goTo(i) {
+function goTo(i: number): void {
   idx.value = i
 }
 
 // 左右翻页：步进并重置自动轮播计时，避免翻页后立即被定时器覆盖
-function goStep(dir) {
+function goStep(dir: number): void {
   const n = banners.value.length
   if (n <= 1) return
   idx.value = (idx.value + dir + n) % n
   play()
 }
 
-function pause() {
+function pause(): void {
   if (timer) clearInterval(timer)
   timer = null
 }
 
-function play() {
+function play(): void {
   pause()
   if (banners.value.length <= 1) return
   timer = setInterval(() => {
@@ -172,14 +194,14 @@ function play() {
   }, 4500)
 }
 
-async function load() {
+async function load(): Promise<void> {
   try {
     const res = await getBanners()
     if (res.success && Array.isArray(res.data?.banners)) {
       banners.value = res.data.banners
       if (banners.value.length > 1) play()
     }
-  } catch (e) {
+  } catch {
     // 加载失败不展示轮播
   }
 }

@@ -54,40 +54,55 @@
 </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationsApi } from '@/api/notifications'
+
+/** 站内消息项（后端字段命名不完全统一，读取处均做兼容） */
+interface NotificationItem {
+  id: number | string
+  is_read?: number | string | boolean
+  read?: number | string | boolean
+  link?: string
+  kind?: string
+  title?: string
+  content?: string
+  created_at?: string
+}
 
 const auth = useAuthStore()
 const router = useRouter()
 const api = useNotificationsApi()
 
 const open = ref(false)
-const items = ref([])
+const items = ref<NotificationItem[]>([])
 const unread = ref(0)
 const loading = ref(false)
 const toastVisible = ref(false)
-let lastUnread = null // null = 首次加载不提示
-let toastTimer = null
+let lastUnread: number | null = null // null = 首次加载不提示
+let toastTimer: ReturnType<typeof setTimeout> | null = null
 
 const unreadText = computed(() => (unread.value > 99 ? '99+' : String(unread.value)))
 
 // ---- 工具：兼容后端可能的返回结构 ----
-function pickList(res) {
+function pickList(res: unknown): NotificationItem[] {
   if (!res) return []
-  if (Array.isArray(res)) return res
-  if (Array.isArray(res.items)) return res.items
-  const d = res.data
-  if (Array.isArray(d)) return d
-  if (d && Array.isArray(d.items)) return d.items
-  if (Array.isArray(res.list)) return res.list
+  if (Array.isArray(res)) return res as NotificationItem[]
+  const r = res as { items?: unknown; data?: unknown; list?: unknown }
+  if (Array.isArray(r.items)) return r.items as NotificationItem[]
+  const d = r.data
+  if (Array.isArray(d)) return d as NotificationItem[]
+  if (d && typeof d === 'object' && Array.isArray((d as { items?: unknown }).items)) {
+    return (d as { items: NotificationItem[] }).items
+  }
+  if (Array.isArray(r.list)) return r.list as NotificationItem[]
   return []
 }
 
 // is_read: 0 / false / '0' 视为未读；read 字段兼容
-function isUnreadItem(it) {
+function isUnreadItem(it?: NotificationItem | null): boolean {
   if (!it) return false
   const isRead = it.is_read !== undefined ? it.is_read : it.read
   if (typeof isRead === 'boolean') return !isRead
@@ -96,18 +111,18 @@ function isUnreadItem(it) {
   return false
 }
 
-function chipType(kind) {
+function chipType(kind?: string): string {
   return kind === 'announcement' || kind === 'submission' ? kind : 'default'
 }
 
-function chipText(kind) {
+function chipText(kind?: string): string {
   if (kind === 'announcement') return '公告'
   if (kind === 'submission') return '投稿'
   return kind ? String(kind) : '消息'
 }
 
 // 相对时间：刚刚 / x 分钟前 / x 小时前 / 昨天，否则 yyyy-mm-dd hh:mm
-function fmtTime(t) {
+function fmtTime(t?: string): string {
   if (!t) return ''
   const d = new Date(String(t).replace(' ', 'T'))
   if (Number.isNaN(d.getTime())) return String(t).substring(0, 16)
@@ -116,22 +131,22 @@ function fmtTime(t) {
   if (diff >= 0 && diff < 3600e3) return Math.floor(diff / 60e3) + ' 分钟前'
   if (diff >= 0 && diff < 86400e3) return Math.floor(diff / 3600e3) + ' 小时前'
   if (diff >= 0 && diff < 172800e3) return '昨天'
-  const p = (n) => String(n).padStart(2, '0')
+  const p = (n: number): string => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
 // ---- 数据拉取 ----
-async function loadRecent() {
+async function loadRecent(): Promise<void> {
   if (!auth.isLoggedIn) return
   try {
     const res = await api.list({ page: 1, per_page: 8 })
     items.value = pickList(res).slice(0, 8)
-  } catch (e) {
+  } catch {
     /* 静默失败，保留旧数据 */
   }
 }
 
-async function refreshUnread() {
+async function refreshUnread(): Promise<void> {
   if (!auth.isLoggedIn) return
   try {
     const res = await api.unreadCount()
@@ -143,12 +158,12 @@ async function refreshUnread() {
     }
     lastUnread = next
     unread.value = next
-  } catch (e) {
+  } catch {
     /* 静默失败 */
   }
 }
 
-function showToast() {
+function showToast(): void {
   toastVisible.value = true
   if (toastTimer) clearTimeout(toastTimer)
   toastTimer = setTimeout(() => {
@@ -156,7 +171,7 @@ function showToast() {
   }, 4000)
 }
 
-function hideToast() {
+function hideToast(): void {
   toastVisible.value = false
   if (toastTimer) {
     clearTimeout(toastTimer)
@@ -164,7 +179,7 @@ function hideToast() {
   }
 }
 
-async function refreshAll() {
+async function refreshAll(): Promise<void> {
   loading.value = true
   try {
     await Promise.all([refreshUnread(), loadRecent()])
@@ -174,12 +189,12 @@ async function refreshAll() {
 }
 
 // ---- 轮询（30s 刷新未读数） ----
-let pollTimer = null
-function startPoll() {
+let pollTimer: ReturnType<typeof setInterval> | null = null
+function startPoll(): void {
   stopPoll()
   pollTimer = setInterval(refreshUnread, 30000)
 }
-function stopPoll() {
+function stopPoll(): void {
   if (pollTimer) {
     clearInterval(pollTimer)
     pollTimer = null
@@ -187,25 +202,25 @@ function stopPoll() {
 }
 
 // ---- 面板开合 ----
-function togglePanel() {
+function togglePanel(): void {
   open.value = !open.value
   // 每次展开都拉最新未读与消息（点过已读后计数即时修正）
   if (open.value) refreshAll()
 }
 
-function closePanel() {
+function closePanel(): void {
   open.value = false
 }
 
-function onDocClick() {
+function onDocClick(): void {
   if (open.value) open.value = false
 }
 
 // ---- 操作 ----
-async function markAllRead() {
+async function markAllRead(): Promise<void> {
   try {
     await api.markAllRead()
-  } catch (e) {
+  } catch {
     /* 静默失败 */
   }
   unread.value = 0
@@ -216,12 +231,12 @@ async function markAllRead() {
   })
 }
 
-async function openItem(item) {
+async function openItem(item?: NotificationItem): Promise<void> {
   if (!item) return
   if (isUnreadItem(item)) {
     try {
       await api.markRead(item.id)
-    } catch (e) {
+    } catch {
       /* 静默失败 */
     }
     item.is_read = 1
@@ -235,7 +250,7 @@ async function openItem(item) {
   else router.push('/messages')
 }
 
-function goAll() {
+function goAll(): void {
   hideToast()
   closePanel()
   router.push('/messages')
