@@ -21,23 +21,30 @@
   </teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useApi } from '@/composables/useApi'
 
+/** 公告条目（api/announcement.php 返回的子集） */
+interface Announcement {
+  id: number | string
+  title?: string | null
+  content?: string | null
+}
+
 const { get } = useApi()
 
-const announcements = ref([])
+const announcements = ref<Announcement[]>([])
 const currentIndex = ref(0)
-const dismissedIds = ref(new Set())
+const dismissedIds = ref<Set<string>>(new Set())
 const loading = ref(false)
 // A-06：记录已上报「展示」的公告，同一会话避免重复计数
-const trackedViews = ref(new Set())
+const trackedViews = ref<Set<string>>(new Set())
 
 const current = computed(() => announcements.value[currentIndex.value] || null)
 const visible = computed(() => !!current.value && !dismissedIds.value.has(String(current.value.id)))
 
-function track(id, type) {
+function track(id: Announcement['id'], type: 'view' | 'close') {
   if (!id) return
   // 展示类埋点仅一次/会话；关闭类每次真实操作都计
   if (type === 'view') {
@@ -58,16 +65,16 @@ function loadDismissed() {
     if (raw) {
       dismissedIds.value = new Set(JSON.parse(raw))
     }
-  } catch (e) {
+  } catch {
     dismissedIds.value = new Set()
   }
 }
 
-function saveDismissed(id) {
+function saveDismissed(id: Announcement['id']) {
   dismissedIds.value.add(String(id))
   try {
     localStorage.setItem('announcement_dismissed', JSON.stringify([...dismissedIds.value]))
-  } catch (e) {
+  } catch {
     // ignore
   }
 }
@@ -102,7 +109,7 @@ async function loadAnnouncements() {
     if (res.success && Array.isArray(res.data)) {
       announcements.value = res.data
       // 找到第一条未关闭的公告
-      const idx = res.data.findIndex(a => !dismissedIds.value.has(String(a.id)))
+      const idx = res.data.findIndex((a: Announcement) => !dismissedIds.value.has(String(a.id)))
       currentIndex.value = idx >= 0 ? idx : res.data.length
     }
   } catch (e) {

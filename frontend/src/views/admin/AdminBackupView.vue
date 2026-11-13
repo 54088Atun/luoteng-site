@@ -38,8 +38,8 @@
   </div>
 </template>
 
-<script setup>
-import { ref, computed, onMounted } from 'vue'
+<script setup lang="ts">
+import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useAdminApi } from '@/api/admin'
 import { useAuthStore } from '@/stores/auth'
@@ -49,7 +49,7 @@ const { backupUrl } = useAdminApi()
 
 const isObserver = computed(() => auth.user?.role === 'observer')
 
-const TABLE_LABELS = {
+const TABLE_LABELS: Record<string, string> = {
   users: '用户',
   artworks: '作品',
   artwork_images: '作品图片',
@@ -63,10 +63,10 @@ const TABLE_LABELS = {
   changelog: '更新日志'
 }
 
-const checkedTables = ref(Object.keys(TABLE_LABELS))
+const checkedTables = ref<string[]>(Object.keys(TABLE_LABELS))
 const downloading = ref(false)
 
-async function download(type) {
+async function download(type: string) {
   const tables = checkedTables.value
   if (tables.length === 0) {
     ElMessage.warning('请至少勾选一张表')
@@ -85,7 +85,7 @@ async function download(type) {
     const blob = await res.blob()
     const cd = res.headers.get('Content-Disposition') || ''
     const m = /filename="?([^";]+)"?/.exec(cd)
-    const filename = m ? m[1] : `backup_${Date.now()}.${type}`
+    const filename = (m && m[1]) || `backup_${Date.now()}.${type}`
 
     const objectUrl = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -97,13 +97,11 @@ async function download(type) {
     URL.revokeObjectURL(objectUrl)
     ElMessage.success(`已导出 ${filename}`)
   } catch (err) {
-    ElMessage.error(err?.message || '导出失败')
+    ElMessage.error((err as { message?: string } | null)?.message || '导出失败')
   } finally {
     downloading.value = false
   }
 }
-
-onMounted(() => {})
 </script>
 
 <style scoped>

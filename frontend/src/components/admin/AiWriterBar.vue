@@ -59,7 +59,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 // P0-17：/admin/ai_writer.php 已改为 SSE 流式端点，useApi().post() 会把整条流
@@ -69,20 +69,23 @@ import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 
-const props = defineProps({
-  modelValue: { type: String, default: '' },
-  context: { type: String, default: '' },
-  disabled: { type: Boolean, default: false },
-  // A-09：所属模块 key（announcements / artworks / ...），无权限时整条隐藏
-  perm: { type: String, default: '' },
-  // P0-5：该字段是否已采纳过 AI 建议（由父组件持有，用于随记录落库做合规追溯）
-  aiAssisted: { type: Boolean, default: false }
-})
+const props = defineProps<{
+  modelValue?: string
+  context?: string
+  disabled?: boolean
+  /** A-09：所属模块 key（announcements / artworks / ...），无权限时整条隐藏 */
+  perm?: string
+  /** P0-5：该字段是否已采纳过 AI 建议（由父组件持有，用于随记录落库做合规追溯） */
+  aiAssisted?: boolean
+}>()
 
 // update:aiAssisted 在「采纳」时置 true；父组件据此在做保存时提交 ai_assisted 字段。
 // 采用 v-model:ai-assisted 绑定而非纯事件，是为了让「谁用了 AI」这件事在模板上显式可见，
 // 避免新增字段时忘记接线（这是本项最容易被漏掉的一环）。
-const emit = defineEmits(['update:modelValue', 'update:aiAssisted'])
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+  'update:aiAssisted': [value: boolean]
+}>()
 
 // 观察者/受限管理员不显示 AI 操作条（仅前端提示，后端另有门禁）
 const visibleByPerm = computed(() => {
@@ -95,15 +98,15 @@ const suggestion = ref('')
 const loadingAction = ref('')
 const lastAction = ref('')
 // 当前流式请求句柄（streamAiRequest 返回的 promise 带 .cancel），供「停止」中断
-let activeStream = null
+let activeStream: ReturnType<typeof streamAiRequest> | null = null
 
-const labels = { polish: '润色', expand: '扩写', simplify: '精简', translate_en: '译英', translate_ja: '译日' }
+const labels: Record<string, string> = { polish: '润色', expand: '扩写', simplify: '精简', translate_en: '译英', translate_ja: '译日' }
 const actionLabel = computed(() => labels[lastAction.value] || '')
 
-const canRun = computed(() => props.modelValue.trim().length > 0 && !props.disabled && !loadingAction.value)
+const canRun = computed(() => (props.modelValue || '').trim().length > 0 && !props.disabled && !loadingAction.value)
 
-async function run(action) {
-  const text = props.modelValue.trim()
+async function run(action: string) {
+  const text = (props.modelValue || '').trim()
   if (!text) {
     ElMessage.warning('请先输入文案内容')
     return
@@ -119,7 +122,7 @@ async function run(action) {
       { action, text, context: props.context },
       {
         // 边生成边显示：先铺增量，用户不必盯着转圈等整段返回
-        onDelta: (d) => {
+        onDelta: (d: { text?: unknown }) => {
           if (typeof d.text === 'string') suggestion.value += d.text
         }
       }
@@ -146,7 +149,7 @@ async function run(action) {
     }
   } catch (e) {
     suggestion.value = ''
-    ElMessage.error(e?.message || 'AI 服务异常')
+    ElMessage.error((e as { message?: string } | null)?.message || 'AI 服务异常')
   } finally {
     activeStream = null
     loadingAction.value = ''
