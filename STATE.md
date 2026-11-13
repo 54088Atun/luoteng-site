@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`c0eae2e`（master）+ 未提交改动：STATE 记录 constants TS 化_
+_最后更新：2026-11-13　基线：`3cfdaa8`（master）+ 未提交改动：STATE 记录 useApi TS 化_
 
 ## 当前目标
 
@@ -56,6 +56,8 @@ _最后更新：2026-11-13　基线：`c0eae2e`（master）+ 未提交改动：S
 
 - [x] constants 迁移到 TS（2026-11-13）：`adminPerms` / `aiUsage` / `mailLogs` / `games` 四个常量表转 TS，补 `TagType` / `MailLogLabelRow` / `GameItem` 类型，`fmtInt` / `fmtTokens` / `fmtPct` 入参统一 `unknown`；6 个调用点改无扩展名。`type-check` / `lint` 全绿，覆盖率 41.7% → **44.4%（64/144）**。部署 `.build-info` = `13:09 / c0eae2e`，浏览器回归：`/games` 列出 5 款游戏 + 一键麻将、console 0；`test3` 登录后 `/admin/mail-logs` 表格 4 行、种类/状态/点击状态均为中文标签、筛选下拉正常、console 0，未执行任何清理操作
 
+- [x] composables 第 2 批：`useApi` 迁移到 TS（2026-11-13）：补 `ApiResponse` / `RequestOptions` 类型（`data` 刻意保持 `any`，避免连带改动大量 JS/TS 调用方），`refreshCsrfToken` / `buildApiUrl` / `buildApiHeaders` 显式返回类型；21 个调用点改无扩展名。覆盖率 44.4% → **45.1%（65/144）**。构建 14.9s，部署 `.build-info` = `13:37 / 3cfdaa8`；浏览器回归：`/assets` 24 图 0 破图、翻页 1/135↔2/135、接口 200、console 0；`test3` 登录 `POST /api/login.php` 200、`X-CSRF-Token` 正常注入、`/admin/dashboard` 与 `/admin/users`（11 行）均正常、console 0
+
 ## 进行中
 
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
@@ -67,7 +69,7 @@ _最后更新：2026-11-13　基线：`c0eae2e`（master）+ 未提交改动：S
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：仅剩 5 个 `.js` —— `main.js`、`composables/`（`useApi` / `useAi` / `useMahjongWS` / `useMahjongCanvas`）；**基线 2026-11-13：44.4%（64/144）**，建议顺序：`useApi` → `useAi` → 麻将两个（`useAi` 动 SSE 契约相关代码，改完跑 `ai_contract_selftest` 类检查）
+5. 渐进 TS：**基线 2026-11-13：45.1%（65/144）**，仅剩 4 个 `.js`：`main.js`、`useAi`、`useMahjongWS`、`useMahjongCanvas`。建议顺序：`useMahjongWS` → `useMahjongCanvas` → `useAi`（动 SSE 六帧解析，改完跑 dry-run/契约自测）→ `main.js`
 
 ## 已知坑
 
@@ -121,6 +123,7 @@ _最后更新：2026-11-13　基线：`c0eae2e`（master）+ 未提交改动：S
 | 推了代码、测试站页面却没变 | `frontend/dist` 不入库，服务器也**不构建**前端；webhook 只同步源码，旧 dist 会一直留着 | 本地 `npm run build` 后上传 dist（`deploy/publish-frontend.sh --site=test --apply`，或 tar + scp）；用线上 `frontend/dist/.build-info` 核对实际构建的提交，别只看 git HEAD |
 | TS 迁移后突然多出 `'e' is defined but never used` 警告 | JS 文件里 `catch (e)` 不触发该规则，转成 `.ts` 后 `@typescript-eslint/no-unused-vars` 会逐条报 | 改成可选 catch 绑定 `catch {`；确实要用错误对象时才保留 `(e)` 并读取它 |
 | 后台报 `Cannot access '_' before initialization` | 同一作用域内先引用外层同名 reactive，后面又 `const data = ...` 遮蔽，前面的引用命中 TDZ；压缩后变量名会变成 `_`，很难认 | 局部变量不要与外层 `data` / `props` 同名；按报错 chunk 的字节偏移回源码定位（`head -c N \| tail -c M`） |
+| TS 里写 `const o: RequestInit = ...` 被 lint 报 `'RequestInit' is not defined` | `no-undef` 不识别 TS 的 DOM 类型名（`vue-tsc` 本身是通过的） | 用内联结构化类型代替（如显式列出 `method/credentials/headers/body`），不要为此关闭 `no-undef` |
 | 测试站 `/gallery` 显示「暂无作品」 | 测试库 `artworks` 中 `status='published'` 为 0 条（接口 200 且 `ok:true`），属数据为空而非接口故障 | 要验证作品列表需先导入已发布作品；不要把空态当成前端回归 |
 | 公网 HTTPS 打不开、浏览器报证书错误 | CDN 节点证书与源站证书是两套：源站 LE 证书有效期到 2027-01-17，但 **CDN 上那张 `CN=www.luoteng.top` 于 2026-11-10 过期** | 需在 CDN 控制台重新签发/上传证书；排查时分别用 `openssl s_client -connect 127.0.0.1:443` 与 CDN IP 对比 `-dates` |
 | 改了 `NavBar.vue` 默认导航却看不到新入口 | 前台导航以 `nav_items.json` 为准（`api/nav.php` 读取，后台「导航管理」写它），默认数组只在接口失败时兜底 | 新增入口要改 `nav_items.json`（或在后台导航管理里加），不是只改前端默认值 |
