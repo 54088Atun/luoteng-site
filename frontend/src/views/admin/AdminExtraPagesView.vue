@@ -245,11 +245,38 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { reactive, ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import type { FormInstance, FormRules, UploadRequestOptions } from 'element-plus'
 import { useAdminApi } from '@/api/admin'
 import { useAuthStore } from '@/stores/auth'
+
+/** 小页面列表行 */
+interface ExtraPageRow {
+  id: number
+  key: string
+  name: string
+  icon?: string
+  description?: string
+  url: string
+  link_type: string
+  is_active: number | boolean
+  sort_order: number
+}
+
+/** 新增/编辑表单 */
+interface ExtraPageForm {
+  id: number | null
+  key: string
+  name: string
+  icon: string
+  description: string
+  url: string
+  link_type: 'external' | 'internal'
+  is_active: number
+  sort_order: number
+}
 
 const adminApi = useAdminApi()
 const auth = useAuthStore()
@@ -259,7 +286,7 @@ const PRESET_ICONS = ['🀄', '⏰', '📌', '🌶️', '💌', '🌧️', '🎯
 const loading = ref(false)
 const saving = ref(false)
 const uploading = ref(false)
-const items = ref([])
+const items = ref<ExtraPageRow[]>([])
 const total = ref(0)
 const perPage = ref(15)
 const totalPages = ref(0)
@@ -269,16 +296,16 @@ const query = reactive({ page: 1, q: '', status: '' })
 const dialogVisible = ref(false)
 const isEdit = ref(false)
 const dialogTitle = computed(() => (isEdit.value ? '编辑小页面' : '新增小页面'))
-const formRef = ref(null)
+const formRef = ref<FormInstance | null>(null)
 
 // 图标是否为图片 URL（本站 /uploads 或 http(s) 外链）
-function isImageIcon(v) {
+function isImageIcon(v?: string | null): boolean {
   if (!v || typeof v !== 'string') return false
   return /^https?:\/\//i.test(v) || v.startsWith('/uploads/')
 }
 
 // 图标上传前校验
-function beforeIconUpload(file) {
+function beforeIconUpload(file: File): boolean {
   const okType = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(file.type)
   if (!okType) {
     ElMessage.error('仅支持 png/jpg/gif/webp 图片')
@@ -292,7 +319,7 @@ function beforeIconUpload(file) {
 }
 
 // 图标上传（复用 admin/upload.php，写入 /uploads/images/）
-async function uploadIcon(options) {
+async function uploadIcon(options: UploadRequestOptions): Promise<void> {
   uploading.value = true
   try {
     const formData = new FormData()
@@ -304,14 +331,15 @@ async function uploadIcon(options) {
     } else {
       ElMessage.error(res.msg || '上传失败')
     }
-  } catch (err) {
+  } catch (e) {
+    const err = e as { message?: string } | null
     ElMessage.error(err?.message || '上传失败')
   } finally {
     uploading.value = false
   }
 }
 
-const form = reactive({
+const form = reactive<ExtraPageForm>({
   id: null,
   key: '',
   name: '',
@@ -323,7 +351,7 @@ const form = reactive({
   sort_order: 0
 })
 
-const rules = {
+const rules: FormRules = {
   key: [
     { required: true, message: '请输入唯一标识', trigger: 'blur' },
     { pattern: /^[a-z0-9_-]+$/, message: '仅支持小写字母、数字、_ 和 -', trigger: 'blur' }
@@ -332,7 +360,7 @@ const rules = {
   url: [
     { required: true, message: '请输入跳转地址', trigger: 'blur' },
     {
-      validator: (_, value, cb) => {
+      validator: (_rule, value, cb) => {
         if (!value) return cb()
         if (form.link_type === 'external' && !/^https?:\/\//i.test(value)) {
           cb(new Error('外部链接请以 http:// 或 https:// 开头'))
@@ -347,7 +375,7 @@ const rules = {
   ]
 }
 
-async function loadData() {
+async function loadData(): Promise<void> {
   loading.value = true
   try {
     const res = await adminApi.getExtraPages({
@@ -363,26 +391,27 @@ async function loadData() {
     } else {
       ElMessage.error('获取小页面列表失败')
     }
-  } catch (err) {
+  } catch (e) {
+    const err = e as { message?: string } | null
     ElMessage.error(err?.message || '获取小页面列表失败')
   } finally {
     loading.value = false
   }
 }
 
-function handleSearch() {
+function handleSearch(): void {
   query.page = 1
   loadData()
 }
 
-function onTypeChange() {
+function onTypeChange(): void {
   // 切换类型后清空 url 缓存校验（placeholder 联动提示）
   if (formRef.value) {
     formRef.value.clearValidate('url')
   }
 }
 
-function resetForm() {
+function resetForm(): void {
   Object.assign(form, {
     id: null,
     key: '',
@@ -397,13 +426,13 @@ function resetForm() {
   if (formRef.value) formRef.value.resetFields()
 }
 
-function openAdd() {
+function openAdd(): void {
   isEdit.value = false
   resetForm()
   dialogVisible.value = true
 }
 
-function openEdit(row) {
+function openEdit(row: ExtraPageRow): void {
   isEdit.value = true
   resetForm()
   Object.assign(form, {
@@ -420,13 +449,13 @@ function openEdit(row) {
   dialogVisible.value = true
 }
 
-async function handleSave() {
-  const valid = await formRef.value.validate().catch(() => false)
+async function handleSave(): Promise<void> {
+  const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
 
   saving.value = true
   try {
-    const payload = {
+    const payload: Record<string, unknown> = {
       key: form.key.trim(),
       name: form.name.trim(),
       icon: form.icon.trim() || '🔗',
@@ -450,14 +479,15 @@ async function handleSave() {
     } else {
       ElMessage.error(res.msg || '保存失败')
     }
-  } catch (err) {
+  } catch (e) {
+    const err = e as { message?: string } | null
     ElMessage.error(err?.message || '保存失败')
   } finally {
     saving.value = false
   }
 }
 
-async function toggleStatus(row) {
+async function toggleStatus(row: ExtraPageRow): Promise<void> {
   const next = row.is_active ? 0 : 1
   const label = row.is_active ? '隐藏' : '展示'
   try {
@@ -468,12 +498,13 @@ async function toggleStatus(row) {
     } else {
       ElMessage.error(res.msg || `${label}失败`)
     }
-  } catch (err) {
+  } catch (e) {
+    const err = e as { message?: string } | null
     ElMessage.error(err?.message || `${label}失败`)
   }
 }
 
-function confirmDelete(row) {
+function confirmDelete(row: ExtraPageRow): void {
   ElMessageBox.confirm(
     `确定删除小页面「${row.name}」吗？删除后前台卡片将不再显示。`,
     '删除确认',

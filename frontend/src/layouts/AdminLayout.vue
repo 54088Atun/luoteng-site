@@ -127,7 +127,7 @@
   </el-container>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -161,19 +161,19 @@ const roleDisplay = computed(() => {
 
 // A-09：菜单可见性，观察者只读可见（用户管理与数据备份为纯管理/导出模块，不开放）；
 // admin/backend 按模块权限过滤（perms 为空=全模块）
-function visibleMenu(key) {
+function visibleMenu(key: string): boolean {
   if (auth.isObserver) return key !== 'users' && key !== 'backup'
   return auth.canManageModule(key)
 }
 
 // 分组可见性：组内任一菜单可见即显示（操作日志对所有后台角色只读开放）
-function menuVisible(keys) {
+function menuVisible(keys: string[]): boolean {
   return keys.some((k) => (k === 'logs' ? true : visibleMenu(k)))
 }
 
 const pageTitle = computed(() => route.meta.title || '管理后台')
 
-async function logout() {
+async function logout(): Promise<void> {
   await auth.logout()
   router.push('/admin/login')
 }
