@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`3cfdaa8`（master）+ 未提交改动：STATE 记录 useApi TS 化_
+_最后更新：2026-11-13　基线：`e6d0df7`（master）+ 未提交改动：STATE 记录麻将 WS TS 化_
 
 ## 当前目标
 
@@ -58,6 +58,8 @@ _最后更新：2026-11-13　基线：`3cfdaa8`（master）+ 未提交改动：S
 
 - [x] composables 第 2 批：`useApi` 迁移到 TS（2026-11-13）：补 `ApiResponse` / `RequestOptions` 类型（`data` 刻意保持 `any`，避免连带改动大量 JS/TS 调用方），`refreshCsrfToken` / `buildApiUrl` / `buildApiHeaders` 显式返回类型；21 个调用点改无扩展名。覆盖率 44.4% → **45.1%（65/144）**。构建 14.9s，部署 `.build-info` = `13:37 / 3cfdaa8`；浏览器回归：`/assets` 24 图 0 破图、翻页 1/135↔2/135、接口 200、console 0；`test3` 登录 `POST /api/login.php` 200、`X-CSRF-Token` 正常注入、`/admin/dashboard` 与 `/admin/users`（11 行）均正常、console 0
 
+- [x] composables 第 3 批：`useMahjongWS` 迁移到 TS（2026-11-13）：`MahjongWSClientOptions` / `WSMessage` / `WSListener` 类型，类字段与定时器（`ReturnType<typeof setTimeout>`）全部标注；`errorMonitor` 的 `ErrorDetail` 补 `code` / `detail` 字段以接收 WS 上报。唯一调用点 `stores/mahjong.ts` 改无扩展名。覆盖率 45.1% → **45.8%（66/144）**。部署 `.build-info` = `13:45 / e6d0df7`；浏览器实测完整链路：`test3` 登录 → `/games/mahjong` 大厅 → 创建贵阳房间 `5BM5HZ` → 房间页四座位 → 添加人机（AI-南家）→ 离开房间，全程 console 0、无 WS 报错
+
 ## 进行中
 
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
@@ -69,7 +71,7 @@ _最后更新：2026-11-13　基线：`3cfdaa8`（master）+ 未提交改动：S
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：**基线 2026-11-13：45.1%（65/144）**，仅剩 4 个 `.js`：`main.js`、`useAi`、`useMahjongWS`、`useMahjongCanvas`。建议顺序：`useMahjongWS` → `useMahjongCanvas` → `useAi`（动 SSE 六帧解析，改完跑 dry-run/契约自测）→ `main.js`
+5. 渐进 TS：**基线 2026-11-13：45.8%（66/144）**，仅剩 3 个 `.js`：`main.js`、`useAi`、`useMahjongCanvas`。建议顺序：`useMahjongCanvas` → `useAi`（动 SSE 六帧解析，改完做流式回归）→ `main.js`
 
 ## 已知坑
 
