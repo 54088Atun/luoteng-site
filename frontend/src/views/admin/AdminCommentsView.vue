@@ -79,7 +79,7 @@
               v-model="row.status"
               size="small"
               class="status-change-select"
-              @change="(val) => updateStatus(row, val)"
+              @change="(val: string) => updateStatus(row, val)"
             >
               <el-option label="已通过" value="approved" />
               <el-option label="待审核" value="pending" />
@@ -99,7 +99,7 @@
             <el-checkbox
               :model-value="selectedIds.includes(row.id)"
               aria-label="选择该评论"
-              @change="(val) => toggleMobileSelect(row, val)"
+              @change="(val: boolean) => toggleMobileSelect(row, val)"
             />
           </div>
           <el-avatar :size="40" :src="row.user_avatar">
@@ -137,7 +137,7 @@
           <el-select
             :model-value="row.status"
             size="small"
-            @change="(val) => updateStatus(row, val)"
+            @change="(val: string) => updateStatus(row, val)"
           >
             <el-option label="已通过" value="approved" />
             <el-option label="待审核" value="pending" />
@@ -157,40 +157,53 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import type { TableInstance } from 'element-plus'
 import { User } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAdminApi } from '@/api/admin'
+
+/** 评论行 */
+interface CommentRow {
+  id: number
+  content?: string | null
+  status?: string
+  user_avatar?: string | null
+  user_nickname?: string | null
+  artwork_id?: number | null
+  artwork_title?: string | null
+  created_at?: string | null
+}
 
 const auth = useAuthStore()
 const { getComments, patchCommentStatus, deleteComment } = useAdminApi()
 
 const loading = ref(false)
-const list = ref([])
+const list = ref<CommentRow[]>([])
 const total = ref(0)
 const page = ref(1)
 const perPage = ref(20)
 const search = ref('')
 const status = ref('')
-const tableRef = ref(null)
-const selectedIds = ref([])
+const tableRef = ref<TableInstance | null>(null)
+const selectedIds = ref<number[]>([])
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / perPage.value)))
 
-const statusMap = {
+const statusMap: Record<string, { label: string; type: string }> = {
   approved: { label: '已通过', type: 'success' },
   pending: { label: '待审核', type: 'warning' },
   deleted: { label: '已删除', type: 'info' }
 }
 
-function statusLabel(status) {
-  return statusMap[status]?.label || status
+function statusLabel(status?: string): string {
+  return (status && statusMap[status]?.label) || status || ''
 }
 
-function statusType(status) {
-  return statusMap[status]?.type || ''
+function statusType(status?: string): string {
+  return (status && statusMap[status]?.type) || ''
 }
 
 async function loadList() {
@@ -210,7 +223,7 @@ async function loadList() {
       ElMessage.error(res.msg || '获取评论列表失败')
     }
   } catch (err) {
-    ElMessage.error(err?.message || '获取评论列表失败')
+    ElMessage.error((err as { message?: string } | null)?.message || '获取评论列表失败')
   } finally {
     loading.value = false
   }
@@ -235,12 +248,12 @@ function nextPage() {
   }
 }
 
-function handleSelectionChange(selection) {
+function handleSelectionChange(selection: CommentRow[]) {
   selectedIds.value = selection.map((row) => row.id)
 }
 
 // 移动端卡片勾选：手动维护 selectedIds，并同步桌面表格选择态
-function toggleMobileSelect(row, checked) {
+function toggleMobileSelect(row: CommentRow, checked: boolean) {
   const i = selectedIds.value.indexOf(row.id)
   if (checked && i === -1) selectedIds.value.push(row.id)
   if (!checked && i > -1) selectedIds.value.splice(i, 1)
@@ -255,7 +268,7 @@ function clearSelection() {
   selectedIds.value = []
 }
 
-async function updateStatus(row, newStatus) {
+async function updateStatus(row: CommentRow, newStatus: string) {
   if (auth.isObserver) return
   try {
     const res = await patchCommentStatus(row.id, newStatus)
@@ -266,11 +279,11 @@ async function updateStatus(row, newStatus) {
       ElMessage.error(res.msg || '状态更新失败')
     }
   } catch (err) {
-    ElMessage.error(err?.message || '状态更新失败')
+    ElMessage.error((err as { message?: string } | null)?.message || '状态更新失败')
   }
 }
 
-async function remove(row) {
+async function remove(row: CommentRow) {
   if (auth.isObserver) return
   try {
     await ElMessageBox.confirm('确定删除该评论吗？', '提示', { type: 'warning' })
@@ -283,7 +296,7 @@ async function remove(row) {
     }
   } catch (err) {
     if (err !== 'cancel') {
-      ElMessage.error(err?.message || '删除失败')
+      ElMessage.error((err as { message?: string } | null)?.message || '删除失败')
     }
   }
 }
@@ -297,7 +310,7 @@ async function batchApprove() {
     clearSelection()
     await loadList()
   } catch (err) {
-    ElMessage.error(err?.message || '批量通过失败')
+    ElMessage.error((err as { message?: string } | null)?.message || '批量通过失败')
   } finally {
     loading.value = false
   }
@@ -314,7 +327,7 @@ async function batchDelete() {
     await loadList()
   } catch (err) {
     if (err !== 'cancel') {
-      ElMessage.error(err?.message || '批量删除失败')
+      ElMessage.error((err as { message?: string } | null)?.message || '批量删除失败')
     }
   } finally {
     loading.value = false

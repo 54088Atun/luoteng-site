@@ -151,11 +151,25 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { useAdminApi } from '@/api/admin'
+
+/** 分类行 */
+interface CategoryRow {
+  name: string
+  count: number
+  sort_order?: number
+}
+
+/** 标签行 */
+interface TagRow {
+  name: string
+  count: number
+  in_pool?: boolean
+}
 
 const auth = useAuthStore()
 const {
@@ -166,15 +180,15 @@ const {
 
 const loading = ref(false)
 const saving = ref(false)
-const categories = ref([])
-const tags = ref([])
+const categories = ref<CategoryRow[]>([])
+const tags = ref<TagRow[]>([])
 
 const dialogVisible = ref(false)
 // add | rename（分类）；add_tag | rename_tag（标签）
 const dialogMode = ref('add')
 const categoryName = ref('')
 const editingName = ref('')
-const deleting = ref(null)
+const deleting = ref<CategoryRow | null>(null)
 const fallback = ref('其他')
 
 const dialogTitle = computed(() => {
@@ -200,7 +214,7 @@ async function load() {
       tags.value = tagRes.data?.tags || []
     }
   } catch (err) {
-    ElMessage.error(err?.message || '加载失败')
+    ElMessage.error((err as { message?: string } | null)?.message || '加载失败')
   } finally {
     loading.value = false
   }
@@ -213,7 +227,7 @@ function openAdd() {
   dialogVisible.value = true
 }
 
-function openRename(row) {
+function openRename(row: CategoryRow) {
   dialogMode.value = 'rename'
   editingName.value = row.name
   categoryName.value = row.name
@@ -227,7 +241,7 @@ function openAddTag() {
   dialogVisible.value = true
 }
 
-function openRenameTag(row) {
+function openRenameTag(row: TagRow) {
   dialogMode.value = 'rename_tag'
   editingName.value = row.name
   categoryName.value = row.name
@@ -256,13 +270,13 @@ async function submitCategory() {
       ElMessage.error(res.message || '操作失败')
     }
   } catch (err) {
-    ElMessage.error(err?.message || '操作失败')
+    ElMessage.error((err as { message?: string } | null)?.message || '操作失败')
   } finally {
     saving.value = false
   }
 }
 
-function confirmDelete(row) {
+function confirmDelete(row: CategoryRow) {
   const options = categories.value.filter((c) => c.name !== row.name).map((c) => c.name)
   ElMessageBox.prompt(
     `删除分类「${row.name}」后，该分类下 ${row.count} 个作品将迁移到：`,
@@ -288,7 +302,7 @@ function confirmDelete(row) {
     .catch(() => {})
 }
 
-function confirmDeleteTag(row) {
+function confirmDeleteTag(row: TagRow) {
   const inPool = row.in_pool
   const ask = inPool
     ? `删除标签「${row.name}」：将该标签移出规范池，投稿页不再可选；作品上已使用的标签会保留。`
@@ -311,7 +325,7 @@ function confirmDeleteTag(row) {
 }
 
 // 标签字号随使用量轻微缩放，形成标签云层次
-function tagStyle(count) {
+function tagStyle(count: number) {
   const max = Math.max(1, ...tags.value.map((t) => t.count))
   const scale = 0.85 + 0.35 * (count / max)
   return { fontSize: `${scale.toFixed(2)}rem` }
