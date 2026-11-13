@@ -207,22 +207,54 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { useAdminApi } from '@/api/admin'
+
+/** 轮播项 */
+interface BannerItem {
+  id: string | number
+  image: string
+  title: string
+  subtitle?: string
+  description?: string
+  fit?: string
+  position?: string
+  ratio?: string
+  type: string
+  path?: string
+  url?: string
+  enabled?: boolean
+}
+
+/** 表单模型（type 别名便于直接传给接口的 Body） */
+type BannerForm = {
+  id: string | number
+  image: string
+  title: string
+  subtitle: string
+  description: string
+  fit: string
+  position: string
+  ratio: string
+  type: string
+  path: string
+  url: string
+  enabled: boolean
+}
 
 const auth = useAuthStore()
 const adminApi = useAdminApi()
 
 const loading = ref(false)
 const saving = ref(false)
-const items = ref([])
+const items = ref<BannerItem[]>([])
 const dialogVisible = ref(false)
 const hasFile = ref(true)
 
-const emptyForm = () => ({
+const emptyForm = (): BannerForm => ({
   id: '',
   image: '',
   title: '',
@@ -236,11 +268,11 @@ const emptyForm = () => ({
   url: '',
   enabled: true
 })
-const form = ref(emptyForm())
+const form = ref<BannerForm>(emptyForm())
 
 const enabledCount = computed(() => items.value.filter(i => i.enabled).length)
-const isFirst = (row) => items.value.findIndex(i => i.id === row.id) === 0
-const isLast = (row) => items.value.findIndex(i => i.id === row.id) === items.value.length - 1
+const isFirst = (row: BannerItem) => items.value.findIndex(i => i.id === row.id) === 0
+const isLast = (row: BannerItem) => items.value.findIndex(i => i.id === row.id) === items.value.length - 1
 
 async function load() {
   loading.value = true
@@ -253,7 +285,7 @@ async function load() {
       ElMessage.error(res.message || '加载轮播失败')
     }
   } catch (err) {
-    ElMessage.error(err?.message || '加载轮播失败')
+    ElMessage.error((err as { message?: string } | null)?.message || '加载轮播失败')
   } finally {
     loading.value = false
   }
@@ -264,20 +296,20 @@ function openAdd() {
   dialogVisible.value = true
 }
 
-function openEdit(row) {
+function openEdit(row: BannerItem) {
   form.value = {
     id: row.id,
     image: row.image,
     title: row.title,
-    subtitle: row.subtitle,
+    subtitle: row.subtitle || '',
     description: row.description || '',
     fit: row.fit || 'cover',
     position: row.position || 'center',
     ratio: row.ratio || '16/9',
     type: row.type,
-    path: row.path,
-    url: row.url,
-    enabled: row.enabled
+    path: row.path || '',
+    url: row.url || '',
+    enabled: !!row.enabled
   }
   dialogVisible.value = true
 }
@@ -320,13 +352,13 @@ async function save() {
       ElMessage.error(res.message || '保存失败')
     }
   } catch (err) {
-    ElMessage.error(err?.message || '保存失败')
+    ElMessage.error((err as { message?: string } | null)?.message || '保存失败')
   } finally {
     saving.value = false
   }
 }
 
-async function toggle(row) {
+async function toggle(row: BannerItem) {
   if (auth.isObserver) return
   const res = await adminApi.toggleBanner(row.id)
   if (res.success) {
@@ -336,7 +368,7 @@ async function toggle(row) {
   }
 }
 
-async function move(row, direction) {
+async function move(row: BannerItem, direction: 'up' | 'down') {
   const res = await adminApi.moveBanner(row.id, direction)
   if (res.success) {
     load()
@@ -345,7 +377,7 @@ async function move(row, direction) {
   }
 }
 
-function confirmDelete(row) {
+function confirmDelete(row: BannerItem) {
   ElMessageBox.confirm(`确定删除该 Banner 吗？`, '删除确认', {
     confirmButtonText: '删除',
     cancelButtonText: '取消',

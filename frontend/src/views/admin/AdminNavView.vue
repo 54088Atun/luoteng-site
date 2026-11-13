@@ -130,21 +130,42 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { useAdminApi } from '@/api/admin'
+
+/** 导航菜单项 */
+interface NavItem {
+  id: string | number
+  label: string
+  type: string
+  path?: string
+  url?: string
+  match?: string
+  enabled?: boolean
+}
+
+/** 表单模型（type 别名便于直接传给接口的 Body） */
+type NavForm = {
+  id: string | number
+  label: string
+  type: string
+  path: string
+  url: string
+  match: string
+}
 
 const auth = useAuthStore()
 const adminApi = useAdminApi()
 
 const loading = ref(false)
 const saving = ref(false)
-const items = ref([])
+const items = ref<NavItem[]>([])
 const dialogVisible = ref(false)
 
-const emptyForm = () => ({
+const emptyForm = (): NavForm => ({
   id: '',
   label: '',
   type: 'internal',
@@ -152,10 +173,10 @@ const emptyForm = () => ({
   url: '',
   match: 'prefix'
 })
-const form = ref(emptyForm())
+const form = ref<NavForm>(emptyForm())
 
-const isFirst = (row) => items.value.findIndex(i => i.id === row.id) === 0
-const isLast = (row) => items.value.findIndex(i => i.id === row.id) === items.value.length - 1
+const isFirst = (row: NavItem) => items.value.findIndex(i => i.id === row.id) === 0
+const isLast = (row: NavItem) => items.value.findIndex(i => i.id === row.id) === items.value.length - 1
 
 async function load() {
   loading.value = true
@@ -167,7 +188,7 @@ async function load() {
       ElMessage.error(res.message || '加载导航失败')
     }
   } catch (err) {
-    ElMessage.error(err?.message || '加载导航失败')
+    ElMessage.error((err as { message?: string } | null)?.message || '加载导航失败')
   } finally {
     loading.value = false
   }
@@ -178,14 +199,14 @@ function openAdd() {
   dialogVisible.value = true
 }
 
-function openEdit(row) {
+function openEdit(row: NavItem) {
   form.value = {
     id: row.id,
     label: row.label,
     type: row.type,
-    path: row.path,
-    url: row.url,
-    match: row.match
+    path: row.path || '',
+    url: row.url || '',
+    match: row.match || 'prefix'
   }
   dialogVisible.value = true
 }
@@ -217,13 +238,13 @@ async function save() {
       ElMessage.error(res.message || '保存失败')
     }
   } catch (err) {
-    ElMessage.error(err?.message || '保存失败')
+    ElMessage.error((err as { message?: string } | null)?.message || '保存失败')
   } finally {
     saving.value = false
   }
 }
 
-async function toggle(row) {
+async function toggle(row: NavItem) {
   if (auth.isObserver) return
   const res = await adminApi.updateNavItem({ id: row.id, enabled: !row.enabled })
   if (res.success) {
@@ -233,7 +254,7 @@ async function toggle(row) {
   }
 }
 
-async function move(row, direction) {
+async function move(row: NavItem, direction: 'up' | 'down') {
   const res = await adminApi.moveNavItem(row.id, direction)
   if (res.success) {
     load()
@@ -242,7 +263,7 @@ async function move(row, direction) {
   }
 }
 
-function confirmDelete(row) {
+function confirmDelete(row: NavItem) {
   ElMessageBox.confirm(`确定删除菜单「${row.label}」吗？`, '删除确认', {
     confirmButtonText: '删除',
     cancelButtonText: '取消',
