@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`e6d0df7`（master）+ 未提交改动：STATE 记录麻将 WS TS 化_
+_最后更新：2026-11-13　基线：`9f3469d`（master）+ 未提交改动：STATE 记录麻将画布 TS 化_
 
 ## 当前目标
 
@@ -60,6 +60,8 @@ _最后更新：2026-11-13　基线：`e6d0df7`（master）+ 未提交改动：S
 
 - [x] composables 第 3 批：`useMahjongWS` 迁移到 TS（2026-11-13）：`MahjongWSClientOptions` / `WSMessage` / `WSListener` 类型，类字段与定时器（`ReturnType<typeof setTimeout>`）全部标注；`errorMonitor` 的 `ErrorDetail` 补 `code` / `detail` 字段以接收 WS 上报。唯一调用点 `stores/mahjong.ts` 改无扩展名。覆盖率 45.1% → **45.8%（66/144）**。部署 `.build-info` = `13:45 / e6d0df7`；浏览器实测完整链路：`test3` 登录 → `/games/mahjong` 大厅 → 创建贵阳房间 `5BM5HZ` → 房间页四座位 → 添加人机（AI-南家）→ 离开房间，全程 console 0、无 WS 报错
 
+- [x] composables 第 4 批：`useMahjongCanvas` 迁移到 TS（2026-11-13）：`Ctx` 别名、`canvasRef` / `ctxRef` 显式 `Ref`、所有绘制函数补参数与空 ctx 守卫；`drawDiscardGrid` 补可选第 6 参以兼容既有 6 实参调用。唯一调用点 `MahjongGameView.vue` 改无扩展名。覆盖率 45.8% → **46.5%（67/144）**。部署 `.build-info` = `13:52 / 9f3469d`；浏览器实测：创建房间 `LR935Z` + 3 个人机 → 开始游戏 → 对局页 canvas 918×625、909 种颜色（绿桌面/蓝牌背/手牌均已绘制）、剩余牌数持续递减、console 0，退出后回大厅
+
 ## 进行中
 
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
@@ -71,7 +73,7 @@ _最后更新：2026-11-13　基线：`e6d0df7`（master）+ 未提交改动：S
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：**基线 2026-11-13：45.8%（66/144）**，仅剩 3 个 `.js`：`main.js`、`useAi`、`useMahjongCanvas`。建议顺序：`useMahjongCanvas` → `useAi`（动 SSE 六帧解析，改完做流式回归）→ `main.js`
+5. 渐进 TS：**基线 2026-11-13：46.5%（67/144）**，仅剩 2 个 `.js`：`useAi`（SSE 六帧解析，改完做流式回归）与 `main.js`（入口装配）
 
 ## 已知坑
 
