@@ -1,10 +1,12 @@
-import { ref, nextTick } from 'vue'
+import { ref, nextTick, type Ref } from 'vue'
 
 const LOGICAL_W = 1100
 const LOGICAL_H = 750
 
+type Ctx = CanvasRenderingContext2D
+
 // 圆角矩形路径（不依赖 ctx.roundRect 原生支持，统一走 path）
-function roundRect(ctx, x, y, w, h, r) {
+function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number): void {
   const rr = Math.max(0, Math.min(r, w / 2, h / 2))
   ctx.beginPath()
   ctx.moveTo(x + rr, y)
@@ -16,10 +18,10 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 export function useMahjongCanvas() {
-  const canvasRef = ref(null)
-  const ctxRef = ref(null)
+  const canvasRef: Ref<HTMLCanvasElement | null> = ref(null)
+  const ctxRef: Ref<Ctx | null> = ref(null)
 
-  function setupCanvas() {
+  function setupCanvas(): void {
     const canvas = canvasRef.value
     const ctx = ctxRef.value
     if (!canvas || !ctx) return
@@ -40,18 +42,18 @@ export function useMahjongCanvas() {
     )
   }
 
-  function formatTile(tile) {
+  function formatTile(tile?: number | null): string | number {
     if (!tile) return '--'
     const suit = Math.floor(tile / 100)
     const num = tile % 100
-    const suits = { 1: '条', 2: '筒', 3: '万', 4: '字' }
-    const texts = { 1: '一', 2: '二', 3: '三', 4: '四', 5: '五', 6: '六', 7: '七', 8: '八', 9: '九' }
-    const zi = { 1: '东', 2: '南', 3: '西', 4: '北', 5: '白', 6: '发', 7: '中' }
+    const suits: Record<number, string> = { 1: '条', 2: '筒', 3: '万', 4: '字' }
+    const texts: Record<number, string> = { 1: '一', 2: '二', 3: '三', 4: '四', 5: '五', 6: '六', 7: '七', 8: '八', 9: '九' }
+    const zi: Record<number, string> = { 1: '东', 2: '南', 3: '西', 4: '北', 5: '白', 6: '发', 7: '中' }
     if (suit === 4) return zi[num] || num
     return (texts[num] || num) + suits[suit]
   }
 
-  function drawGame(state, players, myPos, selectedTileIdx) {
+  function drawGame(state: any, players: any[], myPos: number, selectedTileIdx: number): void {
     const ctx = ctxRef.value
     if (!ctx || !state) return
     ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H)
@@ -91,8 +93,9 @@ export function useMahjongCanvas() {
     drawCenterInfo(state)
   }
 
-  function drawCenterInfo(state) {
+  function drawCenterInfo(state: any): void {
     const ctx = ctxRef.value
+    if (!ctx) return
     const W = LOGICAL_W, H = LOGICAL_H
     const cx = W / 2, cy = H / 2
     const tileSize = 42
@@ -125,7 +128,7 @@ export function useMahjongCanvas() {
     }
   }
 
-  function getPlayerByPosition(pos, players) {
+  function getPlayerByPosition(pos: number, players: any[]): any {
     if (!players || !players.length) return null
     for (let i = 0; i < players.length; i++) {
       const pPos = players[i].position !== undefined ? players[i].position : i
@@ -134,18 +137,25 @@ export function useMahjongCanvas() {
     return players[pos] || null
   }
 
-  function getPlayerName(pos, players) {
+  function getPlayerName(pos: number, players: any[]): string {
     const p = getPlayerByPosition(pos, players)
     if (p && p.nickname) return p.nickname
     const windNames = ['东家', '南家', '西家', '北家']
     return windNames[pos] || `玩家${pos + 1}`
   }
 
-  function isPlayerTingReported(pos, state) {
+  function isPlayerTingReported(pos: number, state: any): boolean {
     return (state.tingPlayers || []).includes(pos)
   }
 
-  function drawPlayerArea(relPos, actualPos, state, players, myPos, selectedTileIdx) {
+  function drawPlayerArea(
+    relPos: number,
+    actualPos: number,
+    state: any,
+    players: any[],
+    myPos: number,
+    selectedTileIdx: number
+  ): void {
     const hand = Array.isArray(state.hands?.[actualPos]) ? state.hands[actualPos] : []
     const melds = Array.isArray(state.melds?.[actualPos]) ? state.melds[actualPos] : []
     const discards = Array.isArray(state.discards?.[actualPos]) ? state.discards[actualPos] : []
@@ -167,7 +177,17 @@ export function useMahjongCanvas() {
     }
   }
 
-  function drawBottomPlayer(actualPos, hand, melds, discards, isCurrent, state, players, myPos, selectedTileIdx) {
+  function drawBottomPlayer(
+    actualPos: number,
+    hand: number[],
+    melds: any[],
+    discards: any[],
+    isCurrent: boolean,
+    state: any,
+    players: any[],
+    myPos: number,
+    selectedTileIdx: number
+  ): void {
     const W = LOGICAL_W, H = LOGICAL_H
     const tileSize = 48
     const spacing = 6
@@ -176,7 +196,7 @@ export function useMahjongCanvas() {
     drawMelds(30, H - 180, melds, 34, false, false)
 
     let drawnIdx = -1
-    let drawnTile = null
+    let drawnTile: number | null = null
     if (state.lastDrawnTile && state.lastDrawnTile.player === actualPos) {
       drawnTile = state.lastDrawnTile.tile
       for (let k = hand.length - 1; k >= 0; k--) {
@@ -203,16 +223,26 @@ export function useMahjongCanvas() {
       const isSelected = selectedTileIdx === drawnIdx
       drawTile(drawnX, isSelected ? y - 12 : y, hand[drawnIdx], tileSize, false, isSelected)
       const ctx = ctxRef.value
-      ctx.strokeStyle = '#f1c40f'
-      ctx.lineWidth = 2
-      ctx.strokeRect(drawnX - 2, (isSelected ? y - 12 : y) - 2, tileSize + 4, tileSize * 1.4 + 4)
+      if (ctx) {
+        ctx.strokeStyle = '#f1c40f'
+        ctx.lineWidth = 2
+        ctx.strokeRect(drawnX - 2, (isSelected ? y - 12 : y) - 2, tileSize + 4, tileSize * 1.4 + 4)
+      }
     }
 
     drawDiscardGrid(W / 2 - 150, H - 300, discards, 30, 10, 2)
     drawPlayerName(W / 2, H - 20, actualPos, isCurrent, players, myPos, state)
   }
 
-  function drawRightPlayer(actualPos, hand, melds, discards, isCurrent, state, players) {
+  function drawRightPlayer(
+    actualPos: number,
+    hand: number[],
+    melds: any[],
+    discards: any[],
+    isCurrent: boolean,
+    state: any,
+    players: any[]
+  ): void {
     const W = LOGICAL_W, H = LOGICAL_H
     const tileSize = 34
     const spacing = 4
@@ -230,7 +260,15 @@ export function useMahjongCanvas() {
     drawPlayerName(W - 50, 140, actualPos, isCurrent, players, -1, state)
   }
 
-  function drawTopPlayer(actualPos, hand, melds, discards, isCurrent, state, players) {
+  function drawTopPlayer(
+    actualPos: number,
+    hand: number[],
+    melds: any[],
+    discards: any[],
+    isCurrent: boolean,
+    state: any,
+    players: any[]
+  ): void {
     const W = LOGICAL_W
     const tileSize = 34
     const spacing = 4
@@ -248,7 +286,15 @@ export function useMahjongCanvas() {
     drawPlayerName(W / 2, 20, actualPos, isCurrent, players, -1, state)
   }
 
-  function drawLeftPlayer(actualPos, hand, melds, discards, isCurrent, state, players) {
+  function drawLeftPlayer(
+    actualPos: number,
+    hand: number[],
+    melds: any[],
+    discards: any[],
+    isCurrent: boolean,
+    state: any,
+    players: any[]
+  ): void {
     const H = LOGICAL_H
     const tileSize = 34
     const spacing = 4
@@ -270,8 +316,17 @@ export function useMahjongCanvas() {
     drawPlayerName(75, Math.max(35, meldY - 28), actualPos, isCurrent, players, -1, state)
   }
 
-  function drawPlayerName(x, y, actualPos, isCurrent, players, myPos, state) {
+  function drawPlayerName(
+    x: number,
+    y: number,
+    actualPos: number,
+    isCurrent: boolean,
+    players: any[],
+    myPos: number,
+    state: any
+  ): void {
     const ctx = ctxRef.value
+    if (!ctx) return
     let pName = getPlayerName(actualPos, players)
     if (actualPos === myPos) pName += ' (你)'
     if (isPlayerTingReported(actualPos, state)) pName += ' [听]'
@@ -308,8 +363,9 @@ export function useMahjongCanvas() {
     ctx.fillText(text, x, y)
   }
 
-  function drawTileBack(x, y, w, h) {
+  function drawTileBack(x: number, y: number, w: number, h: number): void {
     const ctx = ctxRef.value
+    if (!ctx) return
     ctx.fillStyle = '#1a3c5a'
     ctx.fillRect(x, y, w, h)
     ctx.strokeStyle = '#0d2a40'
@@ -319,9 +375,17 @@ export function useMahjongCanvas() {
     ctx.fillRect(x + 2, y + 2, w - 4, h - 4)
   }
 
-  function drawMelds(x, y, melds, tileSize, vertical, _topSide) {
+  function drawMelds(
+    x: number,
+    y: number,
+    melds: any[],
+    tileSize: number,
+    vertical: boolean,
+    _topSide: boolean
+  ): void {
     if (!melds || !melds.length) return
     const ctx = ctxRef.value
+    if (!ctx) return
     const groupSpacing = vertical ? tileSize * 4.0 : tileSize * 3.5
     for (let i = 0; i < melds.length; i++) {
       const m = melds[i]
@@ -346,7 +410,14 @@ export function useMahjongCanvas() {
     }
   }
 
-  function drawDiscardGrid(x, y, discards, tileSize, cols) {
+  function drawDiscardGrid(
+    x: number,
+    y: number,
+    discards: any[],
+    tileSize: number,
+    cols?: number,
+    _extra?: number
+  ): void {
     if (!discards || !discards.length) return
     const c = cols || 8
     for (let i = 0; i < discards.length; i++) {
@@ -358,8 +429,16 @@ export function useMahjongCanvas() {
     }
   }
 
-  function drawTile(x, y, tile, size, flipped, selected) {
+  function drawTile(
+    x: number,
+    y: number,
+    tile: number,
+    size: number,
+    flipped: boolean,
+    selected: boolean
+  ): void {
     const ctx = ctxRef.value
+    if (!ctx) return
     const w = size
     const h = size * 1.4
     const r = Math.max(3, size * 0.14)
@@ -403,12 +482,13 @@ export function useMahjongCanvas() {
     if (!flipped) drawTileFace(x + w / 2, y + h / 2, tile, size * 0.45)
   }
 
-  function drawTileFace(cx, cy, tile, fontSize) {
+  function drawTileFace(cx: number, cy: number, tile: number, fontSize: number): void {
     if (!tile) return
     const ctx = ctxRef.value
+    if (!ctx) return
     const suit = Math.floor(tile / 100)
     const num = tile % 100
-    const colors = { 1: '#b93a32', 2: '#1e7a45', 3: '#2060a8', 4: '#333' }
+    const colors: Record<number, string> = { 1: '#b93a32', 2: '#1e7a45', 3: '#2060a8', 4: '#333' }
     // 字牌（suit=4）用墨色 + 宫色底，风牌/箭牌给一点暖调
     ctx.font = `bold ${fontSize}px "PingFang SC","Microsoft YaHei",sans-serif`
     ctx.textAlign = 'center'
@@ -434,7 +514,12 @@ export function useMahjongCanvas() {
     ctx.fillText(String(text), cx, cy)
   }
 
-  function getClickedTileIndex(event, state, myPos, selectedTileIdx = -1) {
+  function getClickedTileIndex(
+    event: MouseEvent,
+    state: any,
+    myPos: number,
+    selectedTileIdx = -1
+  ): number {
     const canvas = canvasRef.value
     if (!canvas || !state || myPos < 0) return -1
     if (state.currentPlayer !== myPos) return -1
@@ -466,7 +551,8 @@ export function useMahjongCanvas() {
     const startX = LOGICAL_W / 2 - (mainWidth + gapAfter13) / 2
 
     for (let i = 0; i < hand.length; i++) {
-      let tx, ty = (selectedTileIdx === i) ? y - 12 : y
+      const ty = (selectedTileIdx === i) ? y - 12 : y
+      let tx: number
       if (i === drawnIdx) {
         tx = startX + showCount * (tileSize + spacing) + 18
       } else {
@@ -481,7 +567,7 @@ export function useMahjongCanvas() {
     return -1
   }
 
-  async function init() {
+  async function init(): Promise<boolean> {
     await nextTick()
     const canvas = canvasRef.value
     if (!canvas) return false
