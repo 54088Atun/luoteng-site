@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`e06d67c`（master）+ 未提交改动：W3 收尾 lint 清理（2 文件纯删除）_
+_最后更新：2026-11-13　基线：`718160c`（master）+ 未提交改动：W3 图源接入（CMA 替代 Openverse）_
 
 ## 当前目标
 
@@ -36,6 +36,8 @@ _最后更新：2026-11-13　基线：`e06d67c`（master）+ 未提交改动：W
 
 - [x] W3 收尾 lint 清理（2026-11-13）：全仓 ESLint 清零——`ShareCardModal.vue` 删掉从未生效的 `<Transition>` 包装及配套死 CSS（父组件 `v-if="shareOpen"` 整体挂载/卸载组件，内部 transition 从未触发过动画，删除零行为变化）；`AdminDashboardView.vue` 删掉遗留死函数 `fillLastNDays`（实际使用的一直是 `fillLastNDaysMulti`）。改动为 2 文件 25 行纯删除。`npm run type-check` exit=0，`npm run lint` exit=0（仅 KbDetailView 2 条 v-html 预期警告）。属死代码清理，不影响线上行为，随下次发版带上即可，无需紧急部署
 
+- [x] W3 图源接入：Openverse → Cleveland Museum of Art（2026-11-13）。Openverse 实测**不可用**：本机解析 `128.242.250.157`、服务器解析 `2a03:2880:f131:83:face:b00c:0:25de`（均为 Facebook 地址段，DNS 污染），两端 curl 20s 超时 000；同机 `api.github.com` 200，排除服务器外网故障。改接 CMA Open Access（`openaccess-api.clevelandart.org`，200 / 1.5s / 无需 key / 作品图 CC0）：新增 `crawler/sources/cleveland.php` + `sql/2026_11_13_add_cleveland_source.sql`（源 id=12，`default_license=cc0`、`tier=0`、`rate_per_sec=0.50`、`ua_required=1`）+ `docs/licenses/cleveland-20261113.md`（条款页与 API 文档原文摘录，已取证）。测试库实测：dry-run 5 条 5/5 许可通过；真实跑 20 条 accepted=20；复跑 accepted=0（幂等）；第三轮 accepted=19、`last_cursor=skip:38`（条目级游标可前进）；入库 39 条全 `license_checked`、blocked=0；`images.print` 宽高/字节正确，`images.web` CDN 200 `image/jpeg` 405KB；`/api/assets.php?q=Nathaniel` 返回 `source_code=cleveland`、`commercial_ok=true`、`tier=0`、`download=true`。图片用 print 版原图，不取数十 MB 的 `full` TIF
+
 ## 进行中
 
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
@@ -43,7 +45,7 @@ _最后更新：2026-11-13　基线：`e06d67c`（master）+ 未提交改动：W
 
 ## 下一步
 
-1. 陆筒分享 W3 剩余：`/kb` 骨架已落地（表 + 列表/详情 + AI 翻译），待做 —— 生产库执行 `sql/2026_11_23_share_kb.sql`；`/kb` 页面上线后人工验收（列表分页/类型筛选/Markdown 渲染/翻译按钮流式与缓存回读）；Openverse（网络可达性待解决）；`docs/licenses/` 里 smithsonian / openverse 两份仍标注未取证
+1. 陆筒分享 W3 收尾：`/kb` 已上线（表 + 列表/详情 + AI 翻译），译文落库仍需登录后人工验收（`SELECT ai_translation, ai_assisted FROM kb_entries WHERE id=1;`）；CMA 图源目前只在测试库，生产需执行 `sql/2026_11_13_add_cleveland_source.sql` 并随发版发布 `crawler/sources/cleveland.php`，再在生产跑一轮；Openverse 已因 DNS 污染放弃，Smithsonian 无媒体不可用，`docs/licenses/` 仅剩 smithsonian 未取证
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
@@ -88,6 +90,10 @@ _最后更新：2026-11-13　基线：`e06d67c`（master）+ 未提交改动：W
 | 写接口把 `action` 放进 body 后静默失效 | `api/kb.php` 读 `$_GET['action']`（与 feedback/changelog 等既有接口一致），body 里的 action 会被忽略，请求退化成普通列表 GET 语义 | 调用时 action 必须挂在 URL query：`POST /api/kb.php?action=save_translation` |
 | 以为 push 到 gitee 就会上生产 | 双远端：`origin` = `luoteng-site-test`（测试站 webhook），`prod` = `luoteng-site`（生产站）；README/PRODUCTION_SETUP 里写的是 prod | 上线必须显式 `git push prod master`，或从生产目录 `git push origin`（该目录 origin 指向 luoteng-site）；部署产物路径是 `frontend/dist`，不是站点根 `dist` |
 | 给应用账号只授 DML 后 AI 接口 / 后台报 500 | 运行时有 4 处惰性 DDL：`ai_usage_lib.php` 建 `ai_usage`、`admin/extra_pages.php` 建表+改列、`admin/taxonomy.php` 与 `admin/artworks.php` 给 artworks 加列、`ws/MessageHandler.php` 建表；`CREATE TABLE IF NOT EXISTS` 即使表已存在也要 CREATE 权限 | app 账号必须含 CREATE/ALTER；彻底解法是把这些 DDL 移进 `sql/` 脚本后再收回权限 |
+| Openverse 本站完全不通 | DNS 被污染到 Facebook 地址段（本机 `128.242.250.157`、服务器 `2a03:2880:f131:83:face:b00c:0:25de`），`openverse.org` / `api.openverse.org` 一律 20s 超时 | 不要当源站故障排查；图源改用 CMA / NASA / Poly Haven / Met |
+| 采集在 `limit` 小于页大小时原地打转 | 游标只记页起点（`skip:0`），下一轮又拉同一页，且全部被幂等预检跳过，`last_cursor` 永不前进 | CMA 用条目级游标 `skip:{页起点+页内序号}`；恢复时重读最后一条，靠幂等跳过，避免崩溃漏条 |
+| CMA 不传 `limit` 会一次返回 1000 条 | 官方默认返回最大值 1000（不是常见默认 25） | 适配器固定 `limit=100` 显式分页 |
+| 误以为 CMA 整库图片都是 CC0 | 数据集整库 CC0，但只有 `share_license_status=CC0` 的作品图是 CC0，另有 `Copyrighted` / `Other` | 列表用 `cc0=1&has_image=1`，`normalize` 里再按 `share_license_status` 二次判定 |
 | `mysqldump --routines` 用普通账号报权限不足 | MySQL 8.0.13 没有 `SHOW_ROUTINE`（8.0.20 才有），导出 routines 需**全局** SELECT（可读 `mysql.user` 密码哈希） | 库内 routines/events 为 0 时直接去掉 `--routines`；否则只能保留 root 或给全局 SELECT |
 | 换 `db_config.php` 后 Web 立刻报错 | 中间状态「配置已改、账号未建好」会让全站 500；opcache 还有约 2 秒重校验延迟 | 顺序必须是「先建账号并用新凭据实测 → 再改配置 → 改完立即复验」，并保留 `/root/db_config.php.bak.*` 一键回滚 |
 | WS（麻将）进程仍按旧凭据连库 | 长驻进程在启动时加载配置，改 `db_config.php` 不会热更新已建立的连接 | 改动后需重启 WS 进程才会用新账号；本次已验证 app 有 CREATE 权限，重启不会因惰性建表失败 |
