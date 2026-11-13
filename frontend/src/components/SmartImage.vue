@@ -20,7 +20,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { thumbUrl, thumbSrcset, THUMB_WIDTHS } from '@/utils/imageUrl.js'
+import { thumbUrl, thumbSrcset, THUMB_WIDTHS } from '@/utils/imageUrl'
 
 const props = withDefaults(
   defineProps<{

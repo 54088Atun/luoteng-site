@@ -11,9 +11,9 @@
 const FULL_WIDTH = 1600
 
 // 变体档位：卡片用 640，全宽 Banner 用 1280（移动端 DPR≈2.6 对全宽图需 ~1024px）
-export const THUMB_WIDTHS = [640, 1280]
+export const THUMB_WIDTHS: number[] = [640, 1280]
 
-export function thumbUrl(url, width = 640) {
+export function thumbUrl(url?: string | null, width = 640): string {
   if (!url || typeof url !== 'string') return url || ''
   if (!url.startsWith('/uploads/') && !url.startsWith('/images/')) return url
   const m = url.match(/^(.+)\.([A-Za-z0-9]+)$/)
@@ -26,9 +26,9 @@ export function thumbUrl(url, width = 640) {
  * 浏览器按 sizes 与 DPR 自动选取；卡片会选 640w，全宽 Banner 会选 1280w。
  * 无法派生（外链/无扩展名）时返回空串，交由 <img> 单 src 处理。
  */
-export function thumbSrcset(url) {
+export function thumbSrcset(url?: string | null): string {
   if (!url || typeof url !== 'string') return ''
-  const parts = []
+  const parts: string[] = []
   for (const w of THUMB_WIDTHS) {
     const t = thumbUrl(url, w)
     if (t !== url) parts.push(`${t} ${w}w`)

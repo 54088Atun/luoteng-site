@@ -9,6 +9,7 @@
  *
  * 约束：埋点属于旁路能力，任何异常都必须被吞掉，绝不影响页面导航。
  */
+import type { Router, RouteLocationNormalized } from 'vue-router'
 
 const KEY_STORAGE = 'lt_visitor_key'
 const SITE_SUFFIX = ' - 陆筒工作室'
@@ -17,8 +18,20 @@ const SITE_TITLE = '陆筒工作室 | Luto Studio'
 /** 同一页面在该间隔内重复进入只上报一次（与服务端 30s 去重形成双保险） */
 const CLIENT_THROTTLE_MS = 10000
 
+export interface VisitTrackingOptions {
+  endpoint?: string
+  throttleMs?: number
+}
+
+interface VisitPayload {
+  page_url: string
+  page_name: string
+  referer: string
+  visitor_key: string | null
+}
+
 /** 生成 32 位十六进制随机串（优先 CSPRNG；不可用时回退 Math.random） */
-function randomHex32() {
+function randomHex32(): string {
   const bytes = new Uint8Array(16)
   const c = typeof window !== 'undefined' ? window.crypto : undefined
   if (c && typeof c.getRandomValues === 'function') {
@@ -33,14 +46,14 @@ function randomHex32() {
  * 取匿名访客标识（localStorage 持久化）。
  * 隐私模式 / 禁用存储时返回 null，后端会退化为仅按 IP 识别。
  */
-function getVisitorKey() {
+function getVisitorKey(): string | null {
   try {
     const saved = localStorage.getItem(KEY_STORAGE)
     if (saved && /^[0-9a-f]{32}$/i.test(saved)) return saved.toLowerCase()
     const key = randomHex32()
     localStorage.setItem(KEY_STORAGE, key)
     return key
-  } catch (e) {
+  } catch {
     return null
   }
 }
@@ -49,7 +62,7 @@ function getVisitorKey() {
  * 由路由推导可读页面名，供后台列表与统计使用。
  * 优先取 meta.title 并剥离站点后缀；首页与无标题路由单独兜底。
  */
-export function resolvePageName(route) {
+export function resolvePageName(route?: Pick<RouteLocationNormalized, 'path' | 'name' | 'meta'> | null): string {
   const path = route?.path || '/'
   if (path === '/') return '首页'
 
@@ -61,11 +74,11 @@ export function resolvePageName(route) {
 }
 
 /** 上报一次访问；sendBeacon 优先（页面卸载时也能发出），失败回退 fetch keepalive */
-function send(endpoint, payload) {
-  let body
+function send(endpoint: string, payload: VisitPayload): void {
+  let body: string
   try {
     body = JSON.stringify(payload)
-  } catch (e) {
+  } catch {
     return
   }
 
@@ -74,7 +87,7 @@ function send(endpoint, payload) {
       const blob = new Blob([body], { type: 'application/json' })
       if (navigator.sendBeacon(endpoint, blob)) return
     }
-  } catch (e) {
+  } catch {
     // 落到 fetch 兜底
   }
 
@@ -86,23 +99,22 @@ function send(endpoint, payload) {
       credentials: 'same-origin',
       keepalive: true
     }).catch(() => {})
-  } catch (e) {
+  } catch {
     // 埋点失败无需打扰用户
   }
 }
 
 /**
  * 挂载路由埋点。
- *
- * @param {import('vue-router').Router} router
- * @param {{ endpoint?: string, throttleMs?: number }} [options]
  */
-export function initVisitTracking(router, options = {}) {
+export function initVisitTracking(router: Router, options: VisitTrackingOptions = {}): void {
   if (typeof window === 'undefined' || !router || typeof router.afterEach !== 'function') return
 
   // 注意：必须带 .php 后缀，生产 Nginx 对 /api/ 无后缀 POST 返回 405
   const endpoint = options.endpoint || '/api/visit_log.php'
-  const throttleMs = Number.isFinite(options.throttleMs) ? options.throttleMs : CLIENT_THROTTLE_MS
+  const throttleMs = typeof options.throttleMs === 'number' && Number.isFinite(options.throttleMs)
+    ? options.throttleMs
+    : CLIENT_THROTTLE_MS
 
   let prevPath = ''
   let lastReportedPath = ''
@@ -138,7 +150,7 @@ export function initVisitTracking(router, options = {}) {
       prevPath = to.path
       lastReportedPath = to.path
       lastReportedAt = now
-    } catch (e) {
+    } catch {
       // 埋点异常绝不影响导航
     }
   })

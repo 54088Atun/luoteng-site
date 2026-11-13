@@ -1,7 +1,7 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import { streamChat, streamAiRequest } from '@/composables/useAi.js'
-import { reportError } from '@/utils/errorMonitor.js'
+import { reportError } from '@/utils/errorMonitor'
 
 /**
  * ✅ 由 AI 生成：本文件为 AI 辅助编写，已人工复核。

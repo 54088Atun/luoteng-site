@@ -1,4 +1,4 @@
-export function escapeHtml(str) {
+export function escapeHtml(str: unknown): string {
   if (str == null) return ''
   return String(str)
     .replace(/&/g, '&amp;')

@@ -219,7 +219,7 @@ import { ArrowRight, ArrowUpRight, Plus } from 'lucide-vue-next'
 import { useArtworkApi } from '@/api/artworks'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal'
 import { useMaintenance } from '@/composables/useMaintenance.js'
-import { thumbSrcset } from '@/utils/imageUrl.js'
+import { thumbSrcset } from '@/utils/imageUrl'
 import BannerCarousel from '@/components/BannerCarousel.vue'
 
 const { getArtworks, getHotArtworks } = useArtworkApi()

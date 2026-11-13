@@ -1,5 +1,5 @@
 import { ref, computed } from 'vue'
-import { reportError } from '@/utils/errorMonitor.js'
+import { reportError } from '@/utils/errorMonitor'
 
 // WS 地址：优先显式环境变量，否则按当前站点域名自动派生。
 //

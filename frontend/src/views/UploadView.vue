@@ -372,7 +372,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useSubmissionsApi } from '@/api/submissions'
 import { useArtworkApi } from '@/api/artworks'
 import { useVoiceInput } from '@/composables/useVoiceInput'
-import { analyzeImageFile } from '@/utils/imageLocalCheck.js'
+import { analyzeImageFile } from '@/utils/imageLocalCheck'
 
 const route = useRoute()
 const router = useRouter()

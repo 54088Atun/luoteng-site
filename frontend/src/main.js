@@ -7,8 +7,8 @@ import './styles/admin-dark.css'
 import './styles/admin-mobile.css'
 import magnet from './directives/magnet.js'
 import { bindElementPlusApp } from './plugins/elementPlus.js'
-import { initErrorMonitor } from '@/utils/errorMonitor.js'
-import { initVisitTracking } from '@/utils/visitor.js'
+import { initErrorMonitor } from '@/utils/errorMonitor'
+import { initVisitTracking } from '@/utils/visitor'
 import { useThemeStore } from '@/stores/theme'
 
 const app = createApp(App)

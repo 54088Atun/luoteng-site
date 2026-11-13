@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { reportError } from '@/utils/errorMonitor.js'
+import { reportError } from '@/utils/errorMonitor'
 
 // 从环境变量读取 API 基础路径，开发环境通过 Vite 代理转发
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'

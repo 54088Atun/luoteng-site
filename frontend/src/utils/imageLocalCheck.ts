@@ -17,14 +17,35 @@
  *     方差越低越糊；阈值偏保守，宁可漏报也不误伤。
  */
 
-const DEFAULT_OPTS = {
-  minEdge: 600,        // 最小边下限（px）
-  extremeRatio: 3,     // 长宽比绝对值上限
-  blurThreshold: 45,   // 拉普拉斯方差下限（320px 宽下）
+export interface ImageCheckOptions {
+  /** 最小边下限（px） */
+  minEdge?: number
+  /** 长宽比绝对值上限 */
+  extremeRatio?: number
+  /** 拉普拉斯方差下限（320px 宽下） */
+  blurThreshold?: number
+  /** 清晰度评估的固定采样宽度 */
+  sampleWidth?: number
+}
+
+export interface ImageCheckResult {
+  width: number
+  height: number
+  shortestEdge: number
+  ratio: number
+  sharpness: number | null
+  level: 'ok' | 'warn'
+  tip: string
+}
+
+const DEFAULT_OPTS: Required<ImageCheckOptions> = {
+  minEdge: 600,
+  extremeRatio: 3,
+  blurThreshold: 45,
   sampleWidth: 320
 }
 
-function loadImage(url) {
+function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image()
     img.onload = () => resolve(img)
@@ -35,10 +56,12 @@ function loadImage(url) {
 
 /**
  * 分析单个图片文件（纯端侧）。
- * @returns {Promise<{width:number,height:number,shortestEdge:number,ratio:number,sharpness:number|null,level:'ok'|'warn',tip:string}>}
  */
-export async function analyzeImageFile(file, opts = {}) {
-  const cfg = { ...DEFAULT_OPTS, ...opts }
+export async function analyzeImageFile(
+  file: File,
+  opts: ImageCheckOptions = {}
+): Promise<ImageCheckResult> {
+  const cfg: Required<ImageCheckOptions> = { ...DEFAULT_OPTS, ...opts }
   const url = URL.createObjectURL(file)
   try {
     const img = await loadImage(url)
@@ -60,7 +83,7 @@ export async function analyzeImageFile(file, opts = {}) {
     }
     ctx.drawImage(img, 0, 0, W, H)
 
-    let sharpness = null
+    let sharpness: number | null = null
     try {
       const { data } = ctx.getImageData(0, 0, W, H)
       const gray = new Float32Array(W * H)
@@ -84,14 +107,14 @@ export async function analyzeImageFile(file, opts = {}) {
         const mean = sum / n
         sharpness = Math.max(0, sum2 / n - mean * mean)
       }
-    } catch (e) {
+    } catch {
       // 跨域或画布被污染：跳过清晰度评估，不影响其它判定
       sharpness = null
     }
 
     const shortestEdge = Math.min(width, height)
     const ratio = height > 0 ? width / height : 0
-    const tips = []
+    const tips: string[] = []
     if (shortestEdge < cfg.minEdge) tips.push(`尺寸偏小（最小边 ${shortestEdge}px）`)
     if (ratio > cfg.extremeRatio || (ratio > 0 && ratio < 1 / cfg.extremeRatio)) tips.push('长宽比极端，列表可能被裁切')
     if (sharpness !== null && sharpness < cfg.blurThreshold) tips.push('清晰度偏低，可能偏糊')
@@ -105,7 +128,7 @@ export async function analyzeImageFile(file, opts = {}) {
       level: tips.length ? 'warn' : 'ok',
       tip: tips.join('；')
     }
-  } catch (e) {
+  } catch {
     return { width: 0, height: 0, shortestEdge: 0, ratio: 0, sharpness: null, level: 'warn', tip: '本地预检失败（不影响上传）' }
   } finally {
     URL.revokeObjectURL(url)

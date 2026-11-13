@@ -2,6 +2,7 @@
  * 前端错误监控
  * 收集 JS 运行时错误、未处理的 Promise 异常、Vue 渲染错误，并上报到 /api/log_error
  */
+import type { App } from 'vue'
 
 // 注意：端点须带 .php 后缀（生产 Nginx 对 /api/ 无后缀 POST 返回 405）
 const DEFAULT_ENDPOINT = '/api/log_error.php'
@@ -9,7 +10,47 @@ const DEFAULT_SAMPLE_RATE = 1.0
 const MAX_REPORTS_PER_SESSION = 50
 const DEBOUNCE_MS = 5000
 
-let config = {
+interface MonitorOptions {
+  endpoint?: string
+  sampleRate?: number
+  enableConsoleError?: boolean
+}
+
+interface MonitorConfig {
+  endpoint: string
+  sampleRate: number
+  enableConsoleError: boolean
+  app: App | null
+}
+
+/** 上报明细：来源可能是 window.onerror / Promise / Vue / 业务手动调用 */
+interface ErrorDetail {
+  message?: unknown
+  reason?: unknown
+  source?: unknown
+  filename?: unknown
+  lineno?: number
+  line?: number
+  colno?: number
+  col?: number
+  stack?: string
+  error?: { stack?: string }
+  info?: string
+}
+
+interface ReportPayload {
+  type: string
+  message: string
+  source: string
+  lineno: number
+  colno: number
+  stack: string
+  url: string
+  userAgent: string
+  time: string
+}
+
+const config: MonitorConfig = {
   endpoint: DEFAULT_ENDPOINT,
   sampleRate: DEFAULT_SAMPLE_RATE,
   enableConsoleError: true,
@@ -20,7 +61,7 @@ let reportCount = 0
 let lastReportTime = 0
 let initialized = false
 
-function shouldReport() {
+function shouldReport(): boolean {
   if (Math.random() > config.sampleRate) return false
   if (reportCount >= MAX_REPORTS_PER_SESSION) return false
   const now = Date.now()
@@ -28,7 +69,7 @@ function shouldReport() {
   return true
 }
 
-function buildPayload(type, payload) {
+function buildPayload(type: string, payload: ErrorDetail): ReportPayload {
   return {
     type,
     message: String(payload.message || payload.reason || '').slice(0, 1000),
@@ -42,7 +83,7 @@ function buildPayload(type, payload) {
   }
 }
 
-async function send(payload) {
+async function send(payload: ReportPayload): Promise<void> {
   try {
     await fetch(config.endpoint, {
       method: 'POST',
@@ -50,7 +91,7 @@ async function send(payload) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     })
-  } catch (e) {
+  } catch {
     // 上报失败不阻塞业务，也不再次触发上报
   }
 }
@@ -58,7 +99,7 @@ async function send(payload) {
 /**
  * 主动上报错误（业务代码可调用）
  */
-export function reportError(type, detail) {
+export function reportError(type: string, detail: ErrorDetail = {}): void {
   if (!initialized) return
   if (!shouldReport()) return
   reportCount++
@@ -66,7 +107,13 @@ export function reportError(type, detail) {
   send(buildPayload(type, detail))
 }
 
-function onWindowError(message, source, lineno, colno, error) {
+function onWindowError(
+  message: string | Event,
+  source?: string,
+  lineno?: number,
+  colno?: number,
+  error?: Error
+): void {
   if (!initialized) return
   if (!shouldReport()) return
   reportCount++
@@ -74,7 +121,7 @@ function onWindowError(message, source, lineno, colno, error) {
   send(buildPayload('js', { message, source, lineno, colno, stack: error?.stack }))
 }
 
-function onUnhandledRejection(event) {
+function onUnhandledRejection(event: PromiseRejectionEvent): void {
   if (!initialized) return
   if (!shouldReport()) return
   reportCount++
@@ -87,7 +134,7 @@ function onUnhandledRejection(event) {
   }))
 }
 
-function onVueError(err, instance, info) {
+function onVueError(err: unknown, _instance: unknown, info: string): void {
   // 渲染/组件错误始终在控制台可见（用 warn 避免被下方 console.error 兜底二次捕获），
   // 防止组件静默失败导致页面空白却无任何线索
   if (typeof console !== 'undefined' && console.warn) {
@@ -97,22 +144,18 @@ function onVueError(err, instance, info) {
   if (!shouldReport()) return
   reportCount++
   lastReportTime = Date.now()
+  const e = err as { message?: string; stack?: string } | null
   send(buildPayload('vue', {
-    message: err?.message || String(err),
-    stack: err?.stack || '',
+    message: e?.message || String(err),
+    stack: e?.stack || '',
     info: info || ''
   }))
 }
 
 /**
  * 初始化错误监控
- * @param {import('vue').App} app
- * @param {Object} options
- * @param {string} [options.endpoint='/api/log_error']
- * @param {number} [options.sampleRate=1.0]
- * @param {boolean} [options.enableConsoleError=true]
  */
-export function initErrorMonitor(app, options = {}) {
+export function initErrorMonitor(app: App, options: MonitorOptions = {}): void {
   if (initialized) return
   initialized = true
 
@@ -133,7 +176,7 @@ export function initErrorMonitor(app, options = {}) {
   // 控制台兜底：仅当显式开启且非生产环境时保留 console.error 输出
   if (config.enableConsoleError && typeof window !== 'undefined') {
     const originalConsoleError = window.console.error
-    window.console.error = function (...args) {
+    window.console.error = function (...args: unknown[]): void {
       originalConsoleError.apply(this, args)
       // 过滤掉网络类已知错误，避免噪声
       const first = args[0]
