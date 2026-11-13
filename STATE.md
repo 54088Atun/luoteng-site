@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`570ad7f`（master）+ STATE 记录视图/组件 TS 第 12 批_
+_最后更新：2026-11-13　基线：`66757e1`（master）+ STATE 记录视图/组件 TS 第 13 批_
 
 ## 当前目标
 
@@ -92,6 +92,8 @@ _最后更新：2026-11-13　基线：`570ad7f`（master）+ STATE 记录视图/
 
 - [x] 视图 TS 第 12 批：邮件去向与访问日志（2026-11-13）：`AdminMailLogsView`（`MailLogRow extends MailLogLabelRow`、`MailPurposeOption` / `MailSummary` / `MailFilters`、`resendingId: number | null`）、`AdminVisitLogsView`（`VisitLogRow` / `VisitPageOption` / `VisitSummary` / `VisitFilters`、`migrated: boolean | null`、`shortKey(key?: string)`）。覆盖率 71.5% → **72.9%（105/144）**。构建 42.9s，部署 `.build-info` = `20:28 / 570ad7f`；浏览器回归：`/admin/mail-logs` 5 张统计卡（4 总发送 / 4 已发出 / 0 失败 / 2 已点击 / 50%）、4 行表格、种类下拉「邮箱验证」、筛选「发送失败」得 0 行空态、重置恢复；`/admin/visit-logs` 6 张统计卡（309 总访问 / 163 陌生人）、30 行 + 11 页、翻页到第 2 页正常（首行登录用户 @test3）、筛选「陌生人」163 条且回到第 1 页、重置恢复；两页 console 0
 
+- [x] 组件 TS 第 13 批：清理对话框与媒体库（2026-11-13）：`LogPurgeDialog`（`Props` + `withDefaults`、`defineEmits` 改元组语法 `purge: [keepDays: number]`、`normalizeConfirm(s: unknown)`、`confirmState` 标 `'empty' | 'wrong' | 'ok'`）、`AdminMediaView`（`MediaFile`、`selected: Set<string>`、`UploadRequestOptions`、`formatSize(bytes: number)`）。覆盖率 72.9% → **74.3%（107/144）**。构建 54.3s，部署 `.build-info` = `20:34 / 66757e1`；浏览器回归：`/admin/media` 标题与两个类型单选正常，图片/文件均空态（接口 200 `success:true`、`files` 0 条，属测试站 uploads 为空）；`/admin/logs` 打开清理弹窗：默认保留 90 天、共 533 条、输入「清」提示不匹配（`is-wrong`）、输入「清空」解锁按钮；两页 console 0
+
 
 ## 进行中
 
@@ -104,7 +106,7 @@ _最后更新：2026-11-13　基线：`570ad7f`（master）+ STATE 记录视图/
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：**2026-11-13 基线 72.9%（105/144）**，`.js` 已清零；剩余 39 个 `.vue` 仍是无类型 script。建议先小页面/组件（`LogPurgeDialog`、`AdminExtraPagesView`、`AdminMediaView`、`games/*`、`QuickNavModal`、`MessageBell`）再大页面（`AdminDashboardView`、`AdminReviewView`、`AdminArtworksView`、`AdminMahjongView`、麻将大厅、`ProfileView`、`HomeView`）；每批改完必须做一次浏览器回归，本轮已出现两次「类型检查通过但运行时静默失效」与一次「模板引用不存在函数但 JS 下不报错」
+5. 渐进 TS：**2026-11-13 基线 74.3%（107/144）**，`.js` 已清零；剩余 37 个 `.vue` 仍是无类型 script。建议先小页面/组件（`AdminExtraPagesView`、`games/*`、`QuickNavModal`、`MessageBell`、`ShareCardModal`）再大页面（`AdminDashboardView`、`AdminReviewView`、`AdminArtworksView`、`AdminMahjongView`、麻将大厅、`ProfileView`、`HomeView`）；每批改完必须做一次浏览器回归，本轮已出现两次「类型检查通过但运行时静默失效」与一次「模板引用不存在函数但 JS 下不报错」
 
 ## 已知坑
 
