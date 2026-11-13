@@ -65,7 +65,7 @@
             :class="{ me: (pos - 1) === store.myPos }"
           >
             <div class="mj-settle-avatar">
-              <img v-if="store.getPlayerByPosition(pos - 1)?.avatar" :src="normalizeAvatar(store.getPlayerByPosition(pos - 1).avatar)" alt="" decoding="async" />
+              <img v-if="store.getPlayerByPosition(pos - 1)?.avatar" :src="normalizeAvatar(store.getPlayerByPosition(pos - 1)?.avatar)" alt="" decoding="async" />
               <span v-else>🀄</span>
             </div>
             <div class="mj-settle-name">
@@ -97,7 +97,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -109,15 +109,15 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const store = useMahjongStore()
-const { canvasRef, init, setupCanvas, drawGame, getClickedTileIndex } = useMahjongCanvas()
+const { init, setupCanvas, drawGame, getClickedTileIndex } = useMahjongCanvas()
 
-const roomId = computed(() => route.params.roomId || '')
-const gameType = computed(() => route.query.type || 'guizhou')
+const roomId = computed<string>(() => String(route.params.roomId || ''))
+const gameType = computed<string>(() => String(route.query.type || 'guizhou'))
 const beansText = computed(() => (store.beans == null ? '--' : store.beans))
 
 const now = ref(Date.now())
-let timerId = null
-let resizeHandler = null
+let timerId: ReturnType<typeof setInterval> | null = null
+let resizeHandler: (() => void) | null = null
 
 const showReconnect = computed(() => {
   return store.reconnecting || (!!store.wsError && store.wsError !== '')
@@ -142,13 +142,13 @@ async function confirmLeave() {
   // 1) 先经 WS 通知服务端：进行中的对局会被中止并通知其他玩家
   try {
     store.ws?.leaveRoom()
-  } catch (e) {
+  } catch {
     // 忽略：WS 不可用时走 HTTP 清理
   }
   // 2) HTTP 清理本玩家在房间的座位/房主转移
   try {
     await store.leaveRoomHttp(roomId.value)
-  } catch (e) {
+  } catch {
     // 断线 + 30s 服务端兜底也会释放座位
   }
   exitVisible.value = false
@@ -200,7 +200,7 @@ const chickenText = computed(() => {
   return '未翻'
 })
 
-const settlement = computed(() => store.gameState?.settlement || {})
+const settlement = computed<any>(() => store.gameState?.settlement || {})
 const isLiuJu = computed(() => {
   const s = settlement.value
   return s.type === 'draw' || store.gameState?.winner === null || store.gameState?.winner === undefined
@@ -208,17 +208,17 @@ const isLiuJu = computed(() => {
 const isAbort = computed(() => settlement.value?.type === 'abort' || settlement.value?.reason?.includes('中止'))
 const scoreUnit = computed(() => (store.roomMode === 'match' ? '豆' : '分'))
 
-function scoreDelta(pos) {
+function scoreDelta(pos: number): number {
   const s = settlement.value
   if (isLiuJu.value || isAbort.value) return (s.scores || [])[pos] || 0
   return (s.scoreDeltas || [])[pos] || 0
 }
 
-function scoreClass(v) {
+function scoreClass(v: number): string {
   return v > 0 ? 'pos' : v < 0 ? 'neg' : 'zero'
 }
 
-function isTing(pos) {
+function isTing(pos: number): boolean {
   return isLiuJu.value && (settlement.value.tingList || []).includes(pos)
 }
 
@@ -256,7 +256,7 @@ const settleDetails = computed(() => {
     if (s.isSelfDraw) details += '自摸: 是\n'
     if (s.baoJiDetails?.length) {
       details += '包鸡赔付（未听者→听者）:\n'
-      s.baoJiDetails.forEach((bj) => {
+      s.baoJiDetails.forEach((bj: any) => {
         details += `  ${store.getPlayerName(bj.from)} 亮出 ${bj.exposed || 0} 只鸡，赔付${bj.perTing || 0}${scoreUnit.value}/听者\n`
       })
     }
@@ -283,8 +283,8 @@ const showNextRound = computed(() => {
   return store.roomMode === 'private' && !isAbort.value
 })
 
-function normalizeAvatar(src) {
-  if (!src) return ''
+function normalizeAvatar(src?: unknown): string {
+  if (typeof src !== 'string' || !src) return ''
   if (src.startsWith('http') || src.startsWith('/')) return src
   return '/' + src
 }
@@ -295,15 +295,17 @@ function render() {
   drawGame(store.gameState, store.players, store.myPos, store.selectedTileIdx)
 }
 
-function onCanvasClick(e) {
-  const idx = getClickedTileIndex(e, store.gameState, store.myPos, store.selectedTileIdx)
+function onCanvasClick(e: MouseEvent): void {
+  const gs = store.gameState
+  if (!gs) return
+  const idx = getClickedTileIndex(e, gs, store.myPos, store.selectedTileIdx)
   if (idx === -1) {
     store.selectedTileIdx = -1
     render()
     return
   }
   if (store.selectedTileIdx === idx) {
-    const tile = store.gameState.hands[store.myPos][idx]
+    const tile = gs.hands?.[store.myPos]?.[idx]
     store.pendingAction = 'discard'
     store.ws?.discard(tile)
     store.selectedTileIdx = -1

@@ -174,7 +174,8 @@ export const useMahjongStore = defineStore('mahjong', () => {
     return !!gameState.value?.settled || roomStatus.value === 'finished'
   })
 
-  function getPlayerByPosition(pos: number): MahjongPlayer | null {
+  function getPlayerByPosition(pos?: number): MahjongPlayer | null {
+    if (pos === undefined || pos === null) return null
     if (!players.value || !players.value.length) return null
     for (let i = 0; i < players.value.length; i++) {
       const pPos = players.value[i].position !== undefined ? players.value[i].position : i
@@ -183,10 +184,11 @@ export const useMahjongStore = defineStore('mahjong', () => {
     return players.value[pos] || null
   }
 
-  function getPlayerName(pos: number): string {
+  function getPlayerName(pos?: number): string {
     const p = getPlayerByPosition(pos)
     if (p?.nickname) return p.nickname
     const windNames = ['东家', '南家', '西家', '北家']
+    if (pos === undefined || pos === null) return '未知玩家'
     return windNames[pos] || `玩家${pos + 1}`
   }
 
@@ -754,10 +756,11 @@ export const useMahjongStore = defineStore('mahjong', () => {
   }
 
   // ---- 工具 ----
-  function formatTile(tile: number): string | number {
+  function formatTile(tile?: unknown): string | number {
     if (!tile) return '--'
-    const suit = Math.floor(tile / 100)
-    const num = tile % 100
+    const n = Number(tile)
+    const suit = Math.floor(n / 100)
+    const num = n % 100
     const suits: Record<number, string> = { 1: '条', 2: '筒', 3: '万', 4: '字' }
     const texts: Record<number, string> = { 1: '一', 2: '二', 3: '三', 4: '四', 5: '五', 6: '六', 7: '七', 8: '八', 9: '九' }
     const zi: Record<number, string> = { 1: '东', 2: '南', 3: '西', 4: '北', 5: '白', 6: '发', 7: '中' }

@@ -119,12 +119,13 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useMahjongStore } from '@/stores/mahjong'
 import { useToast } from '@/composables/useToast'
+import type { MahjongWSClient } from '@/composables/useMahjongWS'
 import MahjongModal from './components/MahjongModal.vue'
 import InviteNotify from './components/InviteNotify.vue'
 import '@/styles/game-mahjong.css'
@@ -135,12 +136,12 @@ const auth = useAuthStore()
 const store = useMahjongStore()
 const toast = useToast()
 
-const roomId = computed(() => route.params.roomId || '')
-const gameType = computed(() => route.query.type || 'guizhou')
-const isMatch = computed(() => route.query.mode === 'match')
+const roomId = computed<string>(() => String(route.params.roomId || ''))
+const gameType = computed<string>(() => String(route.query.type || 'guizhou'))
+const isMatch = computed<boolean>(() => route.query.mode === 'match')
 
 const gameTypeLabel = computed(() => {
-  const map = { guizhou: '贵阳捉鸡麻将', chongqing: '重庆换三张', chengdu: '成都血战麻将', guangdong: '广东推倒胡', beifang: '北方推倒胡' }
+  const map: Record<string, string> = { guizhou: '贵阳捉鸡麻将', chongqing: '重庆换三张', chengdu: '成都血战麻将', guangdong: '广东推倒胡', beifang: '北方推倒胡' }
   return map[gameType.value] || gameType.value
 })
 const modeLabel = computed(() => isMatch.value ? '快速匹配' : '私人房间')
@@ -150,14 +151,14 @@ const showCopy = computed(() => !isMatch.value || store.isOwner)
 
 const inviteVisible = ref(false)
 const inviteLoading = ref(false)
-const onlineFriends = ref([])
+const onlineFriends = ref<any[]>([])
 const invitePosition = ref(-1)
 const rejectVisible = ref(false)
 const rejectReasons = ['有点忙，下次再玩', '现在不太方便', '下次一定！', '不想玩', '不会玩', '先不玩了']
 
 const matchWaitVisible = ref(true)
 const matchCountdown = ref(15)
-let matchTimer = null
+let matchTimer: ReturnType<typeof setInterval> | null = null
 
 const matchCountdownText = computed(() => {
   const m = Math.floor(matchCountdown.value / 60)
@@ -165,11 +166,11 @@ const matchCountdownText = computed(() => {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 })
 
-function slotPlayer(pos) {
-  return store.players.find((p) => (p.position !== undefined ? p.position : p.index) === pos)
+function slotPlayer(pos: number): any {
+  return store.players.find((p: any) => (p.position !== undefined ? p.position : p.index) === pos)
 }
 
-function slotStatusText(pos) {
+function slotStatusText(pos: number): string {
   const p = slotPlayer(pos)
   if (!p) return '空位'
   let text = ''
@@ -180,7 +181,7 @@ function slotStatusText(pos) {
   return text
 }
 
-function slotStatusClass(pos) {
+function slotStatusClass(pos: number): string {
   const p = slotPlayer(pos)
   if (!p) return 'mj-status-empty'
   if (p.uid === store.myUid) return 'mj-status-you'
@@ -189,7 +190,7 @@ function slotStatusClass(pos) {
   return 'mj-status-offline'
 }
 
-function normalizeAvatar(src) {
+function normalizeAvatar(src?: string | null): string {
   if (!src) return ''
   if (src.startsWith('http') || src.startsWith('/')) return src
   return '/' + src
@@ -203,7 +204,7 @@ async function loadRoom() {
   }
 }
 
-function connect() {
+function connect(): MahjongWSClient | null {
   store.gameType = gameType.value
   store.roomMode = isMatch.value ? 'match' : 'private'
   const client = store.connectWS(roomId.value)
@@ -257,10 +258,13 @@ async function startGame() {
  * 既不校验回执也不看 `_send` 是否因为连接未就绪而静默入队，
  * 于是一旦 WS 侧失败，用户看到的就是「点了没反应」：无提示、无兜底。
  */
-function waitForAddBotAck(ws, timeoutMs = 1500) {
+function waitForAddBotAck(
+  ws: MahjongWSClient,
+  timeoutMs = 1500
+): Promise<{ result: string; detail?: string }> {
   return new Promise((resolve) => {
     let settled = false
-    const finish = (result, detail) => {
+    const finish = (result: string, detail?: string) => {
       if (settled) return
       settled = true
       ws.off('add_bot', onAck)
@@ -268,17 +272,17 @@ function waitForAddBotAck(ws, timeoutMs = 1500) {
       clearTimeout(timer)
       resolve({ result, detail })
     }
-    const onAck = (msg) => finish(msg && msg.ok ? 'ok' : 'error', '服务端未接受该座位')
+    const onAck = (msg: any) => finish(msg && msg.ok ? 'ok' : 'error', '服务端未接受该座位')
     // 关键：后端失败时会回 `error` 帧（如「只有房主可以添加人机」）。
     // 原来只监听 add_bot 会把错误回执吞掉，表现就是「点了没反应」且查不到原因。
-    const onErr = (msg) => finish('error', (msg && msg.message) || '实时通道返回错误')
+    const onErr = (msg: any) => finish('error', (msg && msg.message) || '实时通道返回错误')
     const timer = setTimeout(() => finish('timeout'), timeoutMs)
     ws.on('add_bot', onAck)
     ws.on('error', onErr)
   })
 }
 
-async function addBot(pos) {
+async function addBot(pos: number) {
   // 优先走 WS 广播：后端会向房间内全员推送最新 state_sync，房主界面即时显示新 AI 并解锁「开始游戏」。
   // WS 侧报错或超时都回落 HTTP：实测 WS 连接虽已认证，但服务端认为「未在任何房间」
   // （见 handleAddBot 的 roomId 判定），此时房间内所有 WS 动作都会失败；
@@ -293,7 +297,7 @@ async function addBot(pos) {
       toast.success('已添加人机')
       return
     }
-    wsReason = result === 'timeout' ? '实时通道无响应' : detail
+    wsReason = result === 'timeout' ? '实时通道无响应' : (detail || '实时通道无响应')
   }
   const res = await store.addBotHttp(pos)
   if (!res?.ok) {
@@ -304,13 +308,13 @@ async function addBot(pos) {
   if (wsReason) toast.info(`已通过备用方式添加人机（实时通道：${wsReason}）`)
 }
 
-async function addFriend(uid, nickname) {
+async function addFriend(uid: number, nickname: string) {
   const res = await store.addFriendHttp(uid)
   toast.info(res.message || (res.ok ? `已发送好友申请给 ${nickname}` : res.error || '请求失败'))
   loadRoom()
 }
 
-async function acceptFriend(uid, nickname) {
+async function acceptFriend(uid: number, nickname: string) {
   const res = await store.acceptFriendHttp(uid)
   if (res.ok) {
     toast.success(`已与 ${nickname} 成为好友`)
@@ -318,7 +322,7 @@ async function acceptFriend(uid, nickname) {
   }
 }
 
-function openInviteModal(pos) {
+function openInviteModal(pos: number) {
   invitePosition.value = pos
   inviteVisible.value = true
   loadInviteFriends()
@@ -332,16 +336,16 @@ async function loadInviteFriends() {
     onlineFriends.value = []
     return
   }
-  onlineFriends.value = (data.friends || []).filter((f) => f.is_online)
+  onlineFriends.value = (data.friends || []).filter((f: any) => f.is_online)
 }
 
-async function inviteFriend(friendId, nickname) {
+async function inviteFriend(friendId: number, nickname: string) {
   const res = await store.sendInviteHttp(friendId, roomId.value)
   inviteVisible.value = false
   toast.info(res.ok ? `已向 ${nickname} 发送邀请，等待对方回应...` : (res.error || '邀请失败'))
 }
 
-function respondInvite(response, reason) {
+function respondInvite(response: string, reason?: string) {
   rejectVisible.value = false
   store.respondInvite(response, reason)
 }
@@ -350,7 +354,7 @@ async function copyRoomCode() {
   try {
     await navigator.clipboard.writeText(roomId.value)
     toast.success(`房间号已复制: ${roomId.value}，发给好友即可加入！`)
-  } catch (e) {
+  } catch {
     const input = document.createElement('input')
     input.value = roomId.value
     document.body.appendChild(input)
@@ -368,7 +372,7 @@ async function leaveRoom() {
   router.push('/games/mahjong')
 }
 
-let unwatchStatus = null
+let unwatchStatus: (() => void) | null = null
 
 onMounted(async () => {
   await auth.checkSession()
