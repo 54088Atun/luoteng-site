@@ -57,13 +57,25 @@
   </section>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useAssetApi, assetPreview } from '@/api/assets'
+import type { AssetLike } from '@/api/assets'
+
+/** 列表卡片用到的素材字段 */
+interface AssetRow extends AssetLike {
+  id: number
+  title: string
+  kind: string
+  author?: string | null
+  source_name?: string | null
+  commercial_ok?: boolean
+  attribution_required?: boolean
+}
 
 const { getAssets } = useAssetApi()
 
-const list = ref([])
+const list = ref<AssetRow[]>([])
 const total = ref(0)
 const page = ref(1)
 const totalPages = ref(1)
@@ -96,7 +108,7 @@ async function load() {
     list.value = data.list || []
     total.value = data.total || 0
     totalPages.value = data.totalPages || 1
-  } catch (e) {
+  } catch {
     error.value = '加载失败，请稍后重试'
     list.value = []
   } finally {
@@ -109,15 +121,15 @@ function search() {
   load()
 }
 
-function go(p) {
+function go(p: number) {
   if (p < 1 || p > totalPages.value) return
   page.value = p
   load()
   window.scrollTo({ top: 0 })
 }
 
-function kindLabel(k) {
-  const map = { photo: '图片', icon: '图标', texture: '纹理', model: '模型', audio: '音频', video: '视频' }
+function kindLabel(k: string): string {
+  const map: Record<string, string> = { photo: '图片', icon: '图标', texture: '纹理', model: '模型', audio: '音频', video: '视频' }
   return map[k] || '素材'
 }
 

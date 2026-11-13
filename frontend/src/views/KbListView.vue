@@ -49,13 +49,23 @@
   </section>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useKbApi, kbTypeLabel } from '@/api/kb'
 
+/** 列表卡片用到的条目字段（接口返回的子集） */
+interface KbEntry {
+  id: number
+  type: string
+  title: string
+  summary?: string | null
+  tags?: string[] | null
+  license_name?: string | null
+}
+
 const { getEntries } = useKbApi()
 
-const list = ref([])
+const list = ref<KbEntry[]>([])
 const total = ref(0)
 const page = ref(1)
 const totalPages = ref(1)
@@ -86,7 +96,7 @@ async function load() {
     list.value = data.list || []
     total.value = data.total || 0
     totalPages.value = data.totalPages || 1
-  } catch (e) {
+  } catch {
     error.value = '加载失败，请稍后重试'
     list.value = []
   } finally {
@@ -99,7 +109,7 @@ function search() {
   load()
 }
 
-function go(p) {
+function go(p: number) {
   if (p < 1 || p > totalPages.value) return
   page.value = p
   load()

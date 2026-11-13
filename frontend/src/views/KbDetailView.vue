@@ -66,7 +66,7 @@
   </section>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { marked } from 'marked'
@@ -75,13 +75,35 @@ import { useKbApi, kbTypeLabel } from '@/api/kb'
 import { streamAiRequest } from '@/composables/useAi'
 import { useAuthStore } from '@/stores/auth'
 
+/** 详情页用到的条目字段 */
+interface KbEntry {
+  id: number
+  type: string
+  title: string
+  content: string
+  author?: string | null
+  published_at?: string | null
+  tags?: string[] | null
+  asset_ids?: number[] | null
+  ai_translation?: Record<string, string> | null
+  ai_assisted?: boolean
+}
+
+/** 许可信息（api/license_lib.php 返回的子集） */
+interface LicenseInfo {
+  code?: string
+  name?: string
+  commercial?: boolean
+  attribution?: boolean
+}
+
 const route = useRoute()
 const { getEntry, saveTranslation } = useKbApi()
 const auth = useAuthStore()
 
 // ---- 数据 ----
-const entry = ref(null)
-const license = ref({})
+const entry = ref<KbEntry | null>(null)
+const license = ref<LicenseInfo>({})
 const loading = ref(true)
 const error = ref('')
 
@@ -102,20 +124,20 @@ const assetLinks = computed(() => {
 
 // ---- Markdown 渲染 ----
 marked.setOptions({ breaks: true, gfm: true })
-function renderMarkdown(md) {
+function renderMarkdown(md: string): string {
   if (!md) return ''
-  const rawHtml = marked.parse(md)
+  const rawHtml = marked.parse(md) as string
   // dompurify 防 XSS：允许 markdown 产生的合法标签，拒绝 script/iframe 等
   // href 保留（DOMPurify 默认会拦掉 javascript: 等危险协议），否则正文里的链接全失效
   return DOMPurify.sanitize(rawHtml, {
     ADD_ATTR: ['target', 'rel'],
     FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'style', 'link'],
     FORBID_ATTR: ['onerror', 'onclick', 'onload', 'onmouseover']
-  })
+  }) as string
 }
 
 // ---- 日期格式化 ----
-function formatDate(s) {
+function formatDate(s?: string | null): string {
   if (!s) return ''
   const d = new Date(s)
   if (isNaN(d.getTime())) return s
@@ -127,7 +149,7 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const res = await getEntry(route.params.id)
+    const res = await getEntry(String(route.params.id))
     if (!res || res.success === false) {
       error.value = (res && res.message) || '条目不存在'
       return
@@ -140,7 +162,7 @@ async function load() {
     if (cached && typeof cached === 'object' && cached.en) {
       currentTranslation.value = cached.en
     }
-  } catch (e) {
+  } catch {
     error.value = '加载失败，请稍后重试'
   } finally {
     loading.value = false
@@ -177,7 +199,7 @@ async function doTranslate() {
       { scene: 'kb_translate', prompt },
       {
         timeoutMs: 120_000,
-        onDelta({ text }) {
+        onDelta({ text }: { text: string }) {
           // 逐帧增量必须累加：赋值会被下一帧覆盖，仅剩最后一两个字（且会被存进库）
           currentTranslation.value += text
         }
@@ -205,7 +227,7 @@ async function doTranslate() {
     // 显示翻译
     showOriginal.value = false
   } catch (e) {
-    error.value = '翻译失败：' + (e?.message || '未知错误')
+    error.value = '翻译失败：' + ((e as { message?: string } | null)?.message || '未知错误')
   } finally {
     translating.value = false
   }

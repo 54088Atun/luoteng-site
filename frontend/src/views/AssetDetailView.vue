@@ -94,20 +94,49 @@
   </section>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAssetApi, assetPreview, formatBytes } from '@/api/assets'
+import type { AssetLike } from '@/api/assets'
 import { streamAiRequest } from '@/composables/useAi'
 import { useAuthStore } from '@/stores/auth'
+
+/** 详情页用到的素材字段 */
+interface AssetDetail extends AssetLike {
+  title: string
+  kind: string
+  author?: string | null
+  source_url?: string | null
+  source_name?: string | null
+  width?: number | null
+  height?: number | null
+  bytes?: number | null
+}
+
+/** 许可信息（api/license_lib.php 返回的子集） */
+interface LicenseInfo {
+  code?: string
+  name?: string
+  commercial?: boolean
+  attribution?: boolean
+  attribution_text?: string | null
+  license_url?: string | null
+  download?: boolean
+}
+
+interface AssetTag {
+  slug: string
+  name: string
+}
 
 const route = useRoute()
 const { getAsset } = useAssetApi()
 const auth = useAuthStore()
 
-const asset = ref(null)
-const license = ref({})
-const tags = ref([])
+const asset = ref<AssetDetail | null>(null)
+const license = ref<LicenseInfo>({})
+const tags = ref<AssetTag[]>([])
 const sourceName = ref('')
 const loading = ref(true)
 const error = ref('')
@@ -124,8 +153,8 @@ const titleHasCjk = computed(() => /[\u4e00-\u9fa5]/.test(asset.value?.title || 
 const preview = computed(() => assetPreview(asset.value))
 const canDownload = computed(() => !!license.value.download)
 
-function kindLabel(k) {
-  const map = { photo: '图片', icon: '图标', texture: '纹理', model: '模型', audio: '音频', video: '视频' }
+function kindLabel(k: string): string {
+  const map: Record<string, string> = { photo: '图片', icon: '图标', texture: '纹理', model: '模型', audio: '音频', video: '视频' }
   return map[k] || '素材'
 }
 
@@ -133,7 +162,7 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const res = await getAsset(route.params.id)
+    const res = await getAsset(String(route.params.id))
     if (!res || res.success === false) {
       error.value = (res && res.message) || '素材不存在'
       return
@@ -143,7 +172,7 @@ async function load() {
     license.value = data.license || {}
     tags.value = data.tags || []
     sourceName.value = data.source?.name || data.asset?.source_name || '来源'
-  } catch (e) {
+  } catch {
     error.value = '加载失败，请稍后重试'
   } finally {
     loading.value = false
@@ -153,7 +182,7 @@ async function load() {
 async function copyText() {
   try {
     await navigator.clipboard.writeText(license.value.attribution_text || '')
-  } catch (e) {
+  } catch {
     // 剪贴板不可用时静默失败，用户仍可手动选中文本
   }
 }
@@ -179,7 +208,7 @@ async function toggleTranslate() {
       { scene: 'asset_translate', prompt },
       {
         timeoutMs: 60_000,
-        onDelta({ text }) {
+        onDelta({ text }: { text: string }) {
           // 逐帧增量：直接赋值会被下一帧覆盖，只剩最后一两个字
           translated.value += text
         }
@@ -200,7 +229,7 @@ async function toggleTranslate() {
     if (result.text) translated.value = result.text
     showTranslated.value = true
   } catch (e) {
-    transError.value = '翻译失败：' + (e?.message || '未知错误')
+    transError.value = '翻译失败：' + ((e as { message?: string } | null)?.message || '未知错误')
     translated.value = ''
   } finally {
     translating.value = false
