@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`62f0202`（master）+ 未提交改动：STATE 记录 composables 第 1 批与 router TS 化_
+_最后更新：2026-11-13　基线：`c0eae2e`（master）+ 未提交改动：STATE 记录 constants TS 化_
 
 ## 当前目标
 
@@ -54,6 +54,8 @@ _最后更新：2026-11-13　基线：`62f0202`（master）+ 未提交改动：S
 
 - [x] router 迁移到 TS（2026-11-13）：`router/index.js` → `index.ts`，`routes: RouteRecordRaw[]`，用 `declare module 'vue-router'` 声明 `title` / `maintenanceKey` / `requiresAuth` / `requiresVerifiedEmail` / `requiresAdmin` / `layout` 六个 meta 字段；`adminPathPerm(path: string): string | null`。覆盖率 39.6% → **41.7%（60/144）**。部署 `.build-info` = `13:03 / 62f0202`，浏览器回归：首页点导航「素材库」真实跳转 `/assets` 且卡片渲染、console 0；后台 `test3` 登录进 `/admin/dashboard`、直连 `/admin/users` 表格 11 行、退出后访问 `/admin/users` 正确 302 到 `/admin/login?redirect=/admin/users` 并可在重登后回跳，console 0。未覆盖「非管理员的模块级权限拒绝」分支（无对应账号）
 
+- [x] constants 迁移到 TS（2026-11-13）：`adminPerms` / `aiUsage` / `mailLogs` / `games` 四个常量表转 TS，补 `TagType` / `MailLogLabelRow` / `GameItem` 类型，`fmtInt` / `fmtTokens` / `fmtPct` 入参统一 `unknown`；6 个调用点改无扩展名。`type-check` / `lint` 全绿，覆盖率 41.7% → **44.4%（64/144）**。部署 `.build-info` = `13:09 / c0eae2e`，浏览器回归：`/games` 列出 5 款游戏 + 一键麻将、console 0；`test3` 登录后 `/admin/mail-logs` 表格 4 行、种类/状态/点击状态均为中文标签、筛选下拉正常、console 0，未执行任何清理操作
+
 ## 进行中
 
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
@@ -65,7 +67,7 @@ _最后更新：2026-11-13　基线：`62f0202`（master）+ 未提交改动：S
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：AI 域、`api/`、`utils/`、`plugins/`、`directives/`、`router/` 已完成；**基线 2026-11-13：41.7%（60/144）**，仅剩 9 个 `.js`：`main.js`、`composables/`（`useApi` / `useAi` / `useMahjongWS` / `useMahjongCanvas`）、`constants/`（`aiUsage` / `mailLogs` / `adminPerms` / `games`）
+5. 渐进 TS：仅剩 5 个 `.js` —— `main.js`、`composables/`（`useApi` / `useAi` / `useMahjongWS` / `useMahjongCanvas`）；**基线 2026-11-13：44.4%（64/144）**，建议顺序：`useApi` → `useAi` → 麻将两个（`useAi` 动 SSE 契约相关代码，改完跑 `ai_contract_selftest` 类检查）
 
 ## 已知坑
 
