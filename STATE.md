@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`718160c`（master）+ 未提交改动：W3 图源接入（CMA 替代 Openverse）_
+_最后更新：2026-11-13　基线：`17860c7`（master）+ 未提交改动：STATE 记录 CMA 测试站验收_
 
 ## 当前目标
 
@@ -36,7 +36,7 @@ _最后更新：2026-11-13　基线：`718160c`（master）+ 未提交改动：W
 
 - [x] W3 收尾 lint 清理（2026-11-13）：全仓 ESLint 清零——`ShareCardModal.vue` 删掉从未生效的 `<Transition>` 包装及配套死 CSS（父组件 `v-if="shareOpen"` 整体挂载/卸载组件，内部 transition 从未触发过动画，删除零行为变化）；`AdminDashboardView.vue` 删掉遗留死函数 `fillLastNDays`（实际使用的一直是 `fillLastNDaysMulti`）。改动为 2 文件 25 行纯删除。`npm run type-check` exit=0，`npm run lint` exit=0（仅 KbDetailView 2 条 v-html 预期警告）。属死代码清理，不影响线上行为，随下次发版带上即可，无需紧急部署
 
-- [x] W3 图源接入：Openverse → Cleveland Museum of Art（2026-11-13）。Openverse 实测**不可用**：本机解析 `128.242.250.157`、服务器解析 `2a03:2880:f131:83:face:b00c:0:25de`（均为 Facebook 地址段，DNS 污染），两端 curl 20s 超时 000；同机 `api.github.com` 200，排除服务器外网故障。改接 CMA Open Access（`openaccess-api.clevelandart.org`，200 / 1.5s / 无需 key / 作品图 CC0）：新增 `crawler/sources/cleveland.php` + `sql/2026_11_13_add_cleveland_source.sql`（源 id=12，`default_license=cc0`、`tier=0`、`rate_per_sec=0.50`、`ua_required=1`）+ `docs/licenses/cleveland-20261113.md`（条款页与 API 文档原文摘录，已取证）。测试库实测：dry-run 5 条 5/5 许可通过；真实跑 20 条 accepted=20；复跑 accepted=0（幂等）；第三轮 accepted=19、`last_cursor=skip:38`（条目级游标可前进）；入库 39 条全 `license_checked`、blocked=0；`images.print` 宽高/字节正确，`images.web` CDN 200 `image/jpeg` 405KB；`/api/assets.php?q=Nathaniel` 返回 `source_code=cleveland`、`commercial_ok=true`、`tier=0`、`download=true`。图片用 print 版原图，不取数十 MB 的 `full` TIF
+- [x] W3 图源接入：Openverse → Cleveland Museum of Art（2026-11-13）。Openverse 实测**不可用**：本机解析 `128.242.250.157`、服务器解析 `2a03:2880:f131:83:face:b00c:0:25de`（均为 Facebook 地址段，DNS 污染），两端 curl 20s 超时 000；同机 `api.github.com` 200，排除服务器外网故障。改接 CMA Open Access（`openaccess-api.clevelandart.org`，200 / 1.5s / 无需 key / 作品图 CC0）：新增 `crawler/sources/cleveland.php` + `sql/2026_11_13_add_cleveland_source.sql`（源 id=12，`default_license=cc0`、`tier=0`、`rate_per_sec=0.50`、`ua_required=1`）+ `docs/licenses/cleveland-20261113.md`（条款页与 API 文档原文摘录，已取证）。测试库实测：dry-run 5 条 5/5 许可通过；真实跑 20 条 accepted=20；复跑 accepted=0（幂等）；第三轮 accepted=19、`last_cursor=skip:38`（条目级游标可前进）。已随 `17860c7` 推送到 `origin/master`，测试站 webhook 部署完成后再跑 100 条（accepted=99，1 条游标重叠被幂等跳过），累计 **138 条**全 `license_checked`、`blocked=0`、无空 `thumb_path`/`original_url`。浏览器实测：`/assets` 列表 24 张卡片、首屏 6+ 缩略图、0 破图、分页 1/135、控制台无报错；`/assets/3250` 详情标题 / 主图（1194×893 正常渲染）/ CC0 许可卡 /「下载原文件」链接全部正常；`/kb` 与 `/api/kb.php` 均 200；`?kind=photo&commercial=1` 与 `page=999` 越界返回符合预期。图片用 print 版原图，不取数十 MB 的 `full` TIF
 
 ## 进行中
 
@@ -45,7 +45,7 @@ _最后更新：2026-11-13　基线：`718160c`（master）+ 未提交改动：W
 
 ## 下一步
 
-1. 陆筒分享 W3 收尾：`/kb` 已上线（表 + 列表/详情 + AI 翻译），译文落库仍需登录后人工验收（`SELECT ai_translation, ai_assisted FROM kb_entries WHERE id=1;`）；CMA 图源目前只在测试库，生产需执行 `sql/2026_11_13_add_cleveland_source.sql` 并随发版发布 `crawler/sources/cleveland.php`，再在生产跑一轮；Openverse 已因 DNS 污染放弃，Smithsonian 无媒体不可用，`docs/licenses/` 仅剩 smithsonian 未取证
+1. 陆筒分享 W3 收尾：**测试站已全部跑通**（`/assets` 列表与详情、`/kb`、CMA 138 条、许可卡与下载链接均实测通过），按用户指示**生产暂缓**；后续动生产时再执行 `sql/2026_11_13_add_cleveland_source.sql`、发布 `crawler/sources/cleveland.php` 并跑一轮。`/kb` 译文落库仍需登录后人工验收（`SELECT ai_translation, ai_assisted FROM kb_entries WHERE id=1;`）；Openverse 已因 DNS 污染放弃，Smithsonian 无媒体不可用，`docs/licenses/` 仅剩 smithsonian 未取证
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
