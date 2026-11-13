@@ -1154,18 +1154,6 @@ function localDateStr(d) {
   return `${y}-${m}-${day}`
 }
 
-function fillLastNDays(list, days) {
-  const result = []
-  const map = new Map(list.map(v => [v.date, parseInt(v.cnt)]))
-  for (let i = days - 1; i >= 0; i--) {
-    const d = new Date()
-    d.setDate(d.getDate() - i)
-    const dateStr = localDateStr(d)
-    result.push({ date: dateStr, cnt: map.get(dateStr) || 0 })
-  }
-  return result
-}
-
 // 多序列版本：按 keys 逐列补零，供邮件发送趋势（sent/failed）使用
 function fillLastNDaysMulti(list, days, keys) {
   const result = []

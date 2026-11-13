@@ -1,6 +1,5 @@
 <template>
   <Teleport to="body">
-    <Transition name="share-modal">
       <div
         class="share-modal"
         role="dialog"
@@ -37,7 +36,6 @@
           </div>
         </div>
       </div>
-    </Transition>
   </Teleport>
 </template>
 
@@ -378,16 +376,5 @@ function download() {
 .share-modal__btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-
-/* 进出场动画（与 lightbox 一致的淡入） */
-.share-modal-enter-active,
-.share-modal-leave-active {
-  transition: opacity 0.22s ease;
-}
-
-.share-modal-enter-from,
-.share-modal-leave-to {
-  opacity: 0;
 }
 </style>

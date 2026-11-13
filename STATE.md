@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `feat/share-core`（陆筒分享 W1）_
+_最后更新：2026-11-13　基线：`e06d67c`（master）+ 未提交改动：W3 收尾 lint 清理（2 文件纯删除）_
 
 ## 当前目标
 
@@ -34,6 +34,8 @@ _最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `fe
 
 - [x] 素材详情页标题 AI 翻译（2026-11-12）：`AssetDetailView.vue` 标题右侧加「译文（AI）」小按钮，按标题是否含中文自动决定英→中 / 中→英；复用 `ai-proxy.php` 流式链路，新增 `asset_translate` 场景（`max_tokens=200`）。素材表只有 `title` 一个自然语言字段（无 description），故只翻标题；结果仅前端展示不落库，避免为短文本做表结构变更。浏览器实测：`/assets/3246` 按钮渲染正常、未登录禁用并提示「需登录才能使用 AI 翻译」，`type-check` / ESLint / PHP 语法全绿
 
+- [x] W3 收尾 lint 清理（2026-11-13）：全仓 ESLint 清零——`ShareCardModal.vue` 删掉从未生效的 `<Transition>` 包装及配套死 CSS（父组件 `v-if="shareOpen"` 整体挂载/卸载组件，内部 transition 从未触发过动画，删除零行为变化）；`AdminDashboardView.vue` 删掉遗留死函数 `fillLastNDays`（实际使用的一直是 `fillLastNDaysMulti`）。改动为 2 文件 25 行纯删除。`npm run type-check` exit=0，`npm run lint` exit=0（仅 KbDetailView 2 条 v-html 预期警告）。属死代码清理，不影响线上行为，随下次发版带上即可，无需紧急部署
+
 ## 进行中
 
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
@@ -42,9 +44,10 @@ _最后更新：2026-11-11　基线：`bb995d1`（master）+ 未提交分支 `fe
 ## 下一步
 
 1. 陆筒分享 W3 剩余：`/kb` 骨架已落地（表 + 列表/详情 + AI 翻译），待做 —— 生产库执行 `sql/2026_11_23_share_kb.sql`；`/kb` 页面上线后人工验收（列表分页/类型筛选/Markdown 渲染/翻译按钮流式与缓存回读）；Openverse（网络可达性待解决）；`docs/licenses/` 里 smithsonian / openverse 两份仍标注未取证
-2. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
-3. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-4. 渐进 TS：AI 域已完成，其余按模块迁移；先跑 `node scripts/ts_coverage.mjs` 拿基线再排期
+2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
+3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
+4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
+5. 渐进 TS：AI 域已完成，其余按模块迁移；先跑 `node scripts/ts_coverage.mjs` 拿基线再排期
 
 ## 已知坑
 
