@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`b8591dd`（master）+ STATE 记录视图/组件 TS 第 20 批_
+_最后更新：2026-11-13　基线：`7f93687`（master）+ STATE 记录视图/组件 TS 第 21 批_
 
 ## 当前目标
 
@@ -108,6 +108,8 @@ _最后更新：2026-11-13　基线：`b8591dd`（master）+ STATE 记录视图/
 
 - [x] 视图 TS 第 20 批：维护页与作品集（2026-11-13）：`MaintenanceView`（`parseDT(s?: string | null)` 兼容 `state.resumeAt` 的 null、`pad(n: number)`、两个定时器句柄标 `ReturnType<typeof setInterval> | null`、卸载时判空再 clear）、`GalleryView`（`ArtworkItem` / `TaxonomyTag`、`gridRef: HTMLElement | null`、`goPage(action: 'first' | 'prev' | 'next' | 'last')`、`searchTimer` 句柄类型）。覆盖率 82.6% → **84.0%（121/144）**。构建 49.2s，部署 `.build-info` = `21:10 / b8591dd`；浏览器回归：`/gallery` 骨架消失后显示「暂无作品」（测试库无已发布作品），搜索框输入 `test` 后空态切换为「未找到匹配作品」（防抖路径执行正常）；`/maintenance` 因站点开放按设计 `router.replace('/')` 回首页；console 0
 
+- [x] 组件/视图 TS 第 21 批：导航栏与消息中心（2026-11-13）：`NavBar`（`NavItem`、`EN_HINTS: Record<string, string>`、`enHint(nav: NavItem)` / `isExtrasItem(nav: NavItem)`、`onMenuKeydown(e: KeyboardEvent)`、头像错误 `e.target as HTMLImageElement`；顺带把 `:aria-expanded="String(menuOpen)"` 改回布尔），`MessagesView`（`MessageItem` / `MessageKind` 联合、`pickList(res: unknown)` / `pickTotal(res: unknown)`、`expandedId: number | string | null`、`load(reset: boolean)` / `openMessage(item?: MessageItem)`）。覆盖率 84.0% → **85.4%（123/144）**。构建 52.6s，部署 `.build-info` = `21:16 / 7f93687`；浏览器回归：首页导航按接口渲染 6 个入口（首页/作品集/小小众页面/投稿/联系我们/个人中心），汉堡按钮 `aria-expanded` false→true→Escape 回 false 且 `open` class 同步；`/messages` 3 个 tab、首屏 10 行，切「投稿审核」后 10 行且 chip 为「投稿」，点「加载更多」10→17 行；console 0
+
 
 ## 进行中
 
@@ -120,7 +122,7 @@ _最后更新：2026-11-13　基线：`b8591dd`（master）+ STATE 记录视图/
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：**2026-11-13 基线 84.0%（121/144）**，`.js` 已清零；剩余 23 个 `.vue` 仍是无类型 script。建议先小页面/组件（`games/SnakeGame`、`games/TetrisGame`、`NavBar`、`ArtworkDetailView`、`GameCenterView`）再大页面（`AdminDashboardView`、`AdminReviewView`、`AdminArtworksView`、`AdminMahjongView`、麻将大厅、`ProfileView`、`HomeView`）；每批改完必须做一次浏览器回归，本轮已出现两次「类型检查通过但运行时静默失效」与一次「模板引用不存在函数但 JS 下不报错」
+5. 渐进 TS：**2026-11-13 基线 85.4%（123/144）**，`.js` 已清零；剩余 21 个 `.vue` 仍是无类型 script。建议先小页面/组件（`games/SnakeGame`、`games/TetrisGame`、`ArtworkDetailView`、`GameCenterView`、`ConfessionView`、`FortuneView`、`LuckMeterView`、`MoodboardView`、`RainView`、`SecretView`、`MahjongCountdownView`、`UploadView`、`UserPublicView`、`MyCollectionsView`）再大页面（`AdminDashboardView`、`AdminReviewView`、`AdminArtworksView`、`AdminMahjongView`、`MahjongLobbyView`、`ProfileView`、`HomeView`）；每批改完必须做一次浏览器回归，本轮已出现两次「类型检查通过但运行时静默失效」与一次「模板引用不存在函数但 JS 下不报错」
 
 ## 已知坑
 
