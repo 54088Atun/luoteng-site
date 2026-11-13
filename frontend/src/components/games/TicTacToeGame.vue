@@ -65,17 +65,21 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useLeaderboardApi } from '@/api/leaderboard'
 import { useGameStorage } from '@/composables/useGameStorage'
 
+type Player = 'X' | 'O'
+type GameMode = 'ai' | 'player'
+type Winner = Player | 'draw'
+
 const { submitScore } = useLeaderboardApi()
 const { addScore } = useGameStorage()
 
-const board = ref(Array(9).fill(''))
-const currentPlayer = ref('X')
-const gameMode = ref('ai')
+const board = ref<string[]>(Array(9).fill(''))
+const currentPlayer = ref<Player>('X')
+const gameMode = ref<GameMode>('ai')
 const gameOver = ref(false)
 const isAIThinking = ref(false)
 const xWins = ref(0)
@@ -85,7 +89,7 @@ const messageType = ref('')
 
 const STORAGE_KEY = 'tictactoe_stats'
 
-const winningLines = [
+const winningLines: number[][] = [
   [0, 1, 2], [3, 4, 5], [6, 7, 8],
   [0, 3, 6], [1, 4, 7], [2, 5, 8],
   [0, 4, 8], [2, 4, 6]
@@ -95,7 +99,7 @@ onMounted(() => {
   loadStats()
 })
 
-function loadStats() {
+function loadStats(): void {
   try {
     const stats = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')
     xWins.value = stats.xWins || 0
@@ -106,19 +110,19 @@ function loadStats() {
   }
 }
 
-function saveStats() {
+function saveStats(): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify({
     xWins: xWins.value,
     oWins: oWins.value
   }))
 }
 
-function setMode(mode) {
+function setMode(mode: GameMode): void {
   gameMode.value = mode
   reset()
 }
 
-function handleClick(index) {
+function handleClick(index: number): void {
   if (board.value[index] || gameOver.value || isAIThinking.value) return
 
   board.value[index] = currentPlayer.value
@@ -141,8 +145,10 @@ function handleClick(index) {
   }
 }
 
-function aiMove() {
-  const emptyCells = board.value.map((c, i) => (c === '' ? i : null)).filter(i => i !== null)
+function aiMove(): void {
+  const emptyCells = board.value
+    .map((c, i) => (c === '' ? i : null))
+    .filter((i): i is number => i !== null)
   if (emptyCells.length === 0 || gameOver.value) {
     isAIThinking.value = false
     return
@@ -168,7 +174,7 @@ function aiMove() {
   isAIThinking.value = false
 }
 
-function findBestMove(emptyCells) {
+function findBestMove(emptyCells: number[]): number {
   // 检查是否能赢
   for (const i of emptyCells) {
     board.value[i] = 'O'
@@ -194,17 +200,17 @@ function findBestMove(emptyCells) {
   return emptyCells[0]
 }
 
-function checkWinner() {
+function checkWinner(): boolean {
   return winningLines.some(([a, b, c]) =>
-    board.value[a] && board.value[a] === board.value[b] && board.value[a] === board.value[c]
+    Boolean(board.value[a]) && board.value[a] === board.value[b] && board.value[a] === board.value[c]
   )
 }
 
-function isBoardFull() {
+function isBoardFull(): boolean {
   return board.value.every(cell => cell !== '')
 }
 
-function endGame(winner) {
+function endGame(winner: Winner): void {
   gameOver.value = true
   isAIThinking.value = false
 
@@ -225,7 +231,7 @@ function endGame(winner) {
   }
 }
 
-function reset() {
+function reset(): void {
   board.value = Array(9).fill('')
   currentPlayer.value = 'X'
   gameOver.value = false

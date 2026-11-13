@@ -74,10 +74,21 @@
   </Teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+
+/** 快捷导航项 */
+interface NavItem {
+  path: string
+  name: string
+  en: string
+  icon: string
+  keywords: string
+  requiresAuth?: boolean
+  adminOnly?: boolean
+}
 
 const route = useRoute()
 const router = useRouter()
@@ -86,12 +97,12 @@ const auth = useAuthStore()
 const open = ref(false)
 const query = ref('')
 const activeIndex = ref(0)
-const inputEl = ref(null)
+const inputEl = ref<HTMLInputElement | null>(null)
 const isTouch = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches
 const hintText = isTouch ? '搜索' : '⌘K'
 
 /* 可跳转页面清单（含中文/英文/拼音关键词，便于模糊命中） */
-const NAV_ITEMS = [
+const NAV_ITEMS: NavItem[] = [
   { path: '/', name: '首页', en: 'Home', icon: '🏠', keywords: '主页 开始 home index' },
   { path: '/gallery', name: '作品集', en: 'Works', icon: '🖼️', keywords: '画廊 作品 相册 gallery works artwork' },
   { path: '/extras', name: '小小众页面', en: 'Extras', icon: '🧩', keywords: '小页面 趣味 集合 extras mini' },
@@ -122,7 +133,7 @@ const filtered = computed(() => {
 })
 
 /* 高亮命中的中文/英文片段 */
-function highlight(text) {
+function highlight(text: string): string {
   const q = query.value.trim()
   if (!q) return text
   const lower = text.toLowerCase()
@@ -135,7 +146,7 @@ function highlight(text) {
   )
 }
 
-function openPanel() {
+function openPanel(): void {
   open.value = true
   activeIndex.value = 0
   nextTick(() => {
@@ -144,17 +155,17 @@ function openPanel() {
   })
 }
 
-function close() {
+function close(): void {
   open.value = false
   query.value = ''
 }
 
-function go(item) {
+function go(item: NavItem): void {
   close()
   router.push(item.path)
 }
 
-function onInputKeydown(e) {
+function onInputKeydown(e: KeyboardEvent): void {
   const list = filtered.value
   if (e.key === 'ArrowDown') {
     e.preventDefault()
@@ -173,13 +184,14 @@ function onInputKeydown(e) {
 }
 
 /* 全局快捷键：Ctrl/⌘+K 或 /（不在输入框内时） */
-function isTypingTarget(el) {
+function isTypingTarget(el?: Element | null): boolean {
   if (!el) return false
   const tag = el.tagName
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable
+  const contentEditable = el instanceof HTMLElement && el.isContentEditable
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || contentEditable
 }
 
-function onGlobalKeydown(e) {
+function onGlobalKeydown(e: KeyboardEvent): void {
   const mod = e.ctrlKey || e.metaKey
   if (mod && (e.key === 'k' || e.key === 'K')) {
     e.preventDefault()
@@ -192,7 +204,7 @@ function onGlobalKeydown(e) {
     close()
     return
   }
-  if (!open.value && e.key === '/' && !isTypingTarget(e.target)) {
+  if (!open.value && e.key === '/' && !isTypingTarget(e.target as Element | null)) {
     e.preventDefault()
     openPanel()
   }
