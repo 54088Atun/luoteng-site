@@ -1,4 +1,4 @@
-import { useApi } from '@/composables/useApi.js'
+import { useApi } from '@/composables/useApi'
 
 /** 消息列表查询参数 */
 export interface NotificationsListParams {

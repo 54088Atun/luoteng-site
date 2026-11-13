@@ -1,4 +1,4 @@
-import { useApi } from '@/composables/useApi.js'
+import { useApi } from '@/composables/useApi'
 
 /** 知识库列表查询参数（与 api/kb.php 的 GET 参数一致） */
 export interface KbListParams {

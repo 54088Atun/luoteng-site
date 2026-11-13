@@ -2,7 +2,7 @@ import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import { useRouter } from 'vue-router'
 import { MahjongWSClient, setJWT } from '@/composables/useMahjongWS.js'
-import { useApi } from '@/composables/useApi.js'
+import { useApi } from '@/composables/useApi'
 import { reportError } from '@/utils/errorMonitor'
 
 const API_BASE = '/mj'

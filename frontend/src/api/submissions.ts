@@ -1,4 +1,4 @@
-import { useApi } from '@/composables/useApi.js'
+import { useApi } from '@/composables/useApi'
 
 /** 投稿类型 */
 export type SubmissionType = 'artwork' | 'mini'

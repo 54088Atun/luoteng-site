@@ -1,4 +1,4 @@
-import { useApi } from '@/composables/useApi.js'
+import { useApi } from '@/composables/useApi'
 
 export function useChangelogApi() {
   const { get, post, del } = useApi()

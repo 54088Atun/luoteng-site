@@ -1,4 +1,4 @@
-import { useApi } from '@/composables/useApi.js'
+import { useApi } from '@/composables/useApi'
 
 // 与 useApi 相同的 API 基础路径（导出 Blob 时需拼出完整 URL）
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'

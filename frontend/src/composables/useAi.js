@@ -2,7 +2,7 @@
 //  - ask()            : 前台一次性问答，走 /api/ai-proxy.php（SSE，需登录会话）
 //  - streamChat()     : 客服流式对话，走 /api/chatbot_stream.php（SSE，逐字返回 + 思考/工具轨迹）
 //  - streamAiRequest(): 通用 SSE 客户端（P0-17），ai-proxy / ai_writer 等流式端点共用
-import { buildApiUrl, buildApiHeaders, refreshCsrfToken } from '@/composables/useApi.js'
+import { buildApiUrl, buildApiHeaders, refreshCsrfToken } from '@/composables/useApi'
 import { reportError } from '@/utils/errorMonitor'
 
 /* ================================================================== */

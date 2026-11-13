@@ -3,7 +3,7 @@
 // - 作品集 / 页面开关：GET /api/maintenance.php → { gallery, pages: { key: bool } }
 // 模块级单例缓存 + 幂等刷新，避免各页面重复请求。
 import { reactive } from 'vue'
-import { useApi } from '@/composables/useApi.js'
+import { useApi } from '@/composables/useApi'
 
 interface MaintenanceState {
   loading: boolean

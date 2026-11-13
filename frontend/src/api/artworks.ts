@@ -1,4 +1,4 @@
-import { useApi } from '@/composables/useApi.js'
+import { useApi } from '@/composables/useApi'
 
 /** 作品列表筛选条件 */
 export interface ArtworkFilters {

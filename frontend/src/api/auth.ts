@@ -1,4 +1,4 @@
-import { useApi } from '@/composables/useApi.js'
+import { useApi } from '@/composables/useApi'
 
 /** 注册表单字段（字段以后端 register.php 校验为准） */
 export interface RegisterPayload {

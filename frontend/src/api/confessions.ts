@@ -1,4 +1,4 @@
-import { useApi } from '@/composables/useApi.js'
+import { useApi } from '@/composables/useApi'
 
 export function useConfessionsApi() {
   const { get, post, del } = useApi()

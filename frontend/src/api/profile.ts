@@ -1,4 +1,4 @@
-import { useApi } from '@/composables/useApi.js'
+import { useApi } from '@/composables/useApi'
 
 /** 资料更新入参（字段均可选，后端按传入项更新） */
 export interface UpdateProfileInput {

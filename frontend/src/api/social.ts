@@ -1,4 +1,4 @@
-import { useApi } from '@/composables/useApi.js'
+import { useApi } from '@/composables/useApi'
 
 // 点赞/收藏/作者公开页/我的互动 聚合 API
 export function useSocialApi() {

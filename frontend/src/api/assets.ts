@@ -1,4 +1,4 @@
-import { useApi } from '@/composables/useApi.js'
+import { useApi } from '@/composables/useApi'
 
 /** 素材列表查询参数（与 api/assets.php 的 GET 参数一致） */
 export interface AssetListParams {

@@ -1,4 +1,4 @@
-import { useApi } from '@/composables/useApi.js'
+import { useApi } from '@/composables/useApi'
 
 // 当前月份 key：YYYY-MM（本地时区）
 export function currentMonthKey(): string {
