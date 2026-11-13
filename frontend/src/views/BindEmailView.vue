@@ -68,7 +68,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthApi } from '@/api/auth'
@@ -92,7 +92,7 @@ const redirect = computed(() => {
 const afterText = computed(() => (redirect.value ? '继续之前的操作' : '进入个人中心'))
 
 // 页面形态：未登录 / 已验证 / 待重发 / 待绑定
-const phase = computed(() => {
+const phase = computed<'login' | 'ok' | 'resend' | 'bind'>(() => {
   if (!auth.isLoggedIn) return 'login'
   if (auth.emailVerified) return 'ok'
   if (auth.hasEmail) return 'resend'
@@ -105,12 +105,12 @@ onMounted(async () => {
   if (auth.user?.email) email.value = ''
 })
 
-function setMsg(text, type) {
+function setMsg(text: string, type: string): void {
   msg.value = text
   msgType.value = type
 }
 
-async function bind() {
+async function bind(): Promise<void> {
   setMsg('', '')
   const value = email.value.trim()
   if (!value) {
@@ -135,7 +135,7 @@ async function bind() {
   }
 }
 
-async function resend() {
+async function resend(): Promise<void> {
   setMsg('', '')
   busy.value = true
   if (!auth.csrfToken) await auth.checkSession()
@@ -152,16 +152,16 @@ async function resend() {
   }
 }
 
-function goChangeEmail() {
+function goChangeEmail(): void {
   // 换邮箱走个人中心（邮箱变更会强制重置验证状态并重发验证邮件）
   router.push('/profile')
 }
 
-function goLogin() {
+function goLogin(): void {
   router.push({ path: '/', query: { action: 'login', redirect: route.fullPath } })
 }
 
-function goAfter() {
+function goAfter(): void {
   if (redirect.value) {
     router.push(redirect.value)
     return

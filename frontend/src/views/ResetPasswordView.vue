@@ -85,7 +85,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthApi } from '@/api/auth'
@@ -111,7 +111,7 @@ const fatal = ref('')
 const done = ref(false)
 const doneMsg = ref('密码重置成功，已自动登录')
 // 链接预校验：'checking' | 'ok' | 'invalid'
-const peekState = ref('checking')
+const peekState = ref<'checking' | 'ok' | 'invalid'>('checking')
 
 const redirect = computed(() => {
   const r = route.query.redirect
@@ -120,7 +120,7 @@ const redirect = computed(() => {
 
 // 前置校验重置链接：无效/已用/过期/不匹配时提前给出提示，避免用户白填一遍密码。
 // 请求失败一律静默降级为可填表单，保持原有行为，不阻塞页面。
-async function peekLink() {
+async function peekLink(): Promise<void> {
   if (!selector.value || !token.value) return
   peekState.value = 'checking'
   try {
@@ -149,7 +149,7 @@ async function peekLink() {
 
 onMounted(peekLink)
 
-async function submit() {
+async function submit(): Promise<void> {
   errMsg.value = ''
   if (!/^\S{8,20}$/.test(newPassword.value)) {
     errMsg.value = '密码需为 8-20 位，可使用数字、字母和特殊字符'
@@ -184,15 +184,15 @@ async function submit() {
   }
 }
 
-function goForgot() {
+function goForgot(): void {
   router.push('/forgot-password')
 }
 
-function goLogin() {
+function goLogin(): void {
   router.push({ path: '/', query: { action: 'login' } })
 }
 
-async function goAfter() {
+async function goAfter(): Promise<void> {
   if (redirect.value) {
     router.push(redirect.value)
     return
