@@ -1,5 +1,5 @@
 // A-09：后台可写模块常量（与后端 api/config.php ADMIN_MODULES 保持一致）
-export const ADMIN_MODULES = {
+export const ADMIN_MODULES: Record<string, string> = {
   users: '用户管理',
   mail: '邮件管理',
   visits: '访问日志',

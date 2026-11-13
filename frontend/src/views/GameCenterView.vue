@@ -158,7 +158,7 @@ import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useGameStorage } from '@/composables/useGameStorage'
-import { GAMES, MAHJONG, GAME_IDS } from '@/constants/games.js'
+import { GAMES, MAHJONG, GAME_IDS } from '@/constants/games'
 import { useLeaderboardApi, currentMonthKey } from '@/api/leaderboard'
 import { useToast } from '@/composables/useToast'
 

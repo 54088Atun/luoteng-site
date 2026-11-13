@@ -415,8 +415,8 @@ import {
   mailStatusLabel,
   mailStatusTagType,
   mailClickResultLabel
-} from '@/constants/mailLogs.js'
-import { aiSceneLabel, aiSceneTagType, fmtTokens } from '@/constants/aiUsage.js'
+} from '@/constants/mailLogs'
+import { aiSceneLabel, aiSceneTagType, fmtTokens } from '@/constants/aiUsage'
 
 use([
   CanvasRenderer,

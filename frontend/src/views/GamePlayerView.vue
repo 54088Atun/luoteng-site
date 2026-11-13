@@ -31,7 +31,7 @@
 <script setup>
 import { computed, defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
-import { GAMES, MAHJONG } from '@/constants/games.js'
+import { GAMES, MAHJONG } from '@/constants/games'
 
 const route = useRoute()
 const gameId = computed(() => route.params.id)

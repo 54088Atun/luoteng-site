@@ -3,7 +3,20 @@
 // - 已 Vue 化的游戏（snake / tictactoe / tetris）通过 GamePlayer 动态加载组件
 // - 开源引入的静态游戏（game2048 / bubbles）通过 iframe 加载，url 指向各自的 index.html
 // - 麻将（MAHJONG）走独立 Vue 路由
-export const GAMES = [
+
+export interface GameItem {
+  id: string
+  name: string
+  icon: string
+  description: string
+  category: string
+  /** 服务端榜单游戏名（/api/leaderboard.php 白名单） */
+  lb: string
+  /** 仅静态游戏：iframe 加载的 index.html 路径 */
+  url?: string
+}
+
+export const GAMES: GameItem[] = [
   {
     id: 'snake',
     name: '贪吃蛇',
@@ -48,7 +61,7 @@ export const GAMES = [
   }
 ]
 
-export const MAHJONG = {
+export const MAHJONG: GameItem = {
   id: 'mahjong',
   name: '一键麻将',
   icon: '🀄',
@@ -57,5 +70,5 @@ export const MAHJONG = {
   lb: 'mahjong'
 }
 
-export const GAME_IDS = [...GAMES.map(g => g.id), MAHJONG.id]
-export const LB_GAME_IDS = [...GAMES.map(g => g.lb), MAHJONG.lb]
+export const GAME_IDS: string[] = [...GAMES.map(g => g.id), MAHJONG.id]
+export const LB_GAME_IDS: string[] = [...GAMES.map(g => g.lb), MAHJONG.lb]

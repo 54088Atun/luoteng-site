@@ -262,7 +262,7 @@ import {
   mailStatusLabel as statusLabel,
   mailStatusTagType as statusTagType,
   mailClickResultLabel as clickResultLabel
-} from '@/constants/mailLogs.js'
+} from '@/constants/mailLogs'
 
 const adminApi = useAdminApi()
 const auth = useAuthStore()
