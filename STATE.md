@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`b8df72b`（master）+ STATE 记录视图/组件 TS 第 11 批_
+_最后更新：2026-11-13　基线：`570ad7f`（master）+ STATE 记录视图/组件 TS 第 12 批_
 
 ## 当前目标
 
@@ -90,6 +90,8 @@ _最后更新：2026-11-13　基线：`b8df72b`（master）+ STATE 记录视图/
 
 - [x] 视图 TS 第 11 批：操作日志与维护管理（2026-11-13）：`AdminLogsView`（`LogRow` / `LogActionOption` / `LogFilters`、`ACTION_LABELS: Record<string, string>`、`buildQuery(): Record<string, string | number>`、日期区间 `string[]`）、`AdminMaintenanceView`（`PageToggle` / `PageGroup` / `MaintenanceState`、`el-switch` 回调 `val: string | number | boolean`、`disablePastDate(date: Date)`、`timeShortcuts` 显式标注）。覆盖率 70.1% → **71.5%（103/144）**。构建 54.2s，部署 `.build-info` = `20:21 / b8df72b`；浏览器回归：`/admin/logs` 531 条 18 页、动作中文化（`login`→登录）与 IP 正常、翻页、关键词「media_delete」筛出 42 条且回到第 1 页、「清理日志」弹窗文案/天数/清空确认词齐全（未执行清理）；`/admin/maintenance` 5 张卡片 17 个开关状态正确，「听雨」关→组头出现「1 个已关闭」→再开恢复；「全站闭站」弹窗正常打开且取消后开关回落（站点仍开放）；两页 console 0
 
+- [x] 视图 TS 第 12 批：邮件去向与访问日志（2026-11-13）：`AdminMailLogsView`（`MailLogRow extends MailLogLabelRow`、`MailPurposeOption` / `MailSummary` / `MailFilters`、`resendingId: number | null`）、`AdminVisitLogsView`（`VisitLogRow` / `VisitPageOption` / `VisitSummary` / `VisitFilters`、`migrated: boolean | null`、`shortKey(key?: string)`）。覆盖率 71.5% → **72.9%（105/144）**。构建 42.9s，部署 `.build-info` = `20:28 / 570ad7f`；浏览器回归：`/admin/mail-logs` 5 张统计卡（4 总发送 / 4 已发出 / 0 失败 / 2 已点击 / 50%）、4 行表格、种类下拉「邮箱验证」、筛选「发送失败」得 0 行空态、重置恢复；`/admin/visit-logs` 6 张统计卡（309 总访问 / 163 陌生人）、30 行 + 11 页、翻页到第 2 页正常（首行登录用户 @test3）、筛选「陌生人」163 条且回到第 1 页、重置恢复；两页 console 0
+
 
 ## 进行中
 
@@ -102,7 +104,7 @@ _最后更新：2026-11-13　基线：`b8df72b`（master）+ STATE 记录视图/
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：**2026-11-13 基线 71.5%（103/144）**，`.js` 已清零；剩余 41 个 `.vue` 仍是无类型 script。建议先小页面（`AdminMailLogsView`、`AdminVisitLogsView`、`AdminExtraPagesView`、`AdminMediaView`）再大页面（`AdminDashboardView`、`AdminReviewView`、麻将大厅/房间列表、`ProfileView`）；每批改完必须做一次浏览器回归，本轮已出现两次「类型检查通过但运行时静默失效」与一次「模板引用不存在函数但 JS 下不报错」
+5. 渐进 TS：**2026-11-13 基线 72.9%（105/144）**，`.js` 已清零；剩余 39 个 `.vue` 仍是无类型 script。建议先小页面/组件（`LogPurgeDialog`、`AdminExtraPagesView`、`AdminMediaView`、`games/*`、`QuickNavModal`、`MessageBell`）再大页面（`AdminDashboardView`、`AdminReviewView`、`AdminArtworksView`、`AdminMahjongView`、麻将大厅、`ProfileView`、`HomeView`）；每批改完必须做一次浏览器回归，本轮已出现两次「类型检查通过但运行时静默失效」与一次「模板引用不存在函数但 JS 下不报错」
 
 ## 已知坑
 
