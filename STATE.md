@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`790bf4b`（master）+ STATE 记录视图/组件 TS 第 4 批_
+_最后更新：2026-11-13　基线：`7cb63bd`（master）+ STATE 记录视图/组件 TS 第 5 批_
 
 ## 当前目标
 
@@ -76,6 +76,8 @@ _最后更新：2026-11-13　基线：`790bf4b`（master）+ STATE 记录视图/
 
 - [x] 视图 TS 第 4 批：App 与两个小页面（2026-11-13）：`App.vue`（`onKeydown(e: KeyboardEvent)`、`onEntryClick(e: MouseEvent)` + `HTMLAnchorElement` 收窄、`mntTimer` 标 `ReturnType<typeof setInterval>`）；`ChangelogView`（`ChangelogItem` 类型、`formatDate(value?)`）；`NotFoundView` 空脚本转 `lang="ts"`。**顺带修掉一处潜在运行时错误**：`App.vue` 的 `<transition>` 上挂了 4 个 `@before-leave/@before-enter/@after-leave/@after-enter="onTl(...)"`，但全仓没有 `onTl` 函数（死钩子，一旦触发就是 `onTl is not defined`），迁移时删除。覆盖率 57.6% → **59.7%（86/144）**。构建 19.1s，部署 `.build-info` = `15:56 / 790bf4b`；浏览器回归：`/changelog` 标题 + 1 条记录（v2.8 / 2026-08-21，日期格式化正常）；未知路径 `/definitely-not-a-page-xyz` 渲染麻将牌 404（标题、`404`、两个按钮、返回链接齐全）；首页点导航「素材库」走 SPA 过渡后 URL `/assets`、24 卡 24 图正常，console 仅有既有 a11y issue、无 `onTl` 报错
 
+- [x] 视图/组件 TS 第 5 批：AI 文案条、公告弹窗与备份页（2026-11-13）：`AiWriterBar`（类型化 props/emits、`activeStream` 标 `ReturnType<typeof streamAiRequest>`、`labels: Record<string,string>`、`run(action: string)`）；`AnnouncementModal`（`Announcement` 类型、`Set<string>`、`track(id, 'view' | 'close')`）；`AdminBackupView`（`TABLE_LABELS: Record<string,string>`、`checkedTables: string[]`，删掉空 `onMounted`）。覆盖率 59.7% → **61.8%（89/144）**。构建 20.2s，部署 `.build-info` = `15:59 / 7cb63bd`；浏览器回归：清掉 `announcement_dismissed` 后首页弹出公告（标题 + 282 字正文），点「我知道了」关闭并回写 localStorage；`/admin/announcement` 编辑弹窗内 `.ai-writer-bar` 显示 5 个动作（正文为空时全部 disabled）；`/admin/backup` 11 个表复选框全选、两个导出按钮可用；三页 console 0
+
 
 ## 进行中
 
@@ -88,7 +90,7 @@ _最后更新：2026-11-13　基线：`790bf4b`（master）+ STATE 记录视图/
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：**2026-11-13 基线 59.7%（86/144）**，`.js` 已清零；剩余 58 个 `.vue` 仍是无类型 script。建议先小页面（`AiWriterBar`、`AnnouncementModal`、`AdminBackupView`、`AdminFeedbackView`）再大页面（`AdminDashboardView`、麻将大厅/房间列表、`ProfileView`）；每批改完必须做一次浏览器回归，本轮已出现两次「类型检查通过但运行时静默失效」与一次「模板引用不存在函数但 JS 下不报错」
+5. 渐进 TS：**2026-11-13 基线 61.8%（89/144）**，`.js` 已清零；剩余 55 个 `.vue` 仍是无类型 script。建议先小页面（`AdminFeedbackView`、`AdminConfigView`、`DesignSystemView`、`ExtrasView`、`VerifyEmailView`）再大页面（`AdminDashboardView`、麻将大厅/房间列表、`ProfileView`）；每批改完必须做一次浏览器回归，本轮已出现两次「类型检查通过但运行时静默失效」与一次「模板引用不存在函数但 JS 下不报错」
 
 ## 已知坑
 
