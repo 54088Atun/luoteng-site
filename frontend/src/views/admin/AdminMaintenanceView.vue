@@ -117,17 +117,41 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { reactive, ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { useAdminApi } from '@/api/admin'
 
+/** 单个前台页面的维护开关配置 */
+interface PageToggle {
+  key: string
+  name: string
+  path: string
+}
+
+/** 一级分组（组内为二级页面开关） */
+interface PageGroup {
+  key: string
+  label: string
+  desc: string
+  items: PageToggle[]
+}
+
+/** 维护状态（后端返回的 site_closed + maintenance） */
+interface MaintenanceState {
+  site_closed: boolean
+  maintenance: {
+    gallery: boolean
+    pages: Record<string, boolean>
+  }
+}
+
 const auth = useAuthStore()
 const { getMaintenance, toggleMaintenance } = useAdminApi()
 
 const loading = ref(false)
-const state = reactive({
+const state = reactive<MaintenanceState>({
   site_closed: false,
   maintenance: { gallery: true, pages: {} }
 })
@@ -142,7 +166,7 @@ const isObserver = computed(() => auth.user?.role === 'observer')
 const canEditSite = computed(() => auth.user?.role === 'super_admin')
 
 // 前台页面分组（一级 → 二级），与后端 loadMaintenance 默认键一一对应
-const pageGroups = [
+const pageGroups: PageGroup[] = [
   {
     key: 'content',
     label: '内容 · 作品集',
@@ -182,14 +206,14 @@ const pageGroups = [
 ]
 
 // 某组当前关闭数量（用于组头提示）
-function groupDesc(group) {
+function groupDesc(group: PageGroup): string {
   const closed = group.items.filter((p) => state.maintenance.pages[p.key] === false)
   return closed.length ? `${closed.length} 个已关闭` : ''
 }
 
 // 已在闭站时的摘要展示
 const siteDetailText = computed(() => {
-  const parts = []
+  const parts: string[] = []
   if (state.site_closed) {
     if (siteDetail.announcement) parts.push(`公告：${siteDetail.announcement}`)
     if (siteDetail.resume_at) parts.push(`预计 ${siteDetail.resume_at} 恢复`)
@@ -198,7 +222,7 @@ const siteDetailText = computed(() => {
 })
 
 // 恢复时间快捷项
-const timeShortcuts = [
+const timeShortcuts: Array<{ text: string; value: () => Date }> = [
   {
     text: '30 分钟后',
     value: () => new Date(Date.now() + 30 * 60000)
@@ -226,19 +250,19 @@ const timeShortcuts = [
   }
 ]
 
-function disablePastDate(date) {
+function disablePastDate(date: Date): boolean {
   return date.getTime() < Date.now() - 3600000
 }
 
 // 默认预计恢复 = 1 小时后，取整到分钟
-function defaultResumeAt() {
+function defaultResumeAt(): string {
   const d = new Date(Date.now() + 3600000)
   d.setSeconds(0, 0)
-  const p = (n) => String(n).padStart(2, '0')
+  const p = (n: number): string => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:00`
 }
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   try {
     const res = await getMaintenance()
@@ -250,7 +274,8 @@ async function load() {
     } else {
       ElMessage.error(res.message || '加载维护状态失败')
     }
-  } catch (err) {
+  } catch (e) {
+    const err = e as { message?: string } | null
     ElMessage.error(err?.message || '加载维护状态失败')
   } finally {
     loading.value = false
@@ -258,7 +283,7 @@ async function load() {
 }
 
 // 全站开关：开启 → 弹窗补公告与恢复时间；关闭 → 直接开放
-async function onSiteSwitchChange(val) {
+async function onSiteSwitchChange(val: string | number | boolean): Promise<void> {
   if (!canEditSite.value) {
     ElMessage.warning('仅超级管理员可操作全站闭站')
     state.site_closed = !val
@@ -274,12 +299,12 @@ async function onSiteSwitchChange(val) {
   await doSiteToggle({})
 }
 
-function cancelSiteClose() {
+function cancelSiteClose(): void {
   siteDialogVisible.value = false
   state.site_closed = false
 }
 
-async function confirmSiteClose() {
+async function confirmSiteClose(): Promise<void> {
   siteSubmitting.value = true
   try {
     await doSiteToggle({
@@ -292,7 +317,7 @@ async function confirmSiteClose() {
   }
 }
 
-async function doSiteToggle(extra) {
+async function doSiteToggle(extra: Record<string, string>): Promise<void> {
   const res = await toggleMaintenance('site', extra)
   if (res.success) {
     ElMessage.success(res.msg || '操作成功')
@@ -303,7 +328,7 @@ async function doSiteToggle(extra) {
   }
 }
 
-async function toggle(target) {
+async function toggle(target: string): Promise<void> {
   const res = await toggleMaintenance(target)
   if (res.success) {
     ElMessage.success(res.msg || '操作成功')
@@ -316,7 +341,7 @@ async function toggle(target) {
   }
 }
 
-async function togglePage(key, _value) {
+async function togglePage(key: string, _value: string | number | boolean): Promise<void> {
   if (isObserver.value) return
   const target = `pages.${key}`
   const res = await toggleMaintenance(target)

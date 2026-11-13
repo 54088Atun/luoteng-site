@@ -145,7 +145,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Download, Delete } from '@element-plus/icons-vue'
@@ -153,27 +153,52 @@ import { useAdminApi } from '@/api/admin'
 import { useAuthStore } from '@/stores/auth'
 import LogPurgeDialog from '@/components/admin/LogPurgeDialog.vue'
 
+/** 单条操作日志（后端 admin_logs 表投影） */
+interface LogRow {
+  id: number
+  admin_id: number | string
+  admin_name?: string
+  action: string
+  detail?: string
+  ip?: string
+  created_at: string
+}
+
+/** 操作类型分布项（筛选下拉） */
+interface LogActionOption {
+  action: string
+  count?: number
+}
+
+interface LogFilters {
+  keyword: string
+  adminName: string
+  action: string
+  /** 空数组或 [开始日期, 结束日期] */
+  dateRange: string[]
+}
+
 const adminApi = useAdminApi()
 const auth = useAuthStore()
 
-const logs = ref([])
+const logs = ref<LogRow[]>([])
 const total = ref(0)
 const page = ref(1)
 const pages = ref(1)
 const loading = ref(false)
 const exporting = ref(false)
 
-const filters = reactive({
+const filters = reactive<LogFilters>({
   keyword: '',
   adminName: '',
   action: '',
   dateRange: []
 })
 
-const actionOptions = ref([])
+const actionOptions = ref<LogActionOption[]>([])
 
 // 操作类型 → 中文可读名（未知动作回退原名）
-const ACTION_LABELS = {
+const ACTION_LABELS: Record<string, string> = {
   login: '登录',
   save_artwork: '新增作品',
   update_artwork: '编辑作品',
@@ -200,12 +225,12 @@ const ACTION_LABELS = {
   ai_writer: 'AI 文案'
 }
 
-function actionLabel(action) {
+function actionLabel(action: string): string {
   return ACTION_LABELS[action] || action
 }
 
-function buildQuery() {
-  const q = { page: page.value }
+function buildQuery(): Record<string, string | number> {
+  const q: Record<string, string | number> = { page: page.value }
   if (filters.keyword.trim()) q.keyword = filters.keyword.trim()
   if (filters.adminName.trim()) q.admin_name = filters.adminName.trim()
   if (filters.action) q.action = filters.action
@@ -216,7 +241,7 @@ function buildQuery() {
   return q
 }
 
-const fetchLogs = async () => {
+const fetchLogs = async (): Promise<void> => {
   loading.value = true
   try {
     const res = await adminApi.getLogs(buildQuery())
@@ -228,14 +253,15 @@ const fetchLogs = async () => {
     } else {
       ElMessage.error('获取日志失败')
     }
-  } catch (err) {
+  } catch (e) {
+    const err = e as { message?: string } | null
     ElMessage.error(err?.message || '获取日志失败')
   } finally {
     loading.value = false
   }
 }
 
-const fetchActions = async () => {
+const fetchActions = async (): Promise<void> => {
   const res = await adminApi.getLogActions()
   if (res.ok && Array.isArray(res.actions)) {
     actionOptions.value = res.actions
@@ -271,7 +297,7 @@ const handleNext = () => {
 }
 
 // CSV 导出：原生 fetch 拿 Blob（与 useApi 的 JSON 解析分离），携带同源会话
-const handleExport = async () => {
+const handleExport = async (): Promise<void> => {
   if (auth.isObserver) {
     ElMessage.warning('观察者仅可查看，不可导出')
     return
@@ -313,7 +339,8 @@ const handleExport = async () => {
     a.remove()
     URL.revokeObjectURL(url)
     ElMessage.success('已导出 CSV（最多 5 万条，如需更多请缩小筛选范围）')
-  } catch (err) {
+  } catch (e) {
+    const err = e as { message?: string } | null
     ElMessage.error(err?.message || '导出失败')
   } finally {
     exporting.value = false
@@ -336,13 +363,13 @@ const openPurge = () => {
 }
 
 /** 清理成功后统一收尾：回到第一页并刷新列表与动作分布 */
-const afterPurge = async () => {
+const afterPurge = async (): Promise<void> => {
   purgeVisible.value = false
   page.value = 1
   await Promise.all([fetchLogs(), fetchActions()])
 }
 
-const handlePurge = async (keepDays) => {
+const handlePurge = async (keepDays: number): Promise<void> => {
   purging.value = true
   try {
     const res = await adminApi.purgeLogs(keepDays)
@@ -359,14 +386,15 @@ const handlePurge = async (keepDays) => {
     } else {
       ElMessage.error(res.msg || '清理失败')
     }
-  } catch (err) {
+  } catch (e) {
+    const err = e as { message?: string } | null
     ElMessage.error(err?.message || '清理失败')
   } finally {
     purging.value = false
   }
 }
 
-const handlePurgeAll = async () => {
+const handlePurgeAll = async (): Promise<void> => {
   purgingAll.value = true
   try {
     const res = await adminApi.purgeAllLogs()
@@ -376,7 +404,8 @@ const handlePurgeAll = async () => {
     } else {
       ElMessage.error(res.msg || '清空失败')
     }
-  } catch (err) {
+  } catch (e) {
+    const err = e as { message?: string } | null
     ElMessage.error(err?.message || '清空失败')
   } finally {
     purgingAll.value = false
