@@ -23,10 +23,10 @@
             <span>内容管理</span>
           </template>
           <el-menu-item v-if="visibleMenu('artworks')" index="/admin/artworks">
-            <span>作品管理</span>
+            <span>素材管理</span>
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('categories')" index="/admin/categories">
-            <span>分类标签</span>
+            <span>素材分类</span>
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('banners')" index="/admin/banners">
             <span>轮播 Banner</span>
@@ -35,16 +35,16 @@
             <span>媒体库</span>
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('comments')" index="/admin/comments">
-            <span>评论管理</span>
+            <span>素材评论</span>
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('changelog')" index="/admin/changelog">
             <span>更新日志</span>
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('extras')" index="/admin/extra-pages">
-            <span>小页面管理</span>
+            <span>小玩意管理</span>
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('review')" index="/admin/review">
-            <span>投稿审核</span>
+            <span>素材投稿</span>
           </el-menu-item>
         </el-sub-menu>
 

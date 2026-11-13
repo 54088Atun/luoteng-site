@@ -193,7 +193,7 @@
           </el-radio-group>
         </el-form-item>
         <el-form-item v-if="form.type === 'internal'" label="站内地址">
-          <el-input v-model="form.path" placeholder="/gallery（留空则不跳转）" />
+          <el-input v-model="form.path" placeholder="/assets（留空则不跳转）" />
         </el-form-item>
         <el-form-item v-else-if="form.type === 'external'" label="外链地址">
           <el-input v-model="form.url" placeholder="https://..." />

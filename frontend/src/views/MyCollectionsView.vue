@@ -10,7 +10,7 @@
       <section class="col-section">
         <h2 class="col-heading">我赞过的作品 <span class="col-count">{{ likedArtworks.length }}</span></h2>
         <div v-if="likedArtworks.length" class="col-grid">
-          <router-link v-for="w in likedArtworks" :key="'l' + w.id" :to="`/artwork/${w.id}`" class="wc-card">
+          <router-link v-for="w in likedArtworks" :key="'l' + w.id" :to="`/assets`" class="wc-card">
             <div class="wc-img">
               <img v-if="w.image_url" :src="w.image_url" :alt="w.title" loading="lazy" decoding="async" />
               <span v-else>🎨</span>
@@ -26,14 +26,14 @@
             </div>
           </router-link>
         </div>
-        <p v-else class="col-empty">还没有赞过的作品，去 <router-link to="/gallery">作品集</router-link> 逛逛吧</p>
+        <p v-else class="col-empty">还没有赞过的素材，去 <router-link to="/assets">素材库</router-link> 逛逛吧</p>
       </section>
 
       <!-- 我收藏的作品 -->
       <section class="col-section">
         <h2 class="col-heading">我收藏的作品 <span class="col-count">{{ favoritedArtworks.length }}</span></h2>
         <div v-if="favoritedArtworks.length" class="col-grid">
-          <router-link v-for="w in favoritedArtworks" :key="'f' + w.id" :to="`/artwork/${w.id}`" class="wc-card">
+          <router-link v-for="w in favoritedArtworks" :key="'f' + w.id" :to="`/assets`" class="wc-card">
             <div class="wc-img">
               <img v-if="w.image_url" :src="w.image_url" :alt="w.title" loading="lazy" decoding="async" />
               <span v-else>🎨</span>
@@ -77,7 +77,7 @@
       <section class="col-section">
         <h2 class="col-heading">我评论过的作品 <span class="col-count">{{ commentedArtworks.length }}</span></h2>
         <div v-if="commentedArtworks.length" class="col-grid">
-          <router-link v-for="w in commentedArtworks" :key="'c' + w.id" :to="`/artwork/${w.id}`" class="wc-card">
+          <router-link v-for="w in commentedArtworks" :key="'c' + w.id" :to="`/assets`" class="wc-card">
             <div class="wc-img">
               <img v-if="w.image_url" :src="w.image_url" :alt="w.title" loading="lazy" decoding="async" />
               <span v-else>🎨</span>

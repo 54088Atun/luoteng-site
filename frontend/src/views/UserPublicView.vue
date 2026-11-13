@@ -7,7 +7,7 @@
     <div v-else-if="errorText" class="av-error">
       <p class="av-error-icon">🔍</p>
       <p class="av-error-text">{{ errorText }}</p>
-      <router-link to="/gallery" class="av-btn">返回作品集</router-link>
+      <router-link to="/" class="av-btn">返回首页</router-link>
     </div>
 
     <template v-else>
@@ -22,36 +22,9 @@
           <p v-if="user.username" class="author-handle">@{{ user.username }}</p>
           <p class="author-bio">{{ user.bio || '一位正在缓慢创作的作者。' }}</p>
           <div class="author-stats">
-            <span class="author-stat"><b>{{ artworkCount }}</b> 件作品</span>
             <span class="author-stat"><b>{{ miniCount }}</b> 个小页面</span>
             <span class="author-stat">{{ joinYear }} 加入</span>
           </div>
-        </div>
-      </section>
-
-      <!-- 作品网格 -->
-      <section v-if="artworks.length" class="av-section">
-        <h2 class="av-heading">TA 的作品</h2>
-        <div class="av-grid">
-          <router-link
-            v-for="work in artworks"
-            :key="work.id"
-            :to="`/artwork/${work.id}`"
-            class="av-card fx-card card-hover-lift"
-          >
-            <div class="av-card-img">
-              <img v-if="work.image_url" :src="work.image_url" :alt="work.title" loading="lazy" decoding="async" />
-              <span v-else class="av-card-icon">🎨</span>
-            </div>
-            <div class="av-card-body">
-              <span class="av-card-tag">{{ work.category }}</span>
-              <h3 class="av-card-title">{{ work.title }}</h3>
-              <p class="av-card-desc">{{ work.description }}</p>
-              <div class="av-card-meta">
-                <span class="av-card-like">♥ {{ work.like_count || 0 }}</span>
-              </div>
-            </div>
-          </router-link>
         </div>
       </section>
 
@@ -78,7 +51,7 @@
       </section>
 
       <!-- 空态 -->
-      <section v-if="!artworks.length && !minis.length" class="av-empty">
+      <section v-if="!minis.length" class="av-empty">
         <p>TA 还没有公开发布内容</p>
       </section>
     </template>
@@ -97,12 +70,10 @@ const loading = ref(true)
 const loaded = ref(false)
 const errorText = ref('')
 const user = ref({})
-const artworks = ref([])
 const minis = ref([])
 
 const displayName = computed(() => user.value.nickname || user.value.username || '神秘作者')
 const initial = computed(() => (displayName.value || '?').trim().charAt(0).toUpperCase())
-const artworkCount = computed(() => artworks.value.length)
 const miniCount = computed(() => minis.value.length)
 const joinYear = computed(() => {
   const d = user.value.created_at ? new Date(user.value.created_at) : null
@@ -133,7 +104,6 @@ onMounted(async () => {
   loaded.value = true
   if (res.ok) {
     user.value = res.user || {}
-    artworks.value = res.artworks || []
     minis.value = res.minis || []
     document.title = `${displayName.value} 的主页 - 陆筒工作室`
   } else {

@@ -2,12 +2,10 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useMaintenance } from '@/composables/useMaintenance'
 import HomeView from '@/views/HomeView.vue'
-import GalleryView from '@/views/GalleryView.vue'
 import AssetsView from '@/views/AssetsView.vue'
 import AssetDetailView from '@/views/AssetDetailView.vue'
 import KbListView from '@/views/KbListView.vue'
 import KbDetailView from '@/views/KbDetailView.vue'
-import ArtworkDetailView from '@/views/ArtworkDetailView.vue'
 import ContactView from '@/views/ContactView.vue'
 import ExtrasView from '@/views/ExtrasView.vue'
 import ConfessionView from '@/views/ConfessionView.vue'
@@ -17,7 +15,6 @@ import LuckMeterView from '@/views/LuckMeterView.vue'
 import MahjongCountdownView from '@/views/MahjongCountdownView.vue'
 import RainView from '@/views/RainView.vue'
 import SecretView from '@/views/SecretView.vue'
-import UploadView from '@/views/UploadView.vue'
 import MessagesView from '@/views/MessagesView.vue'
 import ProfileView from '@/views/ProfileView.vue'
 import UserPublicView from '@/views/UserPublicView.vue'
@@ -78,12 +75,6 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '陆筒工作室 | Luto Studio' }
   },
   {
-    path: '/gallery',
-    name: 'Gallery',
-    component: GalleryView,
-    meta: { title: '作品集 - 陆筒工作室', maintenanceKey: 'gallery-page' }
-  },
-  {
     path: '/assets',
     name: 'Assets',
     component: AssetsView,
@@ -108,12 +99,6 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '知识条目 - 陆筒分享' }
   },
   {
-    path: '/artwork/:id',
-    name: 'ArtworkDetail',
-    component: ArtworkDetailView,
-    meta: { title: '作品详情 - 陆筒工作室', maintenanceKey: 'artwork' }
-  },
-  {
     path: '/contact',
     name: 'Contact',
     component: ContactView,
@@ -123,13 +108,7 @@ const routes: RouteRecordRaw[] = [
     path: '/extras',
     name: 'Extras',
     component: ExtrasView,
-    meta: { title: '小小众小页面 - 陆筒工作室', maintenanceKey: 'extras' }
-  },
-  {
-    path: '/upload',
-    name: 'Upload',
-    component: UploadView,
-    meta: { title: '投稿作品与小页面 - 陆筒工作室', requiresVerifiedEmail: true }
+    meta: { title: '小玩意 - 陆筒工作室', maintenanceKey: 'extras' }
   },
   {
     path: '/messages',

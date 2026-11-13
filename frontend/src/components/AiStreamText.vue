@@ -29,18 +29,19 @@ const props = defineProps({
 
 /**
  * 站内可跳转路径白名单（前缀口径）。
- * 以 `/` 结尾的项表示「必须还有下一段」，例如 `/artwork/` 只放行 `/artwork/12`，
- * 不放行光秃秃的 `/artwork/`。
+ * 以 `/` 结尾的项表示「必须还有下一段」，例如 `/assets/` 只放行 `/assets/3250`，
+ * 不放行光秃秃的 `/assets/`。
  *
- * 维护提醒：router/index.js 新增公开路由时要同步加到这里，否则新页面的路径
+ * 维护提醒：router/index.ts 新增公开路由时要同步加到这里，否则新页面的路径
  * 在回答里不会被链接化（只是不可点，不会出错）。
  */
 const INTERNAL_PATHS = [
-  '/gallery',
-  '/artwork/',
+  '/assets',
+  '/assets/',
+  '/kb',
+  '/kb/',
   '/contact',
   '/extras',
-  '/upload',
   '/messages',
   '/profile',
   '/user/',

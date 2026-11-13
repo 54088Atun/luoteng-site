@@ -3,9 +3,9 @@ export const ADMIN_MODULES: Record<string, string> = {
   users: '用户管理',
   mail: '邮件管理',
   visits: '访问日志',
-  artworks: '作品管理',
-  categories: '分类标签',
-  comments: '评论管理',
+  artworks: '素材管理',
+  categories: '素材分类',
+  comments: '素材评论',
   feedback: '反馈管理',
   announcements: '公告管理',
   changelog: '日志管理',
@@ -17,6 +17,6 @@ export const ADMIN_MODULES: Record<string, string> = {
   media: '媒体库',
   banners: '轮播管理',
   ai: 'AI 文案助手',
-  extras: '小页面管理',
-  review: '投稿审核'
+  extras: '小玩意管理',
+  review: '素材投稿'
 }

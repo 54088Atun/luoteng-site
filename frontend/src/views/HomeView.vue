@@ -11,21 +11,20 @@
             </h1>
             <div class="hero__baseline" aria-hidden="true"></div>
             <p class="hero__lead-text">
-              一处收纳设计、网页实验与零碎灵感的数字自留地。投稿由 AI 策展人读懂、补齐标签与展陈文案，访客由本站自研智能体「小筒」沿站点知识库引领发现。接纳半成品，缓慢创作，永久在建。
+              一处收纳设计、网页实验与零碎灵感的数字自留地。素材由开放图源汇聚、逐条核对许可，访客由本站自研智能体「小筒」沿站点知识库引领发现。接纳半成品，缓慢创作，永久在建。
             </p>
             <div class="hero__cta">
               <router-link
                 v-magnet="{ max: 9 }"
-                to="/gallery"
+                to="/assets"
                 class="btn btn--primary"
-                data-mnt-key="gallery-page"
-              >浏览作品集</router-link>
+              >浏览素材库</router-link>
               <router-link
                 v-magnet="{ max: 9 }"
                 to="/extras"
                 class="btn btn--ghost"
                 data-mnt-key="extras"
-              >看看小页面</router-link>
+              >看看小玩意</router-link>
             </div>
           </div>
 
@@ -66,115 +65,65 @@
       </div>
     </section>
 
-    <!-- 3) 作品集目录：表格式目录行，数据来自接口 -->
+    <!-- 3) 素材库：最近入库目录行，数据来自接口 -->
     <section id="works" ref="worksRef" class="section">
       <div class="wrap">
         <div class="head">
-          <h2 class="head__title">作品集</h2>
-          <span class="head__meta">共 {{ works.length }} 件 · 按时间倒序</span>
+          <h2 class="head__title">素材库</h2>
+          <span class="head__meta">共 {{ assetTotal }} 件 · 按入库时间倒序</span>
         </div>
-
-        <!-- 点击热度排行：作品集首端。三张等宽作品卡片，整卡可点击直达作品详情。
-             口径为全站累计（浏览×1 赞×3 藏×4 评×2），数据来自 /api/artwork_hot.php。
-             无热度数据或接口异常时整块隐藏，不影响下方作品目录。 -->
-        <section v-if="hotWorks.length" class="hot" aria-labelledby="hot-title">
-          <div class="hot__head">
-            <h3 id="hot-title" class="hot__label">点击热度</h3>
-            <span class="hot__note">浏览×1 · 赞×3 · 藏×4 · 评×2</span>
-            <span class="hot__unit">累计 TOP {{ hotWorks.length }}</span>
-          </div>
-
-          <ol class="hot__list">
-            <li v-for="item in hotWorks" :key="item.id" class="hot__item">
-              <router-link class="hot__link" :to="'/artwork/' + item.id" data-mnt-key="artwork">
-                <!-- 封面：排名与热度两个角标压在其上，缩略图不再单独占一行 -->
-                <span class="hot__cover">
-                  <img v-if="item.image" :src="item.image" :srcset="thumbSrcset(item.image) || undefined" sizes="(max-width: 640px) 104px, 320px" :alt="item.title" loading="lazy" decoding="async" />
-                  <span class="hot__rank">{{ padNo(item.rank - 1) }}</span>
-                  <span class="hot__score">
-                    <span class="hot__score-num">{{ item.score }}</span>
-                    <span class="hot__score-unit">热度</span>
-                  </span>
-                </span>
-
-                <span class="hot__body">
-                  <span class="hot__title">{{ item.title }}</span>
-                  <span class="hot__bar" aria-hidden="true">
-                    <span class="hot__bar-fill" :style="{ width: hotBarWidth(item.score) }"></span>
-                  </span>
-                  <span class="hot__meta">
-                    <!-- 热度值在桌面端由封面角标呈现，此处仅窄屏补位，避免重复 -->
-                    <span class="hot__stat hot__stat--inline">热度 {{ item.score }}</span>
-                    <span class="hot__stat">浏览 {{ item.views }}</span>
-                    <span v-if="item.likes" class="hot__stat">赞 {{ item.likes }}</span>
-                    <span v-if="item.favorites" class="hot__stat">藏 {{ item.favorites }}</span>
-                    <span v-if="item.comments" class="hot__stat">评 {{ item.comments }}</span>
-                  </span>
-                  <!-- 点击落点提示：整卡可点，页脚给出「会跳转」的确定感 -->
-                  <span class="hot__foot">
-                    <span class="hot__foot-label">查看作品</span>
-                    <span class="hot__foot-arrow" aria-hidden="true"><ArrowRight :size="15" /></span>
-                  </span>
-                </span>
-              </router-link>
-            </li>
-          </ol>
-        </section>
 
         <div class="works__cols" aria-hidden="true">
           <span>编号</span>
-          <span>作品</span>
-          <span>分类</span>
+          <span>素材</span>
+          <span>来源</span>
           <span>时间</span>
         </div>
 
-        <!-- id="gallery" 供全局维护拦截判定「作品集区块整体关闭」时生效 -->
         <div id="gallery">
-          <p v-if="worksLoading" class="section-loading">正在加载作品…</p>
-          <p v-else-if="!works.length" class="section-empty">暂无作品，稍后再来看看</p>
+          <p v-if="assetsLoading" class="section-loading">正在加载素材…</p>
+          <p v-else-if="!assets.length" class="section-empty">暂无素材，稍后再来看看</p>
           <ul v-else class="works">
-            <li v-for="(work, i) in works" :key="work.id">
+            <li v-for="(item, i) in assets" :key="item.id">
               <router-link
                 class="work"
-                :to="'/artwork/' + work.id"
-                data-mnt-key="artwork"
+                :to="'/assets/' + item.id"
               >
                 <span class="work__thumb">
                   <img
-                    v-if="firstImage(work)"
-                    :src="firstImage(work)"
-                    :srcset="thumbSrcset(firstImage(work)) || undefined"
+                    v-if="assetPreview(item)"
+                    :src="assetPreview(item)"
+                    :srcset="thumbSrcset(assetPreview(item)) || undefined"
                     sizes="112px"
-                    :alt="work.title"
+                    :alt="item.title"
                     loading="lazy"
                     decoding="async"
                   />
                 </span>
                 <span class="work__main">
-                  <span class="work__title">{{ work.title }}</span>
-                  <span v-if="work.description" class="work__desc">{{ work.description }}</span>
+                  <span class="work__title">{{ item.title }}</span>
+                  <span v-if="licenseBadge(item)" class="work__desc">{{ licenseBadge(item) }}</span>
                 </span>
                 <span class="work__meta">
                   <span class="work__no">{{ padNo(i) }}</span>
-                  <span class="work__cat">{{ work.category }}</span>
-                  <span class="work__date">{{ formatMonth(work.created_at) }}</span>
+                  <span class="work__cat">{{ item.source_name || '—' }}</span>
+                  <span class="work__date">{{ formatMonth(item.created_at) }}</span>
                 </span>
                 <span class="work__arrow" aria-hidden="true"><ArrowRight :size="16" /></span>
               </router-link>
             </li>
-            <!-- 末尾入口：首页只列最近 6 件，由此进入完整作品集 -->
+            <!-- 末尾入口：首页只列最近 6 件，由此进入完整素材库 -->
             <li>
               <router-link
                 class="work work--more"
-                to="/gallery"
-                data-mnt-key="gallery-page"
+                to="/assets"
               >
                 <span class="work__thumb work__thumb--more" aria-hidden="true">
                   <Plus :size="18" />
                 </span>
                 <span class="work__main">
-                  <span class="work__title">更多作品</span>
-                  <span class="work__desc">浏览全部作品与实验记录</span>
+                  <span class="work__title">更多素材</span>
+                  <span class="work__desc">浏览全部可商用素材与许可信息</span>
                 </span>
                 <span class="work__arrow" aria-hidden="true"><ArrowRight :size="16" /></span>
               </router-link>
@@ -184,11 +133,11 @@
       </div>
     </section>
 
-    <!-- 4) 小页面入口 -->
+    <!-- 4) 小玩意入口 -->
     <section id="mini-pages" ref="miniRef" class="section">
       <div class="wrap">
         <div class="head">
-          <h2 class="head__title">小小众小页面</h2>
+          <h2 class="head__title">小玩意</h2>
           <span class="head__meta">6 个入口</span>
         </div>
 
@@ -216,61 +165,31 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { ArrowRight, ArrowUpRight, Plus } from 'lucide-vue-next'
-import { useArtworkApi } from '@/api/artworks'
+import { useAssetApi, assetPreview, licenseBadge } from '@/api/assets'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal'
 import { useMaintenance } from '@/composables/useMaintenance'
 import { thumbSrcset } from '@/utils/imageUrl'
 import BannerCarousel from '@/components/BannerCarousel.vue'
 
-const { getArtworks, getHotArtworks } = useArtworkApi()
+const { getAssets } = useAssetApi()
 
-/* ---------------- 维护管理联动（作品 / 小页面入口由全局点击拦截弹提示） ---------------- */
+/* ---------------- 维护管理联动（小页面入口由全局点击拦截弹提示） ---------------- */
 const mnt = useMaintenance()
 mnt.load()
 
-/* ---------------- 作品集目录：接口数据，首页只取前 6 件 ---------------- */
-const WORKS_LIMIT = 6
-const works = ref([])
-const worksLoading = ref(true)
+/* ---------------- 素材库目录：接口数据，首页只取最近 6 件 ---------------- */
+const ASSETS_LIMIT = 6
+const assets = ref([])
+const assetTotal = ref(0)
+const assetsLoading = ref(true)
 
-async function loadWorks() {
-  worksLoading.value = true
-  const res = await getArtworks()
-  worksLoading.value = false
-  if (res.ok && res.artworks) {
-    works.value = res.artworks.slice(0, WORKS_LIMIT)
-  }
-}
-
-function firstImage(work) {
-  if (work.images && work.images.length > 0) {
-    return work.images[0].image_url
-  }
-  return work.image_url || ''
-}
-
-/* ---------------- 点击热度排行：作品集首端 ----------------
-   后端已按热度倒序返回并带 rank。接口异常或无热度数据时返回空数组，
-   模板据此隐藏整块，不影响作品目录。 */
-const HOT_LIMIT = 3
-const hotWorks = ref([])
-
-// 热度条基准取榜首热度，其余按比例；用于横向对比各作品的热度差异
-const hotMax = computed(() =>
-  hotWorks.value.reduce((max, item) => Math.max(max, Number(item.score) || 0), 0)
-)
-
-async function loadHotWorks() {
-  const res = await getHotArtworks(HOT_LIMIT)
+async function loadAssets() {
+  assetsLoading.value = true
+  const res = await getAssets({ page: 1, limit: ASSETS_LIMIT })
+  assetsLoading.value = false
   const list = res?.list || res?.data?.list || []
-  hotWorks.value = Array.isArray(list) ? list : []
-}
-
-// 热度条宽度：设 10% 下限，避免末位细到看不见而显得像没数据
-function hotBarWidth(score) {
-  if (!hotMax.value) return '0%'
-  const pct = Math.round((Number(score) / hotMax.value) * 100)
-  return `${Math.max(10, Math.min(100, pct))}%`
+  assets.value = Array.isArray(list) ? list.slice(0, ASSETS_LIMIT) : []
+  assetTotal.value = Number(res?.total ?? res?.data?.total ?? assets.value.length) || assets.value.length
 }
 
 // 目录序号：01 … 06
@@ -295,8 +214,7 @@ function tickTime() {
 onMounted(() => {
   tickTime()
   timeTimer = window.setInterval(tickTime, 1000)
-  loadWorks()
-  loadHotWorks()
+  loadAssets()
 })
 
 onBeforeUnmount(() => {
@@ -341,7 +259,7 @@ const miniPages = [
   { name: '告白墙', desc: '匿名说点什么', to: '/extras/confession', key: 'confession' },
   { name: '小游戏合集', desc: '精选 H5 小游戏随心玩', to: '/games', key: 'games' },
   { name: '联系我们', desc: '有问题就发邮件', to: '/contact', key: 'contact' },
-  { name: '更多小页面', desc: '发掘更多有趣工具', to: '/extras', key: 'extras' }
+  { name: '更多小玩意', desc: '发掘更多有趣工具', to: '/extras', key: 'extras' }
 ]
 </script>
 

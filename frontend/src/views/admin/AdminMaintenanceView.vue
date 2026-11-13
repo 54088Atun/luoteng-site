@@ -24,26 +24,7 @@
       </div>
     </el-card>
 
-    <el-card class="admin-card" shadow="never">
-      <template #header>
-        <span>作品集</span>
-      </template>
-      <div class="toggle-row">
-        <div>
-          <div class="toggle-name">作品集</div>
-          <div class="toggle-desc">首页 gallery 区域</div>
-        </div>
-        <el-switch
-          v-model="state.maintenance.gallery"
-          :disabled="isObserver"
-          active-text="运行中"
-          inactive-text="已关闭"
-          @change="toggle('gallery')"
-        />
-      </div>
-    </el-card>
-
-    <!-- 前台页面：一级分组（首页·内容 / 小小众页面 / 互动·服务）-->
+    <!-- 前台页面：一级分组（内容 / 小玩意 / 互动·服务）-->
     <el-card
       v-for="group in pageGroups"
       :key="group.key"
@@ -142,7 +123,6 @@ interface PageGroup {
 interface MaintenanceState {
   site_closed: boolean
   maintenance: {
-    gallery: boolean
     pages: Record<string, boolean>
   }
 }
@@ -153,7 +133,7 @@ const { getMaintenance, toggleMaintenance } = useAdminApi()
 const loading = ref(false)
 const state = reactive<MaintenanceState>({
   site_closed: false,
-  maintenance: { gallery: true, pages: {} }
+  maintenance: { pages: {} }
 })
 const siteDetail = reactive({ announcement: '', resume_at: '' })
 
@@ -169,20 +149,18 @@ const canEditSite = computed(() => auth.user?.role === 'super_admin')
 const pageGroups: PageGroup[] = [
   {
     key: 'content',
-    label: '内容 · 作品集',
-    desc: '作品集页、作品详情与更新日志',
+    label: '内容',
+    desc: '更新日志等站点内容页',
     items: [
-      { key: 'gallery-page', name: '作品集页', path: '/gallery' },
-      { key: 'artwork', name: '作品详情', path: '/artwork/:id' },
       { key: 'changelog', name: '更新日志', path: '/changelog' }
     ]
   },
   {
     key: 'mini',
-    label: '小小众小页面',
+    label: '小玩意',
     desc: '分散的轻量小页面与趣味页',
     items: [
-      { key: 'extras', name: '小页面总览', path: '/extras' },
+      { key: 'extras', name: '小玩意总览', path: '/extras' },
       { key: 'fortune', name: '每日一筒', path: '/extras/fortune' },
       { key: 'spicy-meter', name: '牌运测试', path: '/extras/luck-meter' },
       { key: 'confession', name: '告白墙', path: '/extras/confession' },
@@ -322,19 +300,6 @@ async function doSiteToggle(extra: Record<string, string>): Promise<void> {
   if (res.success) {
     ElMessage.success(res.msg || '操作成功')
     await load()
-  } else {
-    ElMessage.error(res.message || '操作失败')
-    await load()
-  }
-}
-
-async function toggle(target: string): Promise<void> {
-  const res = await toggleMaintenance(target)
-  if (res.success) {
-    ElMessage.success(res.msg || '操作成功')
-    if (target === 'gallery') {
-      state.maintenance.gallery = res.data.gallery
-    }
   } else {
     ElMessage.error(res.message || '操作失败')
     await load()

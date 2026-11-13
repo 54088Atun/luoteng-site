@@ -758,32 +758,9 @@ async function expandDetail(row) {
   }
 }
 
-/* 已通过 → 跳转已发布内容 */
-async function viewPublished(row) {
-  viewBusyId.value = row.id
-  try {
-    let d = subDetails.value[row.id]
-    if (!d) {
-      const res = await submissionsApi.detail(row.id)
-      if (!res || !res.ok) {
-        setSubMsg((res && res.msg) || '获取发布信息失败', 'err')
-        return
-      }
-      d = res.item || {}
-      subDetails.value = { ...subDetails.value, [row.id]: d }
-    }
-    const item = d || {}
-    const payload = (item.payload && typeof item.payload === 'object') ? item.payload : {}
-    const ref = item.result_ref || payload.result_ref || ''
-    const rid = item.result_id || payload.result_id
-    if (ref === 'artwork' && rid) {
-      router.push('/artwork/' + rid)
-    } else {
-      router.push('/extras')
-    }
-  } finally {
-    viewBusyId.value = null
-  }
+/* 已通过 → 跳转已发布内容（作品页已下线，统一落到小玩意总览） */
+function viewPublished() {
+  router.push('/extras')
 }
 
 /* 删除投稿 → 移入回收站草稿（15 天内可恢复，过期自动清除） */
@@ -1103,7 +1080,6 @@ function formatTime(value) {
 const pageUrlMap = {
   'index.html': '/',
   'pages/profile.html': '/profile',
-  'pages/gallery.html': '/gallery',
   'pages/contact.html': '/contact',
   'pages/changelog.html': '/changelog',
   'pages/games.html': '/games',

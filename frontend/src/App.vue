@@ -109,16 +109,6 @@ function onEntryClick(e: MouseEvent) {
   if (!key) key = mnt.keyForHref(href)
   if (!key) return
 
-  // 首页作品集区块整体关闭时，区块内卡片全部拦截
-  if (link.closest('#gallery') && state.gallery === false) key = 'gallery'
-  if (key === 'gallery') {
-    if (state.gallery === false) {
-      e.preventDefault()
-      e.stopPropagation()
-      mnt.openPageNotice('gallery')
-    }
-    return
-  }
   if (!mnt.pageOpen(key)) {
     e.preventDefault()
     e.stopPropagation()

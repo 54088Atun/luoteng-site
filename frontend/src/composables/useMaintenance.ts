@@ -1,6 +1,6 @@
 // 前台维护状态统一读取（Vue 端接入后台「维护管理」开关）
 // - 闭站：GET /api/site_status.php → { closed, announcement, admin_bypass }
-// - 作品集 / 页面开关：GET /api/maintenance.php → { gallery, pages: { key: bool } }
+// - 页面开关：GET /api/maintenance.php → { pages: { key: bool } }
 // 模块级单例缓存 + 幂等刷新，避免各页面重复请求。
 import { reactive } from 'vue'
 import { useApi } from '@/composables/useApi'
@@ -14,8 +14,7 @@ interface MaintenanceState {
   adminBypass: boolean
   closedAt: string | null
   resumeAt: string | null
-  // 维护开关
-  gallery: boolean
+  // 页面维护开关
   pages: Record<string, boolean>
 }
 
@@ -28,7 +27,6 @@ interface SiteStatusData {
 }
 
 interface MaintenanceFlagsData {
-  gallery?: boolean
   pages?: Record<string, boolean>
 }
 
@@ -41,16 +39,12 @@ const state = reactive<MaintenanceState>({
   adminBypass: false,
   closedAt: null,
   resumeAt: null,
-  // 维护开关
-  gallery: true,
+  // 页面维护开关
   pages: {}
 })
 
 // 页面 key → 展示名（与后台维护管理分组一致）
 const PAGE_NAMES: Record<string, string> = {
-  gallery: '作品集',
-  'gallery-page': '作品集页',
-  artwork: '作品详情',
   changelog: '更新日志',
   extras: '小页面总览',
   fortune: '每日一筒',
@@ -79,8 +73,6 @@ const notice = reactive({
 
 // 旧静态页面文件 → 维护 key（check_closed.js 页面级遮罩与 SPA 点击拦截共用同一套键）
 const PAGE_FILE_KEYS: Record<string, string> = {
-  'gallery.html': 'gallery-page',
-  'artwork.html': 'artwork',
   'changelog.html': 'changelog',
   'contact.html': 'contact',
   'profile.html': 'profile',
@@ -96,8 +88,6 @@ const PAGE_FILE_KEYS: Record<string, string> = {
 
 // 前台路由路径 → 维护 key（Vue 路由 / 后台导航动态项）
 const HREF_KEYS: Array<[string, string]> = [
-  ['/gallery', 'gallery-page'],
-  ['/artwork/', 'artwork'],
   ['/extras/confession', 'confession'],
   ['/extras/moodboard', 'moodboard'],
   ['/extras/fortune', 'fortune'],
@@ -167,7 +157,6 @@ export function useMaintenance() {
           state.resumeAt = status.resume_at || null
         }
         if (maintenance) {
-          state.gallery = maintenance.gallery !== false
           state.pages = maintenance.pages && typeof maintenance.pages === 'object'
             ? { ...maintenance.pages }
             : {}
@@ -195,7 +184,6 @@ export function useMaintenance() {
     load,
     pageOpen,
     siteBlocked,
-    galleryOpen: (): boolean => (state.ready ? state.gallery !== false : true),
     notice,
     openPageNotice,
     closePageNotice,

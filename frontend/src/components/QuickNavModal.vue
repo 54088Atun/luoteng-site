@@ -104,8 +104,9 @@ const hintText = isTouch ? '搜索' : '⌘K'
 /* 可跳转页面清单（含中文/英文/拼音关键词，便于模糊命中） */
 const NAV_ITEMS: NavItem[] = [
   { path: '/', name: '首页', en: 'Home', icon: '🏠', keywords: '主页 开始 home index' },
-  { path: '/gallery', name: '作品集', en: 'Works', icon: '🖼️', keywords: '画廊 作品 相册 gallery works artwork' },
-  { path: '/extras', name: '小小众页面', en: 'Extras', icon: '🧩', keywords: '小页面 趣味 集合 extras mini' },
+  { path: '/assets', name: '素材库', en: 'Assets', icon: '🖼️', keywords: '素材 图片 许可 assets license' },
+  { path: '/kb', name: '知识库', en: 'KB', icon: '📚', keywords: '知识 文章 条目 kb knowledge' },
+  { path: '/extras', name: '小玩意', en: 'Extras', icon: '🧩', keywords: '小页面 趣味 集合 extras mini' },
   { path: '/extras/confession', name: '告白墙', en: 'Confession', icon: '💌', keywords: '告白 表白 情书 confession love' },
   { path: '/extras/moodboard', name: '心情板', en: 'Moodboard', icon: '🌈', keywords: '心情 情绪 心情板 mood' },
   { path: '/contact', name: '联系我们', en: 'Contact', icon: '✉️', keywords: '联系 邮箱 反馈 关于 contact about mail' },

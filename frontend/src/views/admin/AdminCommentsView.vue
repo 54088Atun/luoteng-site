@@ -55,11 +55,11 @@
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column label="所属作品" min-width="160">
+      <el-table-column label="所属内容" min-width="160">
         <template #default="{ row }">
-          <router-link v-if="row.artwork_id" :to="`/artwork/${row.artwork_id}`" class="artwork-link">
+          <span v-if="row.artwork_id" class="artwork-link">
             {{ row.artwork_title || '未命名作品' }}
-          </router-link>
+          </span>
           <span v-else class="text-muted">—</span>
         </template>
       </el-table-column>

@@ -376,7 +376,7 @@ function newMsg(role: 'user' | 'assistant', content: string, extra: Partial<Chat
 ai.clearMessages(newMsg('assistant', WELCOME))
 
 const quickQuestions = [
-  '作品集怎么看？',
+  '素材库怎么用？',
   '有哪些小游戏？',
   '麻将怎么玩？',
   '怎么登录注册？'
