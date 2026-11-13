@@ -196,7 +196,7 @@
             <div v-else-if="subItems.length === 0" class="sub-empty">
               <span class="sub-empty-icon">🗂️</span>
               <p class="sub-empty-text">{{ subEmptyText }}</p>
-              <router-link class="btn-primary sub-empty-btn" to="/upload">去投稿</router-link>
+              <router-link class="btn-primary sub-empty-btn" to="/assets/submit">去投稿</router-link>
             </div>
 
             <!-- 列表 -->

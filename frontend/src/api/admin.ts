@@ -148,6 +148,22 @@ export function useAdminApi() {
       return request('/admin/asset_comments.php?id=' + id, { method: 'DELETE' })
     },
 
+    // 素材投稿审核
+    getAssetSubmissions(params: QueryParams = {}) {
+      return get('/admin/asset_submissions.php?' + qs(params))
+    },
+
+    patchAssetSubmissionVerdict(id: number | string, verdict: 'approved' | 'rejected', reason = '') {
+      return request('/admin/asset_submissions.php', {
+        method: 'PATCH',
+        body: { id, verdict, reason }
+      })
+    },
+
+    deleteAssetSubmission(id: number | string) {
+      return request('/admin/asset_submissions.php?id=' + id, { method: 'DELETE' })
+    },
+
     // 操作日志
     getLogs(params: QueryParams = {}) {
       return get('/admin/logs.php?' + qs(params))

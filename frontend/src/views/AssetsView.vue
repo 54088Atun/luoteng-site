@@ -1,8 +1,11 @@
 <template>
   <section class="assets">
     <header class="assets__head">
-      <h1>素材库</h1>
-      <p class="assets__sub">开放许可的图片、图标与纹理，许可与来源都写在明处。</p>
+      <div>
+        <h1>素材库</h1>
+        <p class="assets__sub">开放许可的图片、图标与纹理，许可与来源都写在明处。</p>
+      </div>
+      <router-link class="assets__submit" to="/assets/submit">投稿素材 →</router-link>
     </header>
 
     <div class="assets__filters">
@@ -142,10 +145,33 @@ onMounted(load)
   margin: 0 auto;
   padding: 32px 20px 64px;
 }
+.assets__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
 .assets__head h1 {
   margin: 0 0 6px;
   font-size: 2rem;
   letter-spacing: 0.02em;
+}
+.assets__submit {
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+.assets__submit:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .assets__sub {
   margin: 0 0 24px;

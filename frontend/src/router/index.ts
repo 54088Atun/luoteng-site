@@ -4,6 +4,7 @@ import { useMaintenance } from '@/composables/useMaintenance'
 import HomeView from '@/views/HomeView.vue'
 import AssetsView from '@/views/AssetsView.vue'
 import AssetDetailView from '@/views/AssetDetailView.vue'
+import AssetSubmitView from '@/views/AssetSubmitView.vue'
 import KbListView from '@/views/KbListView.vue'
 import KbDetailView from '@/views/KbDetailView.vue'
 import ContactView from '@/views/ContactView.vue'
@@ -53,7 +54,7 @@ const AdminNavView = () => import('@/views/admin/AdminNavView.vue')
 const AdminMediaView = () => import('@/views/admin/AdminMediaView.vue')
 const AdminBannersView = () => import('@/views/admin/AdminBannersView.vue')
 const AdminExtraPagesView = () => import('@/views/admin/AdminExtraPagesView.vue')
-const AdminReviewView = () => import('@/views/admin/AdminReviewView.vue')
+const AdminAssetSubmissionsView = () => import('@/views/admin/AdminAssetSubmissionsView.vue')
 
 // 自定义路由元信息（meta）字段：统一声明，避免各页面各自 as any
 declare module 'vue-router' {
@@ -79,6 +80,16 @@ const routes: RouteRecordRaw[] = [
     name: 'Assets',
     component: AssetsView,
     meta: { title: '素材库 - 陆筒分享' }
+  },
+  {
+    path: '/assets/submit',
+    name: 'AssetSubmit',
+    component: AssetSubmitView,
+    meta: {
+      title: '投稿素材 - 陆筒分享',
+      requiresAuth: true,
+      requiresVerifiedEmail: true
+    }
   },
   {
     path: '/assets/:id',
@@ -382,8 +393,8 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'review',
         name: 'AdminReview',
-        component: AdminReviewView,
-        meta: { title: '投稿审核 - 管理后台' }
+        component: AdminAssetSubmissionsView,
+        meta: { title: '素材投稿 - 管理后台' }
       }
     ]
   },

@@ -38,6 +38,28 @@ export interface AssetComment {
   avatar: string
 }
 
+/** 我的素材投稿（api/asset_submissions.php） */
+export interface AssetSubmission {
+  id: number
+  title: string
+  description?: string | null
+  kind: string
+  license_code: string
+  license_name?: string | null
+  author: string
+  source_url?: string | null
+  file_path: string
+  width?: number | null
+  height?: number | null
+  bytes?: number | null
+  mime?: string | null
+  status: 'pending' | 'approved' | 'rejected'
+  review_note?: string | null
+  asset_id?: number | null
+  created_at: string
+  reviewed_at?: string | null
+}
+
 /** 素材库公开接口（api/assets.php） */
 export function useAssetApi() {
   const { get, post } = useApi()
@@ -79,6 +101,16 @@ export function useAssetApi() {
     /** 我的收藏 / 我的点赞素材 */
     getMyAssets(type: 'favorites' | 'likes') {
       return get(`/asset_interactions.php?action=my&type=${type}`)
+    },
+
+    /** 我的素材投稿 */
+    getMyAssetSubmissions(page = 1) {
+      return get(`/asset_submissions.php?action=list&page=${page}`)
+    },
+
+    /** 提交素材投稿（FormData：file + 表单字段） */
+    submitAsset(form: FormData) {
+      return post('/asset_submissions.php', form)
     }
   }
 }
