@@ -96,7 +96,7 @@
           </div>
           <div class="mob-field">
             <label>触达率</label>
-            <span v-if="(row.view_count || 0) > 0">{{ Math.round(((row.close_count || 0) / row.view_count) * 100) }}%</span>
+            <span v-if="(row.view_count || 0) > 0">{{ Math.round(((row.close_count || 0) / (row.view_count || 1)) * 100) }}%</span>
             <span v-else>-</span>
           </div>
           <div class="mob-field">
@@ -156,23 +156,46 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { reactive, ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import type { FormInstance, FormRules } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { useAdminApi } from '@/api/admin'
 import AiWriterBar from '@/components/admin/AiWriterBar.vue'
+
+/** 公告行 */
+interface AnnouncementRow {
+  id: number
+  title: string
+  content: string
+  is_active?: number | string
+  send_msg?: number | string
+  ai_assisted?: boolean | number
+  view_count?: number
+  close_count?: number
+  created_at?: string | null
+}
+
+/** 表单模型：id 为 null 表示新建 */
+interface AnnouncementForm {
+  id: number | null
+  title: string
+  content: string
+  publish: string
+  ai_assisted: boolean
+}
 
 const auth = useAuthStore()
 const { getAnnouncements, createAnnouncement, updateAnnouncement, toggleAnnouncement, deleteAnnouncement } = useAdminApi()
 
 const loading = ref(false)
-const list = ref([])
+const list = ref<AnnouncementRow[]>([])
 const dialogVisible = ref(false)
 const submitting = ref(false)
-const formRef = ref(null)
+const formRef = ref<FormInstance | null>(null)
 
-const form = reactive({
+const form = reactive<AnnouncementForm>({
   id: null,
   title: '',
   content: '',
@@ -181,13 +204,13 @@ const form = reactive({
   ai_assisted: false
 })
 
-const rules = {
+const rules: FormRules = {
   title: [{ required: true, message: '请输入标题', trigger: 'blur' }],
   content: [{ required: true, message: '请输入内容', trigger: 'blur' }]
 }
 
 // 发布位置（is_active + send_msg 组合）
-function publishOf(row) {
+function publishOf(row: AnnouncementRow): string {
   const popup = String(row.is_active) === '1'
   const msg = String(row.send_msg) === '1'
   if (popup && msg) return 'both'
@@ -195,11 +218,13 @@ function publishOf(row) {
   return 'popup' // send_msg=0 且激活时是纯弹窗；双 0 的关闭稿按弹窗展示
 }
 
-function publishLabel(p) {
-  return { popup: '弹窗', both: '弹窗+消息', message: '仅消息' }[p] || p
+const PUBLISH_LABELS: Record<string, string> = { popup: '弹窗', both: '弹窗+消息', message: '仅消息' }
+
+function publishLabel(p: string): string {
+  return PUBLISH_LABELS[p] || p
 }
 
-function preview(content) {
+function preview(content?: string | null): string {
   if (!content) return ''
   return content.length > 40 ? content.substring(0, 40) + '...' : content
 }
@@ -214,7 +239,7 @@ async function load() {
       ElMessage.error(res.message || '加载公告失败')
     }
   } catch (err) {
-    ElMessage.error(err?.message || '加载公告失败')
+    ElMessage.error((err as { message?: string } | null)?.message || '加载公告失败')
   } finally {
     loading.value = false
   }
@@ -229,7 +254,7 @@ function openCreate() {
   dialogVisible.value = true
 }
 
-function openEdit(row) {
+function openEdit(row: AnnouncementRow) {
   form.id = row.id
   form.title = row.title
   form.content = row.content
@@ -240,7 +265,7 @@ function openEdit(row) {
 }
 
 async function submit() {
-  const valid = await formRef.value.validate().catch(() => false)
+  const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
 
   submitting.value = true
@@ -273,7 +298,7 @@ async function submit() {
   }
 }
 
-async function toggle(row) {
+async function toggle(row: AnnouncementRow) {
   if (auth.isObserver) return
   const action = row.is_active == 1 ? '关闭' : '激活'
   try {
@@ -290,7 +315,7 @@ async function toggle(row) {
   }
 }
 
-async function remove(row) {
+async function remove(row: AnnouncementRow) {
   if (auth.isObserver) return
   try {
     await ElMessageBox.confirm('确定删除该公告？此操作不可撤销。', '警告', { type: 'error' })

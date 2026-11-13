@@ -27,7 +27,7 @@
           data-reveal
         >
           <template v-if="isImageIcon(pg.icon)">
-            <img :src="pg.icon" :alt="pg.name" class="page-icon-img" loading="lazy" decoding="async" />
+            <img :src="pg.icon || ''" :alt="pg.name" class="page-icon-img" loading="lazy" decoding="async" />
           </template>
           <div v-else class="page-icon">{{ pg.icon || '🔗' }}</div>
           <h3>{{ pg.name }}</h3>
@@ -44,7 +44,7 @@
           data-reveal
         >
           <template v-if="isImageIcon(pg.icon)">
-            <img :src="pg.icon" :alt="pg.name" class="page-icon-img" loading="lazy" decoding="async" />
+            <img :src="pg.icon || ''" :alt="pg.name" class="page-icon-img" loading="lazy" decoding="async" />
           </template>
           <div v-else class="page-icon">{{ pg.icon || '🔗' }}</div>
           <h3>{{ pg.name }}</h3>
@@ -65,18 +65,31 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useSiteApi } from '@/api/site'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal'
 
-const gridRef = ref(null)
-const pages = ref([])
+/** 小页面卡片（api/extra_pages.php 返回的子集） */
+interface ExtraPage {
+  key: string
+  name: string
+  url: string
+  description?: string | null
+  icon?: string | null
+  link_type?: string
+  author_id?: number | null
+  author_name?: string | null
+  author_username?: string | null
+}
+
+const gridRef = ref<HTMLElement | null>(null)
+const pages = ref<ExtraPage[]>([])
 const loaded = ref(false)
 const loadError = ref(false)
 
 // 图标是否为图片 URL（本站 /uploads 或 http(s) 外链）
-function isImageIcon(v) {
+function isImageIcon(v?: string | null): boolean {
   if (!v || typeof v !== 'string') return false
   return /^https?:\/\//i.test(v) || v.startsWith('/uploads/')
 }
@@ -89,7 +102,7 @@ onMounted(async () => {
     } else {
       loadError.value = true
     }
-  } catch (err) {
+  } catch {
     loadError.value = true
   } finally {
     loaded.value = true
