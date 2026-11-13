@@ -201,180 +201,34 @@
 
             <!-- 列表 -->
             <div v-else class="sub-list">
-              <div
-                v-for="row in subItems"
-                :key="row.id"
-                class="sub-row"
-                :class="{ expanded: expandedId === row.id }"
-              >
-                <!-- 行主体：点击展开 -->
-                <div
-                  class="sub-row-main"
-                  role="button"
-                  tabindex="0"
-                  :aria-expanded="expandedId === row.id ? 'true' : 'false'"
-                  @click="toggleExpand(row)"
-                  @keydown.enter.prevent="toggleExpand(row)"
-                  @keydown.space.prevent="toggleExpand(row)"
-                >
+              <div v-for="row in subItems" :key="row.id" class="sub-row">
+                <div class="sub-row-main">
                   <div class="sub-cover">
-                    <img v-if="isImg(row.cover)" :src="row.cover" :alt="row.title" loading="lazy" decoding="async" />
-                    <span v-else-if="row.cover" class="cover-emoji">{{ row.cover }}</span>
-                    <span v-else class="cover-emoji">🎨</span>
+                    <img :src="row.cover" :alt="row.title" loading="lazy" decoding="async" />
                   </div>
 
                   <div class="sub-info">
                     <div class="sub-title-line">
                       <span class="sub-title">{{ row.title }}</span>
-                      <span class="type-tag">{{ row.type === 'artwork' ? '作品' : '外链' }}</span>
+                      <span class="type-tag">{{ kindLabel(row.kind) }}</span>
                     </div>
                     <div class="sub-status-line">
-                      <span class="status-chip" :class="statusChipClass(row)">{{ statusLabel(row) }}</span>
+                      <span class="status-chip" :class="statusChipClass(row.status)">{{ statusLabel(row.status) }}</span>
                       <span class="sub-time">{{ formatTime(row.created_at) }}</span>
                     </div>
-                    <p v-if="row.review_reason && (row.status === 'rejected' || row.status === 'manual' || row.status === 'pending' || row.status === 'draft')" class="sub-reason">
-                      {{ row.review_reason }}
-                    </p>
-                    <p v-if="row.status === 'approved' && row.offline" class="sub-reason sub-reason--trash">
-                      已下架：可「重新上架」免审恢复，或「编辑」修改后再投审核，「删除」进入回收站草稿。
-                    </p>
-                    <p v-if="row.status === 'draft' && row.trashed_at" class="sub-reason sub-reason--trash">
-                      回收站草稿：点击「重新编辑」复用内容再次提交审核，通过后同步更新作品；或「彻底删除」。超期自动清理。
-                    </p>
+                    <p class="sub-license">{{ row.license_name || row.license_code }} · {{ row.author }}</p>
+                    <p v-if="row.status === 'rejected' && row.review_note" class="sub-reason">{{ row.review_note }}</p>
                   </div>
 
-                  <div class="sub-actions" @click.stop>
-                    <!-- 已上架（展示中）：查看 / 编辑(重审后原地更新) / 下架 -->
-                    <template v-if="row.status === 'approved' && !row.offline">
-                      <button
-                        type="button"
-                        class="link-btn view-btn"
-                        :disabled="viewBusyId === row.id"
-                        @click="viewPublished(row)"
-                      >
-                        {{ viewBusyId === row.id ? '跳转中...' : '查看' }}
-                      </button>
-                      <button
-                        type="button"
-                        class="link-btn edit-btn"
-                        @click="editDraft(row)"
-                      >
-                        编辑
-                      </button>
-                      <button
-                        type="button"
-                        class="link-btn takedown-btn"
-                        :disabled="actingRow === row.id"
-                        @click="confirmTakeDown(row)"
-                      >
-                        {{ actingRow === row.id ? '处理中...' : '下架' }}
-                      </button>
-                    </template>
-
-                    <!-- 已下架：重新上架(免审) / 编辑 / 删除(进回收站) -->
-                    <template v-else-if="row.status === 'approved' && row.offline">
-                      <button
-                        type="button"
-                        class="link-btn restore-btn"
-                        :disabled="actingRow === row.id"
-                        @click="republishRow(row)"
-                      >
-                        {{ actingRow === row.id ? '处理中...' : '重新上架' }}
-                      </button>
-                      <button
-                        type="button"
-                        class="link-btn edit-btn"
-                        @click="editDraft(row)"
-                      >
-                        编辑
-                      </button>
-                      <button
-                        type="button"
-                        class="link-btn danger-btn"
-                        :disabled="removingId === row.id"
-                        @click="confirmRemove(row)"
-                      >
-                        {{ removingId === row.id ? '处理中...' : '删除' }}
-                      </button>
-                    </template>
-
-                    <!-- 回收站草稿：重新编辑 / 彻底删除 -->
-                    <template v-else-if="row.status === 'draft'">
-                      <button
-                        type="button"
-                        class="link-btn edit-btn"
-                        :disabled="editingBusyId === row.id"
-                        @click="editDraft(row)"
-                      >
-                        重新编辑
-                      </button>
-                      <button
-                        type="button"
-                        class="link-btn danger-btn"
-                        :disabled="actingRow === row.id"
-                        @click="openPurgeConfirm(row)"
-                      >
-                        彻底删除
-                      </button>
-                    </template>
-
-                    <!-- 被驳回：编辑重投 -->
-                    <template v-else-if="row.status === 'rejected'">
-                      <button
-                        type="button"
-                        class="link-btn edit-btn"
-                        :disabled="editingBusyId === row.id"
-                        @click="editDraft(row)"
-                      >
-                        编辑重投
-                      </button>
-                      <button
-                        type="button"
-                        class="link-btn danger-btn"
-                        :disabled="removingId === row.id"
-                        @click="confirmRemove(row)"
-                      >
-                        {{ removingId === row.id ? '处理中...' : '删除' }}
-                      </button>
-                    </template>
-
-                    <!-- 审核中：无操作 -->
-                    <span v-else class="sub-inreview">审核中…</span>
+                  <div class="sub-actions">
+                    <router-link
+                      v-if="row.status === 'approved' && row.asset_id"
+                      class="link-btn view-btn"
+                      :to="`/assets/${row.asset_id}`"
+                    >查看素材</router-link>
+                    <span v-else-if="row.status === 'pending'" class="sub-inreview">审核中…</span>
+                    <router-link v-else class="link-btn edit-btn" to="/assets/submit">重新投稿</router-link>
                   </div>
-
-                  <span class="chevron" :class="{ open: expandedId === row.id }" aria-hidden="true">▾</span>
-                </div>
-
-                <!-- 展开详情 -->
-                <div v-if="expandedId === row.id" class="sub-detail">
-                  <p v-if="detailLoadingId === row.id" class="detail-loading">详情加载中...</p>
-                  <template v-else>
-                    <template v-if="subDetails[row.id]">
-                      <div class="detail-main">
-                        <div class="detail-title-row">
-                          <strong class="detail-title">{{ detailTitle(row) }}</strong>
-                          <span class="type-tag">{{ row.type === 'artwork' ? '作品' : '外链' }}</span>
-                        </div>
-                        <p class="detail-desc">{{ detailDesc(row) || '（暂无简介）' }}</p>
-
-                        <template v-if="row.type === 'mini' && detailUrl(row)">
-                          <p class="detail-url">
-                            外链：
-                            <a :href="detailUrl(row)" target="_blank" rel="noopener noreferrer">{{ detailUrl(row) }}</a>
-                          </p>
-                        </template>
-
-                        <div v-if="detailTags(row).length" class="detail-tags">
-                          <span v-for="(t, i) in detailTags(row)" :key="i" class="tag-chip">#{{ t }}</span>
-                        </div>
-                      </div>
-
-                      <p class="detail-reason" :class="'reason-' + (STATUS_TEXT[subDetails[row.id].status || row.status] ? (subDetails[row.id].status || row.status) : 'pending')">
-                        {{ fullReason(row) }}
-                      </p>
-                    </template>
-                    <p v-else class="detail-loading">暂无详情</p>
-                  </template>
                 </div>
               </div>
             </div>
@@ -420,60 +274,6 @@
         </section>
       </template>
     </div>
-
-    <!-- 彻底删除强确认弹层 -->
-    <Teleport to="body">
-      <transition name="purge-fade">
-        <div v-if="purgeTarget" class="purge-mask" @click.self="closePurgeConfirm">
-          <div class="purge-modal" role="dialog" aria-modal="true" aria-label="彻底删除确认">
-            <div class="purge-head">
-              <span class="purge-warn-icon" aria-hidden="true">⚠️</span>
-              <h3 class="purge-title">真的要彻底删除吗？</h3>
-            </div>
-
-            <div class="purge-body">
-              <p class="purge-desc">
-                即将<span class="purge-strong">永久删除</span>投稿
-                <strong class="purge-name">「{{ purgeTarget.title }}」</strong>。
-              </p>
-              <ul class="purge-effects">
-                <li>投稿记录将从回收站中<strong>彻底移除</strong>，无法再恢复或重新编辑；</li>
-                <li>已上传的<strong>图片与附件文件</strong>会被物理删除；</li>
-                <li>关联的点赞 / 收藏 / 评论数据也会一并清除。</li>
-              </ul>
-              <p class="purge-tip">此操作<b>不可撤销</b>，请确认后继续。</p>
-
-              <label class="purge-input-row">
-                <span class="purge-input-label">请输入「彻底删除」以确认：</span>
-                <input
-                  v-model="purgeConfirmText"
-                  type="text"
-                  class="purge-input"
-                  placeholder="彻底删除"
-                  :disabled="purgeBusy"
-                  @keyup.enter="doPurge"
-                />
-              </label>
-            </div>
-
-            <div class="purge-foot">
-              <button type="button" class="purge-btn-cancel" :disabled="purgeBusy" @click="closePurgeConfirm">
-                取消
-              </button>
-              <button
-                type="button"
-                class="purge-btn-confirm"
-                :disabled="purgeConfirmText.trim() !== '彻底删除' || purgeBusy"
-                :class="{ active: purgeConfirmText.trim() === '彻底删除' }"
-                @click="doPurge"
-              >
-                {{ purgeBusy ? '删除中…' : '确认彻底删除' }}
-              </button>
-            </div>
-          </div>
-        </div>
-      </transition>
-    </Teleport>
   </div>
 </template>
 
@@ -483,14 +283,13 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useProfileApi } from '@/api/profile'
 import { useAuthApi } from '@/api/auth'
-import { useSubmissionsApi } from '@/api/submissions'
+import { useAssetApi } from '@/api/assets'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const { fetchProfile, fetchHistory, updateProfile, changePassword: apiChangePassword, uploadAvatar: apiUploadAvatar } = useProfileApi()
 const { sendVerifyEmail } = useAuthApi()
-const submissionsApi = useSubmissionsApi()
 
 const profile = ref({})
 const form = ref({ nickname: '', bio: '', phone: '', email: '' })
@@ -582,51 +381,51 @@ const avatarSrc = computed(() => {
   return '/uploads/avatars/' + avatar
 })
 
-/* ===== 我的投稿：状态 ===== */
-const PAGE_SIZE = 8
-const subItems = ref([])
+/* ===== 我的投稿（素材投稿） ===== */
+const PAGE_SIZE = 20
+const subAll = ref([])
 const subTotal = ref(0)
 const subPage = ref(1)
 const subFilter = ref('all')
 const subLoading = ref(false)
 const subLoadingMore = ref(false)
-const subCounts = ref({ all: 0, approved: 0, reviewing: 0, rejected: 0, draft: 0 })
-const expandedId = ref(null)
-const subDetails = ref({})
-const detailLoadingId = ref(null)
-const removingId = ref(null)
-const actingRow = ref(null)
-const editingBusyId = ref(null)
-const viewBusyId = ref(null)
+const subCounts = ref({ all: 0, approved: 0, reviewing: 0, rejected: 0 })
 const subMsg = ref('')
 const subMsgType = ref('')
+
+const { getMyAssetSubmissions } = useAssetApi()
 
 const FILTERS = [
   { key: 'all', label: '全部', countKey: 'all' },
   { key: 'reviewing', label: '审核中', countKey: 'reviewing' },
   { key: 'approved', label: '已通过', countKey: 'approved' },
-  { key: 'rejected', label: '被驳回', countKey: 'rejected' },
-  { key: 'draft', label: '回收站', countKey: 'draft' }
+  { key: 'rejected', label: '未通过', countKey: 'rejected' }
 ]
 
 const statCards = [
   { key: 'all', label: '我的投稿' },
   { key: 'reviewing', label: '审核中' },
   { key: 'approved', label: '已通过' },
-  { key: 'rejected', label: '被驳回' }
+  { key: 'rejected', label: '未通过' }
 ]
 
-const STATUS_TEXT = { approved: '已通过', rejected: '已驳回', manual: '待人工', pending: '审核中', draft: '回收站草稿' }
+const STATUS_TEXT = { pending: '审核中', approved: '已通过', rejected: '未通过' }
+const KIND_TEXT = { photo: '图片', illustration: '插画', icon: '图标', texture: '纹理', other: '其他' }
 
-const hasMore = computed(() => subItems.value.length < subTotal.value)
+const hasMore = computed(() => subAll.value.length < subTotal.value)
+
+const subItems = computed(() => {
+  if (subFilter.value === 'all') return subAll.value
+  const status = subFilter.value === 'reviewing' ? 'pending' : subFilter.value
+  return subAll.value.filter((row) => row.status === status)
+})
 
 const subEmptyText = computed(() => {
   const map = {
-    all: '还没有任何投稿，去创作页投稿吧~',
+    all: '还没有任何素材投稿，去投稿吧~',
     reviewing: '暂无审核中的投稿',
     approved: '暂无已通过的投稿',
-    rejected: '暂无被驳回的投稿',
-    draft: '回收站是空的'
+    rejected: '暂无未通过的投稿'
   }
   return map[subFilter.value] || map.all
 })
@@ -636,70 +435,60 @@ function setSubMsg(text, type) {
   subMsgType.value = type
 }
 
-function isImg(v) {
-  return typeof v === 'string' && (v.startsWith('/uploads/') || v.startsWith('http'))
+function kindLabel(kind) {
+  return KIND_TEXT[kind] || '素材'
 }
 
-/* 状态展示（approved 区分 上架中 / 已下架） */
-function statusLabel(row) {
-  if (row.status === 'approved') return row.offline ? '已下架' : '已上架'
-  return STATUS_TEXT[row.status] || row.status || '未知'
+function statusLabel(status) {
+  return STATUS_TEXT[status] || status || '未知'
 }
 
-function statusChipClass(row) {
-  if (row.status === 'approved') return row.offline ? 'status-off' : 'status-approved'
-  return 'status-' + row.status
+function statusChipClass(status) {
+  return 'status-' + (status || 'pending')
 }
 
-/* 单页请求（reviewing = pending + manual 双查合并，对齐后端 counts 口径） */
-async function requestSubPage(page) {
-  if (subFilter.value === 'reviewing') {
-    const [p, m] = await Promise.all([
-      submissionsApi.myList({ status: 'pending', page, per_page: PAGE_SIZE }),
-      submissionsApi.myList({ status: 'manual', page, per_page: PAGE_SIZE })
-    ])
-    const counts = (p && p.counts) || (m && m.counts) || subCounts.value
-    if (counts) subCounts.value = counts
-    const map = new Map()
-    ;(p && p.items || []).forEach((i) => map.set(i.id, i))
-    ;(m && m.items || []).forEach((i) => map.set(i.id, i))
-    return {
-      items: [...map.values()].sort((a, b) => b.id - a.id),
-      total: (p && p.total || 0) + (m && m.total || 0)
-    }
+/** 接口行 → 列表展示字段 */
+function mapSubmission(item) {
+  return {
+    id: item.id,
+    title: item.title,
+    cover: item.file_path,
+    kind: item.kind,
+    status: item.status,
+    review_note: item.review_note || '',
+    license_name: item.license_name || '',
+    license_code: item.license_code || '',
+    author: item.author || '',
+    asset_id: item.asset_id || null,
+    created_at: item.created_at || ''
   }
-
-  const params = { page, per_page: PAGE_SIZE }
-  if (subFilter.value === 'approved') params.status = 'approved'
-  if (subFilter.value === 'rejected') params.status = 'rejected'
-  if (subFilter.value === 'draft') params.status = 'draft'
-  const res = await submissionsApi.myList(params)
-  if (res && res.counts) subCounts.value = res.counts
-  return { items: (res && res.items) || [], total: (res && res.total) || 0 }
 }
 
 async function loadSubmissions(reset = true) {
   if (!auth.isLoggedIn) return
   if (reset) {
     subPage.value = 1
-    subItems.value = []
+    subAll.value = []
     subTotal.value = 0
-    expandedId.value = null
     subLoading.value = true
   } else {
     subLoadingMore.value = true
   }
   try {
-    const { items, total } = await requestSubPage(subPage.value)
-    if (reset) {
-      subItems.value = items
-    } else {
-      const map = new Map()
-      subItems.value.forEach((i) => map.set(i.id, i))
-      items.forEach((i) => map.set(i.id, i))
-      subItems.value = [...map.values()].sort((a, b) => b.id - a.id)
+    const res = await getMyAssetSubmissions(subPage.value)
+    if (!res || !res.ok) {
+      setSubMsg((res && (res.msg || res.message)) || '投稿加载失败', 'err')
+      return
     }
-    subTotal.value = total
+    const rows = (res.items || []).map(mapSubmission)
+    subAll.value = reset ? rows : [...subAll.value, ...rows]
+    subTotal.value = Number(res.total) || subAll.value.length
+
+    const c = res.counts || {}
+    const pending = Number(c.pending) || 0
+    const approved = Number(c.approved) || 0
+    const rejected = Number(c.rejected) || 0
+    subCounts.value = { all: pending + approved + rejected, reviewing: pending, approved, rejected }
   } catch (e) {
     setSubMsg('投稿加载失败，请稍后重试', 'err')
   } finally {
@@ -709,238 +498,18 @@ async function loadSubmissions(reset = true) {
 }
 
 function selectStatus(key) {
-  if (subFilter.value === key) return
   subFilter.value = key
-  loadSubmissions(true)
 }
 
 function goStat(key) {
   activeTab.value = 'submissions'
-  if (subFilter.value !== key) {
-    subFilter.value = key
-    loadSubmissions(true)
-  }
+  subFilter.value = key
 }
 
 async function loadMore() {
   if (subLoading.value || subLoadingMore.value || !hasMore.value) return
   subPage.value += 1
   await loadSubmissions(false)
-}
-
-/* 展开 / 收起详情 */
-function toggleExpand(row) {
-  if (expandedId.value === row.id) {
-    expandedId.value = null
-    return
-  }
-  expandedId.value = row.id
-  if (!subDetails.value[row.id] && detailLoadingId.value !== row.id) {
-    expandDetail(row)
-  }
-}
-
-async function expandDetail(row) {
-  detailLoadingId.value = row.id
-  try {
-    const res = await submissionsApi.detail(row.id)
-    if (res && res.ok) {
-      subDetails.value = { ...subDetails.value, [row.id]: res.item || {} }
-    } else {
-      subDetails.value = { ...subDetails.value, [row.id]: null }
-      setSubMsg((res && res.msg) || '详情加载失败', 'err')
-    }
-  } catch (e) {
-    subDetails.value = { ...subDetails.value, [row.id]: null }
-    setSubMsg('详情加载失败', 'err')
-  } finally {
-    detailLoadingId.value = null
-  }
-}
-
-/* 已通过 → 跳转已发布内容（作品页已下线，统一落到小玩意总览） */
-function viewPublished() {
-  router.push('/extras')
-}
-
-/* 删除投稿 → 移入回收站草稿（15 天内可恢复，过期自动清除） */
-async function confirmRemove(row) {
-  const sure = window.confirm('确认删除投稿「' + row.title + '」？将移入回收站草稿；可在个人中心重新编辑再投审核，或彻底删除。')
-  if (!sure) return
-  removingId.value = row.id
-  try {
-    const res = await submissionsApi.remove(row.id)
-    if (res && res.ok) {
-      setSubMsg(res.msg || '已移入回收站草稿', 'ok')
-      if (expandedId.value === row.id) expandedId.value = null
-      await loadSubmissions(true)
-    } else {
-      setSubMsg((res && res.msg) || '删除失败', 'err')
-    }
-  } catch (e) {
-    setSubMsg('删除失败，请稍后重试', 'err')
-  } finally {
-    removingId.value = null
-  }
-}
-
-/* 用户下架已上架作品：作品隐藏（可从作品集消失），记录仍为「已通过-已下架」状态 */
-async function confirmTakeDown(row) {
-  const sure = window.confirm('下架投稿「' + row.title + '」？作品将从画廊隐藏；可随时「重新上架」免审恢复，或「编辑」修改后再投审核。')
-  if (!sure) return
-  actingRow.value = row.id
-  try {
-    const res = await submissionsApi.takedown(row.id)
-    if (res && res.ok) {
-      setSubMsg(res.msg || '已下架', 'ok')
-      if (expandedId.value === row.id) expandedId.value = null
-      await loadSubmissions(true)
-    } else {
-      setSubMsg((res && res.msg) || '下架失败', 'err')
-    }
-  } catch (e) {
-    setSubMsg('下架失败，请稍后重试', 'err')
-  } finally {
-    actingRow.value = null
-  }
-}
-
-/* 已下架内容免审重新上架 */
-async function republishRow(row) {
-  actingRow.value = row.id
-  try {
-    const res = await submissionsApi.republish(row.id)
-    if (res && res.ok) {
-      setSubMsg(res.msg || '已重新上架', 'ok')
-      await loadSubmissions(true)
-    } else {
-      setSubMsg((res && res.msg) || '重新上架失败', 'err')
-    }
-  } catch (e) {
-    setSubMsg('重新上架失败，请稍后重试', 'err')
-  } finally {
-    actingRow.value = null
-  }
-}
-
-/* ===== 回收站「彻底删除」强确认弹层 ===== */
-const purgeTarget = ref(null) // { id, title, type }
-const purgeConfirmText = ref('')
-const purgeBusy = ref(false)
-
-function openPurgeConfirm(row) {
-  purgeTarget.value = { id: row.id, title: row.title, type: row.type }
-  purgeConfirmText.value = ''
-  purgeBusy.value = false
-}
-
-function closePurgeConfirm() {
-  if (purgeBusy.value) return
-  purgeTarget.value = null
-  purgeConfirmText.value = ''
-}
-
-/* 必须输入「彻底删除」才能执行，避免误触 */
-async function doPurge() {
-  const target = purgeTarget.value
-  if (!target || purgeBusy.value) return
-  if (purgeConfirmText.value.trim() !== '彻底删除') return
-  purgeBusy.value = true
-  actingRow.value = target.id
-  try {
-    const res = await submissionsApi.purge(target.id)
-    if (res && res.ok) {
-      setSubMsg(res.msg || '已彻底删除', 'ok')
-      if (expandedId.value === target.id) expandedId.value = null
-      purgeTarget.value = null
-      purgeConfirmText.value = ''
-      await loadSubmissions(true)
-    } else {
-      setSubMsg((res && res.msg) || '删除失败', 'err')
-    }
-  } catch (e) {
-    setSubMsg('删除失败，请稍后重试', 'err')
-  } finally {
-    purgeBusy.value = false
-    actingRow.value = null
-  }
-}
-
-/* 草稿/被驳回内容：跳转投稿页复用原始内容，重新编辑并提交审核 */
-async function editDraft(row) {
-  editingBusyId.value = row.id
-  try {
-    let d = subDetails.value[row.id]
-    if (!d) {
-      const res = await submissionsApi.detail(row.id)
-      if (!res || !res.ok) {
-        setSubMsg((res && res.msg) || '获取投稿内容失败', 'err')
-        return
-      }
-      d = res.item || {}
-      subDetails.value = { ...subDetails.value, [row.id]: d }
-    }
-    // 详情接口的 payload 已解码为对象挂在 item 上
-    const raw = d.payload || {}
-    const p = raw && typeof raw === 'object' ? raw : {}
-    const q = { type: row.type }
-    if (row.type === 'artwork') {
-      q.title = p.title || ''
-      q.category = p.category || ''
-      q.description = p.description || ''
-      q.content = p.content || ''
-      q.tags = Array.isArray(p.tags) ? p.tags.join(',') : ''
-      q.image_urls = Array.isArray(p.image_urls) ? p.image_urls.join(',') : ''
-      q.file_url = p.file_url || ''
-    } else {
-      q.name = p.name || ''
-      q.url = p.url || ''
-      q.description = p.description || ''
-      q.icon = p.icon || ''
-    }
-    // 复用原 submission 记录（编辑提交走 resubmit：审核通过后同步更新原作品）
-    q.edit = row.id
-    router.push({ path: '/upload', query: q })
-  } catch (e) {
-    setSubMsg('跳转编辑失败，请稍后重试', 'err')
-  } finally {
-    editingBusyId.value = null
-  }
-}
-
-/* 展开详情取值 */
-function detailTitle(row) {
-  const d = subDetails.value[row.id]
-  const p = d && d.payload ? d.payload : {}
-  return p.title || p.name || row.title
-}
-
-function detailDesc(row) {
-  const d = subDetails.value[row.id]
-  const p = d && d.payload ? d.payload : {}
-  return p.description || p.content || ''
-}
-
-function detailUrl(row) {
-  const d = subDetails.value[row.id]
-  const p = d && d.payload ? d.payload : {}
-  return p.url || ''
-}
-
-function detailTags(row) {
-  const d = subDetails.value[row.id]
-  const p = d && d.payload ? d.payload : {}
-  return Array.isArray(p.tags) ? p.tags : []
-}
-
-function fullReason(row) {
-  const d = subDetails.value[row.id]
-  const status = (d && d.status) || row.status
-  const r = (d && (d.review_reason || (d.ai_result && d.ai_result.reason))) || row.review_reason || ''
-  if (status === 'approved') return r || '该投稿已通过审核并发布'
-  if (status === 'manual') return r || '内容等待人工审核，请耐心等待'
-  if (status === 'rejected') return r || '未通过审核，可删除后重新投稿'
-  return r || '内容审核中，请稍后刷新查看结果'
 }
 
 /* ===== 原个人中心：资料 / 密码 / 浏览记录 ===== */
@@ -1096,13 +665,12 @@ function historyLink(url) {
 function initCenter() {
   if (!auth.isLoggedIn) return
 
-  // 站内消息跳转支持：/profile?tab=submissions&status=draft|approved|rejected|reviewing
+  // 站内消息跳转支持：/profile?tab=submissions&status=approved|rejected|reviewing
   const qTab = route.query.tab
   if (qTab && tabs.some((t) => t.key === qTab)) activeTab.value = qTab
   const qStatus = route.query.status
   if (qTab === 'submissions') {
-    if (qStatus === 'draft') subFilter.value = 'draft'
-    else if (qStatus === 'approved') subFilter.value = 'approved'
+    if (qStatus === 'approved') subFilter.value = 'approved'
     else if (qStatus === 'rejected') subFilter.value = 'rejected'
     else if (qStatus === 'reviewing') subFilter.value = 'reviewing'
   }
@@ -1935,6 +1503,15 @@ watch(activeTab, (tab) => {
 .sub-time {
   font-size: 0.76rem;
   color: var(--text-dim);
+}
+
+.sub-license {
+  margin: 0.25rem 0 0;
+  font-size: 0.76rem;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sub-reason {

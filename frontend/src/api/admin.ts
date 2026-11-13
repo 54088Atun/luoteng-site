@@ -164,6 +164,15 @@ export function useAdminApi() {
       return request('/admin/asset_submissions.php?id=' + id, { method: 'DELETE' })
     },
 
+    // 素材管理（列表 / 上架 / 下架）
+    getAssets(params: QueryParams = {}) {
+      return get('/admin/assets.php?' + qs(params))
+    },
+
+    patchAssetStatus(id: number | string, status: 'published' | 'taken_down') {
+      return request('/admin/assets.php', { method: 'PATCH', body: { id, status } })
+    },
+
     // 操作日志
     getLogs(params: QueryParams = {}) {
       return get('/admin/logs.php?' + qs(params))

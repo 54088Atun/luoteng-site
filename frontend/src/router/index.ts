@@ -315,8 +315,8 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'artworks',
         name: 'AdminArtworks',
-        component: () => import('@/views/admin/AdminArtworksView.vue'),
-        meta: { title: '作品管理 - 管理后台' }
+        component: () => import('@/views/admin/AdminAssetsView.vue'),
+        meta: { title: '素材管理 - 管理后台' }
       },
       {
         path: 'categories',

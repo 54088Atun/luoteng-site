@@ -256,7 +256,7 @@ if ($method === 'DELETE') {
     $id = (int)($_GET['id'] ?? 0);
     if ($id <= 0) json_out(['ok' => false, 'msg' => '投稿ID无效'], 400);
 
-    $stmt = $pdo->prepare('SELECT user_id, title, asset_id FROM asset_submissions WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT user_id, title, asset_id, file_path FROM asset_submissions WHERE id = ?');
     $stmt->execute([$id]);
     $sub = $stmt->fetch();
     if (!$sub) json_out(['ok' => false, 'msg' => '投稿不存在'], 404);
@@ -276,6 +276,15 @@ if ($method === 'DELETE') {
     }
 
     admin_log('delete_asset_submission', json_encode(['id' => $id, 'asset_id' => $sub['asset_id']]));
+
+    // 未入库的投稿：记录删除后文件已无引用，一并清理；已入库素材只下架，保留文件
+    if (empty($sub['asset_id']) && !empty($sub['file_path'])) {
+        $fileAbs = __DIR__ . '/../../' . ltrim((string)$sub['file_path'], '/');
+        if (is_file($fileAbs)) {
+            @unlink($fileAbs);
+        }
+    }
+
     json_out(['ok' => true, 'msg' => !empty($sub['asset_id']) ? '投稿已删除，关联素材已下架' : '投稿已删除']);
 }
 
