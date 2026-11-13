@@ -89,11 +89,23 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationsApi } from '@/api/notifications'
+
+/** 站内消息项（后端字段命名不完全统一，读取处均做兼容） */
+interface MessageItem {
+  id: number | string
+  is_read?: number | string | boolean
+  read?: number | string | boolean
+  link?: string
+  kind?: string
+  title?: string
+  content?: string
+  created_at?: string
+}
 
 const PAGE_SIZE = 10
 
@@ -102,45 +114,53 @@ const route = useRoute()
 const router = useRouter()
 const api = useNotificationsApi()
 
-const activeKind = ref('')
-const items = ref([])
+type MessageKind = '' | 'announcement' | 'submission'
+
+const activeKind = ref<MessageKind>('')
+const items = ref<MessageItem[]>([])
 const total = ref(0)
 const page = ref(1)
 const loading = ref(false)
 const loadingMore = ref(false)
-const expandedId = ref(null)
+const expandedId = ref<number | string | null>(null)
 const marking = ref(false)
 
-const tabs = [
+const tabs: Array<{ kind: MessageKind; label: string }> = [
   { kind: '', label: '全部' },
   { kind: 'announcement', label: '公告' },
   { kind: 'submission', label: '投稿审核' }
 ]
 
-const EMPTY_TEXT = { '': '暂无消息', announcement: '暂无公告', submission: '暂无投稿审核消息' }
+const EMPTY_TEXT: Record<string, string> = {
+  '': '暂无消息', announcement: '暂无公告', submission: '暂无投稿审核消息'
+}
 const emptyText = computed(() => EMPTY_TEXT[activeKind.value] || '暂无消息')
 const hasMore = computed(() => items.value.length < total.value)
 
 // ---- 工具：兼容后端可能的返回结构 ----
-function pickList(res) {
+function pickList(res: unknown): MessageItem[] {
   if (!res) return []
-  if (Array.isArray(res)) return res
-  if (Array.isArray(res.items)) return res.items
-  const d = res.data
-  if (Array.isArray(d)) return d
-  if (d && Array.isArray(d.items)) return d.items
-  if (Array.isArray(res.list)) return res.list
+  if (Array.isArray(res)) return res as MessageItem[]
+  const r = res as { items?: unknown; data?: unknown; list?: unknown }
+  if (Array.isArray(r.items)) return r.items as MessageItem[]
+  const d = r.data
+  if (Array.isArray(d)) return d as MessageItem[]
+  if (d && typeof d === 'object' && Array.isArray((d as { items?: unknown }).items)) {
+    return (d as { items: MessageItem[] }).items
+  }
+  if (Array.isArray(r.list)) return r.list as MessageItem[]
   return []
 }
 
-function pickTotal(res) {
+function pickTotal(res: unknown): number {
   if (!res) return 0
-  const t = Number(res.total ?? res.count ?? res.data?.total ?? res.data?.count ?? 0)
+  const r = res as { total?: unknown; count?: unknown; data?: { total?: unknown; count?: unknown } | null }
+  const t = Number(r.total ?? r.count ?? r.data?.total ?? r.data?.count ?? 0)
   return Number.isFinite(t) && t >= 0 ? t : 0
 }
 
 // is_read: 0 / false / '0' 视为未读；read 字段兼容
-function isUnreadItem(it) {
+function isUnreadItem(it?: MessageItem | null): boolean {
   if (!it) return false
   const isRead = it.is_read !== undefined ? it.is_read : it.read
   if (typeof isRead === 'boolean') return !isRead
@@ -149,18 +169,18 @@ function isUnreadItem(it) {
   return false
 }
 
-function chipType(kind) {
+function chipType(kind?: string): string {
   return kind === 'announcement' || kind === 'submission' ? kind : 'default'
 }
 
-function chipText(kind) {
+function chipText(kind?: string): string {
   if (kind === 'announcement') return '公告'
   if (kind === 'submission') return '投稿'
   return kind ? String(kind) : '消息'
 }
 
 // 相对时间：刚刚 / x 分钟前 / x 小时前 / 昨天，否则 yyyy-mm-dd hh:mm
-function fmtTime(t) {
+function fmtTime(t?: string): string {
   if (!t) return ''
   const d = new Date(String(t).replace(' ', 'T'))
   if (Number.isNaN(d.getTime())) return String(t).substring(0, 16)
@@ -169,12 +189,12 @@ function fmtTime(t) {
   if (diff >= 0 && diff < 3600e3) return Math.floor(diff / 60e3) + ' 分钟前'
   if (diff >= 0 && diff < 86400e3) return Math.floor(diff / 3600e3) + ' 小时前'
   if (diff >= 0 && diff < 172800e3) return '昨天'
-  const p = (n) => String(n).padStart(2, '0')
+  const p = (n: number): string => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
 // ---- 数据加载 ----
-async function load(reset = false) {
+async function load(reset: boolean = false): Promise<void> {
   if (!auth.isLoggedIn) return
   if (reset) {
     page.value = 1
@@ -189,7 +209,7 @@ async function load(reset = false) {
     else items.value = items.value.concat(arr)
     const t = pickTotal(res)
     total.value = Math.max(t, items.value.length)
-  } catch (e) {
+  } catch {
     /* 静默失败，保留现有列表 */
   } finally {
     loading.value = false
@@ -197,13 +217,13 @@ async function load(reset = false) {
   }
 }
 
-function loadMore() {
+function loadMore(): void {
   if (loadingMore.value || !hasMore.value) return
   page.value += 1
   load(false)
 }
 
-function switchTab(kind) {
+function switchTab(kind: MessageKind): void {
   if (kind === activeKind.value) return
   activeKind.value = kind
   expandedId.value = null
@@ -213,7 +233,7 @@ function switchTab(kind) {
 }
 
 // ---- 操作 ----
-async function markAllRead() {
+async function markAllRead(): Promise<void> {
   if (!window.confirm('确认将所有消息标记为已读吗？')) return
   marking.value = true
   try {
@@ -222,20 +242,20 @@ async function markAllRead() {
       it.is_read = 1
     })
     await load(true)
-  } catch (e) {
+  } catch {
     /* 静默失败 */
   } finally {
     marking.value = false
   }
 }
 
-async function openMessage(item) {
+async function openMessage(item?: MessageItem): Promise<void> {
   if (!item) return
   // 未读 → 先标已读
   if (isUnreadItem(item)) {
     try {
       await api.markRead(item.id)
-    } catch (e) {
+    } catch {
       /* 静默失败 */
     }
     item.is_read = 1
@@ -249,7 +269,7 @@ async function openMessage(item) {
   expandedId.value = expandedId.value === item.id ? null : item.id
 }
 
-function goLogin() {
+function goLogin(): void {
   router.push({ query: { ...route.query, action: 'login', redirect: '/messages' } })
 }
 

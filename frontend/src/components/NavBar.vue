@@ -28,7 +28,7 @@
       <button
         class="nav-menu-toggle"
         aria-label="切换导航菜单"
-        :aria-expanded="String(menuOpen)"
+        :aria-expanded="menuOpen"
         @click="toggleMenu"
       >
         <span :class="{ open: menuOpen }"></span>
@@ -80,7 +80,7 @@
         <template v-for="nav in navItems" :key="nav.id">
           <router-link
             v-if="nav.type !== 'external'"
-            :to="nav.path"
+            :to="nav.path || '/'"
             :exact-active-class="nav.match === 'exact' ? 'active' : ''"
             :active-class="nav.match === 'prefix' ? 'active' : ''"
             @click="closeMenu"
@@ -109,7 +109,7 @@
   </nav>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -120,6 +120,16 @@ import AccentToggle from './AccentToggle.vue'
 import QuickNavModal from './QuickNavModal.vue'
 import MessageBell from './MessageBell.vue'
 
+/** 导航项（后台「导航管理」写入的 nav_items.json） */
+interface NavItem {
+  id: string
+  label: string
+  type: string
+  path?: string
+  url?: string
+  match?: string
+}
+
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
@@ -128,7 +138,7 @@ const { getNav } = useSiteApi()
 
 const menuOpen = ref(false)
 // A-02：导航项来自后台配置（api/nav.php）；加载失败时使用本地默认四项
-const navItems = ref([
+const navItems = ref<NavItem[]>([
   { id: 'home', label: '首页', type: 'internal', path: '/', match: 'exact' },
   { id: 'assets', label: '素材库', type: 'internal', path: '/assets', match: 'prefix' },
   { id: 'kb', label: '知识库', type: 'internal', path: '/kb', match: 'prefix' },
@@ -137,20 +147,22 @@ const navItems = ref([
 ])
 
 // 默认菜单的英文小字提示；后台自定义菜单无对应翻译时留空
-const EN_HINTS = { 首页: 'Home', 素材库: 'Assets', 知识库: 'KB', 作品集: 'Works', '小小众页面': 'Extras', 联系我们: 'Contact' }
-const enHint = (nav) => EN_HINTS[nav.label] || ''
+const EN_HINTS: Record<string, string> = {
+  首页: 'Home', 素材库: 'Assets', 知识库: 'KB', 作品集: 'Works', '小小众页面': 'Extras', 联系我们: 'Contact'
+}
+const enHint = (nav: NavItem): string => EN_HINTS[nav.label] || ''
 
 // 固定「投稿」入口紧随「小小众页面」之后（后台若改导航名，按路径 /extras 兜底识别）
-function isExtrasItem(nav) {
+function isExtrasItem(nav: NavItem): boolean {
   return nav.id === 'extras' || nav.path === '/extras'
 }
 
-async function loadNav() {
+async function loadNav(): Promise<void> {
   try {
     const res = await getNav()
     const list = res.success ? (res.data?.frontend || []) : []
     if (Array.isArray(list) && list.length) navItems.value = list
-  } catch (e) {
+  } catch {
     // 加载失败保留默认导航
   }
 }
@@ -166,14 +178,14 @@ const displayName = computed(() => auth.user?.nickname || auth.user?.username ||
 
 // 账号角色中文文案（用于菜单账号区副标题）
 const roleText = computed(() => {
-  const map = {
+  const map: Record<string, string> = {
     super_admin: '超级管理员',
     admin: '管理员',
     backend: '管理员',
     observer: '观察者',
     user: '普通用户'
   }
-  return map[auth.user?.role] || ''
+  return map[auth.user?.role || ''] || ''
 })
 
 const avatarSrc = computed(() => {
@@ -194,13 +206,13 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onMenuKeydown)
 })
 
-function onMenuKeydown(e) {
+function onMenuKeydown(e: KeyboardEvent): void {
   if (e.key === 'Escape' && menuOpen.value) {
     menuOpen.value = false
   }
 }
 
-async function toggleMenu() {
+async function toggleMenu(): Promise<void> {
   const next = !menuOpen.value
   menuOpen.value = next
   // 每次展开菜单都校准一次登录态，保证头像/昵称与最新会话一致
@@ -209,25 +221,26 @@ async function toggleMenu() {
   }
 }
 
-function closeMenu() {
+function closeMenu(): void {
   menuOpen.value = false
 }
 
-function onAvatarError(e) {
-  e.target.style.display = 'none'
+function onAvatarError(e: Event): void {
+  const img = e.target as HTMLImageElement
+  img.style.display = 'none'
 }
 
-function openLogin() {
+function openLogin(): void {
   closeMenu()
   router.push({ query: { ...route.query, action: 'login' } })
 }
 
-function openRegister() {
+function openRegister(): void {
   closeMenu()
   router.push({ query: { ...route.query, action: 'register' } })
 }
 
-async function logoutAndClose() {
+async function logoutAndClose(): Promise<void> {
   closeMenu()
   await auth.logout()
   router.push('/')
