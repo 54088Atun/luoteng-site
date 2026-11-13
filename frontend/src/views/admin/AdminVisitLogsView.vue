@@ -195,7 +195,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
@@ -205,27 +205,67 @@ import { useAdminApi } from '@/api/admin'
 import { useAuthStore } from '@/stores/auth'
 import LogPurgeDialog from '@/components/admin/LogPurgeDialog.vue'
 
+/** 单条访问记录（后端 visit_logs 表投影） */
+interface VisitLogRow {
+  id: number
+  is_guest: boolean | number
+  visitor_key?: string
+  nickname?: string
+  username?: string
+  visitor_label?: string
+  ip?: string
+  device?: string
+  page_name?: string
+  page_url?: string
+  referer_label?: string
+  visited_at?: string
+}
+
+/** 页面分布筛选下拉项 */
+interface VisitPageOption {
+  page_url: string
+  page_name: string
+  cnt: number
+}
+
+interface VisitFilters {
+  keyword: string
+  visitorType: string
+  pageUrl: string
+  /** 空数组或 [开始日期, 结束日期] */
+  dateRange: string[]
+}
+
+interface VisitSummary {
+  total: number
+  user_visits: number
+  guest_visits: number
+  unique_ip: number
+  unique_visitor: number
+  today: number
+}
+
 const adminApi = useAdminApi()
 const auth = useAuthStore()
 
-const logs = ref([])
+const logs = ref<VisitLogRow[]>([])
 const total = ref(0)
 const page = ref(1)
 const pages = ref(1)
 const perPage = ref(30)
 const loading = ref(false)
-const migrated = ref(null) // null=未知 true=已迁移 false=未迁移
+const migrated = ref<boolean | null>(null) // null=未知 true=已迁移 false=未迁移
 
-const filters = reactive({
+const filters = reactive<VisitFilters>({
   keyword: '',
   visitorType: '',
   pageUrl: '',
   dateRange: []
 })
 
-const pageOptions = ref([])
+const pageOptions = ref<VisitPageOption[]>([])
 
-const summary = reactive({
+const summary = reactive<VisitSummary>({
   total: 0,
   user_visits: 0,
   guest_visits: 0,
@@ -244,13 +284,13 @@ const statList = computed(() => [
 ])
 
 /** 匿名标识过长会撑破列表行宽，列表只显示前 8 位，完整值放 title / 导出中保留 */
-function shortKey(key) {
+function shortKey(key?: string): string {
   const s = String(key || '')
   return s.length > 8 ? s.slice(0, 8) + '…' : s
 }
 
-function buildQuery(p = 1) {
-  const params = { page: p, per_page: perPage.value, stats: 1 }
+function buildQuery(p: number = 1): Record<string, string | number> {
+  const params: Record<string, string | number> = { page: p, per_page: perPage.value, stats: 1 }
   if (filters.keyword.trim()) params.keyword = filters.keyword.trim()
   if (filters.visitorType) params.visitor_type = filters.visitorType
   if (filters.pageUrl) params.page_url = filters.pageUrl
@@ -261,7 +301,7 @@ function buildQuery(p = 1) {
   return params
 }
 
-async function fetchLogs() {
+async function fetchLogs(): Promise<void> {
   loading.value = true
   try {
     const res = await adminApi.getVisitLogs(buildQuery(page.value))
@@ -277,7 +317,8 @@ async function fetchLogs() {
     } else {
       ElMessage.error(res.msg || '获取访问日志失败')
     }
-  } catch (err) {
+  } catch (e) {
+    const err = e as { message?: string } | null
     ElMessage.error(err?.message || '获取访问日志失败')
   } finally {
     loading.value = false
@@ -285,7 +326,7 @@ async function fetchLogs() {
 }
 
 /** 页面分布供筛选下拉；失败静默 —— 下拉无选项不影响主列表 */
-async function fetchPages() {
+async function fetchPages(): Promise<void> {
   try {
     const res = await adminApi.getVisitLogs({ list_pages: 1 })
     if (res.ok && Array.isArray(res.pages_dist)) {
@@ -310,18 +351,18 @@ function handleReset() {
   fetchLogs()
 }
 
-function handlePageChange(p) {
+function handlePageChange(p: number): void {
   page.value = p
   fetchLogs()
 }
 
-function handleExport() {
+function handleExport(): void {
   if (auth.isObserver) {
     ElMessage.warning('观察者仅可查看，不可导出')
     return
   }
   // 导出携带当前筛选条件，但排除 page/per_page
-  const params = {}
+  const params: Record<string, string> = {}
   if (filters.keyword.trim()) params.keyword = filters.keyword.trim()
   if (filters.visitorType) params.visitor_type = filters.visitorType
   if (filters.pageUrl) params.page_url = filters.pageUrl
@@ -339,7 +380,7 @@ const purgeVisible = ref(false)
 const purging = ref(false)
 const purgingAll = ref(false)
 
-function openPurge() {
+function openPurge(): void {
   if (!auth.isSuperAdmin) {
     ElMessage.warning('仅超级管理员可清理')
     return
@@ -348,13 +389,13 @@ function openPurge() {
 }
 
 /** 清理成功后统一收尾：回到第一页并刷新列表与页面分布 */
-async function afterPurge() {
+async function afterPurge(): Promise<void> {
   purgeVisible.value = false
   page.value = 1
   await Promise.all([fetchLogs(), fetchPages()])
 }
 
-async function handlePurge(keepDays) {
+async function handlePurge(keepDays: number): Promise<void> {
   purging.value = true
   try {
     const res = await adminApi.purgeVisitLogs(keepDays)
@@ -371,14 +412,15 @@ async function handlePurge(keepDays) {
     } else {
       ElMessage.error(res.msg || '清理失败')
     }
-  } catch (err) {
+  } catch (e) {
+    const err = e as { message?: string } | null
     ElMessage.error(err?.message || '清理失败')
   } finally {
     purging.value = false
   }
 }
 
-async function handlePurgeAll() {
+async function handlePurgeAll(): Promise<void> {
   purgingAll.value = true
   try {
     const res = await adminApi.purgeAllVisitLogs()
@@ -388,7 +430,8 @@ async function handlePurgeAll() {
     } else {
       ElMessage.error(res.msg || '清空失败')
     }
-  } catch (err) {
+  } catch (e) {
+    const err = e as { message?: string } | null
     ElMessage.error(err?.message || '清空失败')
   } finally {
     purgingAll.value = false

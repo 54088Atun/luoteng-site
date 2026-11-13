@@ -249,7 +249,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Download, Delete, Message, Promotion, CircleClose, Pointer, TrendCharts } from '@element-plus/icons-vue'
@@ -263,19 +263,59 @@ import {
   mailStatusTagType as statusTagType,
   mailClickResultLabel as clickResultLabel
 } from '@/constants/mailLogs'
+import type { MailLogLabelRow } from '@/constants/mailLogs'
+
+/** 单条邮件记录（后端 mail_logs 表投影） */
+interface MailLogRow extends MailLogLabelRow {
+  id: number
+  email?: string
+  nickname?: string
+  username?: string
+  error?: string
+  smtp_response?: string
+  click_count: number
+  last_click_result?: string
+  sent_at?: string
+  clicked_at?: string
+}
+
+/** 邮件种类筛选下拉项 */
+interface MailPurposeOption {
+  purpose: string
+  label: string
+}
+
+interface MailSummary {
+  total: number
+  sent: number
+  failed: number
+  pending: number
+  clicked: number
+  click_rate: number
+}
+
+interface MailFilters {
+  keyword: string
+  purpose: string
+  status: string
+  /** '' = 不限，'1' = 已点击，'0' = 未点击 */
+  clicked: string
+  /** 空数组或 [开始日期, 结束日期] */
+  dateRange: string[]
+}
 
 const adminApi = useAdminApi()
 const auth = useAuthStore()
 
-const logs = ref([])
+const logs = ref<MailLogRow[]>([])
 const total = ref(0)
 const page = ref(1)
 const pages = ref(1)
 const perPage = ref(30)
 const loading = ref(false)
-const resendingId = ref(null)
+const resendingId = ref<number | null>(null)
 
-const filters = reactive({
+const filters = reactive<MailFilters>({
   keyword: '',
   purpose: '',
   status: '',
@@ -283,9 +323,9 @@ const filters = reactive({
   dateRange: []
 })
 
-const purposeOptions = ref([])
+const purposeOptions = ref<MailPurposeOption[]>([])
 
-const summary = reactive({
+const summary = reactive<MailSummary>({
   total: 0,
   sent: 0,
   failed: 0,
@@ -305,17 +345,17 @@ const statList = computed(() => [
 // 邮件种类/状态/点击结果的文案与 tag 类型已抽到 @/constants/mailLogs.js，
 // 与「数据概览」页共用同一份映射，避免两处各维护一套而漂移。
 
-function failReason(row) {
+function failReason(row: MailLogRow): string {
   return row.error || row.smtp_response || '未知原因'
 }
 
-function canResend(row) {
+function canResend(row: MailLogRow): boolean {
   if (auth.isObserver) return false
   return row.purpose === 'verify' || row.purpose === 'reset'
 }
 
-function buildQuery(pageNum) {
-  const q = { page: pageNum, per_page: perPage.value }
+function buildQuery(pageNum: number): Record<string, string | number> {
+  const q: Record<string, string | number> = { page: pageNum, per_page: perPage.value }
   if (filters.keyword.trim()) q.keyword = filters.keyword.trim()
   if (filters.purpose) q.purpose = filters.purpose
   if (filters.status) q.status = filters.status
@@ -329,7 +369,7 @@ function buildQuery(pageNum) {
   return q
 }
 
-async function fetchLogs() {
+async function fetchLogs(): Promise<void> {
   loading.value = true
   try {
     const res = await adminApi.getMailLogs(buildQuery(page.value))
@@ -343,14 +383,15 @@ async function fetchLogs() {
     } else {
       ElMessage.error(res.msg || '获取邮件记录失败')
     }
-  } catch (err) {
+  } catch (e) {
+    const err = e as { message?: string } | null
     ElMessage.error(err?.message || '获取邮件记录失败')
   } finally {
     loading.value = false
   }
 }
 
-async function fetchPurposes() {
+async function fetchPurposes(): Promise<void> {
   try {
     const res = await adminApi.getMailLogs({ list_purposes: 1 })
     if (res.ok && Array.isArray(res.purposes)) {
@@ -376,12 +417,12 @@ function handleReset() {
   fetchLogs()
 }
 
-function handlePageChange(p) {
+function handlePageChange(p: number): void {
   page.value = p
   fetchLogs()
 }
 
-async function handleResend(row) {
+async function handleResend(row: MailLogRow): Promise<void> {
   if (!canResend(row)) return
   try {
     await ElMessageBox.confirm(
@@ -402,20 +443,21 @@ async function handleResend(row) {
     } else {
       ElMessage.error(res.msg || '重发失败')
     }
-  } catch (err) {
+  } catch (e) {
+    const err = e as { message?: string } | null
     ElMessage.error(err?.message || '重发失败')
   } finally {
     resendingId.value = null
   }
 }
 
-function handleExport() {
+function handleExport(): void {
   if (auth.isObserver) {
     ElMessage.warning('观察者仅可查看，不可导出')
     return
   }
   // 导出携带当前筛选条件，但排除 page/per_page
-  const params = {}
+  const params: Record<string, string> = {}
   if (filters.keyword.trim()) params.keyword = filters.keyword.trim()
   if (filters.purpose) params.purpose = filters.purpose
   if (filters.status) params.status = filters.status
@@ -442,7 +484,7 @@ const purgeVisible = ref(false)
 const purging = ref(false)
 const purgingAll = ref(false)
 
-function openPurge() {
+function openPurge(): void {
   if (!auth.isSuperAdmin) {
     ElMessage.warning('仅超级管理员可清理')
     return
@@ -451,13 +493,13 @@ function openPurge() {
 }
 
 /** 清理成功后统一收尾：回到第一页并刷新列表与种类分布 */
-async function afterPurge() {
+async function afterPurge(): Promise<void> {
   purgeVisible.value = false
   page.value = 1
   await Promise.all([fetchLogs(), fetchPurposes()])
 }
 
-async function handlePurge(keepDays) {
+async function handlePurge(keepDays: number): Promise<void> {
   purging.value = true
   try {
     const res = await adminApi.purgeMailLogs(keepDays)
@@ -474,14 +516,15 @@ async function handlePurge(keepDays) {
     } else {
       ElMessage.error(res.msg || '清理失败')
     }
-  } catch (err) {
+  } catch (e) {
+    const err = e as { message?: string } | null
     ElMessage.error(err?.message || '清理失败')
   } finally {
     purging.value = false
   }
 }
 
-async function handlePurgeAll() {
+async function handlePurgeAll(): Promise<void> {
   purgingAll.value = true
   try {
     const res = await adminApi.purgeAllMailLogs()
@@ -491,7 +534,8 @@ async function handlePurgeAll() {
     } else {
       ElMessage.error(res.msg || '清空失败')
     }
-  } catch (err) {
+  } catch (e) {
+    const err = e as { message?: string } | null
     ElMessage.error(err?.message || '清空失败')
   } finally {
     purgingAll.value = false
