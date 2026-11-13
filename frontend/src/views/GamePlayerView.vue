@@ -28,13 +28,14 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, defineAsyncComponent } from 'vue'
+import type { Component } from 'vue'
 import { useRoute } from 'vue-router'
 import { GAMES, MAHJONG } from '@/constants/games'
 
 const route = useRoute()
-const gameId = computed(() => route.params.id)
+const gameId = computed(() => String(route.params.id ?? ''))
 
 const game = computed(() => {
   return GAMES.find(g => g.id === gameId.value) || (MAHJONG.id === gameId.value ? MAHJONG : null)
@@ -45,7 +46,7 @@ const gameTitle = computed(() => game.value?.name || '小游戏')
 const gameUrl = computed(() => game.value?.url || '')
 
 // 已迁移为 Vue 组件的游戏列表
-const VUE_GAMES = {
+const VUE_GAMES: Record<string, Component> = {
   tictactoe: defineAsyncComponent(() => import('@/components/games/TicTacToeGame.vue')),
   snake: defineAsyncComponent(() => import('@/components/games/SnakeGame.vue')),
   tetris: defineAsyncComponent(() => import('@/components/games/TetrisGame.vue'))

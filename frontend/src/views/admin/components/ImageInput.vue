@@ -23,17 +23,20 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
+import type { UploadFile } from 'element-plus'
 import { useAdminApi } from '@/api/admin'
 
-const props = defineProps({
-  modelValue: { type: String, default: '' },
-  disabled: { type: Boolean, default: false }
-})
+const props = defineProps<{
+  modelValue?: string
+  disabled?: boolean
+}>()
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+}>()
 
 const { uploadFile } = useAdminApi()
 const uploading = ref(false)
@@ -43,7 +46,7 @@ const previewUrl = computed(() => {
   return val.startsWith('/') || val.startsWith('http') ? val : ''
 })
 
-async function handleChange(file) {
+async function handleChange(file: UploadFile) {
   const raw = file.raw
   if (!raw) return
   if (!raw.type.startsWith('image/')) {
@@ -66,7 +69,7 @@ async function handleChange(file) {
       ElMessage.error(res.message || '上传失败')
     }
   } catch (err) {
-    ElMessage.error(err?.message || '上传失败')
+    ElMessage.error((err as { message?: string } | null)?.message || '上传失败')
   } finally {
     uploading.value = false
   }

@@ -16,7 +16,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import NavBar from '@/components/NavBar.vue'
@@ -47,15 +47,16 @@ const ambientFireworks = computed(() => {
 
 // ---- 卡片 spotlight：鼠标在 .fx-card 上移动时写入 --mx/--my，供全局光晕使用 ----
 // 事件委托 + 仅 hover 设备注册，避免触摸设备与减少动效偏好下的无效开销
-let spotlightHandler = null
+let spotlightHandler: ((_e: PointerEvent) => void) | null = null
 
 onMounted(() => {
   const canHover = window.matchMedia && window.matchMedia('(hover: hover)').matches
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   if (!canHover || reduceMotion) return
 
-  spotlightHandler = (e) => {
-    const card = e.target && e.target.closest ? e.target.closest('.fx-card') : null
+  spotlightHandler = (e: PointerEvent) => {
+    const target = e.target as Element | null
+    const card = target && target.closest ? (target.closest('.fx-card') as HTMLElement | null) : null
     if (!card) return
     const rect = card.getBoundingClientRect()
     card.style.setProperty('--mx', `${e.clientX - rect.left}px`)

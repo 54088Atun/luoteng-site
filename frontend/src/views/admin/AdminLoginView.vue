@@ -20,9 +20,10 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import type { FormInstance, FormRules } from 'element-plus'
 import { useAuthApi } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
 
@@ -34,16 +35,16 @@ const { login: apiLogin } = useAuthApi()
 const form = reactive({ account: '', password: '' })
 const loading = ref(false)
 const error = ref('')
-const formRef = ref(null)
+const formRef = ref<FormInstance | null>(null)
 
-const rules = {
+const rules: FormRules = {
   account: [{ required: true, message: '请输入账号', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
 }
 
 async function submit() {
   error.value = ''
-  const valid = await formRef.value.validate().catch(() => false)
+  const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
 
   loading.value = true
@@ -64,7 +65,8 @@ async function submit() {
     return
   }
 
-  const redirect = route.query.redirect || '/admin/dashboard'
+  const rawRedirect = route.query.redirect
+  const redirect = typeof rawRedirect === 'string' && rawRedirect ? rawRedirect : '/admin/dashboard'
 
   // 观察者等非豁免角色未完成邮箱验证 → 引导到绑定/验证页（D2：不做 403，验证后回跳后台）
   await auth.checkSession()
