@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`1369788`（master）+ 未提交改动：STATE 记录 TS 第 5 批（plugins/directives）与后台 TDZ 修复_
+_最后更新：2026-11-13　基线：`62f0202`（master）+ 未提交改动：STATE 记录 composables 第 1 批与 router TS 化_
 
 ## 当前目标
 
@@ -50,6 +50,10 @@ _最后更新：2026-11-13　基线：`1369788`（master）+ 未提交改动：S
 
 - [x] 后台登录回归 + 修复数据概览 TDZ（2026-11-13）：用测试账号 `test3` 登录后台，发现 `AdminDashboardView` 稳定报 `ReferenceError: Cannot access '_' before initialization`。根因是既有代码：`sourcesOption` 里先读 `data.sources`，同一作用域后面又声明 `const data = list.map(...)`，变量遮蔽导致前面的 `data` 命中 TDZ（与 TS 迁移无关，之前没有账号无法发现）。改为 `pieData` 并加注释说明。修复后部署 `.build-info` = `12:40 / 1369788`，重新登录实测：跳转 `/admin/dashboard`、console **0 条**、访客来源分布环形图正常绘制，KPI/表格/邮件/AI 区块均渲染
 
+- [x] composables 第 1 批（2026-11-13）：`useMaintenance` / `useGameCanvas` 迁移到 TS（`MaintenanceState` / `SiteStatusData` / `MaintenanceFlagsData` / `GameCanvasOptions` / `FrameHandler` 类型；`fetchJson<T>` 泛型化），7 个调用点改无扩展名。`type-check` / `lint` 全绿。
+
+- [x] router 迁移到 TS（2026-11-13）：`router/index.js` → `index.ts`，`routes: RouteRecordRaw[]`，用 `declare module 'vue-router'` 声明 `title` / `maintenanceKey` / `requiresAuth` / `requiresVerifiedEmail` / `requiresAdmin` / `layout` 六个 meta 字段；`adminPathPerm(path: string): string | null`。覆盖率 39.6% → **41.7%（60/144）**。部署 `.build-info` = `13:03 / 62f0202`，浏览器回归：首页点导航「素材库」真实跳转 `/assets` 且卡片渲染、console 0；后台 `test3` 登录进 `/admin/dashboard`、直连 `/admin/users` 表格 11 行、退出后访问 `/admin/users` 正确 302 到 `/admin/login?redirect=/admin/users` 并可在重登后回跳，console 0。未覆盖「非管理员的模块级权限拒绝」分支（无对应账号）
+
 ## 进行中
 
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
@@ -61,7 +65,7 @@ _最后更新：2026-11-13　基线：`1369788`（master）+ 未提交改动：S
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：AI 域、`api/`、`utils/`、`plugins/`、`directives/` 已完成；**基线 2026-11-13：39.6%（57/144）**，剩余 12 个 `.js` 集中在 `composables/`（`useApi` / `useAi` / `useMahjongWS` 等）与 `router/`、`constants/`、`stores/` 少量文件
+5. 渐进 TS：AI 域、`api/`、`utils/`、`plugins/`、`directives/`、`router/` 已完成；**基线 2026-11-13：41.7%（60/144）**，仅剩 9 个 `.js`：`main.js`、`composables/`（`useApi` / `useAi` / `useMahjongWS` / `useMahjongCanvas`）、`constants/`（`aiUsage` / `mailLogs` / `adminPerms` / `games`）
 
 ## 已知坑
 
