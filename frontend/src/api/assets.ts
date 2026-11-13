@@ -8,7 +8,7 @@ export interface AssetListParams {
   kind?: string
   license?: string
   source?: string
-  commercial?: number | string | boolean
+  commercial?: number | string
 }
 
 /** 卡片/详情渲染所需的素材字段（接口返回的子集） */
