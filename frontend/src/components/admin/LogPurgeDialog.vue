@@ -82,7 +82,7 @@
   </el-dialog>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed } from 'vue'
 
 /**
@@ -94,20 +94,33 @@ import { ref, computed } from 'vue'
  * 「清空全部」是本项目里唯一的不可恢复操作，故要求手动输入确认词才放行，
  * 避免误点毁掉全部审计数据。
  */
-const props = defineProps({
-  modelValue: { type: Boolean, default: false },
-  title: { type: String, default: '清理日志' },
+interface Props {
+  modelValue?: boolean
+  title?: string
   /** 记录类型名，用于拼装文案，如「访问记录」 */
-  entity: { type: String, default: '记录' },
+  entity?: string
   /** 当前记录数；null 表示未知，文案降级显示 */
-  total: { type: Number, default: null },
+  total?: number | null
   /** 按天数清理进行中 */
-  busy: { type: Boolean, default: false },
+  busy?: boolean
   /** 清空全部进行中 */
-  busyAll: { type: Boolean, default: false }
+  busyAll?: boolean
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  modelValue: false,
+  title: '清理日志',
+  entity: '记录',
+  total: null,
+  busy: false,
+  busyAll: false
 })
 
-const emit = defineEmits(['update:modelValue', 'purge', 'purge-all'])
+const emit = defineEmits<{
+  'update:modelValue': [value: boolean]
+  purge: [keepDays: number]
+  'purge-all': []
+}>()
 
 const CONFIRM_WORD = '清空'
 
@@ -123,14 +136,14 @@ const totalLabel = computed(() =>
  * 中文输入法容易带上全角空格（U+3000），只用 String.trim() 去不掉，
  * 会让用户明明输入了正确文字却仍解锁失败，这正是「按钮点不动」的成因之一。
  */
-function normalizeConfirm(s) {
+function normalizeConfirm(s: unknown): string {
   return String(s ?? '').replace(/^[\s\u3000\u200b]+|[\s\u3000\u200b]+$/g, '')
 }
 
 const canClearAll = computed(() => normalizeConfirm(confirmText.value) === CONFIRM_WORD)
 
 /** empty / wrong / ok —— 驱动下方提示文案与配色 */
-const confirmState = computed(() => {
+const confirmState = computed<'empty' | 'wrong' | 'ok'>(() => {
   const v = normalizeConfirm(confirmText.value)
   if (v === '') return 'empty'
   return v === CONFIRM_WORD ? 'ok' : 'wrong'
@@ -149,12 +162,12 @@ const confirmHint = computed(() => {
 })
 
 // 每次打开都回到初始状态：避免上一次残留的确认词让「清空全部」处于可点状态
-function resetState() {
+function resetState(): void {
   keepDays.value = 90
   confirmText.value = ''
 }
 
-function handleClearAll() {
+function handleClearAll(): void {
   if (!canClearAll.value) return
   emit('purge-all')
 }

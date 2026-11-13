@@ -99,22 +99,34 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import type { UploadRequestOptions } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { useAdminApi } from '@/api/admin'
+
+/** 媒体库中的一个文件 */
+interface MediaFile {
+  name: string
+  url: string
+  size: number
+  mtime: string
+  /** 是否被作品引用（引用中的文件禁止删除） */
+  referenced: boolean
+  refs: number
+}
 
 const auth = useAuthStore()
 const adminApi = useAdminApi()
 
 const activeType = ref('images')
-const files = ref([])
+const files = ref<MediaFile[]>([])
 const search = ref('')
 const loading = ref(false)
 const uploading = ref(false)
 const deletingBatch = ref(false)
-const selected = ref(new Set())
+const selected = ref<Set<string>>(new Set())
 
 const filteredFiles = computed(() => {
   const kw = search.value.trim().toLowerCase()
@@ -123,24 +135,24 @@ const filteredFiles = computed(() => {
 })
 
 /* ===== 多选 ===== */
-function toggleSelect(f) {
+function toggleSelect(f: MediaFile): void {
   const s = new Set(selected.value)
   if (s.has(f.url)) s.delete(f.url)
   else s.add(f.url)
   selected.value = s
 }
 
-function clearSelection() {
+function clearSelection(): void {
   selected.value = new Set()
 }
 
-function selectAllVisible() {
+function selectAllVisible(): void {
   const s = new Set(selected.value)
   filteredFiles.value.forEach((f) => s.add(f.url))
   selected.value = s
 }
 
-async function confirmBatchDelete() {
+async function confirmBatchDelete(): Promise<void> {
   const urls = [...selected.value]
   if (!urls.length) return
   const names = urls.map((u) => u.split('/').pop()).join('、')
@@ -163,20 +175,21 @@ async function confirmBatchDelete() {
     }
     selected.value = new Set()
     load()
-  } catch (err) {
+  } catch (e) {
+    const err = e as { message?: string } | null
     ElMessage.error(err?.message || '批量删除失败')
   } finally {
     deletingBatch.value = false
   }
 }
 
-function formatSize(bytes) {
+function formatSize(bytes: number): string {
   if (bytes < 1024) return bytes + ' B'
   if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
   return (bytes / 1024 / 1024).toFixed(2) + ' MB'
 }
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   try {
     const res = await adminApi.getMedia(activeType.value)
@@ -185,14 +198,15 @@ async function load() {
     } else {
       ElMessage.error(res.message || '加载媒体库失败')
     }
-  } catch (err) {
+  } catch (e) {
+    const err = e as { message?: string } | null
     ElMessage.error(err?.message || '加载媒体库失败')
   } finally {
     loading.value = false
   }
 }
 
-async function uploadMedia(options) {
+async function uploadMedia(options: UploadRequestOptions): Promise<void> {
   uploading.value = true
   try {
     const formData = new FormData()
@@ -205,14 +219,15 @@ async function uploadMedia(options) {
     } else {
       ElMessage.error(res.message || '上传失败')
     }
-  } catch (err) {
+  } catch (e) {
+    const err = e as { message?: string } | null
     ElMessage.error(err?.message || '上传失败')
   } finally {
     uploading.value = false
   }
 }
 
-async function confirmDelete(f) {
+async function confirmDelete(f: MediaFile): Promise<void> {
   if (f.referenced) {
     ElMessage.warning(`文件正被 ${f.refs} 处引用，不能删除`)
     return
@@ -238,7 +253,7 @@ async function confirmDelete(f) {
   }
 }
 
-function copyUrl(url) {
+function copyUrl(url: string): void {
   navigator.clipboard?.writeText(url).then(
     () => ElMessage.success('地址已复制'),
     () => ElMessage.warning('复制失败，请手动复制：' + url)
