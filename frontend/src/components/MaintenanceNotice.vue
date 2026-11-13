@@ -28,7 +28,7 @@
 </template>
 
 <script setup lang="ts">
-import { useMaintenance } from '@/composables/useMaintenance.js'
+import { useMaintenance } from '@/composables/useMaintenance'
 
 const mnt = useMaintenance()
 

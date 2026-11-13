@@ -92,7 +92,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
-import { useGameCanvas } from '@/composables/useGameCanvas.js'
+import { useGameCanvas } from '@/composables/useGameCanvas'
 import { useGameStorage } from '@/composables/useGameStorage'
 import { useLeaderboardApi } from '@/api/leaderboard'
 

@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { useMaintenance } from '@/composables/useMaintenance.js'
+import { useMaintenance } from '@/composables/useMaintenance'
 import HomeView from '@/views/HomeView.vue'
 import GalleryView from '@/views/GalleryView.vue'
 import AssetsView from '@/views/AssetsView.vue'

@@ -87,7 +87,7 @@
 <script setup>
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
-import { useMaintenance } from '@/composables/useMaintenance.js'
+import { useMaintenance } from '@/composables/useMaintenance'
 
 const WELFARE = [
   { name: '宝贝回家寻亲网', url: 'https://www.baobeihuijia.com/' },

@@ -1,4 +1,4 @@
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, onMounted, onBeforeUnmount, type Ref } from 'vue'
 
 /**
  * useGameCanvas：Canvas 小游戏统一渲染封装（G-03）
@@ -9,9 +9,17 @@ import { ref, onMounted, onBeforeUnmount } from 'vue'
  *  - requestAnimationFrame 游戏循环（start / stop / onFrame），自动清理
  *  - 逻辑坐标全部使用 CSS 像素，绘制时已由 transform 缩放，业务无需关心 dpr
  */
-export function useGameCanvas(canvasRef, options = {}) {
+
+export interface GameCanvasOptions {
+  /** devicePixelRatio 上限，默认 2 */
+  dprCap?: number
+}
+
+export type FrameHandler = (timestamp: number, deltaMs: number) => void
+
+export function useGameCanvas(canvasRef: Ref<HTMLCanvasElement | null>, options: GameCanvasOptions = {}) {
   const { dprCap = 2 } = options
-  const ctx = ref(null)
+  const ctx = ref<CanvasRenderingContext2D | null>(null)
   const cssW = ref(0)
   const cssH = ref(0)
   const dpr = ref(1)
@@ -19,11 +27,11 @@ export function useGameCanvas(canvasRef, options = {}) {
   let rafId = 0
   let running = false
   let lastTs = 0
-  let resizeObserver = null
-  const frameHandlers = []
+  let resizeObserver: ResizeObserver | null = null
+  const frameHandlers: FrameHandler[] = []
 
   /** 读取画布当前 CSS 尺寸并同步物理像素 */
-  function resize() {
+  function resize(): void {
     const canvas = canvasRef.value
     if (!canvas) return
     const rect = canvas.getBoundingClientRect()
@@ -47,13 +55,13 @@ export function useGameCanvas(canvasRef, options = {}) {
   }
 
   /** 每帧绘制前调用：重置 transform 到 CSS 像素坐标系 */
-  function beginFrame() {
+  function beginFrame(): void {
     const c = ctx.value
     if (!c) return
     c.setTransform(dpr.value, 0, 0, dpr.value, 0, 0)
   }
 
-  function frame(ts) {
+  function frame(ts: number): void {
     if (!running) return
     rafId = requestAnimationFrame(frame)
     const delta = lastTs ? ts - lastTs : 0
@@ -68,7 +76,7 @@ export function useGameCanvas(canvasRef, options = {}) {
   }
 
   /** 注册每帧回调：handler(timestamp, deltaMs) */
-  function onFrame(handler) {
+  function onFrame(handler: FrameHandler): () => void {
     frameHandlers.push(handler)
     return () => {
       const idx = frameHandlers.indexOf(handler)
@@ -77,7 +85,7 @@ export function useGameCanvas(canvasRef, options = {}) {
   }
 
   /** 启动游戏循环（幂等） */
-  function start() {
+  function start(): void {
     if (running) return
     running = true
     lastTs = 0
@@ -85,7 +93,7 @@ export function useGameCanvas(canvasRef, options = {}) {
   }
 
   /** 停止游戏循环（幂等） */
-  function stop() {
+  function stop(): void {
     running = false
     if (rafId) cancelAnimationFrame(rafId)
     rafId = 0
