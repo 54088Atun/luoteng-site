@@ -49,28 +49,51 @@
   </MahjongModal>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useMahjongStore } from '@/stores/mahjong'
 import { useToast } from '@/composables/useToast'
 import MahjongModal from './MahjongModal.vue'
 
-const props = defineProps({ modelValue: Boolean })
-const emit = defineEmits(['update:modelValue', 'update-count'])
+/** 好友列表行 */
+interface FriendRow {
+  friend_id: number
+  nickname: string
+  is_online?: boolean
+}
+
+/** 待处理的好友申请 */
+interface FriendRequestRow {
+  requester_uid: number
+  nickname: string
+}
+
+/** 昵称搜索结果 */
+interface SearchUserRow {
+  id: number
+  nickname: string
+  relation?: string
+}
+
+const props = defineProps<{ modelValue?: boolean }>()
+const emit = defineEmits<{
+  'update:modelValue': [value: boolean]
+  'update-count': [count: number]
+}>()
 const store = useMahjongStore()
 const toast = useToast()
 
 const localVisible = computed({
   get: () => props.modelValue,
-  set: (v) => emit('update:modelValue', v)
+  set: (v) => emit('update:modelValue', !!v)
 })
 
-const tab = ref('list')
-const friends = ref([])
-const incoming = ref([])
+const tab = ref<'list' | 'add' | 'requests'>('list')
+const friends = ref<FriendRow[]>([])
+const incoming = ref<FriendRequestRow[]>([])
 const incomingCount = ref(0)
 const searchNickname = ref('')
-const searchResults = ref([])
+const searchResults = ref<SearchUserRow[]>([])
 const searchLoading = ref(false)
 const searched = ref(false)
 
@@ -83,7 +106,7 @@ async function load() {
   emit('update-count', friends.value.length)
 }
 
-async function sendRequest(targetUid) {
+async function sendRequest(targetUid: number) {
   const data = await store.addFriendHttp(targetUid)
   toast.info(data.message || (data.ok ? '已发送' : data.error))
   if (data.ok) {
@@ -92,26 +115,26 @@ async function sendRequest(targetUid) {
   }
 }
 
-async function acceptFriend(requesterUid) {
+async function acceptFriend(requesterUid: number) {
   const data = await store.acceptFriendHttp(requesterUid)
   toast.info(data.message || data.error)
   if (data.ok) await load()
 }
 
-async function rejectFriend(requesterUid) {
+async function rejectFriend(requesterUid: number) {
   const formData = new FormData()
   formData.append('action', 'reject')
-  formData.append('requester_uid', requesterUid)
+  formData.append('requester_uid', String(requesterUid))
   const res = await store.post(`${store.API_BASE}/friends.php`, formData)
   const data = res.data || res
   if (data.ok) await load()
 }
 
-async function removeFriend(friendUid, nickname) {
+async function removeFriend(friendUid: number, nickname: string) {
   if (!confirm(`确定删除好友 ${nickname} 吗？`)) return
   const formData = new FormData()
   formData.append('action', 'remove')
-  formData.append('friend_uid', friendUid)
+  formData.append('friend_uid', String(friendUid))
   const res = await store.post(`${store.API_BASE}/friends.php`, formData)
   const data = res.data || res
   if (data.ok) await load()

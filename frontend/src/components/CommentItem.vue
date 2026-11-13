@@ -38,16 +38,36 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed } from 'vue'
 
-const props = defineProps({
-  comment: { type: Object, required: true },
-  replies: { type: Array, default: () => [] },
-  currentUser: { type: Object, default: null }
-})
+/** 评论（与 /api/comments.php 返回字段一致） */
+interface CommentLike {
+  id: number
+  content: string
+  user_id?: number | null
+  parent_id?: number | null
+  nickname?: string | null
+  avatar?: string | null
+  created_at?: string | null
+}
 
-const emit = defineEmits(['reply', 'delete'])
+/** 当前登录用户（仅用于判断能否删除） */
+interface CurrentUser {
+  id?: number
+  role?: string
+}
+
+const props = defineProps<{
+  comment: CommentLike
+  replies: CommentLike[]
+  currentUser?: CurrentUser | null
+}>()
+
+const emit = defineEmits<{
+  reply: [pid: number, content: string]
+  delete: [id: number]
+}>()
 
 const showReply = ref(false)
 const replyContent = ref('')
@@ -59,12 +79,13 @@ const initial = computed(() => {
 const canDelete = computed(() => {
   if (!props.currentUser) return false
   const isOwn = props.currentUser.id == props.comment.user_id
-  const isAdmin = ['admin', 'super_admin'].includes(props.currentUser.role)
+  const isAdmin = ['admin', 'super_admin'].includes(props.currentUser.role || '')
   return isOwn || isAdmin
 })
 
-function onAvatarError(e) {
-  e.target.style.display = 'none'
+function onAvatarError(e: Event) {
+  const el = e.target as HTMLElement | null
+  if (el) el.style.display = 'none'
 }
 
 function cancelReply() {
@@ -78,7 +99,7 @@ function submitReply() {
   cancelReply()
 }
 
-function formatTime(t) {
+function formatTime(t?: string | null): string {
   if (!t) return ''
   return t.replace('T', ' ').substring(0, 16)
 }

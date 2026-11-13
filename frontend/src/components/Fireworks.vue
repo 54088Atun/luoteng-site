@@ -2,33 +2,52 @@
   <canvas v-show="running" ref="cvRef" class="fx-fireworks" aria-hidden="true"></canvas>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // 背景烟花特效（轻量 Canvas 自研）
 // 设计：克制低频自动绽放 → 稀疏、低透明度、lighter 叠加，不喧宾夺主；
 //       颜色取自主题强调色（随青瓷/暖金/雾粉与明暗主题变色）；
 //       尊重 prefers-reduced-motion；窄屏自动减粒降频。
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 
-const props = defineProps({
-  active: { type: Boolean, default: false }
-})
+/** 单个焰火粒子 */
+interface Particle {
+  x: number
+  y: number
+  px: number
+  py: number
+  vx: number
+  vy: number
+  life: number
+  maxLife: number
+  color: string
+  size: number
+}
 
-const cvRef = ref(null)
+/** 主题强调色缓存 */
+interface ColorCache {
+  accent: string
+  accent2: string
+  at: number
+}
+
+const props = defineProps<{ active?: boolean }>()
+
+const cvRef = ref<HTMLCanvasElement | null>(null)
 const running = ref(false)
 
-let ctx = null
+let ctx: CanvasRenderingContext2D | null = null
 let raf = 0
-let particles = []
+let particles: Particle[] = []
 let nextLaunchAt = 0
-let colorCache = { accent: '#8cb4c5', accent2: '#c9a96e', at: 0 }
+let colorCache: ColorCache = { accent: '#8cb4c5', accent2: '#c9a96e', at: 0 }
 const MAX_PARTICLES = 520
 const isNarrow = () => window.innerWidth < 640
 
-function themeColors(force = false) {
+function themeColors(force = false): ColorCache {
   const now = Date.now()
   if (!force && now - colorCache.at < 4000) return colorCache
   const cs = getComputedStyle(document.documentElement)
-  const parse = (v) => (v || '').trim().startsWith('#') ? v.trim() : '#8cb4c5'
+  const parse = (v: string) => (v || '').trim().startsWith('#') ? v.trim() : '#8cb4c5'
   colorCache = {
     accent: parse(cs.getPropertyValue('--accent')),
     accent2: parse(cs.getPropertyValue('--accent2')),
@@ -37,7 +56,7 @@ function themeColors(force = false) {
   return colorCache
 }
 
-function burst(x, y) {
+function burst(x: number, y: number) {
   const c = themeColors()
   const narrow = isNarrow()
   const count = narrow ? 16 + ((Math.random() * 10) | 0) : 26 + ((Math.random() * 16) | 0)
@@ -70,7 +89,7 @@ function scheduleNext() {
   nextLaunchAt = performance.now() + gap
 }
 
-function tick(now) {
+function tick(now: number) {
   if (!running.value) return
   if (now >= nextLaunchAt) {
     // 中心偏上、水平中部的随机位置，避开页面文字密集的下方
@@ -160,7 +179,7 @@ watch(() => props.active, (v) => {
   else stop()
 })
 
-let resizeHandler = null
+let resizeHandler: (() => void) | null = null
 
 onMounted(() => {
   resizeHandler = () => { if (running.value) resizeCanvas() }

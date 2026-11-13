@@ -46,30 +46,40 @@
   </MahjongModal>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useMahjongStore } from '@/stores/mahjong'
 import { useToast } from '@/composables/useToast'
 import MahjongModal from './MahjongModal.vue'
 
-const props = defineProps({ modelValue: Boolean })
-const emit = defineEmits(['update:modelValue'])
+/** 累积奖励档位 */
+interface SigninMilestone {
+  days: number
+  beans: number
+  claimed?: boolean
+  reachable?: boolean
+}
+
+const props = defineProps<{ modelValue?: boolean }>()
+const emit = defineEmits<{
+  'update:modelValue': [value: boolean]
+}>()
 const store = useMahjongStore()
 const toast = useToast()
 
 const localVisible = computed({
   get: () => props.modelValue,
-  set: (v) => emit('update:modelValue', v)
+  set: (v) => emit('update:modelValue', !!v)
 })
 
 const calYear = ref(new Date().getFullYear())
 const calMonth = ref(new Date().getMonth() + 1)
-const signedDates = ref([])
+const signedDates = ref<number[]>([])
 const signedCount = ref(0)
 const todaySigned = ref(false)
 const todayDay = ref(0)
 const daysInMonth = ref(0)
-const milestones = ref([])
+const milestones = ref<SigninMilestone[]>([])
 
 const calLabel = computed(() => `${calYear.value}年${calMonth.value}月`)
 const isCurrentMonth = computed(() => {
@@ -84,7 +94,7 @@ const signinBtnText = computed(() => {
   return '签 到'
 })
 
-function isToday(d) {
+function isToday(d: number) {
   return isCurrentMonth.value && d === todayDay.value && !signedDates.value.includes(d)
 }
 
@@ -119,7 +129,7 @@ async function doSignin() {
   await store.loadBeans()
 }
 
-async function claimMilestone(days) {
+async function claimMilestone(days: number) {
   const res = await store.post(`${store.API_BASE}/signin.php`, { action: 'claim_bonus', milestone: days })
   const data = res.data || res
   if (!data.ok) {
@@ -131,7 +141,7 @@ async function claimMilestone(days) {
   await store.loadBeans()
 }
 
-function changeMonth(delta) {
+function changeMonth(delta: number) {
   calMonth.value += delta
   if (calMonth.value < 1) { calMonth.value = 12; calYear.value-- }
   if (calMonth.value > 12) { calMonth.value = 1; calYear.value++ }
