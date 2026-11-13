@@ -67,7 +67,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useApi } from '@/composables/useApi'
 import AppIcon from '@/components/AppIcon.vue'
@@ -84,7 +84,7 @@ const submitting = ref(false)
 const message = ref('')
 const messageType = ref('')
 
-const captchaMode = ref('image')
+const captchaMode = ref<'image' | 'math' | 'text'>('image')
 const captchaUrl = ref('')
 const captchaQuestion = ref('')
 
@@ -92,7 +92,7 @@ onMounted(() => {
   loadCaptcha()
 })
 
-async function loadCaptcha() {
+async function loadCaptcha(): Promise<void> {
   message.value = ''
   try {
     const res = await fetch('/api/captcha.php', {
@@ -113,7 +113,7 @@ async function loadCaptcha() {
         captchaUrl.value = ''
       }
     }
-  } catch (e) {
+  } catch {
     captchaMode.value = 'text'
     captchaQuestion.value = '加载失败，点击重试'
     captchaUrl.value = ''
@@ -122,7 +122,7 @@ async function loadCaptcha() {
   form.value.captcha = ''
 }
 
-async function submitFeedback() {
+async function submitFeedback(): Promise<void> {
   message.value = ''
 
   if (!form.value.content.trim() || !form.value.contact.trim()) {
@@ -155,7 +155,7 @@ async function submitFeedback() {
   }
 }
 
-function showMessage(text, type) {
+function showMessage(text: string, type: string): void {
   message.value = text
   messageType.value = type
 }

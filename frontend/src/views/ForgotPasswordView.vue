@@ -73,7 +73,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthApi } from '@/api/auth'
@@ -91,7 +91,7 @@ const errMsg = ref('')
 const sent = ref(false)
 const sentMsg = ref('')
 
-const captchaMode = ref('image')
+const captchaMode = ref<'image' | 'math' | 'text'>('image')
 const captchaUrl = ref('')
 const captchaQuestion = ref('')
 
@@ -99,7 +99,7 @@ const captchaQuestion = ref('')
 // 后端超限时返回 code='rate_limited' 与 retry_after（剩余秒数）。
 // 这里展示倒计时并禁用提交，避免用户反复点击却始终失败。
 const waitSeconds = ref(0)
-let waitTimer = null
+let waitTimer: ReturnType<typeof setInterval> | null = null
 
 const submitText = computed(() => {
   if (submitting.value) return '发送中…'
@@ -107,13 +107,13 @@ const submitText = computed(() => {
   return '发送重置邮件'
 })
 
-function formatWait(s) {
+function formatWait(s: number): string {
   if (s >= 120) return '约 ' + Math.ceil(s / 60) + ' 分钟'
   if (s >= 60) return '约 1 分钟'
   return Math.max(1, s) + ' 秒'
 }
 
-function startWait(seconds) {
+function startWait(seconds: number): void {
   stopWait()
   waitSeconds.value = Math.max(0, Math.floor(Number(seconds) || 0))
   if (waitSeconds.value <= 0) return
@@ -123,7 +123,7 @@ function startWait(seconds) {
   }, 1000)
 }
 
-function stopWait() {
+function stopWait(): void {
   if (waitTimer) {
     clearInterval(waitTimer)
     waitTimer = null
@@ -137,7 +137,7 @@ onMounted(() => {
 
 onUnmounted(stopWait)
 
-async function loadCaptcha() {
+async function loadCaptcha(): Promise<void> {
   errMsg.value = ''
   try {
     const res = await fetch('/api/captcha.php', { cache: 'no-store' })
@@ -154,7 +154,7 @@ async function loadCaptcha() {
         captchaUrl.value = ''
       }
     }
-  } catch (e) {
+  } catch {
     captchaMode.value = 'text'
     captchaQuestion.value = '加载失败，点击重试'
     captchaUrl.value = ''
@@ -162,7 +162,7 @@ async function loadCaptcha() {
   captcha.value = ''
 }
 
-async function submit() {
+async function submit(): Promise<void> {
   errMsg.value = ''
   if (!email.value.trim()) {
     errMsg.value = '请输入邮箱'
@@ -200,7 +200,7 @@ async function submit() {
   }
 }
 
-function resetAll() {
+function resetAll(): void {
   sent.value = false
   sentMsg.value = ''
   errMsg.value = ''
@@ -208,7 +208,7 @@ function resetAll() {
   loadCaptcha()
 }
 
-function goLogin() {
+function goLogin(): void {
   const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
   router.push({ path: '/', query: redirect ? { action: 'login', redirect } : { action: 'login' } })
 }
