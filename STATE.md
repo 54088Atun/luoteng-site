@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`09de08a`（master）+ STATE 记录视图/组件 TS 第 17 批_
+_最后更新：2026-11-13　基线：`28d3367`（master）+ STATE 记录视图/组件 TS 第 18 批_
 
 ## 当前目标
 
@@ -102,6 +102,8 @@ _最后更新：2026-11-13　基线：`09de08a`（master）+ STATE 记录视图/
 
 - [x] 组件/布局 TS 第 17 批：后台布局与小页面管理（2026-11-13）：`layouts/AdminLayout`（`visibleMenu(key: string)`、`menuVisible(keys: string[])`、`logout(): Promise<void>`）、`AdminExtraPagesView`（`ExtraPageRow` / `ExtraPageForm`（`link_type` 收窄为 `'external' | 'internal'`）、`FormInstance` / `FormRules` / `UploadRequestOptions`、`isImageIcon(v?: string | null)`、`beforeIconUpload(file: File)`、保存 payload 标 `Record<string, unknown>` 以允许后补 `id`）。覆盖率 78.5% → **79.9%（115/144）**。构建 52.6s，部署 `.build-info` = `20:55 / 09de08a`；浏览器回归：`/admin/extra-pages` 侧栏 23 个菜单项（3 个一级分组全部展开）、页脚「超级管理员」、页头标题「小页面管理 - 管理后台」、9 行表格 + 9 张移动卡片；首行「编辑」弹窗回填 `fortune / 🀄 / 每日一筒 / 简介 / internal / /extras/fortune`；点侧栏「数据概览」跳 `/admin/dashboard` 且高亮与标题同步；console 0
 
+- [x] 视图 TS 第 18 批：重置密码与绑定邮箱（2026-11-13）：`ResetPasswordView`（`peekState: 'checking' | 'ok' | 'invalid'`、`peekLink()` / `submit()` / `goAfter()` 标 `Promise<void>`）、`BindEmailView`（`phase` 标 `'login' | 'ok' | 'resend' | 'bind'`、`setMsg(text: string, type: string)`、`bind()` / `resend()` 标 `Promise<void>`）。覆盖率 79.9% → **81.3%（117/144）**。构建 52.5s，部署 `.build-info` = `21:00 / 28d3367`；浏览器回归：`/reset-password?selector=…&token=…` 表单正常渲染，空密码提交提示「密码需为 8-20 位」、两次不一致提示「两次输入的密码不一致」（预校验接口对假 token 返回 400 属预期，页面按设计静默降级为可填表单，console 仅 1 条该 400 资源错误）；`/bind-email` 已登录且已验证 → 显示「邮箱已完成验证 / 当前邮箱」，「进入个人中心」跳 `/profile`
+
 
 ## 进行中
 
@@ -114,7 +116,7 @@ _最后更新：2026-11-13　基线：`09de08a`（master）+ STATE 记录视图/
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：**2026-11-13 基线 79.9%（115/144）**，`.js` 已清零；剩余 29 个 `.vue` 仍是无类型 script。建议先小页面/组件（`games/SnakeGame`、`games/TetrisGame`、`NavBar`、`ArtworkDetailView`、`BindEmailView`、`ForgotPasswordView`、`ResetPasswordView`）再大页面（`AdminDashboardView`、`AdminReviewView`、`AdminArtworksView`、`AdminMahjongView`、麻将大厅、`ProfileView`、`HomeView`）；每批改完必须做一次浏览器回归，本轮已出现两次「类型检查通过但运行时静默失效」与一次「模板引用不存在函数但 JS 下不报错」
+5. 渐进 TS：**2026-11-13 基线 81.3%（117/144）**，`.js` 已清零；剩余 27 个 `.vue` 仍是无类型 script。建议先小页面/组件（`games/SnakeGame`、`games/TetrisGame`、`NavBar`、`ContactView`、`ForgotPasswordView`、`MaintenanceView`、`ArtworkDetailView`）再大页面（`AdminDashboardView`、`AdminReviewView`、`AdminArtworksView`、`AdminMahjongView`、麻将大厅、`ProfileView`、`HomeView`）；每批改完必须做一次浏览器回归，本轮已出现两次「类型检查通过但运行时静默失效」与一次「模板引用不存在函数但 JS 下不报错」
 
 ## 已知坑
 
