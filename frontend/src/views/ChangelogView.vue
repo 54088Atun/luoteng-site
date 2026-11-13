@@ -27,13 +27,22 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useChangelogApi } from '@/api/changelog'
 
+/** 更新日志条目 */
+interface ChangelogItem {
+  id: number
+  title: string
+  content: string
+  version?: string | null
+  created_at?: string | null
+}
+
 const { fetchList } = useChangelogApi()
 
-const list = ref([])
+const list = ref<ChangelogItem[]>([])
 const loading = ref(true)
 const error = ref('')
 
@@ -45,14 +54,14 @@ onMounted(async () => {
     } else {
       error.value = res.message || '更新日志暂不可用'
     }
-  } catch (e) {
+  } catch {
     error.value = '更新日志加载失败'
   } finally {
     loading.value = false
   }
 })
 
-function formatDate(value) {
+function formatDate(value?: string | null): string {
   if (!value) return ''
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return value

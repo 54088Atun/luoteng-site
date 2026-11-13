@@ -33,7 +33,7 @@
   </section>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // F-10：趣味 404，无需脚本，纯展示
 </script>
 

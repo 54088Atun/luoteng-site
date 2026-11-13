@@ -8,7 +8,7 @@
       </div>
       <component :is="layout" v-if="layout">
         <router-view v-slot="{ Component: ViewComponent }">
-          <transition name="page" mode="out-in" @before-leave="onTl('leave')" @before-enter="onTl('enter')" @after-leave="onTl('after-leave')" @after-enter="onTl('after-enter')">
+          <transition name="page" mode="out-in">
             <component :is="ViewComponent" v-if="ViewComponent" :key="route.path" />
           </transition>
         </router-view>
@@ -22,7 +22,7 @@
   </template>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
@@ -66,7 +66,7 @@ useSiteMeta()
 // 彩蛋：全局 Konami 代码 ↑↑↓↓←→←→BA → 隐藏小页面
 const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']
 let konamiIdx = 0
-function onKeydown(e) {
+function onKeydown(e: KeyboardEvent) {
   // 兼容非标准/合成事件：e.key 可能缺失（如某些浏览器扩展注入），直接忽略
   if (!e || typeof e.key !== 'string' || e.key === '') return
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
@@ -85,20 +85,21 @@ function onKeydown(e) {
 }
 
 // 应用启动时检查登录态 + 拉取维护状态；每 15 秒轮询，后台开关即时生效
-let mntTimer = null
+let mntTimer: ReturnType<typeof setInterval> | null = null
 function onFocus() {
   load(true)
 }
 
 // 页面级维护仅限制普通访客；管理员/超管可正常预览（与全站闭站 bypass 一致）
-const isMntBypass = () => ['super_admin', 'admin'].includes(auth.user?.role)
+const isMntBypass = () => ['super_admin', 'admin'].includes(auth.user?.role || '')
 
 // 全局入口点击拦截：被维护开关关闭的页面入口不跳转，改为弹出「正在维护」提示
-function onEntryClick(e) {
+function onEntryClick(e: MouseEvent) {
   if (!state.ready || isMntBypass()) return
+  const target = e.target as Element | null
   // 跳过维护提示弹窗内部与后台入口
-  if (e.target.closest('.pg-notice-mask')) return
-  const link = e.target.closest('a[href]')
+  if (target?.closest('.pg-notice-mask')) return
+  const link = target?.closest('a[href]') as HTMLAnchorElement | null
   if (!link) return
   const href = link.getAttribute('href') || ''
   // 外链 / 锚点 / 纯前端文件直接放行
