@@ -963,7 +963,8 @@ const sourcesOption = computed(() => {
   const list = data.sources || []
   const labelMap = { direct: '直接访问', internal: '站内跳转', external: '站外来源' }
   const colorMap = { direct: '#3498db', internal: '#27ae60', external: '#f39c12' }
-  const data = list.map(r => ({
+  // 不能命名为 data：会遮蔽外层同名 reactive，前面的 data.sources 会命中 TDZ
+  const pieData = list.map(r => ({
     name: labelMap[r.src] || r.src,
     value: Number(r.cnt) || 0,
     itemStyle: { color: colorMap[r.src] }
@@ -978,7 +979,7 @@ const sourcesOption = computed(() => {
       avoidLabelOverlap: false,
       itemStyle: { borderRadius: 4, borderColor: 'transparent', borderWidth: 3 },
       label: { color: '#ccc', fontSize: narrow.value ? 11 : 13 },
-      data
+      data: pieData
     }]
   }
 })
