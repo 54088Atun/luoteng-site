@@ -38,6 +38,8 @@ _最后更新：2026-11-13　基线：`17860c7`（master）+ 未提交改动：S
 
 - [x] W3 图源接入：Openverse → Cleveland Museum of Art（2026-11-13）。Openverse 实测**不可用**：本机解析 `128.242.250.157`、服务器解析 `2a03:2880:f131:83:face:b00c:0:25de`（均为 Facebook 地址段，DNS 污染），两端 curl 20s 超时 000；同机 `api.github.com` 200，排除服务器外网故障。改接 CMA Open Access（`openaccess-api.clevelandart.org`，200 / 1.5s / 无需 key / 作品图 CC0）：新增 `crawler/sources/cleveland.php` + `sql/2026_11_13_add_cleveland_source.sql`（源 id=12，`default_license=cc0`、`tier=0`、`rate_per_sec=0.50`、`ua_required=1`）+ `docs/licenses/cleveland-20261113.md`（条款页与 API 文档原文摘录，已取证）。测试库实测：dry-run 5 条 5/5 许可通过；真实跑 20 条 accepted=20；复跑 accepted=0（幂等）；第三轮 accepted=19、`last_cursor=skip:38`（条目级游标可前进）。已随 `17860c7` 推送到 `origin/master`，测试站 webhook 部署完成后再跑 100 条（accepted=99，1 条游标重叠被幂等跳过），累计 **138 条**全 `license_checked`、`blocked=0`、无空 `thumb_path`/`original_url`。浏览器实测：`/assets` 列表 24 张卡片、首屏 6+ 缩略图、0 破图、分页 1/135、控制台无报错；`/assets/3250` 详情标题 / 主图（1194×893 正常渲染）/ CC0 许可卡 /「下载原文件」链接全部正常；`/kb` 与 `/api/kb.php` 均 200；`?kind=photo&commercial=1` 与 `page=999` 越界返回符合预期。图片用 print 版原图，不取数十 MB 的 `full` TIF
 
+- [x] 渐进 TS 第 1 批（2026-11-13）：`frontend/src/api/kb.js` → `kb.ts`、`assets.js` → `assets.ts`，补 `KbListParams` / `AssetListParams` / `AssetLike` 类型并把 `URLSearchParams.set` 显式 `String(v)`；4 个视图导入改为无扩展名路径（与既有 `.ts` 模块一致）。`npm run type-check` exit=0，`npm run lint` exit=0（仅 KbDetailView 2 条预期 v-html 警告）。覆盖率 30.6% → **31.9%（46/144）**。已随 `b1b752b` 部署测试站，浏览器回归：`/assets` 24 卡 0 破图、接口全 200、控制台无报错；`/kb` 3 条正常渲染、搜索可用（无分页文案是因为 `totalPages <= 1` 时组件本就隐藏分页，非回归）
+
 ## 进行中
 
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
@@ -49,7 +51,7 @@ _最后更新：2026-11-13　基线：`17860c7`（master）+ 未提交改动：S
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：AI 域已完成；**基线 2026-11-13：30.6%（44/144 — 24 个 `.ts` + 20 个 `lang="ts"` 的 `.vue`）**，其余按模块迁移，优先 `frontend/src/api/` 尚余的 25 个 `.js`
+5. 渐进 TS：AI 域已完成；**基线 2026-11-13：31.9%（46/144 — 26 个 `.ts` + 20 个 `lang="ts"` 的 `.vue`）**，`api/` 已迁 `kb` / `assets`，尚余 23 个 `.js`（`admin` / `artworks` / `auth` / `social` / `submissions` 等）；每批 2–3 个文件，跑 type-check + lint
 
 ## 已知坑
 
@@ -98,6 +100,8 @@ _最后更新：2026-11-13　基线：`17860c7`（master）+ 未提交改动：S
 | 换 `db_config.php` 后 Web 立刻报错 | 中间状态「配置已改、账号未建好」会让全站 500；opcache 还有约 2 秒重校验延迟 | 顺序必须是「先建账号并用新凭据实测 → 再改配置 → 改完立即复验」，并保留 `/root/db_config.php.bak.*` 一键回滚 |
 | WS（麻将）进程仍按旧凭据连库 | 长驻进程在启动时加载配置，改 `db_config.php` 不会热更新已建立的连接 | 改动后需重启 WS 进程才会用新账号；本次已验证 app 有 CREATE 权限，重启不会因惰性建表失败 |
 | 误判 `config/db_config.php` 的 640 被重置 | 站点根目录另有一个 8 月遗留的游离 `db_config.php`（644、零引用、未进 git、含 root 明文），`ls` 时容易看错对象 | 游离件已删除；`config/db_config.php` 实际一直是 640；`deploy-worker.sh` 无 chmod/chown，不存在定时重置 |
+| 知识库列表「看不到分页 / 条数」 | `KbListView` 的分页是 `v-if="totalPages > 1"`，条目不足 12 条时本就隐藏，且组件不展示总数文案 | 验收分页要用超过一页的数据，或直接看接口 `total`；不要据此判「分页坏了」 |
+| `.js` 改名 `.ts` 后构建报模块找不到 | 引用处写了显式后缀（如 `@/api/kb.js`），改名后文件已不存在 | 与既有 `.ts` 模块一致改成无扩展名导入；改名先 `grep` 全部引用，别只改文件本身 |
 | 公网 HTTPS 打不开、浏览器报证书错误 | CDN 节点证书与源站证书是两套：源站 LE 证书有效期到 2027-01-17，但 **CDN 上那张 `CN=www.luoteng.top` 于 2026-11-10 过期** | 需在 CDN 控制台重新签发/上传证书；排查时分别用 `openssl s_client -connect 127.0.0.1:443` 与 CDN IP 对比 `-dates` |
 | 改了 `NavBar.vue` 默认导航却看不到新入口 | 前台导航以 `nav_items.json` 为准（`api/nav.php` 读取，后台「导航管理」写它），默认数组只在接口失败时兜底 | 新增入口要改 `nav_items.json`（或在后台导航管理里加），不是只改前端默认值 |
 | 页面已更新但访客仍看到旧路由/404 页 | SPA 的 `index.html` 与实际 chunk 都可能被浏览器缓存，旧 JS 里没有新路由 → 渲染 NotFound | 先硬刷新；用干净浏览器上下文复验（无缓存）再判断是代码问题还是缓存问题 |
