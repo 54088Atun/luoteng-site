@@ -3,14 +3,24 @@ import { useApi } from '@/composables/useApi.js'
 // 与 useApi 相同的 API 基础路径（导出 Blob 时需拼出完整 URL）
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 
+/** 后台接口的查询参数：保留空字符串（部分筛选依赖 key 存在） */
+type QueryParams = Record<string, string | number | boolean | null | undefined>
+
+/** 写接口请求体 */
+type Body = Record<string, unknown>
+
 export function useAdminApi() {
   const { get, post, request } = useApi()
 
-  function qs(params) {
-    return new URLSearchParams(params).toString()
+  function qs(params: QueryParams = {}): string {
+    const sp = new URLSearchParams()
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null) sp.set(k, String(v))
+    })
+    return sp.toString()
   }
 
-  function backupUrl(type, tables) {
+  function backupUrl(type: string, tables?: string[]): string {
     const params = new URLSearchParams({ type })
     if (tables && tables.length) params.set('tables', tables.join(','))
     const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE
@@ -28,7 +38,7 @@ export function useAdminApi() {
       return get('/admin/maintenance.php')
     },
 
-    toggleMaintenance(target, extra = {}) {
+    toggleMaintenance(target: string, extra: Body = {}) {
       return post('/admin/maintenance.php', { action: 'toggle', target, ...extra })
     },
 
@@ -37,7 +47,7 @@ export function useAdminApi() {
       return get('/admin/site_config.php')
     },
 
-    updateSiteConfig(data) {
+    updateSiteConfig(data: Body) {
       return post('/admin/site_config.php', data)
     },
 
@@ -46,19 +56,19 @@ export function useAdminApi() {
       return get('/announcement.php?action=all')
     },
 
-    createAnnouncement(data) {
+    createAnnouncement(data: Body) {
       return post('/announcement.php', data)
     },
 
-    updateAnnouncement(data) {
+    updateAnnouncement(data: Body) {
       return request('/announcement.php', { method: 'PUT', body: data })
     },
 
-    toggleAnnouncement(data) {
+    toggleAnnouncement(data: Body) {
       return request('/announcement.php', { method: 'PUT', body: data })
     },
 
-    deleteAnnouncement(id) {
+    deleteAnnouncement(id: number | string) {
       return request('/announcement.php', { method: 'DELETE', body: { id } })
     },
 
@@ -71,75 +81,75 @@ export function useAdminApi() {
       return get('/feedback.php?action=unread_count')
     },
 
-    markFeedbackRead(id) {
+    markFeedbackRead(id: number | string) {
       return post('/feedback.php?action=read', { id })
     },
 
     // 用户管理
-    getUsers(params = {}) {
+    getUsers(params: QueryParams = {}) {
       return get('/admin/users.php?' + qs(params))
     },
 
-    updateUser(data) {
+    updateUser(data: Body) {
       return post('/admin/users.php', { action: 'update_user', ...data })
     },
 
-    deleteUser(id) {
+    deleteUser(id: number | string) {
       return post('/admin/users.php', { action: 'delete_user', user_id: id })
     },
 
     // 作品管理
-    getArtworks(params = {}) {
+    getArtworks(params: QueryParams = {}) {
       return get('/admin/artworks.php?' + qs(params))
     },
 
-    getArtwork(id) {
+    getArtwork(id: number | string) {
       return get('/admin/artworks.php?id=' + id)
     },
 
-    createArtwork(data) {
+    createArtwork(data: Body) {
       return post('/admin/artworks.php', data)
     },
 
-    updateArtwork(data) {
+    updateArtwork(data: Body) {
       return request('/admin/artworks.php', { method: 'PUT', body: data })
     },
 
-    patchArtworkStatus(id, status) {
+    patchArtworkStatus(id: number | string, status: string) {
       return request('/admin/artworks.php', { method: 'PATCH', body: { id, status } })
     },
 
-    deleteArtwork(id) {
+    deleteArtwork(id: number | string) {
       return request('/admin/artworks.php?id=' + id, { method: 'DELETE' })
     },
 
-    reorderArtwork(id, direction) {
+    reorderArtwork(id: number | string, direction: string) {
       return post('/admin/artworks.php', { action: 'reorder', id, direction })
     },
 
-    deleteArtworkImage(id) {
+    deleteArtworkImage(id: number | string) {
       return request('/admin/artwork_images.php?id=' + id, { method: 'DELETE' })
     },
 
-    addArtworkImage(data) {
+    addArtworkImage(data: Body) {
       return post('/admin/artwork_images.php', data)
     },
 
     // 评论管理
-    getComments(params = {}) {
+    getComments(params: QueryParams = {}) {
       return get('/admin/comments.php?' + qs(params))
     },
 
-    patchCommentStatus(id, status) {
+    patchCommentStatus(id: number | string, status: string) {
       return request('/admin/comments.php', { method: 'PATCH', body: { id, status } })
     },
 
-    deleteComment(id) {
+    deleteComment(id: number | string) {
       return request('/admin/comments.php?id=' + id, { method: 'DELETE' })
     },
 
     // 操作日志
-    getLogs(params = {}) {
+    getLogs(params: QueryParams = {}) {
       return get('/admin/logs.php?' + qs(params))
     },
 
@@ -149,7 +159,7 @@ export function useAdminApi() {
     },
 
     // 操作日志清理（均限超级管理员，服务端二次校验）
-    purgeLogs(keepDays) {
+    purgeLogs(keepDays: number) {
       return post('/admin/logs.php', { action: 'purge', keep_days: keepDays })
     },
 
@@ -158,15 +168,15 @@ export function useAdminApi() {
     },
 
     // 邮件去向管理
-    getMailLogs(params = {}) {
+    getMailLogs(params: QueryParams = {}) {
       return get('/admin/mail_logs.php?' + qs(params))
     },
 
-    resendMail(id) {
+    resendMail(id: number | string) {
       return post('/admin/mail_logs.php', { action: 'resend', id })
     },
 
-    purgeMailLogs(keepDays) {
+    purgeMailLogs(keepDays: number) {
       return post('/admin/mail_logs.php', { action: 'purge', keep_days: keepDays })
     },
 
@@ -175,17 +185,17 @@ export function useAdminApi() {
     },
 
     // 邮件日志 CSV 导出（完整 URL，供下载使用）
-    mailLogsExportUrl(params = {}) {
+    mailLogsExportUrl(params: QueryParams = {}): string {
       const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE
       return `${base}/admin/mail_logs.php?${qs({ export: '1', ...params })}`
     },
 
     // 访问日志管理
-    getVisitLogs(params = {}) {
+    getVisitLogs(params: QueryParams = {}) {
       return get('/admin/visit_logs.php?' + qs(params))
     },
 
-    purgeVisitLogs(keepDays) {
+    purgeVisitLogs(keepDays: number) {
       return post('/admin/visit_logs.php', { action: 'purge', keep_days: keepDays })
     },
 
@@ -194,7 +204,7 @@ export function useAdminApi() {
     },
 
     // 访问日志 CSV 导出（完整 URL，供下载使用）
-    visitLogsExportUrl(params = {}) {
+    visitLogsExportUrl(params: QueryParams = {}): string {
       const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE
       return `${base}/admin/visit_logs.php?${qs({ export: '1', ...params })}`
     },
@@ -208,44 +218,44 @@ export function useAdminApi() {
       return get('/admin/nav_config.php')
     },
 
-    addNavItem(data) {
+    addNavItem(data: Body) {
       return post('/admin/nav_config.php', { action: 'add', ...data })
     },
 
-    updateNavItem(data) {
+    updateNavItem(data: Body) {
       return post('/admin/nav_config.php', { action: 'update', ...data })
     },
 
-    deleteNavItem(id) {
+    deleteNavItem(id: number | string) {
       return post('/admin/nav_config.php', { action: 'delete', id })
     },
 
-    moveNavItem(id, direction) {
+    moveNavItem(id: number | string, direction: string) {
       return post('/admin/nav_config.php', { action: 'move', id, direction })
     },
 
     // 日志管理（changelog）
-    getChangelogs(params = {}) {
+    getChangelogs(params: QueryParams = {}) {
       return get('/admin/changelog.php?' + qs(params))
     },
 
-    getChangelog(id) {
+    getChangelog(id: number | string) {
       return get('/admin/changelog.php?id=' + id)
     },
 
-    createChangelog(data) {
+    createChangelog(data: Body) {
       return post('/admin/changelog.php', data)
     },
 
-    updateChangelog(data) {
+    updateChangelog(data: Body) {
       return request('/admin/changelog.php', { method: 'PUT', body: data })
     },
 
-    patchChangelogStatus(id, is_active) {
-      return request('/admin/changelog.php', { method: 'PATCH', body: { id, is_active } })
+    patchChangelogStatus(id: number | string, isActive: number | boolean) {
+      return request('/admin/changelog.php', { method: 'PATCH', body: { id, is_active: isActive } })
     },
 
-    deleteChangelog(id) {
+    deleteChangelog(id: number | string) {
       return request('/admin/changelog.php?id=' + id, { method: 'DELETE' })
     },
 
@@ -254,27 +264,27 @@ export function useAdminApi() {
       return get('/admin/mahjong.php?action=overview')
     },
 
-    getMahjongRooms(params = {}) {
+    getMahjongRooms(params: QueryParams = {}) {
       return get('/admin/mahjong.php?action=rooms&' + qs(params))
     },
 
-    getMahjongPlayers(roomId) {
-      return get('/admin/mahjong.php?action=players&room_id=' + encodeURIComponent(roomId))
+    getMahjongPlayers(roomId: number | string) {
+      return get('/admin/mahjong.php?action=players&room_id=' + encodeURIComponent(String(roomId)))
     },
 
-    getMahjongGames(params = {}) {
+    getMahjongGames(params: QueryParams = {}) {
       return get('/admin/mahjong.php?action=games&' + qs(params))
     },
 
-    getMahjongUsers(params = {}) {
+    getMahjongUsers(params: QueryParams = {}) {
       return get('/admin/mahjong.php?action=users&' + qs(params))
     },
 
-    closeMahjongRoom(roomId) {
+    closeMahjongRoom(roomId: number | string) {
       return post('/admin/mahjong.php', { action: 'close_room', room_id: roomId })
     },
 
-    resetMahjongBeans(uid, beans) {
+    resetMahjongBeans(uid: number | string, beans: number) {
       return post('/admin/mahjong.php', { action: 'reset_beans', uid, beans })
     },
 
@@ -287,47 +297,47 @@ export function useAdminApi() {
       return get('/admin/taxonomy.php?type=tags')
     },
 
-    addCategory(name) {
+    addCategory(name: string) {
       return post('/admin/taxonomy.php', { action: 'add', name })
     },
 
-    renameCategory(oldName, newName) {
+    renameCategory(oldName: string, newName: string) {
       return post('/admin/taxonomy.php', { action: 'rename', old_name: oldName, new_name: newName })
     },
 
-    deleteCategory(name, fallback = '其他') {
+    deleteCategory(name: string, fallback = '其他') {
       return post('/admin/taxonomy.php', { action: 'delete', name, fallback })
     },
 
     // ---- 标签（规范池）：与分类同一套词表，投稿页据此提供可选项 ----
-    addTag(name) {
+    addTag(name: string) {
       return post('/admin/taxonomy.php', { action: 'add_tag', name })
     },
 
-    renameTag(oldName, newName) {
+    renameTag(oldName: string, newName: string) {
       return post('/admin/taxonomy.php', { action: 'rename_tag', old_name: oldName, new_name: newName })
     },
 
     /** strip=true 时同时从作品上移除该标签；默认仅移出规范池 */
-    deleteTag(name, strip = false) {
+    deleteTag(name: string, strip = false) {
       return post('/admin/taxonomy.php', { action: 'delete_tag', name, strip })
     },
 
     // 通用上传
-    uploadFile(formData) {
+    uploadFile(formData: FormData) {
       return post('/admin/upload.php', formData)
     },
 
     // 文件媒体库（A-07）
-    getMedia(type) {
+    getMedia(type: string) {
       return get(`/admin/media.php?type=${type}`)
     },
 
-    deleteMedia(url) {
+    deleteMedia(url: string) {
       return request(`/admin/media.php?url=${encodeURIComponent(url)}`, { method: 'DELETE' })
     },
 
-    deleteMediaBatch(urls) {
+    deleteMediaBatch(urls: string[]) {
       return request(`/admin/media.php?urls=${encodeURIComponent(urls.join('|'))}`, { method: 'DELETE' })
     },
 
@@ -336,70 +346,70 @@ export function useAdminApi() {
       return get('/admin/banners.php')
     },
 
-    addBanner(data) {
+    addBanner(data: Body) {
       return post('/admin/banners.php', { action: 'add', ...data })
     },
 
-    updateBanner(data) {
+    updateBanner(data: Body) {
       return post('/admin/banners.php', { action: 'update', ...data })
     },
 
-    deleteBanner(id) {
+    deleteBanner(id: number | string) {
       return post('/admin/banners.php', { action: 'delete', id })
     },
 
-    toggleBanner(id) {
+    toggleBanner(id: number | string) {
       return post('/admin/banners.php', { action: 'toggle', id })
     },
 
-    moveBanner(id, direction) {
+    moveBanner(id: number | string, direction: string) {
       return post('/admin/banners.php', { action: 'move', id, direction })
     },
 
     // 小页面卡片管理（extra_pages）
-    getExtraPages(params = {}) {
+    getExtraPages(params: QueryParams = {}) {
       return get('/admin/extra_pages.php?' + qs(params))
     },
 
-    getExtraPage(id) {
+    getExtraPage(id: number | string) {
       return get('/admin/extra_pages.php?id=' + id)
     },
 
-    createExtraPage(data) {
+    createExtraPage(data: Body) {
       return post('/admin/extra_pages.php', data)
     },
 
-    updateExtraPage(data) {
+    updateExtraPage(data: Body) {
       return request('/admin/extra_pages.php', { method: 'PUT', body: data })
     },
 
-    patchExtraPageStatus(id, is_active) {
-      return request('/admin/extra_pages.php', { method: 'PATCH', body: { id, is_active } })
+    patchExtraPageStatus(id: number | string, isActive: number | boolean) {
+      return request('/admin/extra_pages.php', { method: 'PATCH', body: { id, is_active: isActive } })
     },
 
-    deleteExtraPage(id) {
+    deleteExtraPage(id: number | string) {
       return request('/admin/extra_pages.php?id=' + id, { method: 'DELETE' })
     },
 
     // 投稿审核（submissions：作品 + 外链小页面）
-    getSubmissions(params = {}) {
+    getSubmissions(params: QueryParams = {}) {
       return get('/admin/submissions.php?' + qs(params))
     },
 
-    getSubmission(id) {
+    getSubmission(id: number | string) {
       return get('/admin/submissions.php?id=' + id)
     },
 
-    reviewSubmission(id, verdict, reason = '') {
+    reviewSubmission(id: number | string, verdict: string, reason = '') {
       return request('/admin/submissions.php', { method: 'PATCH', body: { id, verdict, reason } })
     },
 
-    rerunAiSubmission(id) {
+    rerunAiSubmission(id: number | string) {
       return post('/admin/submissions.php', { action: 're_ai', id })
     },
 
     // P0-8：人工采纳 AI 图片理解产出的简介/标签，写入投稿 payload（唯一写路径=人工点击）
-    applySubmissionMeta(id, meta = {}) {
+    applySubmissionMeta(id: number | string, meta: { description?: string; tags?: string[] } = {}) {
       return post('/admin/submissions.php', {
         action: 'apply_meta',
         id: Number(id) || 0,
@@ -408,7 +418,7 @@ export function useAdminApi() {
       })
     },
 
-    deleteSubmission(id) {
+    deleteSubmission(id: number | string) {
       return request('/admin/submissions.php?id=' + id, { method: 'DELETE' })
     },
 
@@ -420,12 +430,12 @@ export function useAdminApi() {
     aiAgentPath: '/admin/ai_agent.php',
 
     /* 单件投稿审核：后端产出 { verdict, confidence, reasons[], notes }，仅作建议，绝不改库 */
-    buildModerationBody(id) {
+    buildModerationBody(id: number | string) {
       return { action: 'moderation', id: Number(id) || 0 }
     },
 
     /* 批量策展：后端产出可一键采纳的策展方案卡片（theme/plan/notes），管理员确认后才落地 */
-    buildCurationBody(ids) {
+    buildCurationBody(ids: Array<number | string>) {
       const list = Array.isArray(ids) ? ids.map((n) => Number(n)).filter((n) => n > 0) : []
       return { action: 'curation', ids: list }
     }

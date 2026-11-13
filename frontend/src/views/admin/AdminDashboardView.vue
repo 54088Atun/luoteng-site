@@ -408,7 +408,7 @@ import {
   TitleComponent
 } from 'echarts/components'
 import VChart from 'vue-echarts'
-import { useAdminApi } from '@/api/admin.js'
+import { useAdminApi } from '@/api/admin'
 import {
   mailPurposeLabel,
   mailPurposeTagType,

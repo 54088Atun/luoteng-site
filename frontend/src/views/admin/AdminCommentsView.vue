@@ -162,7 +162,7 @@ import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { User } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
-import { useAdminApi } from '@/api/admin.js'
+import { useAdminApi } from '@/api/admin'
 
 const auth = useAuthStore()
 const { getComments, patchCommentStatus, deleteComment } = useAdminApi()

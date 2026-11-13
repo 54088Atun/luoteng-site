@@ -26,7 +26,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
-import { useAdminApi } from '@/api/admin.js'
+import { useAdminApi } from '@/api/admin'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },

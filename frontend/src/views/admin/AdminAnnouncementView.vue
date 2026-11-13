@@ -160,7 +160,7 @@
 import { reactive, ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
-import { useAdminApi } from '@/api/admin.js'
+import { useAdminApi } from '@/api/admin'
 import AiWriterBar from '@/components/admin/AiWriterBar.vue'
 
 const auth = useAuthStore()

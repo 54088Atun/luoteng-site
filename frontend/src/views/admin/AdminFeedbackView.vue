@@ -136,7 +136,7 @@ import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
-import { useAdminApi } from '@/api/admin.js'
+import { useAdminApi } from '@/api/admin'
 
 const auth = useAuthStore()
 const { getFeedbacks, markFeedbackRead, getUnreadFeedbackCount } = useAdminApi()

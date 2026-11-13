@@ -585,7 +585,7 @@
 import { reactive, ref, computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { storeToRefs } from 'pinia'
-import { useAdminApi } from '@/api/admin.js'
+import { useAdminApi } from '@/api/admin'
 import { useAuthStore } from '@/stores/auth'
 import { useAiSessionStore } from '@/stores/aiSession'
 import { streamAiRequest } from '@/composables/useAi.js'
