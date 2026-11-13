@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`5d8dfa6`（master）+ STATE 记录视图 TS 第 2 批_
+_最后更新：2026-11-13　基线：`8c478d2`（master）+ STATE 记录视图/组件 TS 第 3 批_
 
 ## 当前目标
 
@@ -72,6 +72,8 @@ _最后更新：2026-11-13　基线：`5d8dfa6`（master）+ STATE 记录视图 
 
 - [x] 视图 TS 第 2 批：布局与三个小页面（2026-11-13）：`DefaultLayout`（spotlight 处理器 `PointerEvent` + `Element` 收窄）、`admin/components/ImageInput`（`defineProps` 改类型声明、`defineEmits` 改元组语法、`handleChange(file: UploadFile)`）、`GamePlayerView`（`gameId` 显式 `String()`、`VUE_GAMES` 标 `Record<string, Component>`）、`AdminLoginView`（`formRef: FormInstance`、`rules: FormRules`、`redirect` 只接受字符串 query）。覆盖率 52.1% → **54.9%（79/144）**。构建 21.7s，部署 `.build-info` = `15:47 / 5d8dfa6`；浏览器回归：首页 `#app` 挂载 + 全宽版式 + console 0；`/games/snake` 异步组件加载、canvas 1602×917、控制按钮齐全、console 0；`test3` 登录 `/admin/login` → 跳 `/admin/dashboard`、18 个 KPI、11 个图表、console 0；`/admin/config` 4 个 `ImageInput` 值/预览/上传按钮均正常、console 0
 
+- [x] 视图/组件 TS 第 3 批：麻将弹窗与全局组件（2026-11-13）：`FriendModal`（`FriendRow` / `FriendRequestRow` / `SearchUserRow`，抽屉 tab 改字面量联合，`FormData.append` 显式 `String()`）、`SigninModal`（`SigninMilestone`，`signedDates: number[]`）、`Fireworks`（`Particle` / `ColorCache`，`cvRef` 标 `HTMLCanvasElement`、`ctx` 标 `CanvasRenderingContext2D | null`、`tick(now)`）、`CommentItem`（`CommentLike` / `CurrentUser`，事件改元组语法，`replies` 必填）。覆盖率 54.9% → **57.6%（83/144）**。构建 18.3s，部署 `.build-info` = `15:52 / 8c478d2`；浏览器回归：首页烟花 canvas 1602×917 持续绘制（9s 内可见非透明像素）、console 0（仅 1 条由回归脚本自身 `getImageData` 触发的 willReadFrequently 提示）；`/games/mahjong` 大厅 -> 每日签到弹窗（2026年11月、30 格、6 档里程碑、按钮可点）、好友弹窗（3 个 tab、空态、搜索「test」返回「未找到匹配用户」）均正常、console 仅 1 条既有 a11y issue。`CommentItem` 因测试库 `artworks` 无已发布作品，无法在页面侧验证（编译与类型通过）
+
 
 ## 进行中
 
@@ -84,7 +86,7 @@ _最后更新：2026-11-13　基线：`5d8dfa6`（master）+ STATE 记录视图 
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：**2026-11-13 基线 54.9%（79/144）**，`.js` 已清零；剩余 65 个 `.vue` 仍是无类型 script。建议先小页面（`/changelog`、`/404`、`FriendModal` 等组件）再大页面（`AdminDashboardView`、麻将大厅/房间列表）；每批改完必须做一次浏览器回归，本轮已出现两次「类型检查通过但运行时静默失效」
+5. 渐进 TS：**2026-11-13 基线 57.6%（83/144）**，`.js` 已清零；剩余 61 个 `.vue` 仍是无类型 script。建议先小页面（`/changelog`、`/404`、`AiWriterBar`、`AnnouncementModal`）再大页面（`AdminDashboardView`、麻将大厅/房间列表）；每批改完必须做一次浏览器回归，本轮已出现两次「类型检查通过但运行时静默失效」
 
 ## 已知坑
 
