@@ -31,7 +31,7 @@
 
     <div class="mj-game-wrap">
       <div class="mj-game-landscape-tip">请旋转手机至横屏，获得最佳对局体验</div>
-      <canvas id="gameCanvas" ref="canvasRef" width="1100" height="750" @click="onCanvasClick"></canvas>
+      <canvas id="gameCanvas" :ref="bindCanvas" width="1100" height="750" @click="onCanvasClick"></canvas>
     </div>
 
     <div v-if="store.actionButtons.length" class="mj-bottom-bar">
@@ -109,7 +109,13 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const store = useMahjongStore()
-const { init, setupCanvas, drawGame, getClickedTileIndex } = useMahjongCanvas()
+const { canvasRef, init, setupCanvas, drawGame, getClickedTileIndex } = useMahjongCanvas()
+
+// 用函数 ref 绑定画布：模板里的字符串 ref 不会被 vue-tsc 计入使用，
+// 而 canvasRef 必须真正写回 composable，否则 init() 拿不到节点、整块不绘制
+function bindCanvas(el: any): void {
+  canvasRef.value = (el as HTMLCanvasElement | null) || null
+}
 
 const roomId = computed<string>(() => String(route.params.roomId || ''))
 const gameType = computed<string>(() => String(route.query.type || 'guizhou'))
