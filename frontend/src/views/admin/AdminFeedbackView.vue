@@ -131,26 +131,37 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAdminApi } from '@/api/admin'
 
+/** 反馈行（含前端展开态） */
+interface FeedbackRow {
+  id: number
+  content?: string | null
+  contact?: string | null
+  created_at?: string | null
+  is_read?: number
+  user_id?: number | null
+  _expanded?: boolean
+}
+
 const auth = useAuthStore()
 const { getFeedbacks, markFeedbackRead, getUnreadFeedbackCount } = useAdminApi()
 
 const loading = ref(false)
-const list = ref([])
+const list = ref<FeedbackRow[]>([])
 const unreadCount = ref(0)
 
-function preview(content) {
+function preview(content?: string | null): string {
   if (!content) return ''
   return content.length > 60 ? content.substring(0, 60) + '...' : content
 }
 
-function toggleExpand(row) {
+function toggleExpand(row: FeedbackRow) {
   row._expanded = !row._expanded
 }
 
@@ -166,18 +177,18 @@ async function load() {
   try {
     const [res] = await Promise.all([getFeedbacks(), loadUnreadCount()])
     if (res.success) {
-      list.value = (res.data || []).map(item => ({ ...item, _expanded: false }))
+      list.value = (res.data || []).map((item: FeedbackRow) => ({ ...item, _expanded: false }))
     } else {
       ElMessage.error(res.message || '加载反馈失败')
     }
   } catch (err) {
-    ElMessage.error(err?.message || '加载反馈失败')
+    ElMessage.error((err as { message?: string } | null)?.message || '加载反馈失败')
   } finally {
     loading.value = false
   }
 }
 
-async function markRead(row) {
+async function markRead(row: FeedbackRow) {
   if (auth.isObserver) return
   const res = await markFeedbackRead(row.id)
   if (res.success) {

@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 /**
  * 设计系统 token 页（P0-27）
  *

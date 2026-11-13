@@ -144,9 +144,10 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { reactive, ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import type { FormInstance, FormRules } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { useAdminApi } from '@/api/admin'
 import ImageInput from './components/ImageInput.vue'
@@ -154,10 +155,10 @@ import ImageInput from './components/ImageInput.vue'
 const auth = useAuthStore()
 const { getSiteConfig, updateSiteConfig } = useAdminApi()
 
-const formRef = ref(null)
+const formRef = ref<FormInstance | null>(null)
 const loading = ref(false)
 const saving = ref(false)
-const original = ref({})
+const original = ref<Record<string, unknown>>({})
 
 const isObserver = computed(() => auth.user?.role === 'observer')
 
@@ -180,7 +181,7 @@ const form = reactive({
   footer_tagline: ''
 })
 
-const rules = {
+const rules: FormRules = {
   sub_title: [{ required: true, message: '请输入工作室名称', trigger: 'blur' }],
   contact_email: [
     {
@@ -200,7 +201,7 @@ const rules = {
   beian_icon: [{ validator: pathValidator, trigger: 'blur' }]
 }
 
-function pathValidator(_rule, value, callback) {
+function pathValidator(_rule: unknown, value: string, callback: (_error?: Error) => void) {
   if (!value || /^\//.test(value) || /^https?:\/\//.test(value)) {
     callback()
   } else {
@@ -237,7 +238,7 @@ async function load() {
       ElMessage.error(res.message || '加载配置失败')
     }
   } catch (err) {
-    ElMessage.error(err?.message || '加载配置失败')
+    ElMessage.error((err as { message?: string } | null)?.message || '加载配置失败')
   } finally {
     loading.value = false
   }
@@ -267,7 +268,7 @@ async function save() {
       ElMessage.error(res.message || '保存失败')
     }
   } catch (err) {
-    ElMessage.error(err?.message || '保存失败')
+    ElMessage.error((err as { message?: string } | null)?.message || '保存失败')
   } finally {
     saving.value = false
   }
