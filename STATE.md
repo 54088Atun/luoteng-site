@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`66757e1`（master）+ STATE 记录视图/组件 TS 第 13 批_
+_最后更新：2026-11-13　基线：`3484c03`（master）+ STATE 记录视图/组件 TS 第 14 批_
 
 ## 当前目标
 
@@ -94,6 +94,8 @@ _最后更新：2026-11-13　基线：`66757e1`（master）+ STATE 记录视图/
 
 - [x] 组件 TS 第 13 批：清理对话框与媒体库（2026-11-13）：`LogPurgeDialog`（`Props` + `withDefaults`、`defineEmits` 改元组语法 `purge: [keepDays: number]`、`normalizeConfirm(s: unknown)`、`confirmState` 标 `'empty' | 'wrong' | 'ok'`）、`AdminMediaView`（`MediaFile`、`selected: Set<string>`、`UploadRequestOptions`、`formatSize(bytes: number)`）。覆盖率 72.9% → **74.3%（107/144）**。构建 54.3s，部署 `.build-info` = `20:34 / 66757e1`；浏览器回归：`/admin/media` 标题与两个类型单选正常，图片/文件均空态（接口 200 `success:true`、`files` 0 条，属测试站 uploads 为空）；`/admin/logs` 打开清理弹窗：默认保留 90 天、共 533 条、输入「清」提示不匹配（`is-wrong`）、输入「清空」解锁按钮；两页 console 0
 
+- [x] 组件 TS 第 14 批：登录弹窗与分享卡片（2026-11-13）：`AuthModal`（`route.query.action` 先收窄为字符串再判断、`setMode(m: 'login' | 'register')`、`redirect` 判 `typeof === 'string'`、未使用 catch 改可选绑定）、`ShareCardModal`（`Props` + `withDefaults`、`emit<{ close: [] }>`、Canvas 上下文空值显式抛错、`loadImage/drawCover/wrapText/roundRect` 全部标注）。**顺带修掉模板里 `aria-pressed="mode === 'login'"` 写成静态字符串的问题**（改为 `:aria-pressed`，否则无障碍树里按下的永远是字符串真值）；`qrcode` 无类型声明且未装 `@types/qrcode`，在 `env.d.ts` 补最小 ambient module。覆盖率 74.3% → **75.7%（109/144）**。构建 52.0s，部署 `.build-info` = `20:40 / 3484c03`；浏览器回归：`/?action=login` 弹窗渲染、两个 tab 的 `aria-pressed` 正确（true/false）、切「注册」后 URL 变 `?action=register` 且 5 个输入框齐全、切回后点「忘记密码？」跳 `/forgot-password` 且 query 清空；console 0。`ShareCardModal` 仅编译验证（只挂在作品详情页，测试库无已发布作品）
+
 
 ## 进行中
 
@@ -106,7 +108,7 @@ _最后更新：2026-11-13　基线：`66757e1`（master）+ STATE 记录视图/
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：**2026-11-13 基线 74.3%（107/144）**，`.js` 已清零；剩余 37 个 `.vue` 仍是无类型 script。建议先小页面/组件（`AdminExtraPagesView`、`games/*`、`QuickNavModal`、`MessageBell`、`ShareCardModal`）再大页面（`AdminDashboardView`、`AdminReviewView`、`AdminArtworksView`、`AdminMahjongView`、麻将大厅、`ProfileView`、`HomeView`）；每批改完必须做一次浏览器回归，本轮已出现两次「类型检查通过但运行时静默失效」与一次「模板引用不存在函数但 JS 下不报错」
+5. 渐进 TS：**2026-11-13 基线 75.7%（109/144）**，`.js` 已清零；剩余 35 个 `.vue` 仍是无类型 script。建议先小页面/组件（`AdminExtraPagesView`、`games/*`、`QuickNavModal`、`MessageBell`、`BannerCarousel`）再大页面（`AdminDashboardView`、`AdminReviewView`、`AdminArtworksView`、`AdminMahjongView`、麻将大厅、`ProfileView`、`HomeView`）；每批改完必须做一次浏览器回归，本轮已出现两次「类型检查通过但运行时静默失效」与一次「模板引用不存在函数但 JS 下不报错」
 
 ## 已知坑
 
@@ -167,6 +169,8 @@ _最后更新：2026-11-13　基线：`66757e1`（master）+ STATE 记录视图/
 | 公网 HTTPS 打不开、浏览器报证书错误 | CDN 节点证书与源站证书是两套：源站 LE 证书有效期到 2027-01-17，但 **CDN 上那张 `CN=www.luoteng.top` 于 2026-11-10 过期** | 需在 CDN 控制台重新签发/上传证书；排查时分别用 `openssl s_client -connect 127.0.0.1:443` 与 CDN IP 对比 `-dates` |
 | 改了 `NavBar.vue` 默认导航却看不到新入口 | 前台导航以 `nav_items.json` 为准（`api/nav.php` 读取，后台「导航管理」写它），默认数组只在接口失败时兜底 | 新增入口要改 `nav_items.json`（或在后台导航管理里加），不是只改前端默认值 |
 | 页面已更新但访客仍看到旧路由/404 页 | SPA 的 `index.html` 与实际 chunk 都可能被浏览器缓存，旧 JS 里没有新路由 → 渲染 NotFound | 先硬刷新；用干净浏览器上下文复验（无缓存）再判断是代码问题还是缓存问题 |
+| TS 化后模板报 `aria-pressed` 类型不对 | 写成静态属性 `aria-pressed="mode === 'x'"` 时整串是字符串常量，`lang="ts"` 下按字面量类型校验，且无障碍树里值恒为真 | 布尔型 aria 属性一律用 `:aria-pressed="..."` 绑定 |
+| TS 化后 `import QRCode from 'qrcode'` 报「找不到声明文件」 | `qrcode` 不带 d.ts，也未装 `@types/qrcode` | 在 `env.d.ts`（全局脚本文件）里 `declare module 'qrcode'` 补最小声明；勿在 `export {}` 的模块文件里写，否则会被当成模块增强 |
 
 ## 决策记录
 
