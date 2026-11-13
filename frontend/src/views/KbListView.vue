@@ -51,7 +51,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useKbApi, kbTypeLabel } from '@/api/kb.js'
+import { useKbApi, kbTypeLabel } from '@/api/kb'
 
 const { getEntries } = useKbApi()
 

@@ -59,7 +59,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useAssetApi, assetPreview } from '@/api/assets.js'
+import { useAssetApi, assetPreview } from '@/api/assets'
 
 const { getAssets } = useAssetApi()
 

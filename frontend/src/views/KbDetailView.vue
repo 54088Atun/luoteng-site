@@ -71,7 +71,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import { useKbApi, kbTypeLabel } from '@/api/kb.js'
+import { useKbApi, kbTypeLabel } from '@/api/kb'
 import { streamAiRequest } from '@/composables/useAi.js'
 import { useAuthStore } from '@/stores/auth'
 

@@ -97,7 +97,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { useAssetApi, assetPreview, formatBytes } from '@/api/assets.js'
+import { useAssetApi, assetPreview, formatBytes } from '@/api/assets'
 import { streamAiRequest } from '@/composables/useAi.js'
 import { useAuthStore } from '@/stores/auth'
 
