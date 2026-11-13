@@ -187,18 +187,33 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { reactive, ref, computed, onMounted, nextTick, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import type { FormInstance, FormRules } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { useAdminApi } from '@/api/admin'
 import { ADMIN_MODULES } from '@/constants/adminPerms'
+
+/** 用户行 */
+interface AdminUserRow {
+  id: number
+  username?: string | null
+  nickname?: string | null
+  phone?: string | null
+  email?: string | null
+  role?: string
+  email_verified?: number | string
+  email_verified_at?: string | null
+  created_at?: string | null
+  perms?: Record<string, boolean> | null
+}
 
 const auth = useAuthStore()
 const { getUsers, updateUser, deleteUser } = useAdminApi()
 
 const loading = ref(false)
-const users = ref([])
+const users = ref<AdminUserRow[]>([])
 const total = ref(0)
 const perPage = ref(10)
 
@@ -213,9 +228,17 @@ const isSuperAdmin = computed(() => auth.user?.role === 'super_admin')
 
 const dialogVisible = ref(false)
 const submitting = ref(false)
-const formRef = ref(null)
+const formRef = ref<FormInstance | null>(null)
 
-const form = reactive({
+const form = reactive<{
+  user_id: number | null
+  username: string
+  nickname: string
+  phone: string
+  email: string
+  role: string
+  perms: Record<string, boolean>
+}>({
   user_id: null,
   username: '',
   nickname: '',
@@ -227,8 +250,8 @@ const form = reactive({
 
 const permsRestricted = ref(false)
 
-function freshPerms(all = true) {
-  const p = {}
+function freshPerms(all = true): Record<string, boolean> {
+  const p: Record<string, boolean> = {}
   Object.keys(ADMIN_MODULES).forEach((k) => {
     p[k] = all
   })
@@ -252,7 +275,7 @@ function onPermsRestrictChange() {
   }
 }
 
-const rules = {
+const rules: FormRules = {
   username: [
     { required: true, message: '请输入用户名', trigger: 'blur' },
     { pattern: /^[^\u4e00-\u9fa5]+$/, message: '用户名不能包含中文', trigger: 'blur' }
@@ -266,17 +289,17 @@ const rules = {
   role: [{ required: true, message: '请选择角色', trigger: 'change' }]
 }
 
-function roleName(role) {
-  const map = {
+function roleName(role?: string): string {
+  const map: Record<string, string> = {
     super_admin: '超级管理员',
     admin: '管理员',
     observer: '观察员',
     user: '普通用户'
   }
-  return map[role] || role
+  return (role && map[role]) || role || ''
 }
 
-function roleTagType(role) {
+function roleTagType(role?: string): string {
   switch (role) {
     case 'super_admin':
       return 'danger'
@@ -289,7 +312,7 @@ function roleTagType(role) {
   }
 }
 
-function formatDate(date) {
+function formatDate(date?: string | null): string {
   if (!date) return '-'
   const d = new Date(date)
   if (isNaN(d.getTime())) return date
@@ -299,17 +322,17 @@ function formatDate(date) {
 // 邮箱验证状态。
 // 注意：super_admin / admin 属验证豁免角色（后端 EMAIL_VERIFY_EXEMPT_ROLES），
 // 库中 email_verified 恒为 0，直接显示「未验证」会造成误导，故单列「已豁免」。
-function emailVerifyExempt(row) {
+function emailVerifyExempt(row: AdminUserRow) {
   return row.role === 'super_admin' || row.role === 'admin'
 }
 
-function emailVerifyLabel(row) {
+function emailVerifyLabel(row: AdminUserRow) {
   if (emailVerifyExempt(row)) return '已豁免'
   if (!row.email) return '未绑定'
   return Number(row.email_verified) === 1 ? '已验证' : '未验证'
 }
 
-function emailVerifyType(row) {
+function emailVerifyType(row: AdminUserRow) {
   if (emailVerifyExempt(row)) return 'info'
   if (!row.email) return 'info'
   return Number(row.email_verified) === 1 ? 'success' : 'warning'
@@ -318,7 +341,7 @@ function emailVerifyType(row) {
 async function load() {
   loading.value = true
   try {
-    const params = { page: query.page }
+    const params: { page: number; search?: string; role?: string; email_status?: string } = { page: query.page }
     if (query.search) params.search = query.search
     if (query.role) params.role = query.role
     if (query.emailStatus) params.email_status = query.emailStatus
@@ -332,7 +355,7 @@ async function load() {
       ElMessage.error(res.msg || '加载用户失败')
     }
   } catch (err) {
-    ElMessage.error(err?.message || '加载用户失败')
+    ElMessage.error((err as { message?: string } | null)?.message || '加载用户失败')
   } finally {
     loading.value = false
   }
@@ -343,12 +366,12 @@ function handleSearch() {
   load()
 }
 
-function handlePageChange(page) {
+function handlePageChange(page: number) {
   query.page = page
   load()
 }
 
-function openEdit(row) {
+function openEdit(row: AdminUserRow) {
   if (!isSuperAdmin.value) return
   form.user_id = row.id
   form.username = row.username || ''
@@ -359,7 +382,7 @@ function openEdit(row) {
 
   // A-09：管理员权限回显
   const perm = row.role === 'admin' ? row.perms : null
-  const restricted = perm && typeof perm === 'object' && Object.keys(perm).length > 0
+  const restricted = !!(perm && typeof perm === 'object' && Object.keys(perm).length > 0)
   form.perms = restricted ? { ...perm } : freshPerms(true)
   permsRestricted.value = restricted
 
@@ -368,11 +391,11 @@ function openEdit(row) {
 }
 
 async function submit() {
-  const valid = await formRef.value.validate().catch(() => false)
+  const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
 
   submitting.value = true
-  const payload = {
+  const payload: Record<string, unknown> = {
     user_id: form.user_id,
     username: form.username,
     nickname: form.nickname,
@@ -395,7 +418,7 @@ async function submit() {
   }
 }
 
-async function remove(row) {
+async function remove(row: AdminUserRow) {
   if (!isSuperAdmin.value) return
   if (row.id === auth.user?.id) {
     ElMessage.warning('不能删除自己')

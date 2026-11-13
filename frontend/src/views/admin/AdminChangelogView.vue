@@ -191,18 +191,29 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { reactive, ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import type { FormInstance, FormRules } from 'element-plus'
 import { useAdminApi } from '@/api/admin'
 import { useAuthStore } from '@/stores/auth'
+
+/** 更新日志行 */
+interface ChangelogRow {
+  id: number
+  version?: string | null
+  title?: string | null
+  content?: string | null
+  is_active?: number | boolean | null
+  created_at?: string | null
+}
 
 const adminApi = useAdminApi()
 const auth = useAuthStore()
 
 const loading = ref(false)
 const saving = ref(false)
-const items = ref([])
+const items = ref<ChangelogRow[]>([])
 const total = ref(0)
 const perPage = ref(15)
 const totalPages = ref(0)
@@ -216,9 +227,16 @@ const query = reactive({
 const dialogVisible = ref(false)
 const isEdit = ref(false)
 const dialogTitle = computed(() => (isEdit.value ? '编辑日志' : '新增日志'))
-const formRef = ref(null)
+const formRef = ref<FormInstance | null>(null)
 
-const form = reactive({
+const form = reactive<{
+  id: number | null
+  version: string
+  title: string
+  content: string
+  is_active: number
+  created_at: string
+}>({
   id: null,
   version: '',
   title: '',
@@ -227,14 +245,14 @@ const form = reactive({
   created_at: ''
 })
 
-const rules = {
+const rules: FormRules = {
   version: [{ required: true, message: '请输入版本号', trigger: 'blur' }],
   title: [{ required: true, message: '请输入标题', trigger: 'blur' }],
   content: [{ required: true, message: '请输入内容', trigger: 'blur' }],
   is_active: [{ required: true, message: '请选择状态', trigger: 'change' }]
 }
 
-function summary(content) {
+function summary(content?: string | null): string {
   if (!content) return ''
   return content.length > 50 ? content.slice(0, 50) + '...' : content
 }
@@ -257,7 +275,7 @@ async function loadData() {
       ElMessage.error('获取日志列表失败')
     }
   } catch (err) {
-    ElMessage.error(err?.message || '获取日志列表失败')
+    ElMessage.error((err as { message?: string } | null)?.message || '获取日志列表失败')
   } finally {
     loading.value = false
   }
@@ -286,7 +304,7 @@ function openAdd() {
   dialogVisible.value = true
 }
 
-function openEdit(row) {
+function openEdit(row: ChangelogRow) {
   isEdit.value = true
   resetForm()
   Object.assign(form, {
@@ -300,20 +318,20 @@ function openEdit(row) {
   dialogVisible.value = true
 }
 
-function formatDatetimeLocal(value) {
+function formatDatetimeLocal(value: string): string {
   const d = new Date(value)
   if (isNaN(d.getTime())) return ''
-  const pad = (n) => String(n).padStart(2, '0')
+  const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 async function handleSave() {
-  const valid = await formRef.value.validate().catch(() => false)
+  const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
 
   saving.value = true
   try {
-    const payload = {
+    const payload: Record<string, unknown> = {
       version: form.version,
       title: form.title,
       content: form.content,
@@ -335,13 +353,13 @@ async function handleSave() {
       ElMessage.error(res.msg || '保存失败')
     }
   } catch (err) {
-    ElMessage.error(err?.message || '保存失败')
+    ElMessage.error((err as { message?: string } | null)?.message || '保存失败')
   } finally {
     saving.value = false
   }
 }
 
-async function toggleStatus(row) {
+async function toggleStatus(row: ChangelogRow) {
   const next = row.is_active ? 0 : 1
   const label = row.is_active ? '关闭' : '激活'
   try {
@@ -353,11 +371,11 @@ async function toggleStatus(row) {
       ElMessage.error(res.msg || `${label}失败`)
     }
   } catch (err) {
-    ElMessage.error(err?.message || `${label}失败`)
+    ElMessage.error((err as { message?: string } | null)?.message || `${label}失败`)
   }
 }
 
-function confirmDelete(row) {
+function confirmDelete(row: ChangelogRow) {
   ElMessageBox.confirm(
     `确定删除版本号为 "${row.version}" 的日志吗？`,
     '删除确认',
