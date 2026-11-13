@@ -1,5 +1,6 @@
 // Element Plus 按需实例：仅在被首次进入后台时动态加载（见 elementPlus.js 的 ensureElementPlus）
 // 前台全部页面不使用 el-* 组件，故 EP 代码与样式不进首屏 chunk。
+import type { App } from 'vue'
 import {
   provideGlobalConfig,
   vLoading,
@@ -48,7 +49,7 @@ import {
   ElTooltip,
   ElUpload
 } from 'element-plus'
-import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
+import zhCn from 'element-plus/es/locale/lang/zh-cn'
 // ---- Element Plus 按需样式（各 style 入口自带上 base；随本 chunk 进入后台后生效）----
 import 'element-plus/es/components/alert/style/css'
 import 'element-plus/es/components/aside/style/css'
@@ -98,7 +99,7 @@ import 'element-plus/es/components/tag/style/css'
 import 'element-plus/es/components/tooltip/style/css'
 import 'element-plus/es/components/upload/style/css'
 
-export function installElementPlus(app) {
+export function installElementPlus(app: App): void {
   const epComponents = [
     ElAlert,
     ElAside,

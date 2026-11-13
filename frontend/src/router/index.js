@@ -440,7 +440,7 @@ router.beforeEach(async (to) => {
   // 后台专属依赖（Element Plus）在首次进入 /admin 时动态注入，
   // 前台首屏不加载 UI 库；@/layouts/AdminLayout 及各后台页均为懒加载，时序安全
   if (to.path.startsWith('/admin')) {
-    const { ensureElementPlus } = await import('@/plugins/elementPlus.js')
+    const { ensureElementPlus } = await import('@/plugins/elementPlus')
     await ensureElementPlus()
   }
 

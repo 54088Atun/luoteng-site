@@ -2,15 +2,27 @@
 // 用法：<el v-magnet /> 或 <el v-magnet="{ max: 10 }" />（max 为最大位移 px，默认 8）
 // 触屏 / prefers-reduced-motion 下自动禁用；跟随期间临时关闭 transition 保证即时，
 // 移出时恢复样式表过渡以平滑归位。
-function prefersReduced() {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+import type { App, Directive } from 'vue'
+
+interface MagnetOptions {
+  max?: number
 }
 
-function hasFinePointer() {
+interface MagnetElement extends HTMLElement {
+  __magnetMax?: number
+  __magnetMove?: (e: MouseEvent) => void
+  __magnetLeave?: () => void
+}
+
+function prefersReduced(): boolean {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+}
+
+function hasFinePointer(): boolean {
   return window.matchMedia?.('(hover: none)').matches === false
 }
 
-function makeMoveHandler(el) {
+function makeMoveHandler(el: MagnetElement): (e: MouseEvent) => void {
   return (e) => {
     const rect = el.getBoundingClientRect()
     if (!rect.width || !rect.height) return
@@ -24,14 +36,14 @@ function makeMoveHandler(el) {
   }
 }
 
-function makeLeaveHandler(el) {
+function makeLeaveHandler(el: MagnetElement): () => void {
   return () => {
     el.style.transition = ''
     el.style.transform = ''
   }
 }
 
-export const magnet = {
+export const magnet: Directive<MagnetElement, MagnetOptions> = {
   mounted(el, binding) {
     if (prefersReduced() || !hasFinePointer()) return
     el.__magnetMax = typeof binding.value?.max === 'number' ? binding.value.max : 8
@@ -56,7 +68,7 @@ export const magnet = {
 }
 
 export default {
-  install(app) {
+  install(app: App): void {
     app.directive('magnet', magnet)
   }
 }
