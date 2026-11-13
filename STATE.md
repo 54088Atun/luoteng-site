@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`9f3469d`（master）+ 未提交改动：STATE 记录麻将画布 TS 化_
+_最后更新：2026-11-13　基线：`b57f66d`（master）+ 未提交改动：STATE 记录 AI 流式 TS 化与译文累积修复_
 
 ## 当前目标
 
@@ -62,6 +62,9 @@ _最后更新：2026-11-13　基线：`9f3469d`（master）+ 未提交改动：S
 
 - [x] composables 第 4 批：`useMahjongCanvas` 迁移到 TS（2026-11-13）：`Ctx` 别名、`canvasRef` / `ctxRef` 显式 `Ref`、所有绘制函数补参数与空 ctx 守卫；`drawDiscardGrid` 补可选第 6 参以兼容既有 6 实参调用。唯一调用点 `MahjongGameView.vue` 改无扩展名。覆盖率 45.8% → **46.5%（67/144）**。部署 `.build-info` = `13:52 / 9f3469d`；浏览器实测：创建房间 `LR935Z` + 3 个人机 → 开始游戏 → 对局页 canvas 918×625、909 种颜色（绿桌面/蓝牌背/手牌均已绘制）、剩余牌数持续递减、console 0，退出后回大厅
 
+- [x] 渐进 TS 收口（2026-11-13）：`useAi` 迁移到 TS（`SSEFrame` / `StreamChatOptions` / `StreamResult` / `Cancellable`，12 个调用点改无扩展名）；`main.js` → `main.ts`（`index.html` 入口同步改）。**`frontend/src` 下 `.js` 归零，覆盖率 46.5% → 47.9%（69/144）**。构建 14.0s，部署 `.build-info` = `14:03 / a33c4ae`；入口回归：首页 `#app` 挂载、产物 `index-m9aI7iom.js`、console 0
+- [x] 修复 SSE 译文只保留最后一帧（2026-11-13）：`AssetDetailView` 与 `KbDetailView` 的 `onDelta` 原为 `translated = text`（覆盖而非累加），导致界面只剩最后 1–2 字；KB 场景还会把截断内容存进库。改为 `+=` 累加，并在 `done` 后用 `result.text` 收口。部署 `14:10 / b57f66d`；复验：素材 3250 → `鲨鱼岛的雄鹿`（6 字完整）、`/kb/3` → 926 字符完整英文译文、两页 console 0
+
 ## 进行中
 
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
@@ -73,7 +76,7 @@ _最后更新：2026-11-13　基线：`9f3469d`（master）+ 未提交改动：S
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：**基线 2026-11-13：46.5%（67/144）**，仅剩 2 个 `.js`：`useAi`（SSE 六帧解析，改完做流式回归）与 `main.js`（入口装配）
+5. 渐进 TS：**2026-11-13 完成 `.js` 清零，基线 47.9%（69/144）**。后续是把 95 个 `.vue`（现 20 个 `lang="ts"`）按模块迁，建议先小页面（`/kb`、`/assets`）再大页面（`AdminDashboardView`、麻将对局）；不要用 `any` 兜底跳过
 
 ## 已知坑
 
@@ -128,6 +131,7 @@ _最后更新：2026-11-13　基线：`9f3469d`（master）+ 未提交改动：S
 | TS 迁移后突然多出 `'e' is defined but never used` 警告 | JS 文件里 `catch (e)` 不触发该规则，转成 `.ts` 后 `@typescript-eslint/no-unused-vars` 会逐条报 | 改成可选 catch 绑定 `catch {`；确实要用错误对象时才保留 `(e)` 并读取它 |
 | 后台报 `Cannot access '_' before initialization` | 同一作用域内先引用外层同名 reactive，后面又 `const data = ...` 遮蔽，前面的引用命中 TDZ；压缩后变量名会变成 `_`，很难认 | 局部变量不要与外层 `data` / `props` 同名；按报错 chunk 的字节偏移回源码定位（`head -c N \| tail -c M`） |
 | TS 里写 `const o: RequestInit = ...` 被 lint 报 `'RequestInit' is not defined` | `no-undef` 不识别 TS 的 DOM 类型名（`vue-tsc` 本身是通过的） | 用内联结构化类型代替（如显式列出 `method/credentials/headers/body`），不要为此关闭 `no-undef` |
+| 流式译文只剩最后 1–2 个字 | `onDelta` 把分片直接赋值（`x = text`）而不是累加，每帧覆盖前文；KB 场景还会把截断文本存进库 | 一律 `x += text`，并在 `done` 后用 `result.text` 收口；流式消费方都要按这个模式写 |
 | 测试站 `/gallery` 显示「暂无作品」 | 测试库 `artworks` 中 `status='published'` 为 0 条（接口 200 且 `ok:true`），属数据为空而非接口故障 | 要验证作品列表需先导入已发布作品；不要把空态当成前端回归 |
 | 公网 HTTPS 打不开、浏览器报证书错误 | CDN 节点证书与源站证书是两套：源站 LE 证书有效期到 2027-01-17，但 **CDN 上那张 `CN=www.luoteng.top` 于 2026-11-10 过期** | 需在 CDN 控制台重新签发/上传证书；排查时分别用 `openssl s_client -connect 127.0.0.1:443` 与 CDN IP 对比 `-dates` |
 | 改了 `NavBar.vue` 默认导航却看不到新入口 | 前台导航以 `nav_items.json` 为准（`api/nav.php` 读取，后台「导航管理」写它），默认数组只在接口失败时兜底 | 新增入口要改 `nav_items.json`（或在后台导航管理里加），不是只改前端默认值 |
