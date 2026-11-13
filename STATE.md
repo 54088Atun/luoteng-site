@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`85eec9b`（master）+ 未提交改动：STATE 记录 TS 第 2 批与测试站 dist 发布_
+_最后更新：2026-11-13　基线：`8a254a4`（master）+ 未提交改动：STATE 记录 TS 第 3 批_
 
 ## 当前目标
 
@@ -42,6 +42,8 @@ _最后更新：2026-11-13　基线：`85eec9b`（master）+ 未提交改动：S
 
 - [x] 渐进 TS 第 2 批（2026-11-13）：`api/auth.js` → `auth.ts`、`api/artworks.js` → `artworks.ts`，补 `RegisterPayload` / `ResetPasswordPayload` / `ArtworkFilters` 类型；12 个调用点改为无扩展名导入。`type-check` / `lint` 全绿（仍只有 KbDetailView 2 条 v-html 警告），覆盖率 31.9% → **33.3%（48/144）**，`api/` 只剩 `admin.js`。同时发现并修正测试站发布方式：`frontend/dist` 不入库、服务器不构建，此前测试站一直是 11-12 的旧构建；本次本地 `npm run build`（24.8s）+ 写 `.build-info` + tar 上传、旧 dist 备份为 `dist.bak.<ts>`，线上已切到 `85eec9b` 构建。浏览器回归：`/assets` 24 卡缩略图 24/24、翻页 1/135 ↔ 2/135 双向正常、console 0 报错；`/gallery` 新构建加载正常、接口全 200、console 0，但因测试库 `artworks` published 为 0 条而显示空态（数据侧阻塞，非回归）
 
+- [x] 渐进 TS 第 3 批（2026-11-13）：`api/admin.js` → `admin.ts`，`QueryParams` / `Body` 两个局部类型 + 各方法入参标注；20 个后台视图/组件调用点改为无扩展名导入。`type-check` / `lint` 全绿（仍只有 KbDetailView 2 条 v-html 警告），覆盖率 33.3% → **34.0%（49/144）**，`frontend/src/api/` 已全部为 `.ts`。本地 `npm run build`（27.1s）后按同一流程上传测试站，`.build-info` = `2026-11-13 12:23 / 8a254a4`。浏览器回归 `/admin/login`：登录表单可见、13 个请求全 2xx、console 0；**鉴权后的后台页面未验证**（无测试账号）
+
 ## 进行中
 
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
@@ -53,7 +55,7 @@ _最后更新：2026-11-13　基线：`85eec9b`（master）+ 未提交改动：S
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：AI 域已完成；**基线 2026-11-13：33.3%（48/144 — 28 个 `.ts` + 20 个 `lang="ts"` 的 `.vue`）**，`api/` 只余 `admin.js`（约 12.6 KB、25 个调用点），下一批单独处理
+5. 渐进 TS：AI 域与 `frontend/src/api/` 已全部 TS 化；**基线 2026-11-13：34.0%（49/144）**，剩余 20 个 `.js` 集中在 `composables/`（`useApi` / `useAi` 等）/ `utils/` / `router/` / `plugins/`，按依赖顺序逐批迁移
 
 ## 已知坑
 
