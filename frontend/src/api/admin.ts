@@ -135,17 +135,17 @@ export function useAdminApi() {
       return post('/admin/artwork_images.php', data)
     },
 
-    // 评论管理
-    getComments(params: QueryParams = {}) {
-      return get('/admin/comments.php?' + qs(params))
+    // 素材评论管理
+    getAssetComments(params: QueryParams = {}) {
+      return get('/admin/asset_comments.php?' + qs(params))
     },
 
-    patchCommentStatus(id: number | string, status: string) {
-      return request('/admin/comments.php', { method: 'PATCH', body: { id, status } })
+    patchAssetCommentStatus(id: number | string, status: string) {
+      return request('/admin/asset_comments.php', { method: 'PATCH', body: { id, status } })
     },
 
-    deleteComment(id: number | string) {
-      return request('/admin/comments.php?id=' + id, { method: 'DELETE' })
+    deleteAssetComment(id: number | string) {
+      return request('/admin/asset_comments.php?id=' + id, { method: 'DELETE' })
     },
 
     // 操作日志

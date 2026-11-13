@@ -20,24 +20,76 @@ export interface AssetLike {
   license_code?: string | null
 }
 
+/** 素材互动状态（点赞/收藏/评论计数 + 当前用户状态） */
+export interface AssetInteractionState {
+  like_count: number
+  favorite_count: number
+  comment_count: number
+  liked: boolean
+  favorited: boolean
+}
+
+/** 素材评论（已审核） */
+export interface AssetComment {
+  id: number
+  content: string
+  created_at: string
+  nickname: string
+  avatar: string
+}
+
 /** 素材库公开接口（api/assets.php） */
 export function useAssetApi() {
-  const { get } = useApi()
+  const { get, post } = useApi()
 
   return {
     // params: page / limit / q / kind / license / source / commercial
     getAssets(params: AssetListParams = {}) {
-      const qs = new URLSearchParams()
-      Object.entries(params).forEach(([k, v]) => {
-        if (v !== '' && v !== null && v !== undefined) qs.set(k, String(v))
-      })
-      return get(`/assets.php?${qs.toString()}`)
+      return get(`/assets.php?${qs(params)}`)
     },
 
     getAsset(id: number | string) {
       return get(`/assets.php?id=${id}`)
+    },
+
+    /** 互动状态（未登录时 liked/favorited 恒为 false） */
+    getAssetState(id: number | string) {
+      return get(`/asset_interactions.php?action=state&asset_id=${id}`)
+    },
+
+    /** 已审核评论 */
+    getAssetComments(id: number | string) {
+      return get(`/asset_interactions.php?action=comments&asset_id=${id}`)
+    },
+
+    /** 点赞 / 收藏（toggle） */
+    toggleAssetLike(id: number | string) {
+      return post('/asset_interactions.php', { action: 'like', asset_id: id })
+    },
+
+    toggleAssetFavorite(id: number | string) {
+      return post('/asset_interactions.php', { action: 'favorite', asset_id: id })
+    },
+
+    /** 发表评论（先审后显） */
+    postAssetComment(id: number | string, content: string) {
+      return post('/asset_interactions.php', { action: 'comment', asset_id: id, content })
+    },
+
+    /** 我的收藏 / 我的点赞素材 */
+    getMyAssets(type: 'favorites' | 'likes') {
+      return get(`/asset_interactions.php?action=my&type=${type}`)
     }
   }
+}
+
+/** 简单查询串（素材列表/互动接口共用） */
+function qs(params: AssetListParams): string {
+  const sp = new URLSearchParams()
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== '' && v !== null && v !== undefined) sp.set(k, String(v))
+  })
+  return sp.toString()
 }
 
 /** 卡片/详情用的预览地址：本地文件优先，其次可直显的图片 URL */

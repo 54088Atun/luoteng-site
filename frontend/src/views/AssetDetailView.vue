@@ -89,16 +89,74 @@
           rel="noopener noreferrer"
         >下载原文件</a>
         <p v-else-if="!canDownload" class="detail__note">该许可不提供站内下载，请通过来源页获取。</p>
+
+        <!-- 互动：点赞 / 收藏 -->
+        <div class="interact">
+          <button
+            type="button"
+            class="interact__btn"
+            :class="{ 'is-active': interact.liked }"
+            @click="toggleLike"
+          >♥ 点赞 <span>{{ interact.like_count }}</span></button>
+          <button
+            type="button"
+            class="interact__btn"
+            :class="{ 'is-active': interact.favorited }"
+            @click="toggleFavorite"
+          >★ 收藏 <span>{{ interact.favorite_count }}</span></button>
+        </div>
+        <p v-if="interactMsg" class="interact__msg">{{ interactMsg }}</p>
       </div>
     </div>
+
+    <!-- 评论（先审后显） -->
+    <section v-if="asset" class="comments">
+      <h2 class="comments__title">评论 <span>{{ interact.comment_count }}</span></h2>
+
+      <p v-if="!auth.isLoggedIn" class="comments__tip">登录后可发表评论，审核通过后展示。</p>
+      <div v-else class="comments__form">
+        <textarea
+          v-model="commentText"
+          maxlength="500"
+          rows="3"
+          placeholder="说点什么…（500 字以内，审核通过后展示）"
+        ></textarea>
+        <div class="comments__form-foot">
+          <span>{{ commentText.length }} / 500</span>
+          <button type="button" :disabled="commentBusy || !commentText.trim()" @click="submitComment">
+            {{ commentBusy ? '提交中…' : '发表评论' }}
+          </button>
+        </div>
+      </div>
+      <p v-if="commentMsg" class="comments__msg">{{ commentMsg }}</p>
+
+      <ul v-if="comments.length" class="comments__list">
+        <li v-for="c in comments" :key="c.id" class="comments__item">
+          <img v-if="c.avatar" class="comments__avatar" :src="c.avatar" alt="" loading="lazy" />
+          <span v-else class="comments__avatar comments__avatar--ph">{{ c.nickname.charAt(0) }}</span>
+          <div class="comments__body">
+            <div class="comments__head">
+              <b>{{ c.nickname }}</b>
+              <time>{{ c.created_at.slice(0, 16) }}</time>
+            </div>
+            <p>{{ c.content }}</p>
+          </div>
+        </li>
+      </ul>
+      <p v-else class="comments__empty">还没有评论</p>
+    </section>
   </section>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { useAssetApi, assetPreview, formatBytes } from '@/api/assets'
-import type { AssetLike } from '@/api/assets'
+import {
+  useAssetApi,
+  assetPreview,
+  formatBytes
+} from '@/api/assets'
+import type { AssetLike, AssetInteractionState, AssetComment } from '@/api/assets'
 import { streamAiRequest } from '@/composables/useAi'
 import { useAuthStore } from '@/stores/auth'
 
@@ -131,7 +189,14 @@ interface AssetTag {
 }
 
 const route = useRoute()
-const { getAsset } = useAssetApi()
+const {
+  getAsset,
+  getAssetState,
+  getAssetComments,
+  toggleAssetLike,
+  toggleAssetFavorite,
+  postAssetComment
+} = useAssetApi()
 const auth = useAuthStore()
 
 const asset = ref<AssetDetail | null>(null)
@@ -140,6 +205,20 @@ const tags = ref<AssetTag[]>([])
 const sourceName = ref('')
 const loading = ref(true)
 const error = ref('')
+
+// 互动：点赞 / 收藏 / 评论
+const interact = ref<AssetInteractionState>({
+  like_count: 0,
+  favorite_count: 0,
+  comment_count: 0,
+  liked: false,
+  favorited: false
+})
+const interactMsg = ref('')
+const comments = ref<AssetComment[]>([])
+const commentText = ref('')
+const commentBusy = ref(false)
+const commentMsg = ref('')
 
 // 标题 AI 翻译（英→中 / 中→英 自动判断方向）
 const translated = ref('')
@@ -172,10 +251,76 @@ async function load() {
     license.value = data.license || {}
     tags.value = data.tags || []
     sourceName.value = data.source?.name || data.asset?.source_name || '来源'
+    loadInteractions()
   } catch {
     error.value = '加载失败，请稍后重试'
   } finally {
     loading.value = false
+  }
+}
+
+/** 互动状态 + 已审核评论（失败静默，不阻塞素材详情） */
+async function loadInteractions(): Promise<void> {
+  const id = String(route.params.id)
+  try {
+    const [stateRes, commentsRes] = await Promise.all([
+      getAssetState(id),
+      getAssetComments(id)
+    ])
+    if (stateRes?.ok && stateRes.state) {
+      interact.value = { ...interact.value, ...stateRes.state }
+    }
+    if (commentsRes?.ok && Array.isArray(commentsRes.comments)) {
+      comments.value = commentsRes.comments
+    }
+  } catch {
+    // 互动区失败不影响主内容
+  }
+}
+
+function requireLogin(): boolean {
+  if (auth.isLoggedIn) return true
+  interactMsg.value = '请先登录后再点赞 / 收藏'
+  return false
+}
+
+async function toggleLike(): Promise<void> {
+  if (!requireLogin()) return
+  interactMsg.value = ''
+  const res = await toggleAssetLike(String(route.params.id))
+  if (res?.ok && res.state) {
+    interact.value = { ...interact.value, ...res.state, liked: !!res.active }
+  } else {
+    interactMsg.value = res?.msg || res?.message || '操作失败，请稍后重试'
+  }
+}
+
+async function toggleFavorite(): Promise<void> {
+  if (!requireLogin()) return
+  interactMsg.value = ''
+  const res = await toggleAssetFavorite(String(route.params.id))
+  if (res?.ok && res.state) {
+    interact.value = { ...interact.value, ...res.state, favorited: !!res.active }
+  } else {
+    interactMsg.value = res?.msg || res?.message || '操作失败，请稍后重试'
+  }
+}
+
+async function submitComment(): Promise<void> {
+  const content = commentText.value.trim()
+  if (!content || commentBusy.value) return
+  commentBusy.value = true
+  commentMsg.value = ''
+  try {
+    const res = await postAssetComment(String(route.params.id), content)
+    if (res?.ok) {
+      commentText.value = ''
+      commentMsg.value = res.msg || '评论已提交，审核通过后展示'
+    } else {
+      commentMsg.value = res?.msg || res?.message || '评论提交失败'
+    }
+  } finally {
+    commentBusy.value = false
   }
 }
 
@@ -444,6 +589,154 @@ onMounted(async () => {
   color: var(--text-3);
   font-size: 0.84rem;
 }
+/* 互动：点赞 / 收藏 */
+.interact {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.interact__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--text-dim) 22%, transparent);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+.interact__btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.interact__btn.is-active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+.interact__btn span {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+.interact__msg {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-3);
+}
+
+/* 评论 */
+.comments {
+  max-width: 1080px;
+  margin: 32px auto 0;
+  padding: 22px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--text-dim) 14%, transparent);
+  background: var(--surface);
+}
+.comments__title {
+  margin: 0 0 14px;
+  font-size: 1.1rem;
+  color: var(--text);
+}
+.comments__title span {
+  font-size: 0.85rem;
+  color: var(--text-3);
+  font-weight: 400;
+}
+.comments__tip,
+.comments__empty {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 0.86rem;
+}
+.comments__form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--text-dim) 22%, transparent);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  resize: vertical;
+}
+.comments__form-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  color: var(--text-3);
+  font-size: 0.78rem;
+}
+.comments__form-foot button {
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: none;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.comments__form-foot button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.comments__msg {
+  margin: 10px 0 0;
+  font-size: 0.82rem;
+  color: var(--accent2);
+}
+.comments__list {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.comments__item {
+  display: flex;
+  gap: 10px;
+}
+.comments__avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+.comments__avatar--ph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+  font-size: 0.85rem;
+}
+.comments__body p {
+  margin: 3px 0 0;
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  word-break: break-word;
+}
+.comments__head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--text);
+  font-size: 0.86rem;
+}
+.comments__head time {
+  color: var(--text-3);
+  font-size: 0.76rem;
+}
+
 @media (max-width: 760px) {
   .detail__grid {
     grid-template-columns: 1fr;
@@ -451,6 +744,10 @@ onMounted(async () => {
   }
   .detail__media {
     min-height: 220px;
+  }
+  .comments {
+    margin-top: 20px;
+    padding: 16px;
   }
 }
 </style>

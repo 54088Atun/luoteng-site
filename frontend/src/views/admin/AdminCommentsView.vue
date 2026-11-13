@@ -1,7 +1,7 @@
 <template>
   <div v-loading="loading" class="admin-comments">
     <div class="page-title-row">
-      <h1 class="page-title">评论管理</h1>
+      <h1 class="page-title">素材评论</h1>
     </div>
 
     <div class="toolbar">
@@ -55,10 +55,10 @@
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column label="所属内容" min-width="160">
+      <el-table-column label="所属素材" min-width="160">
         <template #default="{ row }">
-          <span v-if="row.artwork_id" class="artwork-link">
-            {{ row.artwork_title || '未命名作品' }}
+          <span v-if="row.asset_id" class="artwork-link">
+            {{ row.asset_title || '未命名素材' }}
           </span>
           <span v-else class="text-muted">—</span>
         </template>
@@ -115,13 +115,9 @@
 
         <div class="mob-fields">
           <div class="mob-field">
-            <label>作品</label>
+            <label>素材</label>
             <span>
-              <router-link
-                v-if="row.artwork_id"
-                :to="`/artwork/${row.artwork_id}`"
-                class="artwork-link mob-link"
-              >{{ row.artwork_title || '未命名作品' }}</router-link>
+              <template v-if="row.asset_id">{{ row.asset_title || '未命名素材' }}</template>
               <template v-else>—</template>
             </span>
           </div>
@@ -172,13 +168,13 @@ interface CommentRow {
   status?: string
   user_avatar?: string | null
   user_nickname?: string | null
-  artwork_id?: number | null
-  artwork_title?: string | null
+  asset_id?: number | null
+  asset_title?: string | null
   created_at?: string | null
 }
 
 const auth = useAuthStore()
-const { getComments, patchCommentStatus, deleteComment } = useAdminApi()
+const { getAssetComments, patchAssetCommentStatus, deleteAssetComment } = useAdminApi()
 
 const loading = ref(false)
 const list = ref<CommentRow[]>([])
@@ -209,7 +205,7 @@ function statusType(status?: string): string {
 async function loadList() {
   loading.value = true
   try {
-    const res = await getComments({
+    const res = await getAssetComments({
       page: page.value,
       search: search.value,
       status: status.value
@@ -271,7 +267,7 @@ function clearSelection() {
 async function updateStatus(row: CommentRow, newStatus: string) {
   if (auth.isObserver) return
   try {
-    const res = await patchCommentStatus(row.id, newStatus)
+    const res = await patchAssetCommentStatus(row.id, newStatus)
     if (res.ok) {
       ElMessage.success('状态已更新')
       await loadList()
@@ -287,7 +283,7 @@ async function remove(row: CommentRow) {
   if (auth.isObserver) return
   try {
     await ElMessageBox.confirm('确定删除该评论吗？', '提示', { type: 'warning' })
-    const res = await deleteComment(row.id)
+    const res = await deleteAssetComment(row.id)
     if (res.ok) {
       ElMessage.success('删除成功')
       await loadList()
@@ -305,7 +301,7 @@ async function batchApprove() {
   if (auth.isObserver || !selectedIds.value.length) return
   try {
     loading.value = true
-    await Promise.all(selectedIds.value.map((id) => patchCommentStatus(id, 'approved')))
+    await Promise.all(selectedIds.value.map((id) => patchAssetCommentStatus(id, 'approved')))
     ElMessage.success('批量通过成功')
     clearSelection()
     await loadList()
@@ -321,7 +317,7 @@ async function batchDelete() {
   try {
     await ElMessageBox.confirm(`确定删除选中的 ${selectedIds.value.length} 条评论吗？`, '提示', { type: 'warning' })
     loading.value = true
-    await Promise.all(selectedIds.value.map((id) => deleteComment(id)))
+    await Promise.all(selectedIds.value.map((id) => deleteAssetComment(id)))
     ElMessage.success('批量删除成功')
     clearSelection()
     await loadList()
