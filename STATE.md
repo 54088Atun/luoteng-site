@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`16d0d40`（master）+ STATE 记录视图/组件 TS 第 15 批_
+_最后更新：2026-11-13　基线：`c827dfa`（master）+ STATE 记录视图/组件 TS 第 16 批_
 
 ## 当前目标
 
@@ -98,6 +98,8 @@ _最后更新：2026-11-13　基线：`16d0d40`（master）+ STATE 记录视图/
 
 - [x] 组件 TS 第 15 批：轮播与消息铃铛（2026-11-13）：`BannerCarousel`（`Banner` 接口、`emit<{ change: [payload] }>`、`FIT_MAP` / `POS_MAP` 标 `CSSProperties['objectFit'/'objectPosition']`、`loadedIdx: Set<number>`、定时器句柄 `ReturnType<typeof setInterval> | null`）、`MessageBell`（`NotificationItem`、`pickList(res: unknown)` 结构化收窄、`lastUnread: number | null`、`toastTimer` / `pollTimer` 句柄类型）。覆盖率 75.7% → **77.1%（111/144）**。构建 51.8s，部署 `.build-info` = `20:45 / 16d0d40`；浏览器回归：首页消息铃铛存在、面板展开 8 行（公告/投稿 chip、时间、标题、正文齐全）、「查看全部消息 →」跳 `/messages`；轮播未渲染属数据为空（`/api/banners.php` 返回 0 条，与 `AdminBannersView` 空列表一致），组件仅编译验证；console 0
 
+- [x] 组件 TS 第 16 批：快捷导航与井字棋（2026-11-13）：`QuickNavModal`（`NavItem`、`inputEl: HTMLInputElement | null`、`isTypingTarget(el?: Element | null)` 对 `isContentEditable` 做 `HTMLElement` 收窄）、`games/TicTacToeGame`（`Player` / `GameMode` / `Winner` 联合、`board: string[]`、`findBestMove(emptyCells: number[])`、`filter((i): i is number => ...)`、`checkWinner` 用 `Boolean()` 收口返回类型）。覆盖率 77.1% → **78.5%（113/144）**。构建 51.7s，部署 `.build-info` = `20:50 / c827dfa`；浏览器回归：首页 `Ctrl+K` 打开快捷导航、11 个条目、输入框自动聚焦，输入「麻将」筛出 1 条且 `<mark>` 高亮命中，回车跳 `/games/mahjong`；`/games/tictactoe` 点格落 X 且 350ms 后 AI 落 O（中心）、回合切回 X，切「双人对战」后 X/O 交替无 AI，重新开始清空棋盘；console 0
+
 
 ## 进行中
 
@@ -110,7 +112,7 @@ _最后更新：2026-11-13　基线：`16d0d40`（master）+ STATE 记录视图/
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：**2026-11-13 基线 77.1%（111/144）**，`.js` 已清零；剩余 33 个 `.vue` 仍是无类型 script。建议先小页面/组件（`AdminExtraPagesView`、`games/*`、`QuickNavModal`、`NavBar`）再大页面（`AdminDashboardView`、`AdminReviewView`、`AdminArtworksView`、`AdminMahjongView`、麻将大厅、`ProfileView`、`HomeView`）；每批改完必须做一次浏览器回归，本轮已出现两次「类型检查通过但运行时静默失效」与一次「模板引用不存在函数但 JS 下不报错」
+5. 渐进 TS：**2026-11-13 基线 78.5%（113/144）**，`.js` 已清零；剩余 31 个 `.vue` 仍是无类型 script。建议先小页面/组件（`AdminExtraPagesView`、`games/SnakeGame`、`games/TetrisGame`、`NavBar`、`AdminLayout`）再大页面（`AdminDashboardView`、`AdminReviewView`、`AdminArtworksView`、`AdminMahjongView`、麻将大厅、`ProfileView`、`HomeView`）；每批改完必须做一次浏览器回归，本轮已出现两次「类型检查通过但运行时静默失效」与一次「模板引用不存在函数但 JS 下不报错」
 
 ## 已知坑
 
