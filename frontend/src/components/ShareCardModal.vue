@@ -39,18 +39,24 @@
   </Teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import QRCode from 'qrcode'
 
-const props = defineProps({
-  artworkId: { type: [Number, String], required: true },
-  title: { type: String, required: true },
-  author: { type: String, default: '作者' },
-  avatar: { type: String, default: '' },
-  cover: { type: String, default: '' }
+interface Props {
+  artworkId: number | string
+  title: string
+  author?: string
+  avatar?: string
+  cover?: string
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  author: '作者',
+  avatar: '',
+  cover: ''
 })
-const emit = defineEmits(['close'])
+const emit = defineEmits<{ close: [] }>()
 
 const generating = ref(true)
 const cardUrl = ref('')
@@ -60,14 +66,14 @@ const genError = ref('')
 const W = 1080
 const H = 1440
 const COVER_H = 620
-const FONT = (size, weight = 400) =>
+const FONT = (size: number, weight: number = 400): string =>
   `${weight} ${size}px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif`
 
-function close() {
+function close(): void {
   emit('close')
 }
 
-function onKeydown(e) {
+function onKeydown(e: KeyboardEvent): void {
   if (e.key === 'Escape') close()
 }
 onMounted(() => {
@@ -80,7 +86,7 @@ onUnmounted(() => {
 })
 
 /* ---------- 图片加载（同域 /uploads/，不污染画布） ---------- */
-function loadImage(src) {
+function loadImage(src?: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     if (!src) return resolve(null)
     const img = new Image()
@@ -91,7 +97,14 @@ function loadImage(src) {
 }
 
 /* cover 模式绘制（等比裁剪居中） */
-function drawCover(ctx, img, x, y, w, h) {
+function drawCover(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): void {
   const scale = Math.max(w / img.width, h / img.height)
   const sw = w / scale
   const sh = h / scale
@@ -99,8 +112,13 @@ function drawCover(ctx, img, x, y, w, h) {
 }
 
 /* 标题逐字换行，超行截断加省略号 */
-function wrapText(ctx, text, maxWidth, maxLines) {
-  const lines = []
+function wrapText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number
+): string[] {
+  const lines: string[] = []
   let cur = ''
   for (const ch of String(text)) {
     if (ctx.measureText(cur + ch).width > maxWidth && cur) {
@@ -125,7 +143,14 @@ function wrapText(ctx, text, maxWidth, maxLines) {
   return lines
 }
 
-function roundRect(ctx, x, y, w, h, r) {
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
   ctx.beginPath()
   ctx.moveTo(x + r, y)
   ctx.arcTo(x + w, y, x + w, y + h, r)
@@ -135,7 +160,7 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath()
 }
 
-async function generate() {
+async function generate(): Promise<void> {
   generating.value = true
   genError.value = ''
   try {
@@ -154,6 +179,7 @@ async function generate() {
     canvas.width = W
     canvas.height = H
     const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('canvas 2d context unavailable')
 
     /* 背景：深色渐变 + 装饰光晕 */
     const bg = ctx.createLinearGradient(0, 0, 0, H)
@@ -243,14 +269,14 @@ async function generate() {
     }
 
     cardUrl.value = canvas.toDataURL('image/png')
-  } catch (e) {
+  } catch {
     genError.value = '卡片生成失败，请重试'
   } finally {
     generating.value = false
   }
 }
 
-function download() {
+function download(): void {
   if (!cardUrl.value) return
   const safeTitle = String(props.title || '作品').replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 40)
   const a = document.createElement('a')

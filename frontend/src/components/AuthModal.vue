@@ -7,12 +7,12 @@
         <div class="auth-tabs">
           <button
             :class="['auth-tab', { active: mode === 'login' }]"
-            aria-pressed="mode === 'login'"
+            :aria-pressed="mode === 'login'"
             @click="setMode('login')"
           >登录</button>
           <button
             :class="['auth-tab', { active: mode === 'register' }]"
-            aria-pressed="mode === 'register'"
+            :aria-pressed="mode === 'register'"
             @click="setMode('register')"
           >注册</button>
         </div>
@@ -67,7 +67,7 @@
   </teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthApi } from '@/api/auth'
@@ -78,8 +78,11 @@ const router = useRouter()
 const auth = useAuthStore()
 const { login, register } = useAuthApi()
 
-const visible = computed(() => ['login', 'register'].includes(route.query.action))
-const mode = computed(() => route.query.action || 'login')
+/** query.action 可能是数组，统一收窄成字符串再判断 */
+const actionQuery = computed(() => (typeof route.query.action === 'string' ? route.query.action : ''))
+
+const visible = computed(() => ['login', 'register'].includes(actionQuery.value))
+const mode = computed(() => actionQuery.value || 'login')
 
 const submitting = ref(false)
 const message = ref('')
@@ -94,13 +97,13 @@ const registerForm = ref({
   confirm_password: ''
 })
 
-function setMode(m) {
+function setMode(m: 'login' | 'register'): void {
   message.value = ''
   router.replace({ query: { ...route.query, action: m } })
 }
 
 // 忘记密码：关闭弹层并跳转独立页面（含图形验证码，弹层空间不足）
-function goForgot() {
+function goForgot(): void {
   const q = { ...route.query }
   delete q.action
   const redirect = q.redirect
@@ -109,14 +112,14 @@ function goForgot() {
   router.replace({ path: '/forgot-password', query: redirect ? { redirect } : {} })
 }
 
-function close() {
+function close(): void {
   const q = { ...route.query }
   delete q.action
   const redirect = q.redirect
   delete q.redirect
   message.value = ''
   // 登录前被守卫/麻将踢到登录页时，成功后返回原页面
-  if (redirect && redirect.startsWith('/')) {
+  if (typeof redirect === 'string' && redirect.startsWith('/')) {
     router.replace(redirect)
     return
   }
@@ -124,14 +127,14 @@ function close() {
 }
 
 // 登录成功后补签麻将 WS 凭证（mj_jwt），避免进房间被 401 误判未登录
-async function refreshMjJwt() {
+async function refreshMjJwt(): Promise<void> {
   try {
     const r = await fetch('/api/mj/auth_jwt.php', { credentials: 'same-origin' })
     const d = await r.json()
     if (d.ok && d.token) {
-      try { localStorage.setItem('mj_jwt', d.token) } catch (e) { /* ignore */ }
+      try { localStorage.setItem('mj_jwt', d.token) } catch { /* ignore */ }
     }
-  } catch (e) {
+  } catch {
     // 麻将凭证为非关键路径，失败不影响主站登录
   }
 }
@@ -140,12 +143,12 @@ watch(visible, (isVisible) => {
   if (!isVisible) message.value = ''
 })
 
-function showMessage(text, type) {
+function showMessage(text: string, type: string): void {
   message.value = text
   messageType.value = type
 }
 
-async function handleLogin() {
+async function handleLogin(): Promise<void> {
   message.value = ''
   if (!loginForm.value.account.trim() || !loginForm.value.password) {
     showMessage('请填写账号和密码', 'error')
@@ -173,7 +176,7 @@ async function handleLogin() {
   }
 }
 
-async function handleRegister() {
+async function handleRegister(): Promise<void> {
   message.value = ''
   if (!registerForm.value.email.trim()) {
     showMessage('请填写邮箱', 'error')
