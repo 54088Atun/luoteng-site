@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`e941ec0`（master）+ 作品集下线（素材化改造第一阶段）_
+_最后更新：2026-11-13　基线：`f97782f`（master）+ 素材互动（素材化改造第二阶段）_
 
 ## 当前目标
 
@@ -115,7 +115,7 @@ _最后更新：2026-11-13　基线：`e941ec0`（master）+ 作品集下线（�
 
 - [ ] **素材化改造（P0，仅测试站）**：作品集前台整体下线，「小小众页面」改名「小玩意」，素材库承接后续互动能力
   - [x] 第一阶段（2026-11-13，`d6b5e5e` + `e941ec0`）：删除 `/gallery`、`/artwork/:id`、`/upload` 路由与 `GalleryView` / `ArtworkDetailView` / `UploadView` 三个页面文件；首页作品集区块改为「素材库」最近 6 件（数据来自 `/api/assets.php`，卡片跳 `/assets/:id`），hero CTA 改「浏览素材库 / 看看小玩意」；NavBar 默认项与 `QuickNavMenu`、`AiStreamText` 白名单移除作品相关路径；「小小众页面」全站更名「小玩意」（导航、首页区块、维护管理分组、`ADMIN_MODULES`、快捷导航）；后台菜单文案改为 素材管理 / 素材分类 / 素材评论 / 素材投稿 / 小玩意管理；维护管理移除「作品集」卡片与 `gallery-page`、`artwork` 开关；`useMaintenance` 去掉 `gallery` 字段；`MyCollectionsView` 链接暂指 `/assets`；`ProfileView` 投稿「查看」暂落 `/extras`。测试站 `nav_items.json` 重写为 首页/素材库/知识库/小玩意/联系我们（5 项）。type-check / lint 全绿，覆盖率 **86.5%（122/141）**；浏览器回归：首页素材卡 6 行 + 更多素材、导航 5 项无「作品集/投稿」、`/gallery` 404、`/extras` 标题「小玩意」、后台菜单与维护分组均无作品集；console 0
-  - [ ] 第二阶段：素材点赞 / 收藏 / 评论（新建 `asset_likes` / `asset_favorites` / `asset_comments`，`api/assets.php` 增 POST 动作，`AssetDetailView` 增 UI，`MyCollectionsView` 改素材收藏，后台「素材评论」审核）
+  - [x] 第二阶段（2026-11-13，`f97782f`）：素材点赞 / 收藏 / 评论。新增 `sql/2026_11_13_asset_interactions.sql` + `scripts/asset_interactions_migrate.php`（幂等、`--yes`/`--check`），测试库三表已建（`asset_likes` / `asset_favorites` / `asset_comments`）；`api/asset_interactions.php`（`state` / `comments` / `my` 查询 + `like` / `favorite` / `comment` 写操作，登录 + 邮箱验证 + CSRF + 限流，评论默认 pending 并做长度/敏感词校验）；`api/admin/asset_comments.php`（列表 / 改状态 / 删除，写操作 `require_admin` + `admin_log`）；`api/assets.ts` / `api/admin.ts` 补接口；`AssetDetailView` 增加点赞/收藏按钮与评论区（500 字、先审后显）；`MyCollectionsView` 整体重写为「我的收藏 / 我的点赞」并转 TS；`AdminCommentsView` 切到素材评论接口、标题改「素材评论」、字段 `asset_*`。`php -l` 3 文件全绿，type-check / lint 全绿（仅 KbDetailView 2 条预期 v-html 警告），覆盖率 86.5% → **87.2%（123/141）**；构建 15.1s，部署 `.build-info` = `22:56 / f97782f`。浏览器回归（`test3`）：`/assets/3385` 点赞 0→1、收藏 0→1（刷新后 `is-active` 保持）；发表评论返回「评论已提交，审核通过后展示」且列表不显示；`/profile/collections` 收藏 1 卡、切「点赞」tab 正常；后台 `/admin/comments` 列表显示「素材评论 + 归属素材标题 + 待审核」，改「已通过」后前台评论数 1、内容与昵称正常，删除后回「暂无评论」并提示「删除成功」；相关页 console 0
   - [ ] 第三阶段：用户上传投稿素材（上传→审核→入 `assets`，含许可声明；后台「素材投稿」审核队列）
   - [ ] 待收尾：`ShareCardModal` / `CommentItem` 目前无引用（Phase 2/3 复用或删除）；`AdminArtworksView` 仍是旧作品表，需在 Phase 2/3 明确改造成素材管理或下线
 
@@ -128,7 +128,7 @@ _最后更新：2026-11-13　基线：`e941ec0`（master）+ 作品集下线（�
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：**2026-11-13 基线 86.5%（122/141）**，`.js` 已清零；剩余 19 个 `.vue` 仍是无类型 script（`games/SnakeGame`、`games/TetrisGame`、`GameCenterView`、`ConfessionView`、`FortuneView`、`LuckMeterView`、`MoodboardView`、`RainView`、`SecretView`、`MahjongCountdownView`、`MyCollectionsView`、`UserPublicView`、`AdminDashboardView`、`AdminReviewView`、`AdminArtworksView`、`AdminMahjongView`、`MahjongLobbyView`、`ProfileView`、`HomeView`）；素材化改造 Phase 2/3 会改到 `AssetDetailView`、`MyCollectionsView`、`AdminReviewView`，优先在那几处一起做 TS
+5. 渐进 TS：**2026-11-13 基线 87.2%（123/141）**，`.js` 已清零；剩余 18 个 `.vue` 仍是无类型 script（`games/SnakeGame`、`games/TetrisGame`、`GameCenterView`、`ConfessionView`、`FortuneView`、`LuckMeterView`、`MoodboardView`、`RainView`、`SecretView`、`MahjongCountdownView`、`UserPublicView`、`AdminDashboardView`、`AdminReviewView`、`AdminArtworksView`、`AdminMahjongView`、`MahjongLobbyView`、`ProfileView`、`HomeView`）；素材化改造第三阶段会改到 `AdminReviewView`，优先在那处一起做 TS
 
 ## 已知坑
 
