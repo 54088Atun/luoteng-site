@@ -1,4 +1,4 @@
-import { ref, computed } from 'vue'
+import { ref, computed, type Ref } from 'vue'
 import { reportError } from '@/utils/errorMonitor'
 
 // WS 地址：优先显式环境变量，否则按当前站点域名自动派生。
@@ -16,26 +16,26 @@ import { reportError } from '@/utils/errorMonitor'
 const WS_BYPASS_DOMAINS = ['luoteng.top', 'www.luoteng.top']
 const WS_BYPASS_URL = 'wss://ws.luoteng.top/ws'
 
-function defaultWsUrl() {
+function defaultWsUrl(): string {
   if (typeof window === 'undefined') return 'wss://luoteng.top/ws'
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
   if (WS_BYPASS_DOMAINS.includes(window.location.hostname)) return WS_BYPASS_URL
   return `${proto}//${window.location.host}/ws`
 }
-const WS_URL = import.meta.env.VITE_WS_URL || defaultWsUrl()
+const WS_URL: string = import.meta.env.VITE_WS_URL || defaultWsUrl()
 
-function getJWT() {
+function getJWT(): string {
   try {
     return localStorage.getItem('mj_jwt') || ''
-  } catch (e) {
+  } catch {
     return ''
   }
 }
 
-export function setJWT(token) {
+export function setJWT(token?: string | null): void {
   try {
     if (token) localStorage.setItem('mj_jwt', token)
-  } catch (e) {
+  } catch {
     // no-op
   }
 }
@@ -45,12 +45,53 @@ const MAX_JOIN_RETRY = 1
 /** 重发 join_room 前的等待（毫秒），给服务端一点缓冲 */
 const JOIN_RETRY_DELAY = 800
 
+export interface MahjongWSClientOptions {
+  url?: string
+  token?: string
+  roomId?: string
+  autoJoin?: boolean
+  autoReconnect?: boolean
+}
+
+/** WS 下行消息：字段随 type 变化，保持宽松以免拖累调用方 */
+type WSMessage = Record<string, any>
+type WSListener = (data: any) => void
+
 /**
  * 麻将 WebSocket 客户端封装
  * 职责：自动连接、JWT 认证、心跳保活、断线重连、消息队列、事件订阅。
  */
 export class MahjongWSClient {
-  constructor(options = {}) {
+  url: string
+  token: string
+  roomId: string
+  autoJoin: boolean
+  autoReconnect: boolean
+
+  ws: WebSocket | null
+  connected: boolean
+  authed: boolean
+  intentionalClose: boolean
+  uid: string | number | null
+
+  state: any
+  players: any[]
+  status: string
+
+  _listeners: Record<string, WSListener[]>
+  _queue: WSMessage[]
+  _reconnectTimer: ReturnType<typeof setTimeout> | null
+  _reconnectAttempts: number
+  _heartbeatTimer: ReturnType<typeof setInterval> | null
+  _pongTimer: ReturnType<typeof setTimeout> | null
+
+  /** 已确认入房的房间号：收到与 roomId 一致的 state_sync 才置为 roomId */
+  joinedRoomId: string | null
+  /** join_room 连续失败次数（入房成功即清零） */
+  _joinRetries: number
+  _joinRetryTimer: ReturnType<typeof setTimeout> | null
+
+  constructor(options: MahjongWSClientOptions = {}) {
     this.url = options.url || WS_URL
     this.token = options.token || getJWT()
     this.roomId = options.roomId || ''
@@ -74,22 +115,20 @@ export class MahjongWSClient {
     this._heartbeatTimer = null
     this._pongTimer = null
 
-    /** 已确认入房的房间号：收到与 roomId 一致的 state_sync 才置为 roomId */
     this.joinedRoomId = null
-    /** join_room 连续失败次数（入房成功即清零） */
     this._joinRetries = 0
     this._joinRetryTimer = null
 
     this.connect()
   }
 
-  on(type, fn) {
+  on(type: string, fn: WSListener): this {
     if (!this._listeners[type]) this._listeners[type] = []
     this._listeners[type].push(fn)
     return this
   }
 
-  off(type, fn) {
+  off(type: string, fn?: WSListener): this {
     if (!this._listeners[type]) return this
     if (!fn) {
       this._listeners[type] = []
@@ -99,7 +138,7 @@ export class MahjongWSClient {
     return this
   }
 
-  _emit(type, data) {
+  _emit(type: string, data: any): void {
     const list = this._listeners[type]
     if (!list || !list.length) return
     list.forEach((fn) => {
@@ -111,11 +150,11 @@ export class MahjongWSClient {
     })
   }
 
-  connect() {
+  connect(): void {
     if (this.ws) {
       try {
         this.ws.close()
-      } catch (e) {
+      } catch {
         // no-op
       }
       this.ws = null
@@ -124,7 +163,8 @@ export class MahjongWSClient {
     try {
       this.ws = new WebSocket(this.url)
     } catch (e) {
-      this._emit('error', { code: 0, message: '创建 WebSocket 失败', detail: e.message })
+      const detail = e instanceof Error ? e.message : String(e)
+      this._emit('error', { code: 0, message: '创建 WebSocket 失败', detail })
       this._scheduleReconnect()
       return
     }
@@ -132,10 +172,10 @@ export class MahjongWSClient {
     this.ws.onopen = () => this._onOpen()
     this.ws.onmessage = (ev) => this._onMessage(ev)
     this.ws.onclose = (ev) => this._onClose(ev)
-    this.ws.onerror = (ev) => this._onError(ev)
+    this.ws.onerror = () => this._onError()
   }
 
-  _onOpen() {
+  _onOpen(): void {
     this.connected = true
     this._reconnectAttempts = 0
     // 新连接尚未入房，重置入房状态与重试计数，等待 auth 后重新 join
@@ -153,11 +193,11 @@ export class MahjongWSClient {
     }
   }
 
-  _onMessage(ev) {
-    let msg
+  _onMessage(ev: MessageEvent): void {
+    let msg: WSMessage
     try {
       msg = JSON.parse(ev.data)
-    } catch (e) {
+    } catch {
       console.error('[WS] 非法 JSON 消息', ev.data)
       return
     }
@@ -217,7 +257,7 @@ export class MahjongWSClient {
     }
   }
 
-  _onClose(ev) {
+  _onClose(ev: CloseEvent): void {
     this.connected = false
     this.authed = false
     this.joinedRoomId = null
@@ -231,11 +271,11 @@ export class MahjongWSClient {
     }
   }
 
-  _onError() {
+  _onError(): void {
     this._emit('error', { code: 0, message: 'WebSocket 连接错误' })
   }
 
-  _scheduleReconnect() {
+  _scheduleReconnect(): void {
     if (this._reconnectTimer) return
     const delay = Math.min(1000 * Math.pow(2, this._reconnectAttempts), 10000)
     this._reconnectAttempts++
@@ -245,7 +285,7 @@ export class MahjongWSClient {
     }, delay)
   }
 
-  _startHeartbeat() {
+  _startHeartbeat(): void {
     this._stopHeartbeat()
     this._heartbeatTimer = setInterval(() => {
       if (this.connected) {
@@ -255,7 +295,7 @@ export class MahjongWSClient {
     }, 25000)
   }
 
-  _stopHeartbeat() {
+  _stopHeartbeat(): void {
     if (this._heartbeatTimer) {
       clearInterval(this._heartbeatTimer)
       this._heartbeatTimer = null
@@ -263,27 +303,27 @@ export class MahjongWSClient {
     this._resetPongTimeout()
   }
 
-  _waitForPong() {
+  _waitForPong(): void {
     this._resetPongTimeout()
     this._pongTimer = setTimeout(() => {
       this._emit('error', { code: 0, message: '心跳超时，正在重连' })
       try {
         if (this.ws) this.ws.close()
-      } catch (e) {
+      } catch {
         // no-op
       }
       this._scheduleReconnect()
     }, 15000)
   }
 
-  _resetPongTimeout() {
+  _resetPongTimeout(): void {
     if (this._pongTimer) {
       clearTimeout(this._pongTimer)
       this._pongTimer = null
     }
   }
 
-  _clearJoinRetry() {
+  _clearJoinRetry(): void {
     if (this._joinRetryTimer) {
       clearTimeout(this._joinRetryTimer)
       this._joinRetryTimer = null
@@ -294,7 +334,7 @@ export class MahjongWSClient {
    * 处理 join_room 失败：先自动重发一次；仍失败则抛 join_failed 让界面明确提示。
    * 判定依据：服务端 join 成功会下发 state_sync，失败只回 error，且客户端已被认证。
    */
-  _handleJoinFailure(msg) {
+  _handleJoinFailure(msg: WSMessage): void {
     const message = (msg && msg.message) || '加入房间失败'
     if (this._joinRetries < MAX_JOIN_RETRY) {
       this._joinRetries++
@@ -309,7 +349,7 @@ export class MahjongWSClient {
     this._emit('join_failed', { message, code: msg ? msg.code : undefined })
   }
 
-  _send(msg) {
+  _send(msg: WSMessage): void {
     if (this.connected && this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(msg))
     } else {
@@ -317,16 +357,17 @@ export class MahjongWSClient {
     }
   }
 
-  _flushQueue() {
+  _flushQueue(): void {
     while (this._queue.length) {
       const msg = this._queue.shift()
+      if (!msg) continue
       if (this.connected && this.ws && this.ws.readyState === WebSocket.OPEN) {
         this.ws.send(JSON.stringify(msg))
       }
     }
   }
 
-  close(intentional) {
+  close(intentional?: boolean): void {
     this.intentionalClose = intentional !== false
     this.autoReconnect = false
     this.joinedRoomId = null
@@ -340,7 +381,7 @@ export class MahjongWSClient {
     if (this.ws) {
       try {
         this.ws.close()
-      } catch (e) {
+      } catch {
         // no-op
       }
       this.ws = null
@@ -349,22 +390,22 @@ export class MahjongWSClient {
     this.authed = false
   }
 
-  reconnectNow() {
+  reconnectNow(): void {
     this.intentionalClose = false
     this.autoReconnect = true
     this.connect()
   }
 
-  auth(token) {
+  auth(token?: string): void {
     this.token = token || this.token
     this._send({ type: 'auth', token: this.token })
   }
 
-  send(msg) {
+  send(msg: WSMessage): void {
     this._send(msg)
   }
 
-  joinRoom(roomId) {
+  joinRoom(roomId?: string): void {
     if (roomId) this.roomId = roomId
     if (!this.roomId) return
     // 每次（重新）发起加入都先视为未入房，等 state_sync 回来才算确认
@@ -372,64 +413,64 @@ export class MahjongWSClient {
     this._send({ type: 'join_room', room_id: this.roomId })
   }
 
-  leaveRoom() {
+  leaveRoom(): void {
     this._send({ type: 'leave_room' })
   }
 
-  sendAction(action, tile = 0) {
+  sendAction(action: string, tile: number | string = 0): void {
     this._send({ type: 'player_action', action, tile })
   }
 
-  draw() {
+  draw(): void {
     this.sendAction('draw')
   }
 
-  discard(tile) {
+  discard(tile?: number | string): void {
     this.sendAction('discard', tile)
   }
 
-  peng(tile) {
+  peng(tile?: number | string): void {
     this.sendAction('peng', tile)
   }
 
-  gang(tile) {
+  gang(tile?: number | string): void {
     this.sendAction('gang', tile)
   }
 
-  hu(tile) {
+  hu(tile?: number | string): void {
     this.sendAction('hu', tile)
   }
 
-  pass() {
+  pass(): void {
     this.sendAction('pass')
   }
 
-  chat(text) {
+  chat(text: string): void {
     if (!text) return
     this._send({ type: 'chat', text: String(text) })
   }
 
-  startGame() {
+  startGame(): void {
     this._send({ type: 'start_game' })
   }
 
-  addBot(position) {
+  addBot(position: number | string): void {
     this._send({ type: 'add_bot', position })
   }
 
-  sendInvite(inviteeUid) {
+  sendInvite(inviteeUid: number | string): void {
     this._send({ type: 'send_invite', invitee_uid: inviteeUid })
   }
 
-  respondInvite(inviteId, response, reason) {
+  respondInvite(inviteId?: number | string, response?: string, reason?: string): void {
     this._send({ type: 'respond_invite', invite_id: inviteId, response, reason })
   }
 
-  ping() {
+  ping(): void {
     this._send({ type: 'ping' })
   }
 
-  myPos() {
+  myPos(): number {
     if (!this.uid || !this.players) return -1
     for (let i = 0; i < this.players.length; i++) {
       if (this.players[i].uid === this.uid) return i
@@ -437,11 +478,11 @@ export class MahjongWSClient {
     return -1
   }
 
-  isMyTurn() {
+  isMyTurn(): boolean {
     return this.state && this.state.currentPlayer === this.myPos()
   }
 
-  canAutoDraw() {
+  canAutoDraw(): boolean {
     if (!this.isMyTurn()) return false
     if (this.status !== 'playing') return false
     if (!this.state || this.state.settled) return false
@@ -456,18 +497,18 @@ export class MahjongWSClient {
  * 返回响应式状态与 WS 操作方法，组件卸载时自动关闭连接。
  */
 export function useMahjongWS() {
-  const client = ref(null)
+  const client: Ref<MahjongWSClient | null> = ref(null)
   const connected = ref(false)
   const authed = ref(false)
-  const uid = ref(null)
+  const uid = ref<string | number | null>(null)
   const status = ref('')
-  const error = ref(null)
+  const error = ref<string | null>(null)
   const reconnecting = ref(false)
 
   const state = computed(() => client.value?.state || null)
   const players = computed(() => client.value?.players || [])
 
-  function connect(options = {}) {
+  function connect(options: MahjongWSClientOptions = {}): MahjongWSClient {
     if (client.value) {
       client.value.close()
       client.value = null
@@ -507,7 +548,7 @@ export function useMahjongWS() {
     return c
   }
 
-  function disconnect() {
+  function disconnect(): void {
     if (client.value) {
       client.value.close()
       client.value = null
@@ -520,7 +561,7 @@ export function useMahjongWS() {
     reconnecting.value = false
   }
 
-  function send(msg) {
+  function send(msg: WSMessage): void {
     client.value?.send(msg)
   }
 

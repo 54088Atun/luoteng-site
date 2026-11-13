@@ -36,6 +36,10 @@ interface ErrorDetail {
   stack?: string
   error?: { stack?: string }
   info?: string
+  /** WebSocket / 业务错误码 */
+  code?: number | string
+  /** 附加细节（如 WS error.detail） */
+  detail?: unknown
 }
 
 interface ReportPayload {
