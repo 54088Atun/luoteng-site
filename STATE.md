@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`1998bc2`（master）+ 未提交改动：STATE 记录麻将视图 TS 化与画布修复_
+_最后更新：2026-11-13　基线：`54d347b`（master）+ STATE 记录知识库/素材库四视图 TS 化_
 
 ## 当前目标
 
@@ -68,6 +68,9 @@ _最后更新：2026-11-13　基线：`1998bc2`（master）+ 未提交改动：S
 - [x] 麻将视图 TS 化（2026-11-13）：`MahjongRoomView.vue` 与 `MahjongGameView.vue` 转 `lang="ts"`，`computed<string>`、定时器句柄、WS 客户端类型（`MahjongWSClient`）、回调参数全部标注；`stores/mahjong.ts` 的 `formatTile` 参数放宽为 `unknown`、`getPlayerByPosition/Name` 支持缺省位置（`getPlayerName(undefined)` 由「玩家NaN」改为「未知玩家」）。覆盖率 47.9% → **49.3%（71/144）**
 - [x] 修复对局画布全透明（2026-11-13）：TS 化时 `canvasRef` 被 `vue-tsc` 判为未使用而删出解构，但模板用字符串 ref 绑定，运行时没人回写 `canvasRef` → `init()` 拿不到节点、返回 false，整块画布不绘制且**控制台无报错**。改为函数 ref `:ref="bindCanvas"` 显式回写，并保留解构。部署 `.build-info` = `15:17 / 1998bc2`；复验：房间 `ATEFNR` + 3 人机开局，画布 916×624、采样 186 种颜色（绿桌/蓝牌背/白牌面），console 0
 
+- [x] 视图 TS 第 1 批：知识库与素材库四页（2026-11-13）：`KbListView` / `KbDetailView` / `AssetsView` / `AssetDetailView` 转 `lang="ts"`，补 `KbEntry` / `LicenseInfo` / `AssetRow`（extends `AssetLike`）/ `AssetDetail` / `AssetTag` 类型，`route.params.id` 显式 `String()`，`marked.parse` 与 `DOMPurify.sanitize` 的联合返回收窄为 `string`，未使用的 `catch (e)` 改 `catch`。覆盖率 49.3% → **52.1%（75/144）**。构建 19.6s，部署 `.build-info` = `15:41 / 54d347b`；浏览器回归：`/kb` 3 卡、搜索「NASA」1 卡；`/kb/2` 标题/5 个 Markdown 小标题/CC BY 4.0 许可卡正常、未登录翻译按钮禁用并提示；`/assets` 24 卡 24 图 0 破图、翻页 1/135↔2/135；`/assets/3250` 主图 1194×893、CC0 许可卡、下载链接、5 个标签；四页 console 均无 error（仅 `/kb`、`/assets` 各 1 条表单字段缺 id/name 的既有 a11y issue）
+
+
 ## 进行中
 
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
@@ -79,7 +82,7 @@ _最后更新：2026-11-13　基线：`1998bc2`（master）+ 未提交改动：S
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：**2026-11-13 基线 49.3%（71/144）**，`.js` 已清零；剩余 73 个 `.vue` 仍是无类型 script。建议先小页面（`/kb`、`/assets`）再大页面（`AdminDashboardView`、麻将大厅/房间列表）；每批改完必须做一次浏览器回归，本轮已出现两次「类型检查通过但运行时静默失效」
+5. 渐进 TS：**2026-11-13 基线 52.1%（75/144）**，`.js` 已清零；剩余 69 个 `.vue` 仍是无类型 script。建议先小页面（`/games`、`/gallery`、写签/解签等）再大页面（`AdminDashboardView`、麻将大厅/房间列表）；每批改完必须做一次浏览器回归，本轮已出现两次「类型检查通过但运行时静默失效」
 
 ## 已知坑
 
