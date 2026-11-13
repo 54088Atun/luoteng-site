@@ -178,7 +178,8 @@ async function doTranslate() {
       {
         timeoutMs: 120_000,
         onDelta({ text }) {
-          currentTranslation.value = text
+          // 逐帧增量必须累加：赋值会被下一帧覆盖，仅剩最后一两个字（且会被存进库）
+          currentTranslation.value += text
         }
       }
     )
@@ -192,6 +193,8 @@ async function doTranslate() {
       error.value = result.message || '翻译失败，请稍后再试'
       return
     }
+    // 以累积正文收口，避免个别帧丢失导致存库内容不完整
+    if (result.text) currentTranslation.value = result.text
 
     // 保存到后端（幂等：JSON_SET 覆盖 en 键，重复保存不产生新行）
     if (entry.value && currentTranslation.value) {

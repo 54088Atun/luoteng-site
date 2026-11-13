@@ -180,7 +180,8 @@ async function toggleTranslate() {
       {
         timeoutMs: 60_000,
         onDelta({ text }) {
-          translated.value = text
+          // 逐帧增量：直接赋值会被下一帧覆盖，只剩最后一两个字
+          translated.value += text
         }
       }
     )
@@ -195,6 +196,8 @@ async function toggleTranslate() {
       translated.value = ''
       return
     }
+    // 以累积正文收口：即使某一帧回调被跳过，也保证展示完整译文
+    if (result.text) translated.value = result.text
     showTranslated.value = true
   } catch (e) {
     transError.value = '翻译失败：' + (e?.message || '未知错误')
