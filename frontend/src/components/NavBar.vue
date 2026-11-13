@@ -88,14 +88,6 @@
           <a v-else :href="nav.url" target="_blank" rel="noopener" @click="closeMenu">
             {{ nav.label }}<i>{{ enHint(nav) }}</i>
           </a>
-          <!-- 固定入口：投稿（紧随「小小众页面」之后） -->
-          <router-link
-            v-if="isExtrasItem(nav)"
-            to="/upload"
-            :exact-active-class="'active'"
-            class="nav-fixed-link"
-            @click="closeMenu"
-          >投稿<i>Submit</i></router-link>
         </template>
         <router-link
           v-if="auth.isLoggedIn"
@@ -151,11 +143,6 @@ const EN_HINTS: Record<string, string> = {
   首页: 'Home', 素材库: 'Assets', 知识库: 'KB', 小玩意: 'Extras', 联系我们: 'Contact'
 }
 const enHint = (nav: NavItem): string => EN_HINTS[nav.label] || ''
-
-// 固定「投稿」入口紧随「小小众页面」之后（后台若改导航名，按路径 /extras 兜底识别）
-function isExtrasItem(nav: NavItem): boolean {
-  return nav.id === 'extras' || nav.path === '/extras'
-}
 
 async function loadNav(): Promise<void> {
   try {
