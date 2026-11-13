@@ -70,7 +70,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useAuthApi } from '@/api/auth.js'
+import { useAuthApi } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()

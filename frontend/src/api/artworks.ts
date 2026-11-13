@@ -1,11 +1,17 @@
 import { useApi } from '@/composables/useApi.js'
 
+/** 作品列表筛选条件 */
+export interface ArtworkFilters {
+  category?: string
+  tag?: string
+}
+
 export function useArtworkApi() {
   const { get, post, del } = useApi()
 
   return {
     // 获取作品列表（支持搜索 / 分类 / 标签筛选）
-    getArtworks(search = '', filters = {}) {
+    getArtworks(search = '', filters: ArtworkFilters = {}) {
       const params = new URLSearchParams()
       if (search) params.set('search', search)
       if (filters.category) params.set('category', filters.category)
@@ -26,24 +32,27 @@ export function useArtworkApi() {
     },
 
     // 获取作品详情
-    getArtwork(id) {
+    getArtwork(id: number | string) {
       return get(`/get_artwork.php?id=${id}`)
     },
 
     // 获取作品评论
-    getComments(artworkId) {
+    getComments(artworkId: number | string) {
       return get(`/comments.php?artwork_id=${artworkId}`)
     },
 
     // 发表评论
-    postComment(artworkId, content, parentId = null) {
-      const body = { artwork_id: artworkId, content }
+    postComment(artworkId: number | string, content: string, parentId: number | string | null = null) {
+      const body: { artwork_id: number | string; content: string; parent_id?: number | string } = {
+        artwork_id: artworkId,
+        content
+      }
       if (parentId) body.parent_id = parentId
       return post('/comments.php', body)
     },
 
     // 删除评论
-    deleteComment(commentId) {
+    deleteComment(commentId: number | string) {
       return del(`/comments.php?id=${commentId}`)
     }
   }

@@ -1,6 +1,6 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
-import { useAuthApi } from '@/api/auth.js'
+import { useAuthApi } from '@/api/auth'
 
 /**
  * 登录用户（后端 checkSession / login 返回的 user 子集）。

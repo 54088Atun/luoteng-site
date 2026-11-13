@@ -105,7 +105,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { useArtworkApi } from '@/api/artworks.js'
+import { useArtworkApi } from '@/api/artworks'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal'
 import SmartImage from '@/components/SmartImage.vue'
 import GallerySkeleton from '@/components/GallerySkeleton.vue'

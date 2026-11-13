@@ -221,7 +221,7 @@
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { useArtworkApi } from '@/api/artworks.js'
+import { useArtworkApi } from '@/api/artworks'
 import { useSocialApi } from '@/api/social'
 import { escapeHtml } from '@/utils/html.js'
 import { useToast } from '@/composables/useToast'
