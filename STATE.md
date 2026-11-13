@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-13　基线：`450016d`（master）+ STATE 记录视图/组件 TS 第 7 批_
+_最后更新：2026-11-13　基线：`d665a5d`（master）+ STATE 记录视图/组件 TS 第 8 批_
 
 ## 当前目标
 
@@ -82,6 +82,8 @@ _最后更新：2026-11-13　基线：`450016d`（master）+ STATE 记录视图/
 
 - [x] 视图 TS 第 7 批：小页面广场、邮箱验证与公告管理（2026-11-13）：`ExtrasView`（`ExtraPage` 类型、`gridRef: HTMLElement`、`isImageIcon(v?)`，`img :src` 补 `|| ''` 以兼容 null）、`VerifyEmailView` 脚本转 `lang="ts"`、`AdminAnnouncementView`（`AnnouncementRow` / `AnnouncementForm`、`PUBLISH_LABELS: Record<string,string>`、`formRef: FormInstance`、触达率分母补 `|| 1`）。覆盖率 63.9% → **66.0%（95/144）**。构建 44.2s，部署 `.build-info` = `19:58 / 450016d`；浏览器回归：`/extras` 9 张卡片（1 个外链标记）、无骨架残留；`/verify-email` 无参数时正确显示「链接不完整或已被截断」；`/admin/announcement` 2 行列表、首行「编辑」弹窗标题/正文/发布位置（仅站内消息）回填正确；console 仅 2 条既有表单 label a11y issue
 
+- [x] 视图 TS 第 8 批：导航与轮播管理（2026-11-13）：`AdminNavView`（`NavItem` 接口 + `NavForm` 类型别名以匹配接口 `Body`、`move(row, 'up' | 'down')`）、`AdminBannersView`（`BannerItem` / `BannerForm`、`enabledCount`、`openEdit` 全字段补默认值）。覆盖率 66.0% → **67.4%（97/144）**。构建 54.1s，部署 `.build-info` = `20:03 / d665a5d`；浏览器回归：`/admin/nav` 4 行表格 + 4 张移动卡片，首行「编辑」弹窗回填「首页 / 站内路由 / 仅精确匹配」；`/admin/banners` 列表为空（测试库无数据），点「新增 Banner」弹窗正常（图片地址提示、3 个跳转类型、默认站内路由）；console 仅 1 条既有 label a11y issue
+
 
 ## 进行中
 
@@ -94,7 +96,7 @@ _最后更新：2026-11-13　基线：`450016d`（master）+ STATE 记录视图/
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：**2026-11-13 基线 66.0%（95/144）**，`.js` 已清零；剩余 49 个 `.vue` 仍是无类型 script。建议先小页面（`AdminNavView`、`AdminBannersView`、`AdminCommentsView`、`AdminUsersView`）再大页面（`AdminDashboardView`、麻将大厅/房间列表、`ProfileView`）；每批改完必须做一次浏览器回归，本轮已出现两次「类型检查通过但运行时静默失效」与一次「模板引用不存在函数但 JS 下不报错」
+5. 渐进 TS：**2026-11-13 基线 67.4%（97/144）**，`.js` 已清零；剩余 47 个 `.vue` 仍是无类型 script。建议先小页面（`AdminCommentsView`、`AdminUsersView`、`AdminCategoriesView`、`AdminChangelogView`）再大页面（`AdminDashboardView`、麻将大厅/房间列表、`ProfileView`）；每批改完必须做一次浏览器回归，本轮已出现两次「类型检查通过但运行时静默失效」与一次「模板引用不存在函数但 JS 下不报错」
 
 ## 已知坑
 
