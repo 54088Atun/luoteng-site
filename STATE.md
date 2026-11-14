@@ -128,6 +128,9 @@ _最后更新：2026-11-14　基线：`1c43695`（master）+ 全量 TS 化完成
   - [x] 知识库条目页引用与相关条目（2026-11-14，`573f33a` + `cf346c7` + `46b4096`）：`api/kb.php` 详情响应新增 `related`（同类型优先、不足补最新、排除自身，最多 4 条）；`KbDetailView` 增加「引用格式」区块（GB/T 7714 与 APA 7 两版，作者缺省「陆筒」，链接取当前站点 `/kb/:id`）与「相关条目」列表。type-check / lint 无新增告警，构建 25.0s，部署 `.build-info` = `2026-11-14 18:26 / 46b4096`。浏览器实测 `/kb/1`：GB/T 文本为「陆筒. 开放许可速查…[EB/OL]. 陆筒分享, 2026-11-12. https://test.luoteng.top/kb/1.」、APA 为「(2026, 11月12日)…」；点复制返回「已复制 GB/T 7714 引用」；相关条目列出「图标和 SVG 素材能直接改颜色吗」与「NASA 素材怎么找…」，console 0。注：库内仅 3 条且类型各异，纯同类型查询会为空，故排序改为同类型优先再补最新
   - [x] 知识库后台编辑与发布（2026-11-14，`465ddba`）：新增 `api/admin/kb.php`（列表含草稿 / 详情 / 许可字典 `action=meta` / 保存 / 发布下架 / 删除草稿；`require_admin` + CSRF + `admin_log`，标题唯一冲突转 422，首次发布才写 `published_at`）；后台 `/admin/kb` 页面（状态与类型筛选、搜索、分页、Markdown 正文编辑、许可下拉、标签与关联素材逗号输入、存草稿 / 保存并发布、草稿删除二次确认），菜单挂在「内容管理 → 知识库」，新增模块权限键 `kb`。`php -l` / `type-check` / `lint` 全绿（仅 KbDetailView 2 条预期 v-html 警告），构建 21.3s，部署 `.build-info` = `2026-11-14 18:30 / 465ddba`。实测：未登录 401；登录后后台列表 3 条；新建草稿 id=7 → 后台 4 条、前台检索 0 条；发布 → 前台 1 条；下架 + 删除 → 后台回到 3 条（测试数据已清理）；编辑弹窗回填问答条目（标题 17 字、摘要 75 字、许可 CC BY 4.0 tier 1），2 个 textarea / 2 个下拉 / 三个操作按钮齐全；页面 console 0
 
+- [ ] **W8 Agent 工具与预算刹车（后端）**
+  - [x] 运行时与工具（2026-11-14）：新增 `sql/2026_11_15_agent_runs.sql`（`agent_runs` 一次运行一行 + `agent_steps` 一步一行，含 `idx_user_day` / `idx_anon_day`）+ `scripts/agent_runs_migrate.php`（幂等，测试库已执行）；`api/agent/budget_lib.php`（四道刹车：步数 ≤4、免费 20 次/日、单步 30s / 整轮 90s、单轮成本 ≤¥0.05；身份键登录按 uid、匿名按 `client_ip()`+UA 哈希）；`api/agent/tool_registry.php`（4 个只读工具 `search_assets` / `get_asset` / `check_license` / `search_kb`，入参白名单 + 结果统一 `{ok,data,refs,summary,ui,error}`，文本经 `ai_guard_neutralize`）；`api/agent/agent_run.php`（SSE 入口：meta → thinking → plan → 每步 tool_call/observation/ui → delta → done，含 `run_id` / `cost` / `ai_generated`；规划用 LLM JSON、失败回退关键词规则；回答只依据工具摘要，超时/超成本降级为摘要）；`api/sse_stream_lib.php` 事件白名单扩到 10 个（新增 `plan` / `observation` / `artifact` / `ui`，老前端 default 忽略已实测不崩）；`output/API接口文档.md` 增加 W8 契约段。`php -l` 5 文件全绿，`scripts/agent_tools_selftest.php` **47/47 通过**（工具白名单、非法入参、CC0/可商用/16:9 口径、许可四要素、额度 19/20、成本与时间刹车、SSE 白名单、轨迹写入）。HTTP 实测（服务器本机走 origin）：剧本 A「找 8 张可商用 16:9」→ plan 1 步、命中 2 条且全部 CC0/可商用/比例正确、回答如实说明不足 8 张（库内 CC0+16:9 仅 2 条）；剧本 B「素材 3334 能印在包装上吗」→ get_asset + check_license 两步，结论与 `licenses` 表一致（CC0 可商用/无需署名/可下载/可导出）并带「不构成法律意见」提示，`sources` 已按 kind+id 去重；错误路径：GET → `method_not_allowed`、1 字目标 → `bad_request`、同 IP 第 9 次/分钟 → `rate_limited`（retry_after 59）、当日第 21 次 → `quota_exceeded`（used/limit/retry_after/upgrade）。测试产生的 `agent_runs` / `agent_steps` 已清空（0/0）。尚未做：前台助手页四帧渲染与卡片、后台「筒长」Agent 与 Agent 控制台
+
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
   - 卡点：7.16 要等 SPF / DKIM / MX 生效，7.19 要观察 48 小时发信日志，属外部依赖 + 时间窗
 
@@ -138,7 +141,7 @@ _最后更新：2026-11-14　基线：`1c43695`（master）+ 全量 TS 化完成
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类）：**评估已完成，结论是本期不立项**（`docs/audits/2026-11-14-ondevice-inference.md`）。线上实时端侧模型会带来数十 MB 级首访下载，与移动端 87 分目标冲突；P1-4 由「敏感词 + 云端 LLM 审核 + 人工」覆盖，端侧分类不提升可信度。二期若启动只走「构建期离线向量化」，重估条件见文档 §7
 5. 渐进 TS：**2026-11-14 完成 100%（138/138）**，`frontend/src` 下 91 个 `.vue` 全部为 `lang="ts"`、47 个 `.ts`，`.js` 已清零；后续按 TS 规范维护，不再有批量迁移任务
-6. 陆筒分享 W6 **已落地**（`7bb6ac5` + `b87fcae`）：导出接口、额度表、清单、详情页入口与后台「导出限免」全部可用。管理员/超管永久不限包数，指定用户可按起止时间限免（有效期内 20 包/日）；超管天然可改，普通管理员需勾选 `export` 模块权限。剩余两项未用真实数据覆盖：邮箱未验证 403（需未验证账号）、CC BY 不可导出 422（需 tier=1 素材）。下一步：W7 前后台均已完成（条目页引用/相关条目 + 后台编辑发布），按方案推进 W8 的 Agent 工具与预算刹车；知识库「200 条上线」属内容生产，不再占代码排期。另 `assets.quality_score` 仍全为 0，采集侧接入打分后才谈得上「质量优先」的区分度
+6. 陆筒分享 W6 **已落地**（`7bb6ac5` + `b87fcae`）：导出接口、额度表、清单、详情页入口与后台「导出限免」全部可用。管理员/超管永久不限包数，指定用户可按起止时间限免（有效期内 20 包/日）；超管天然可改，普通管理员需勾选 `export` 模块权限。剩余两项未用真实数据覆盖：邮箱未验证 403（需未验证账号）、CC BY 不可导出 422（需 tier=1 素材）。W7 前后台、W8 后端（Agent 运行时 / 4 个只读工具 / 四道刹车 / trace 表）均已完成；W8 剩余：前台助手页四帧渲染与卡片、后台「筒长」Agent 与 Agent 控制台。另 `assets.quality_score` 仍全为 0，采集侧接入打分后才谈得上「质量优先」的区分度；库内 CC0 + 16:9 仅 2 条，剧本 A 的「8 张」只能靠扩充采集量满足
 
 ## 已知坑
 
@@ -167,7 +170,9 @@ _最后更新：2026-11-14　基线：`1c43695`（master）+ 全量 TS 化完成
 | 发版后访客仍看到旧样式 | `index.html` 响应只有 `ETag`/`Last-Modified`，没有 `Cache-Control`，浏览器缓存旧 HTML 引用旧 CSS | 发版后需硬刷新；后续给 HTML 加 `Cache-Control: no-cache` |
 | `/assets` 路由打不开（301 到目录） | 构建产物目录默认叫 `dist/assets`，nginx `try_files $uri $uri/` 先把 `/assets` 301 到物理目录 | `vite.config.js` 的 `assetsDir` 已改为 `static`，勿改回 |
 | Smithsonian Open Access 取不到图 | API 的 search / content 都不返回 `online_media`；记录页 403；`/media/{id}` 404；只有 `online_media_type` 标记与 `guid` | 素材库不接 Smithsonian；若以后拿到 `idsId` 再评估 IIIF |
-| Wikimedia Commons 在服务器完全不通 | DNS 解析到 IPv6，IPv6 超时、强制 IPv4 也超时 | 需要图源时改用 NASA / Poly Haven / Met；Commons 相关方案作废 |
+| 迁移脚本执行第一条 SQL 就报 1064，错误位置指向中文注释结尾 | `preg_split('/\R/')` 未加 `/u` 时，PCRE 会把 UTF-8 多字节里的 `0x85`（NEL，例如「全」= `E5 85 A8` 的第二个字节）当成换行，把注释从中间劈开 | 按真实换行切：`preg_split('/\r\n|\n|\r/')`；再只执行以 `CREATE/INSERT/...` 开头的段（`scripts/agent_runs_migrate.php` 已改） |
+| 匿名额度怎么刷都不涨（每次 `used` 都是 0） | 按 `session_id()` 统计，但不带 Cookie 的客户端每次请求都是新会话，等于每次「第一次」 | 匿名额度键改为 `client_ip()` + User-Agent 哈希（`agent_anon_key()`）；同一 NAT 共用额度是可接受的代价 |
+| Agent 规划出的 `search_assets` 参数总是 0 命中 | 模型把「可商用」「16:9」「8 张」「背景图」全塞进 `q`，而素材标题是英文/主题词 | 规划提示词明确 `q` 只放主题词；规则回退也过滤数量、比例、用途词（`agent_goal_keywords()`） |
 | 采集限速一直是 1 req/s | `http_get()` 内部无参调用 `crawler_throttle()`，只读全局 `req_per_sec`，没读 `sources.rate_per_sec` | 已加 `crawler_set_rate()`，`run.php` 在加载源后按其 `rate_per_sec` 设置 |
 | NASA 部分直链含空格 | 少数 `nasa_id` 自带空格（如 `Moon to Mars ...`），直链原样带空格 | 适配器统一替换为 `%20`，历史数据已回填 |
 | 新表 `license_code` 默认值查不到许可 | 凭印象写成 `'cc-by-4.0'`，而 `licenses.code` 实际是 `cc0` / `pd` / `by` / `by-sa` / `by-nc` / `by-nd` / `apache-2` / `custom` / `mixed` / `unknown` | 写任何 `license_code` 前先查 `licenses` 表；CC BY 4.0 对应 `by` |

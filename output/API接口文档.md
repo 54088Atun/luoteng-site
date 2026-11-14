@@ -76,6 +76,7 @@
 | --- | --- | --- | --- | --- |
 | `/api/admin/artwork_images` | GET, POST, DELETE | CSRF | `id`, `artwork_id`, `image_url` | admin/artwork_images.php |
 | `/api/ai-proxy` | GET | login / RateLimit | - | AI 代理接口（SSE 流式） 前端不再直接调用上游模型（DeepSeek），统一由后端代理 |
+| `/api/agent/agent_run` | POST | RateLimit / CSRF(登录) | `goal` | 前台导览 Agent「小筒」：规划 + 只读工具 + 四道刹车（W8，SSE 流式） |
 | `/api/asset_interactions` | GET, POST | CSRF / RateLimit | `action`, `asset_id`, `type`, `content` | api/asset_interactions.php —— 素材互动（点赞 / 收藏 / 评论） |
 | `/api/asset_submissions` | GET, POST | CSRF / RateLimit | `page`, `title`, `description`, `kind`, `license_code`, `author`, `source_url`, `declaration` | api/asset_submissions.php —— 素材投稿（用户侧） |
 | `/api/chatbot` | GET | RateLimit | `choices` | AI 智能客服（AI-01） |
@@ -316,3 +317,66 @@ curl -N -X POST https://<host>/api/chatbot_stream.php \
 ```
 
 期望帧序：`meta` →（`thinking` / `tool_call` / `delta` 任意若干）→ `done`，且 `done` 为最后一帧。
+
+---
+
+## W8 Agent 运行时契约（`/api/agent/agent_run.php`）
+
+> 本节为 W8 新增，**向后兼容**：老前端按「未知事件一律忽略」处理即可不崩。
+> 基础六帧（`meta` / `thinking` / `tool_call` / `delta` / `error` / `done`）语义不变；
+> 新增四帧：`plan` / `observation` / `artifact` / `ui`。改动需同步本段与
+> `api/sse_stream_lib.php` 的 `SSE_STREAM_EVENTS`、`api/agent/tool_registry.php` 的工具定义。
+
+### 1. 端点
+
+`POST /api/agent/agent_run.php` —— 前台导览 Agent「小筒」。
+
+| 项 | 值 |
+| --- | --- |
+| 方法 | `POST`；其他方法返回 `method_not_allowed` |
+| 鉴权 | 公开；已登录请求额外校验 CSRF（匿名请求与客服端点同口径） |
+| 限流 | 每 60 秒 8 次（`agent_run`），命中返回 `Retry-After` 与 `rate_limited` 帧 |
+| 额度 | 免费档 20 次/日（登录按 `user_id`、匿名按真实 IP+UA 哈希统计），超限 `quota_exceeded` + `retry_after` |
+| 请求体 | JSON：`goal`（必填，2–300 字） |
+| 响应头 | 与客服流式端点相同（`text/event-stream` + `X-Accel-Buffering: no`） |
+
+### 2. 新增帧
+
+| event | 时机 | 字段 |
+| --- | --- | --- |
+| `plan` | 规划完成后一帧 | `steps:[{id:int,tool:string,label:string}]`（最多 4 步） |
+| `observation` | 每个工具执行后 | `step_id:int`、`tool:string`、`ok:bool`、`summary:string`、`refs:[{kind,id,title,href,snippet}]` |
+| `ui` | 工具产出可渲染块时 | `blocks:[{type,title,items}]`；`type` 白名单 `asset_cards` / `asset_card` / `license_card` / `kb_cards` |
+| `artifact` | v1 未产出（预留） | `{type,id,title}` |
+
+### 3. 收尾帧
+
+`done` 新增字段：`run_id`（回放用）、`cost`（本次估算成本，元）、`steps`（执行步数）、`ai_generated`（是否模型生成）。
+原有 `ok` / `fallback` / `tool_calls` / `sources` / `ui` 语义不变；`ui` 为 `{blocks:[...]}`。
+
+### 4. 四道刹车
+
+| 刹车 | 阈值 | 行为 |
+| --- | --- | --- |
+| 步数 | ≤ 4 步 | 超出部分不执行，直接进入回答 |
+| 额度 | 免费 20 次/日 | 第 21 次返回 `quota_exceeded`，不静默失败 |
+| 超时 | 单步 ≤ 30s、整轮 ≤ 90s | 中断，用已完成结果回答，`done.fallback=true` |
+| 成本 | 单轮 ≤ ¥0.05（DeepSeek 估价：输入 ¥1/M、输出 ¥2/M） | 停止调用模型，降级为工具结果摘要 |
+
+### 5. 工具白名单（全部只读）
+
+| 工具 | 入参 | 说明 |
+| --- | --- | --- |
+| `search_assets` | `q`、`kind`、`license`、`commercial`、`ratio`、`limit` | 素材检索，走 W5 排序（关键词 ≥2 字优先相关度，否则质量分） |
+| `get_asset` | `id` | 素材详情 + 许可卡 + 标签 + 来源 |
+| `check_license` | `asset_id` 或 `license_code` | 只给条款事实（可商用/需署名/署名文本/能否下载导出），不给法律结论 |
+| `search_kb` | `q`、`topic`、`limit` | 知识库检索，返回摘要与站内链接 |
+
+硬约束：前台不可调用任何写权限工具；工具内部再校验一次白名单；工具返回文本经
+`ai_guard_wrap()` 作为独立消息回灌（OWASP LLM01）；失败只返回 `ok=false`，不中断整轮。
+
+### 6. 观测
+
+每次运行写 `agent_runs`（一次一行）与 `agent_steps`（一步一行），字段见
+`sql/2026_11_15_agent_runs.sql`。`done.run_id` 可用于后台回放。
+

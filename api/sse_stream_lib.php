@@ -18,10 +18,12 @@
  * 为避免将来它改为 require 本文件时发生「重复定义 → Fatal」，
  * 本文件所有函数统一 sse_ 前缀、全局键统一 __sse_ 前缀，两者互不冲突。
  *
- * ---- SSE 事件契约（W2 冻结，改动需同步 output/API接口文档.md） ----
- * 可用事件名只有 6 个：meta / thinking / tool_call / delta / error / done。
+ * ---- SSE 事件契约（W2 冻结，W8 扩展四个 Agent 帧，改动需同步 output/API接口文档.md） ----
+ * 基础六帧：meta / thinking / tool_call / delta / error / done（W2 契约，语义不变）。
+ * W8 新增四帧：plan / observation / artifact / ui（Agent 运行时专用，老前端按
+ * 「未知事件一律忽略」处理即可不崩；新前端据此渲染计划条、观察摘要、产物卡与生成式 UI）。
  * 本文件用白名单强制这一点（见 sse_send）：多出一个事件名 = 前端解析器不认 = 静默丢帧，
- * 且会让契约自测失败。新增端点不得新增事件名，也不得新增工具。
+ * 且会让契约自测失败。新增端点不得新增工具。
  *
  * 帧格式统一为 `event: <名>\ndata: <JSON>\n\n`，JSON 以 UTF-8 原样编码（不转义中文）。
  * 无论成功、降级还是失败，响应体都以此序列收尾（error 可选，done 必有）。
@@ -47,8 +49,11 @@
 /* 0. 契约常量                                                          */
 /* ------------------------------------------------------------------ */
 
-/** W2 冻结的 SSE 事件名白名单（6 个，只读） */
-const SSE_STREAM_EVENTS = ['meta', 'thinking', 'tool_call', 'delta', 'error', 'done'];
+/**
+ * SSE 事件名白名单（只读）。
+ * 前 6 个是 W2 冻结的基础帧；后 4 个是 W8 Agent 运行时新增帧（plan/observation/artifact/ui）。
+ */
+const SSE_STREAM_EVENTS = ['meta', 'thinking', 'tool_call', 'delta', 'error', 'done', 'plan', 'observation', 'artifact', 'ui'];
 
 /**
  * 上游静默多少秒就补一个 SSE 注释帧（保活）。
