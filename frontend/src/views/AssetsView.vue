@@ -16,11 +16,28 @@
         placeholder="搜索标题…"
         @keyup.enter="search"
       />
-      <select v-model="kind" class="assets__select" @change="search">
+      <select v-model="kind" class="assets__select" aria-label="素材类型" @change="search">
         <option value="">全部类型</option>
-        <option value="photo">图片</option>
-        <option value="icon">图标</option>
-        <option value="texture">纹理</option>
+        <option v-for="k in kindOptions" :key="k.code" :value="k.code">
+          {{ kindLabel(k.code) }}<template v-if="k.count">（{{ k.count }}）</template>
+        </option>
+      </select>
+      <select v-model="license" class="assets__select" aria-label="许可" @change="search">
+        <option value="">全部许可</option>
+        <option v-for="l in filters.licenses" :key="l.code" :value="l.code">
+          {{ l.name || l.code }}（{{ l.count }}）
+        </option>
+      </select>
+      <select v-model="source" class="assets__select" aria-label="来源" @change="search">
+        <option value="">全部来源</option>
+        <option v-for="s in filters.sources" :key="s.code" :value="s.code">
+          {{ s.name || s.code }}（{{ s.count }}）
+        </option>
+      </select>
+      <select v-model="sort" class="assets__select" aria-label="排序方式" @change="search">
+        <option value="latest">最新入库</option>
+        <option value="quality">质量优先</option>
+        <option value="relevance" title="需关键词至少 2 个字，否则按质量优先">相关度优先</option>
       </select>
       <label class="assets__check">
         <input v-model="commercial" type="checkbox" @change="search" />
@@ -61,9 +78,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useAssetApi, assetPreview } from '@/api/assets'
-import type { AssetLike } from '@/api/assets'
+import type { AssetLike, AssetFilterOption, AssetFilterSets } from '@/api/assets'
 
 /** 列表卡片用到的素材字段 */
 interface AssetRow extends AssetLike {
@@ -76,7 +93,7 @@ interface AssetRow extends AssetLike {
   attribution_required?: boolean
 }
 
-const { getAssets } = useAssetApi()
+const { getAssets, getAssetFilters } = useAssetApi()
 
 const list = ref<AssetRow[]>([])
 const total = ref(0)
@@ -85,9 +102,31 @@ const totalPages = ref(1)
 const loading = ref(false)
 const error = ref('')
 
+const filters = ref<AssetFilterSets>({ licenses: [], sources: [], kinds: [] })
+
 const q = ref('')
 const kind = ref('')
+const license = ref('')
+const source = ref('')
+const sort = ref('latest')
 const commercial = ref(false)
+
+const KIND_LABELS: Record<string, string> = {
+  photo: '图片',
+  illustration: '插画',
+  icon: '图标',
+  texture: '纹理',
+  model: '模型',
+  audio: '音频',
+  video: '视频',
+  other: '其他'
+}
+
+/** 类型下拉以接口计数为准；接口未返回时退回静态三类，保证首屏可用 */
+const kindOptions = computed<AssetFilterOption[]>(() => {
+  if (filters.value.kinds.length) return filters.value.kinds
+  return ['photo', 'icon', 'texture'].map((code) => ({ code, count: 0 }))
+})
 
 const LIMIT = 24
 
@@ -100,6 +139,9 @@ async function load() {
       limit: LIMIT,
       q: q.value,
       kind: kind.value,
+      license: license.value,
+      source: source.value,
+      sort: sort.value,
       commercial: commercial.value ? 1 : ''
     })
     if (!res || res.success === false) {
@@ -119,6 +161,20 @@ async function load() {
   }
 }
 
+/** 筛选项单独加载：失败时只记日志，不影响列表与搜索 */
+async function loadFilters() {
+  try {
+    const res = await getAssetFilters()
+    const data = res && res.success !== false ? res.data : null
+    if (!data) return
+    if (Array.isArray(data.licenses)) filters.value.licenses = data.licenses
+    if (Array.isArray(data.sources)) filters.value.sources = data.sources
+    if (Array.isArray(data.kinds)) filters.value.kinds = data.kinds
+  } catch (e) {
+    console.error('[AssetsView] 筛选项加载失败', e)
+  }
+}
+
 function search() {
   page.value = 1
   load()
@@ -132,11 +188,13 @@ function go(p: number) {
 }
 
 function kindLabel(k: string): string {
-  const map: Record<string, string> = { photo: '图片', icon: '图标', texture: '纹理', model: '模型', audio: '音频', video: '视频' }
-  return map[k] || '素材'
+  return KIND_LABELS[k] || '素材'
 }
 
-onMounted(load)
+onMounted(() => {
+  loadFilters()
+  load()
+})
 </script>
 
 <style scoped>

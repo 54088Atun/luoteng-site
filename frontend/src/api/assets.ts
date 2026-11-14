@@ -9,6 +9,23 @@ export interface AssetListParams {
   license?: string
   source?: string
   commercial?: number | string
+  /** latest（默认）/ quality / relevance；relevance 需 q 至少 2 字 */
+  sort?: string
+}
+
+/** 筛选项（许可 / 来源 / 类型）及按公开状态统计的计数 */
+export interface AssetFilterOption {
+  code: string
+  name?: string
+  tier?: number
+  commercial_ok?: boolean
+  count: number
+}
+
+export interface AssetFilterSets {
+  licenses: AssetFilterOption[]
+  sources: AssetFilterOption[]
+  kinds: AssetFilterOption[]
 }
 
 /** 卡片/详情渲染所需的素材字段（接口返回的子集） */
@@ -72,6 +89,11 @@ export function useAssetApi() {
 
     getAsset(id: number | string) {
       return get(`/assets.php?id=${id}`)
+    },
+
+    /** 筛选项：许可 / 来源 / 类型及各自的可公开条数 */
+    getAssetFilters() {
+      return get('/assets.php?action=filters')
     },
 
     /** 互动状态（未登录时 liked/favorited 恒为 false） */

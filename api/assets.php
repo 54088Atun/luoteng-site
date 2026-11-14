@@ -3,7 +3,10 @@
  * api/assets.php —— 素材库公开只读接口
  *
  * GET ?id=123                                 取单条（含许可卡、文件、标签）
- * GET ?page=1&limit=24&q=&kind=&license=&commercial=1&source=
+ * GET ?page=1&limit=24&q=&kind=&license=&commercial=1&source=&sort=
+ *      sort ∈ latest（默认）| quality | relevance
+ *      relevance 需 q 至少 2 字（ngram 最小分词为 2），否则回落 quality
+ * GET ?action=filters                         取筛选项（许可 / 来源 / 类型及各自计数）
  *
  * 只暴露 status ∈ (license_checked, published) 的素材；
  * 许可卡统一走 api/license_lib.php，不在前端重写规则。
@@ -64,6 +67,55 @@ if ($id > 0) {
     ]);
 }
 
+/* ---------------- 筛选项 ---------------- */
+// 许可/来源/类型的选项与计数都按公开状态统计，避免下拉里出现点进去是空列表的项
+if (($_GET['action'] ?? '') === 'filters') {
+    $licenseMeta = [];
+    foreach ($pdo->query('SELECT code, name, tier, commercial_ok FROM licenses ORDER BY tier, code')->fetchAll() as $l) {
+        $licenseMeta[(string)$l['code']] = $l;
+    }
+
+    $licenses = [];
+    $stmt = $pdo->query(
+        'SELECT a.license_code AS code, COUNT(*) AS cnt FROM assets a
+         WHERE a.status IN ' . ASSET_PUBLIC_STATUS . '
+         GROUP BY a.license_code ORDER BY cnt DESC, a.license_code'
+    );
+    foreach ($stmt->fetchAll() as $r) {
+        $code = (string)$r['code'];
+        $meta = $licenseMeta[$code] ?? null;
+        $licenses[] = [
+            'code'          => $code,
+            'name'          => $meta ? (string)$meta['name'] : $code,
+            'tier'          => $meta ? (int)$meta['tier'] : 9,
+            'commercial_ok' => $meta ? (int)$meta['commercial_ok'] === 1 : false,
+            'count'         => (int)$r['cnt'],
+        ];
+    }
+
+    $sources = [];
+    $stmt = $pdo->query(
+        'SELECT s.code, s.name, COUNT(*) AS cnt FROM assets a JOIN sources s ON s.id = a.source_id
+         WHERE a.status IN ' . ASSET_PUBLIC_STATUS . '
+         GROUP BY s.id, s.code, s.name ORDER BY cnt DESC, s.code'
+    );
+    foreach ($stmt->fetchAll() as $r) {
+        $sources[] = ['code' => (string)$r['code'], 'name' => (string)$r['name'], 'count' => (int)$r['cnt']];
+    }
+
+    $kinds = [];
+    $stmt = $pdo->query(
+        'SELECT a.kind, COUNT(*) AS cnt FROM assets a
+         WHERE a.status IN ' . ASSET_PUBLIC_STATUS . '
+         GROUP BY a.kind ORDER BY cnt DESC'
+    );
+    foreach ($stmt->fetchAll() as $r) {
+        $kinds[] = ['code' => (string)$r['kind'], 'count' => (int)$r['cnt']];
+    }
+
+    json_success(['licenses' => $licenses, 'sources' => $sources, 'kinds' => $kinds]);
+}
+
 /* ---------------- 列表 ---------------- */
 $page       = max(1, (int)($_GET['page'] ?? 1));
 $limit      = min(48, max(1, (int)($_GET['limit'] ?? 24)));
@@ -72,6 +124,10 @@ $kind       = trim((string)($_GET['kind'] ?? ''));
 $license    = trim((string)($_GET['license'] ?? ''));
 $sourceCode = trim((string)($_GET['source'] ?? ''));
 $commercial = (int)($_GET['commercial'] ?? 0);
+$sort       = trim((string)($_GET['sort'] ?? ''));
+if (!in_array($sort, ['latest', 'quality', 'relevance'], true)) {
+    $sort = 'latest';
+}
 
 $where  = ['a.status IN ' . ASSET_PUBLIC_STATUS];
 $params = [];
@@ -112,11 +168,24 @@ $sql = "SELECT a.id, a.title, a.author, a.kind, a.license_code, a.license_url, a
         FROM assets a
         JOIN sources s ON s.id = a.source_id
         JOIN licenses l ON l.code = a.license_code" . $whereSql;
-// LIMIT/OFFSET 为整数，已强转，无注入面
-$sql .= ' ORDER BY a.id DESC LIMIT ' . $limit . ' OFFSET ' . $offset;
+// 排序：白名单外的值已在上面回落为 latest；LIMIT/OFFSET 为整数，无注入面
+$listParams = $params;
+$orderSql = ' ORDER BY a.id DESC';
+if ($sort === 'quality') {
+    $orderSql = ' ORDER BY a.quality_score DESC, a.id DESC';
+} elseif ($sort === 'relevance') {
+    // ngram 最小分词为 2 字；单字查询用 MATCH 恒为 0，直接回落质量分而不是空转
+    if ($q !== '' && mb_strlen($q, 'UTF-8') >= 2) {
+        $orderSql = ' ORDER BY MATCH(a.title) AGAINST (? IN NATURAL LANGUAGE MODE) DESC, a.quality_score DESC, a.id DESC';
+        $listParams[] = $q;
+    } else {
+        $orderSql = ' ORDER BY a.quality_score DESC, a.id DESC';
+    }
+}
+$sql .= $orderSql . ' LIMIT ' . $limit . ' OFFSET ' . $offset;
 
 $stmt = $pdo->prepare($sql);
-$stmt->execute($params);
+$stmt->execute($listParams);
 $rows = $stmt->fetchAll();
 
 foreach ($rows as &$r) {
@@ -137,4 +206,5 @@ json_success([
     'page'       => $page,
     'pageSize'   => $limit,
     'totalPages' => (int)ceil($total / $limit),
+    'sort'       => $sort,
 ]);
