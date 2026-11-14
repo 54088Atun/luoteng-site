@@ -185,7 +185,7 @@ const citations = computed<Citation[]>(() => {
     ? `${author}. ${e.title}[EB/OL]. 陆筒分享, ${p.y}-${p.m}-${p.d}. ${url}.`
     : `${author}. ${e.title}[EB/OL]. 陆筒分享. ${url}.`
   const apa = p
-    ? `${author}. (${p.y}, ${p.m} ${p.d}). ${e.title}. 陆筒分享. ${url}`
+    ? `${author}. (${p.y}, ${Number(p.m)}月${Number(p.d)}日). ${e.title}. 陆筒分享. ${url}`
     : `${author}. (n.d.). ${e.title}. 陆筒分享. ${url}`
   return [
     { label: 'GB/T 7714', text: gb },
