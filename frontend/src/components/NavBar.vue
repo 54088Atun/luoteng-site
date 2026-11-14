@@ -90,6 +90,12 @@
           </a>
         </template>
         <router-link
+          to="/pricing"
+          active-class="active"
+          class="nav-fixed-link"
+          @click="closeMenu"
+        >会员<i>Pricing</i></router-link>
+        <router-link
           v-if="auth.isLoggedIn"
           to="/profile"
           active-class="active"

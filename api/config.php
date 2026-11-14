@@ -24,6 +24,7 @@ const ADMIN_MODULES = [
     'export'        => '导出限免',
     'kb'            => '知识库',
     'agent'         => '筒长 Agent',
+    'billing'       => '会员与订单',
 ];
 
 /**
@@ -56,6 +57,7 @@ function current_admin_module(): ?string {
         'export_grants.php'  => 'export',
         'kb.php'             => 'kb',
         'admin_run.php'      => 'agent',
+        'billing.php'        => 'billing',
     ];
     return $map[$script] ?? null;
 }

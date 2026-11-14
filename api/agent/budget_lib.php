@@ -13,6 +13,8 @@
  * 只用于刹车判断与观测，不等同于账单。
  */
 
+require_once __DIR__ . '/../billing_lib.php';
+
 const AGENT_FREE_DAILY_RUNS   = 20;
 /** 后台「筒长」每日上限：运营用途，高于前台，但仍有刹车防止脚本刷 */
 const AGENT_ADMIN_DAILY_RUNS  = 100;
@@ -67,17 +69,27 @@ function agent_runs_today(PDO $pdo, array $identity, string $agent = 'front'): i
 }
 
 /**
- * 额度刹车。
+ * 额度刹车。登录用户按订阅套餐（plans.limits_json 的 agent_runs_per_day），
+ * 匿名仍按 AGENT_FREE_DAILY_RUNS；表未迁移时 billing_agent_daily() 回落免费档。
+ *
  * @return array{ok:bool,used:int,limit:int,retry_after:int}
  */
 function agent_budget_check(PDO $pdo, array $identity): array
 {
-    $used = agent_runs_today($pdo, $identity);
+    $used  = agent_runs_today($pdo, $identity);
+    $limit = AGENT_FREE_DAILY_RUNS;
+    if (!empty($identity['user_id'])) {
+        try {
+            $limit = billing_agent_daily($pdo, (int)$identity['user_id']);
+        } catch (Throwable $e) {
+            error_log('[AGENT_LIMIT] ' . $e->getMessage());
+        }
+    }
     $next = strtotime('tomorrow 00:00:00') - time();
     return [
-        'ok'          => $used < AGENT_FREE_DAILY_RUNS,
+        'ok'          => $used < $limit,
         'used'        => $used,
-        'limit'       => AGENT_FREE_DAILY_RUNS,
+        'limit'       => $limit,
         'retry_after' => max(0, $next),
     ];
 }

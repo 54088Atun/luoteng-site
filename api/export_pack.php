@@ -91,7 +91,7 @@ foreach ($rawIds as $raw) {
 }
 
 $plan  = export_plan_for_user($pdo, $uid);
-$quota = export_quota($plan);
+$quota = export_quota_for($pdo, $plan);
 $unlimited = !empty($quota['unlimited']);
 
 if (!$ids) {
@@ -125,7 +125,7 @@ if (!$unlimited) {
         json_out([
             'ok'          => false,
             'code'        => 'quota_exceeded',
-            'msg'         => '今日免费额度 ' . (int)$quota['packs_per_day'] . ' 个导出包已用完，明天 00:00 重置',
+            'msg'         => '今日导出额度 ' . (int)$quota['packs_per_day'] . ' 个包已用完，明天 00:00 重置',
             'retry_after' => export_retry_after(),
             'limit'       => (int)$quota['packs_per_day'],
             'used'        => $used,

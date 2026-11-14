@@ -55,6 +55,16 @@
             </div>
           </div>
           <div class="head-links">
+            <router-link to="/pricing" class="head-link head-link--plan">
+              <span class="head-link-icon">◈</span>
+              我的套餐：{{ billing ? billing.plan_name : '加载中…' }}
+              <template v-if="billing">
+                · 今日导出 {{ billing.usage.export_packs_today }}/{{ billing.limits.unlimited_export ? '不限' : billing.limits.export_packs_per_day }}
+                · 助手 {{ billing.usage.agent_runs_today }}/{{ billing.limits.agent_runs_per_day }}
+                <template v-if="billing.subscription"> · 至 {{ billing.subscription.expires_at.slice(0, 10) }}</template>
+              </template>
+              → 管理与升级
+            </router-link>
             <router-link to="/profile/collections" class="head-link">
               <span class="head-link-icon">♥</span> 我的互动（赞过/收藏/评论）
             </router-link>
@@ -285,6 +295,8 @@ import { useProfileApi } from '@/api/profile'
 import { useAuthApi } from '@/api/auth'
 import { useAssetApi } from '@/api/assets'
 import type { AssetSubmission } from '@/api/assets'
+import { useBillingApi } from '@/api/billing'
+import type { MyBilling } from '@/api/billing'
 
 /** 个人资料（api/profile.php 返回的 user 子集） */
 interface ProfileInfo {
@@ -328,10 +340,13 @@ const route = useRoute()
 const router = useRouter()
 const { fetchProfile, fetchHistory, updateProfile, changePassword: apiChangePassword, uploadAvatar: apiUploadAvatar } = useProfileApi()
 const { sendVerifyEmail } = useAuthApi()
+const { getMyBilling } = useBillingApi()
 
 const profile = ref<ProfileInfo>({})
 const form = ref({ nickname: '', bio: '', phone: '', email: '' })
 const history = ref<HistoryItem[]>([])
+/** 套餐与额度（W10）：加载失败不影响个人中心其它区块 */
+const billing = ref<MyBilling | null>(null)
 const loading = ref(false)
 const saving = ref(false)
 const changingPwd = ref(false)
@@ -590,6 +605,17 @@ async function loadProfile(): Promise<void> {
   }
 }
 
+async function loadBilling(): Promise<void> {
+  if (!auth.isLoggedIn) return
+  try {
+    const res = await getMyBilling()
+    const payload = res.data as MyBilling | null
+    if (res.success && payload) billing.value = payload
+  } catch (e) {
+    console.error('[ProfileView] 套餐加载失败', e)
+  }
+}
+
 async function saveProfile(): Promise<void> {
   setProfileMsg('保存中...', '')
   saving.value = true
@@ -715,6 +741,7 @@ function initCenter(): void {
   }
 
   loadProfile()
+  loadBilling()
   if (activeTab.value === 'submissions') loadSubmissions(true)
 }
 

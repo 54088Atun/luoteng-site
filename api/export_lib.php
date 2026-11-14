@@ -10,7 +10,9 @@
  *    commercial_ok=1 才进 ZIP，CC BY 及以下一律只允许单张下载与外链。
  */
 
-/** 各档位额度。W10 接会员后由 export_plan_for_user() 读取真实套餐 */
+require_once __DIR__ . '/billing_lib.php';
+
+/** 各档位额度。W10 起订阅档（creator / pro / team）由 plans.limits_json 覆盖 */
 function export_quota(string $plan = 'free'): array
 {
     $plans = [
@@ -46,6 +48,13 @@ function export_quota(string $plan = 'free'): array
             'variants'       => ['preview', 'thumb', 'original'],
             'max_bytes'      => 200 * 1024 * 1024,
             'min_interval'   => 30,
+        ],
+        'pro' => [
+            'packs_per_day'  => 50,
+            'items_per_pack' => 100,
+            'variants'       => ['preview', 'thumb', 'original'],
+            'max_bytes'      => 400 * 1024 * 1024,
+            'min_interval'   => 15,
         ],
         'team' => [
             'packs_per_day'  => 200,
@@ -84,8 +93,8 @@ function export_active_grant(PDO $pdo, int $uid): ?array
 }
 
 /**
- * 解析用户档位：管理员永久不限 → 限免期内按订阅档 → free。
- * 会员体系（W10）落地后在此读取套餐即可，接口层不用改。
+ * 解析用户档位：管理员永久不限 → 限免期内按订阅档 → 生效订阅 → free。
+ * 会员体系（W10）的数字来自 plans.limits_json，接口层不用改。
  */
 function export_plan_for_user(PDO $pdo, int $uid): string
 {
@@ -95,7 +104,30 @@ function export_plan_for_user(PDO $pdo, int $uid): string
     $role = (string)($stmt->fetchColumn() ?: '');
 
     if (export_role_plan($role) === 'admin') return 'admin';
-    return export_active_grant($pdo, $uid) ? 'granted' : 'free';
+    if (export_active_grant($pdo, $uid)) return 'granted';
+    return billing_plan_code_for_user($pdo, $uid);
+}
+
+/**
+ * 用户实际生效的导出额度：内置档位 + plans.limits_json 覆盖。
+ * 管理员 / 限免档不受订阅影响，仍走内置常量。
+ */
+function export_quota_for(PDO $pdo, string $plan): array
+{
+    $quota = export_quota($plan);
+    if (!in_array($plan, ['free', 'creator', 'pro', 'team'], true)) return $quota;
+
+    $row = billing_plan($pdo, $plan);
+    if (!$row) return $quota;
+
+    $limits = billing_plan_limits($row)['export'];
+    if (!$limits) return $quota;
+
+    $quota = array_merge($quota, $limits);
+    if (!is_array($quota['variants'] ?? null) || !$quota['variants']) {
+        $quota['variants'] = ['preview', 'thumb'];
+    }
+    return $quota;
 }
 
 /** 距次日 00:00（Asia/Shanghai）的秒数，用于 429 的 retry_after */
