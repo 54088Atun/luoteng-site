@@ -16,7 +16,7 @@
 /* SSE 流式契约                                                        */
 /* ------------------------------------------------------------------ */
 
-/** SSE 事件名（白名单，后端冻结） */
+/** SSE 事件名（W2 基础六帧 + W8 Agent 四帧） */
 export type SseEventName =
   | 'meta'
   | 'thinking'
@@ -24,6 +24,10 @@ export type SseEventName =
   | 'delta'
   | 'error'
   | 'done'
+  | 'plan'
+  | 'observation'
+  | 'artifact'
+  | 'ui'
 
 /** 单个 SSE 帧（解析后） */
 export interface SseFrame {
@@ -241,4 +245,91 @@ export interface AgentStep {
   ok?: boolean
   ms?: number
   sources?: AiSource[]
+}
+
+/* ------------------------------------------------------------------ */
+/* W8 Agent 运行时（/api/agent/agent_run.php）                          */
+/* ------------------------------------------------------------------ */
+
+/** `plan` 帧：本次规划出的步骤（最多 4 步） */
+export interface AgentPlanStep {
+  id: number
+  tool: string
+  label: string
+}
+
+/** `observation` 帧：某一步的执行摘要 */
+export interface AgentObservation {
+  step_id: number
+  tool: string
+  ok: boolean
+  summary: string
+  refs?: AiSource[]
+}
+
+/** 素材卡条目（与后端 search_assets / get_asset 的 data.items 对齐） */
+export interface AgentAssetItem {
+  id: number
+  title: string
+  author?: string | null
+  kind: string
+  width?: number | null
+  height?: number | null
+  thumb_path?: string | null
+  license_code?: string
+  license_name?: string
+  commercial_ok?: boolean
+  attribution_required?: boolean
+  attribution_text?: string
+  source_name?: string
+  source_url?: string
+  href?: string
+  tags?: string[]
+}
+
+/** 许可卡（check_license 的 ui 块） */
+export interface AgentLicenseItem {
+  license_name: string
+  commercial_ok: boolean
+  attribution_required: boolean
+  attribution_text?: string
+  download_ok?: boolean
+  export_ok?: boolean
+  notes?: string[]
+}
+
+/** 知识库卡条目（search_kb 的 data.items） */
+export interface AgentKbItem {
+  id: number
+  type: string
+  title: string
+  summary?: string
+  license_name?: string
+  href?: string
+}
+
+/**
+ * 助手页生成式 UI 块（W8）。
+ * 与客服的 `AiUiBlock` 分开：这里多了素材卡 / 许可卡 / 知识库卡，
+ * 且后端 `done.ui` 是 `{ blocks: [...] }` 而不是数组。
+ */
+export type AssistantUiBlock =
+  | { type: 'asset_cards'; title?: string; items: AgentAssetItem[] }
+  | { type: 'asset_card'; title?: string; items: AgentAssetItem[] }
+  | { type: 'license_card'; title?: string; items: AgentLicenseItem[] }
+  | { type: 'kb_cards'; title?: string; items: AgentKbItem[] }
+
+/** 助手页 UI 块白名单（未知类型静默忽略） */
+export const ASSISTANT_UI_BLOCK_TYPES = ['asset_cards', 'asset_card', 'license_card', 'kb_cards'] as const
+
+/** `done` 帧（助手端点）额外字段。`ui` 形状与客服端点不同，故先 Omit 再声明 */
+export interface AgentDone extends Omit<SseDone, 'ui'> {
+  run_id?: number
+  /** 本次估算成本（元） */
+  cost?: number
+  /** 实际执行步数 */
+  steps?: number
+  ai_generated?: boolean
+  /** 助手端点的 ui 是对象而不是数组 */
+  ui?: { blocks?: AssistantUiBlock[] }
 }

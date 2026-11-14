@@ -38,6 +38,7 @@ const props = defineProps({
 const INTERNAL_PATHS = [
   '/assets',
   '/assets/',
+  '/assistant',
   '/kb',
   '/kb/',
   '/contact',

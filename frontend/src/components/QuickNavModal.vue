@@ -105,6 +105,7 @@ const hintText = isTouch ? '搜索' : '⌘K'
 const NAV_ITEMS: NavItem[] = [
   { path: '/', name: '首页', en: 'Home', icon: '🏠', keywords: '主页 开始 home index' },
   { path: '/assets', name: '素材库', en: 'Assets', icon: '🖼️', keywords: '素材 图片 许可 assets license' },
+  { path: '/assistant', name: '小筒助手', en: 'Assistant', icon: '💬', keywords: '助手 ai 小筒 对话 agent assistant 找图 许可' },
   { path: '/kb', name: '知识库', en: 'KB', icon: '📚', keywords: '知识 文章 条目 kb knowledge' },
   { path: '/extras', name: '小玩意', en: 'Extras', icon: '🧩', keywords: '小页面 趣味 集合 extras mini' },
   { path: '/extras/confession', name: '告白墙', en: 'Confession', icon: '💌', keywords: '告白 表白 情书 confession love' },

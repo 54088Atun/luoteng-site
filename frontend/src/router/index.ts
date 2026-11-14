@@ -7,6 +7,7 @@ import AssetDetailView from '@/views/AssetDetailView.vue'
 import AssetSubmitView from '@/views/AssetSubmitView.vue'
 import KbListView from '@/views/KbListView.vue'
 import KbDetailView from '@/views/KbDetailView.vue'
+import AssistantView from '@/views/AssistantView.vue'
 import ContactView from '@/views/ContactView.vue'
 import ExtrasView from '@/views/ExtrasView.vue'
 import ConfessionView from '@/views/ConfessionView.vue'
@@ -108,6 +109,12 @@ const routes: RouteRecordRaw[] = [
     name: 'KbDetail',
     component: KbDetailView,
     meta: { title: '知识条目 - 陆筒分享' }
+  },
+  {
+    path: '/assistant',
+    name: 'Assistant',
+    component: AssistantView,
+    meta: { title: '小筒助手 - 陆筒分享' }
   },
   {
     path: '/contact',

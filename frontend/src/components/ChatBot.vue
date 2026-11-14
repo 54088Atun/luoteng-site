@@ -23,7 +23,15 @@
               <div class="chat-status">{{ status }}</div>
             </div>
           </div>
-          <button class="chat-close" aria-label="关闭" @click="open = false">×</button>
+          <div class="chat-head-actions">
+            <router-link
+              to="/assistant"
+              class="chat-expand"
+              title="打开完整助手页（支持素材卡与执行轨迹）"
+              @click="open = false"
+            >全屏</router-link>
+            <button class="chat-close" aria-label="关闭" @click="open = false">×</button>
+          </div>
         </div>
 
         <div class="chat-body-wrap">
@@ -1392,6 +1400,29 @@ onBeforeUnmount(() => {
 .chat-status {
   font-size: 0.72rem;
   opacity: 0.85;
+}
+
+.chat-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* W8：悬浮面板 → 完整助手页 */
+.chat-expand {
+  padding: 2px 9px;
+  border: 1px solid color-mix(in srgb, var(--accent-ink) 45%, transparent);
+  border-radius: 999px;
+  color: var(--accent-ink);
+  font-size: 0.75rem;
+  line-height: 1.6;
+  text-decoration: none;
+  opacity: 0.9;
+}
+
+.chat-expand:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--accent-ink) 12%, transparent);
 }
 
 .chat-close {

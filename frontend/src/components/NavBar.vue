@@ -133,6 +133,7 @@ const menuOpen = ref(false)
 const navItems = ref<NavItem[]>([
   { id: 'home', label: '首页', type: 'internal', path: '/', match: 'exact' },
   { id: 'assets', label: '素材库', type: 'internal', path: '/assets', match: 'prefix' },
+  { id: 'assistant', label: '小筒助手', type: 'internal', path: '/assistant', match: 'prefix' },
   { id: 'kb', label: '知识库', type: 'internal', path: '/kb', match: 'prefix' },
   { id: 'extras', label: '小玩意', type: 'internal', path: '/extras', match: 'prefix' },
   { id: 'contact', label: '联系我们', type: 'internal', path: '/contact', match: 'prefix' }
@@ -140,7 +141,7 @@ const navItems = ref<NavItem[]>([
 
 // 默认菜单的英文小字提示；后台自定义菜单无对应翻译时留空
 const EN_HINTS: Record<string, string> = {
-  首页: 'Home', 素材库: 'Assets', 知识库: 'KB', 小玩意: 'Extras', 联系我们: 'Contact'
+  首页: 'Home', 素材库: 'Assets', 小筒助手: 'Assistant', 知识库: 'KB', 小玩意: 'Extras', 联系我们: 'Contact'
 }
 const enHint = (nav: NavItem): string => EN_HINTS[nav.label] || ''
 

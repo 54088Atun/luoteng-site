@@ -33,6 +33,14 @@ export interface StreamAiOptions {
   onDelta?: SSECallback
   onError?: SSECallback
   onDone?: SSECallback
+  /** W8：Agent 规划帧 */
+  onPlan?: SSECallback
+  /** W8：单步观察摘要 */
+  onObservation?: SSECallback
+  /** W8：产物帧（v1 预留） */
+  onArtifact?: SSECallback
+  /** W8：生成式 UI 块 */
+  onUi?: SSECallback
   timeoutMs?: number
 }
 
@@ -396,6 +404,12 @@ export function streamChat(opts: StreamChatOptions = {}): Cancellable<StreamResu
 const AI_STREAM_TIMEOUT_MS = 90000
 
 /**
+ * 助手 Agent 整轮上限 90s（后端 AGENT_MAX_SECONDS），前端留 30s 余量。
+ * 比客服的 180s 短，比普通 AI 请求的 90s 长：Agent 要跑多步工具。
+ */
+const AGENT_STREAM_TIMEOUT_MS = 120000
+
+/**
  * 向任意 SSE 端点发一次流式 POST 请求（P0-17）。
  *
  * 与 streamChat() 的分工：本函数是通用客户端，不含客服专属语义（工具轨迹、
@@ -419,7 +433,7 @@ export function streamAiRequest(
   body: unknown,
   opts: StreamAiOptions = {}
 ): Cancellable<StreamResult> {
-  const { onMeta, onThinking, onToolCall, onDelta, onError, onDone } = opts
+  const { onMeta, onThinking, onToolCall, onDelta, onError, onDone, onPlan, onObservation, onArtifact, onUi } = opts
 
   const controller = new AbortController()
   let timedOut = false
@@ -546,6 +560,18 @@ export function streamAiRequest(
             case 'tool_call':
               if (onToolCall) onToolCall(data)
               break
+            case 'plan':
+              if (onPlan) onPlan(data)
+              break
+            case 'observation':
+              if (onObservation) onObservation(data)
+              break
+            case 'artifact':
+              if (onArtifact) onArtifact(data)
+              break
+            case 'ui':
+              if (onUi) onUi(data)
+              break
             case 'delta':
               if (typeof data.text === 'string' && data.text) {
                 text += data.text
@@ -647,6 +673,28 @@ export function streamAiRequest(
   // 供 UI 挂「停止生成」按钮
   promise.cancel = () => controller.abort()
   return promise
+}
+
+/* ================================================================== */
+/* W8 助手 Agent（四帧）                                                */
+/* ================================================================== */
+
+/**
+ * 调用前台导览 Agent「小筒」（/api/agent/agent_run.php）。
+ *
+ * 与 streamAiRequest 的关系：帧解析、CSRF 自愈、超时都在同一处，
+ * 本函数只是把端点与默认超时固定下来，并透传 plan / observation / ui 回调。
+ * 后端 `done.ui` 是 `{ blocks: [...] }`（与客服端点的数组不同），消费方自行取 blocks。
+ */
+export function streamAgent(goal: string, opts: StreamAiOptions = {}): Cancellable<StreamResult> {
+  return streamAiRequest(
+    '/agent/agent_run.php',
+    { goal },
+    {
+      ...opts,
+      timeoutMs: Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : AGENT_STREAM_TIMEOUT_MS
+    }
+  )
 }
 
 /* ================================================================== */
