@@ -124,6 +124,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '会员与额度 - 陆筒分享' }
   },
   {
+    path: '/complaint',
+    name: 'Complaint',
+    component: () => import('@/views/ComplaintView.vue'),
+    meta: { title: '版权与内容投诉 - 陆筒分享' }
+  },
+  {
     path: '/contact',
     name: 'Contact',
     component: ContactView,
@@ -393,6 +399,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '会员与订单 - 管理后台' }
       },
       {
+        path: 'complaints',
+        name: 'AdminComplaints',
+        component: () => import('@/views/admin/AdminComplaintsView.vue'),
+        meta: { title: '投诉工单 - 管理后台' }
+      },
+      {
         path: 'config',
         name: 'AdminConfig',
         component: AdminConfigView,
@@ -565,7 +577,8 @@ function adminPathPerm(path: string): string | null {
     ['/admin/export-quota', 'export'],
     ['/admin/kb', 'kb'],
     ['/admin/agent', 'agent'],
-    ['/admin/billing', 'billing']
+    ['/admin/billing', 'billing'],
+    ['/admin/complaints', 'complaints']
   ]
   const hit = map.find(([p]) => path.startsWith(p))
   return hit ? hit[1] : null

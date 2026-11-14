@@ -77,6 +77,10 @@
           >查看许可原文 →</a>
         </div>
 
+        <p class="detail__note complaint-entry">
+          发现版权或隐私问题？<router-link :to="`/complaint?asset_id=${route.params.id}`">提交投诉</router-link>，我们会在 48 小时内首次响应。
+        </p>
+
         <div v-if="tags.length" class="detail__tags">
           <span v-for="t in tags" :key="t.slug" class="tag">{{ t.name }}</span>
         </div>
@@ -629,6 +633,19 @@ onMounted(async () => {
   margin: 0;
   color: var(--text-3);
   font-size: 0.84rem;
+}
+
+.complaint-entry {
+  margin-top: 12px;
+}
+
+.complaint-entry a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.complaint-entry a:hover {
+  text-decoration: underline;
 }
 .detail__export {
   display: inline-block;

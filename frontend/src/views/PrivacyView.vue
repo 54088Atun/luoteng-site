@@ -363,7 +363,8 @@
         <ul class="pv-list">
           <li>
             <strong>投诉与举报</strong>：对违法有害内容、或对本站个人信息处理有异议，
-            同样通过「联系我们」提交。请写明涉及的内容链接与理由。
+            可通过<RouterLink to="/complaint">版权与内容投诉</RouterLink>或「联系我们」提交；
+            投诉请写明涉及的内容链接与理由，我们承诺 <strong>48 小时内首次响应</strong>。
           </li>
           <li>
             <strong>反馈时限</strong>：我们一般在 <strong>15 个工作日</strong>内答复；

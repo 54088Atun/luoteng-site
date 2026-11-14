@@ -52,7 +52,7 @@
         </el-sub-menu>
 
         <!-- 运营互动 -->
-        <el-sub-menu v-if="menuVisible(['announcements', 'feedback', 'mahjong', 'export', 'billing', 'agent'])" index="grp-ops">
+        <el-sub-menu v-if="menuVisible(['announcements', 'feedback', 'mahjong', 'export', 'billing', 'complaints', 'agent'])" index="grp-ops">
           <template #title>
             <el-icon><Bell /></el-icon>
             <span>运营互动</span>
@@ -71,6 +71,9 @@
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('billing')" index="/admin/billing">
             <span>会员与订单</span>
+          </el-menu-item>
+          <el-menu-item v-if="visibleMenu('complaints')" index="/admin/complaints">
+            <span>投诉工单</span>
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('agent')" index="/admin/agent">
             <span>筒长 Agent</span>

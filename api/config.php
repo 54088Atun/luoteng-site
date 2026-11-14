@@ -25,6 +25,7 @@ const ADMIN_MODULES = [
     'kb'            => '知识库',
     'agent'         => '筒长 Agent',
     'billing'       => '会员与订单',
+    'complaints'    => '投诉工单',
 ];
 
 /**
@@ -58,6 +59,7 @@ function current_admin_module(): ?string {
         'kb.php'             => 'kb',
         'admin_run.php'      => 'agent',
         'billing.php'        => 'billing',
+        'complaints.php'     => 'complaints',
     ];
     return $map[$script] ?? null;
 }
