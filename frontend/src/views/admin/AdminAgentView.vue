@@ -66,8 +66,9 @@ let cancelRun: Cancellable<StreamResult> | null = null
 const kpis = computed(() => {
   const t = summary.value?.totals
   if (!t) return []
+  const todayRuns = summary.value?.today?.runs ?? 0
   return [
-    { label: '今日运行', value: String(summary.value?.today.runs ?? 0), hint: '包含前后台' },
+    { label: '今日运行', value: String(todayRuns), hint: '包含前后台' },
     { label: `${days.value} 日成功率`, value: t.success_rate.toFixed(1) + '%', hint: `${t.ok} / ${t.runs} 次` },
     { label: '平均步数', value: t.avg_steps.toFixed(2), hint: '目标 ≤ 2.6' },
     { label: '平均单轮成本', value: '¥' + t.avg_cost.toFixed(4), hint: '目标 ≤ ¥0.02' },
@@ -75,11 +76,17 @@ const kpis = computed(() => {
   ]
 })
 
+/** useApi 返回 { success, data, message } 信封；这里兼容「已解包 / 未解包」两种情况 */
+function unwrapData(v: unknown): unknown {
+  const r = asRecord(v)
+  return r.data && typeof r.data === 'object' ? r.data : v
+}
+
 async function loadSummary(): Promise<void> {
   loadingSummary.value = true
   try {
     const res = await api.getAgentConsole({ days: days.value })
-    summary.value = res as unknown as AgentConsoleSummary
+    summary.value = unwrapData(res) as AgentConsoleSummary
   } catch (e) {
     console.error('[AdminAgent] 控制台加载失败', e)
     ElMessage.error('控制台数据加载失败')
@@ -94,7 +101,7 @@ async function openRun(row: AgentConsoleRun): Promise<void> {
   detail.value = null
   try {
     const res = await api.getAgentRun(row.id)
-    detail.value = res as unknown as AgentConsoleRunDetail
+    detail.value = unwrapData(res) as AgentConsoleRunDetail
   } catch (e) {
     console.error('[AdminAgent] 运行回放加载失败', e)
     ElMessage.error('运行回放加载失败')
