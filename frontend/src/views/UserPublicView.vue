@@ -58,10 +58,66 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSocialApi } from '@/api/social'
+
+interface PublicUser {
+  id: number | null
+  username: string | null
+  nickname: string | null
+  avatar: string | null
+  bio: string
+  created_at: string | null
+}
+
+interface PublicMini {
+  key: string
+  name: string
+  icon: string
+  description: string
+  url: string
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function parsePublicUser(value: unknown): PublicUser {
+  if (!isRecord(value)) {
+    return { id: null, username: null, nickname: null, avatar: null, bio: '', created_at: null }
+  }
+  return {
+    id: typeof value.id === 'number' ? value.id : null,
+    username: typeof value.username === 'string' ? value.username : null,
+    nickname: typeof value.nickname === 'string' ? value.nickname : null,
+    avatar: typeof value.avatar === 'string' ? value.avatar : null,
+    bio: typeof value.bio === 'string' ? value.bio : '',
+    created_at: typeof value.created_at === 'string' ? value.created_at : null
+  }
+}
+
+function parsePublicMini(value: unknown): PublicMini | null {
+  if (!isRecord(value) || typeof value.key !== 'string' || typeof value.name !== 'string' || typeof value.url !== 'string') {
+    return null
+  }
+  return {
+    key: value.key,
+    name: value.name,
+    icon: typeof value.icon === 'string' ? value.icon : '',
+    description: typeof value.description === 'string' ? value.description : '',
+    url: value.url
+  }
+}
+
+function responseError(response: unknown): string {
+  if (isRecord(response)) {
+    if (typeof response.msg === 'string' && response.msg) return response.msg
+    if (typeof response.message === 'string' && response.message) return response.message
+  }
+  return '该作者不存在或暂无公开内容'
+}
 
 const route = useRoute()
 const socialApi = useSocialApi()
@@ -69,45 +125,47 @@ const socialApi = useSocialApi()
 const loading = ref(true)
 const loaded = ref(false)
 const errorText = ref('')
-const user = ref({})
-const minis = ref([])
+const user = ref<PublicUser>(parsePublicUser(null))
+const minis = ref<PublicMini[]>([])
 
-const displayName = computed(() => user.value.nickname || user.value.username || '神秘作者')
-const initial = computed(() => (displayName.value || '?').trim().charAt(0).toUpperCase())
-const miniCount = computed(() => minis.value.length)
-const joinYear = computed(() => {
+const displayName = computed<string>(() => user.value.nickname || user.value.username || '神秘作者')
+const initial = computed<string>(() => (displayName.value || '?').trim().charAt(0).toUpperCase())
+const miniCount = computed<number>(() => minis.value.length)
+const joinYear = computed<number | ''>(() => {
   const d = user.value.created_at ? new Date(user.value.created_at) : null
   return d && !Number.isNaN(d.getTime()) ? d.getFullYear() : ''
 })
-const avatarSrc = computed(() => {
+const avatarSrc = computed<string>(() => {
   const av = user.value.avatar
   if (!av) return ''
   if (av.startsWith('/') || av.startsWith('http')) return av
   return av.includes('/') ? '/' + av : '/uploads/avatars/' + av
 })
 
-function isImageIcon(v) {
-  if (!v || typeof v !== 'string') return false
+function isImageIcon(v: string): boolean {
+  if (!v) return false
   return /^https?:\/\//i.test(v) || v.startsWith('/uploads/')
 }
 
-onMounted(async () => {
-  const id = parseInt(route.params.id)
+onMounted(async (): Promise<void> => {
+  const id = Number.parseInt(String(route.params.id), 10)
   if (!id) {
     errorText.value = '作者不存在'
     loading.value = false
     loaded.value = true
     return
   }
-  const res = await socialApi.author(id)
+  const res: unknown = await socialApi.author(id)
   loading.value = false
   loaded.value = true
-  if (res.ok) {
-    user.value = res.user || {}
-    minis.value = res.minis || []
+  if (isRecord(res) && res.ok === true) {
+    user.value = parsePublicUser(res.user)
+    minis.value = Array.isArray(res.minis)
+      ? res.minis.map(parsePublicMini).filter((mini): mini is PublicMini => mini !== null)
+      : []
     document.title = `${displayName.value} 的主页 - 陆筒工作室`
   } else {
-    errorText.value = res.msg || res.message || '该作者不存在或暂无公开内容'
+    errorText.value = responseError(res)
   }
 })
 </script>

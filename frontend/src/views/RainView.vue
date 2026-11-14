@@ -80,17 +80,33 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAi } from '@/composables/useAi'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 
+type SceneId = 'rain' | 'thunder' | 'fire' | 'ocean' | 'cafe'
+
+interface Scene {
+  id: SceneId
+  emoji: string
+  label: string
+  title: string
+  desc: string
+  message: string
+  src: string
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
 const route = useRoute()
 const router = useRouter()
 const { ask } = useAi()
 
-const scenes = [
+const scenes: Scene[] = [
   { id: 'rain', emoji: '🌧️', label: '雨声', title: '雨声', desc: '淅淅沥沥，让心静下来', message: '心烦的时候，听听雨声会好一点', src: '/pages/audio/ambient/rain.mp3' },
   { id: 'thunder', emoji: '⛈️', label: '雷雨', title: '雷雨', desc: '雷鸣雨落，气势磅礴', message: '让雷声盖过一切烦恼', src: '/pages/audio/ambient/thunder.mp3' },
   { id: 'fire', emoji: '🔥', label: '篝火', title: '篝火', desc: '噼啪作响，温暖安心', message: '温暖的火光，驱散心里的寒意', src: '/pages/audio/ambient/fire.mp3' },
@@ -98,11 +114,11 @@ const scenes = [
   { id: 'cafe', emoji: '☕', label: '咖啡馆', title: '咖啡馆', desc: '杯碟轻响，低声细语', message: '想象坐在安静的咖啡馆，喝一杯热牛奶', src: '/pages/audio/ambient/cafe.mp3' }
 ]
 
-const activeId = ref('rain')
+const activeId = ref<SceneId>('rain')
 const volume = ref(50)
 const playing = ref(false)
 
-const activeScene = computed(() => scenes.find((s) => s.id === activeId.value) || scenes[0])
+const activeScene = computed<Scene>(() => scenes.find((s) => s.id === activeId.value) || scenes[0])
 
 // ---- AI：写一句此时的话 ----
 const aiLoading = ref(false)
@@ -111,7 +127,7 @@ const aiError = ref('')
 const aiNeedLogin = ref(false)
 let aiSeq = 0 // 防止切换场景 / 卸载后旧请求回写
 
-async function writeLine() {
+async function writeLine(): Promise<void> {
   if (aiLoading.value) return
   const seq = ++aiSeq
   const scene = activeScene.value
@@ -122,14 +138,14 @@ async function writeLine() {
   const res = await ask('你是擅长写氛围短句的文案，30字内中文', `我正听着${scene.label}放松，给我一句安静治愈的话`, {
     scene: 'rain',
     // P0-17 逐字渲染：带 seq 守卫，切场景/卸载后旧流的增量不得写回
-    onDelta: (d) => {
+    onDelta: (d: unknown): void => {
       if (seq !== aiSeq) return
-      if (d && typeof d.text === 'string') aiText.value += d.text
+      if (isRecord(d) && typeof d.text === 'string') aiText.value += d.text
     }
   })
   if (seq !== aiSeq) return
   aiLoading.value = false
-  if (res.ok) {
+  if (res.ok && typeof res.text === 'string') {
     aiText.value = res.text
   } else if (res.needLogin) {
     aiNeedLogin.value = true
@@ -138,14 +154,14 @@ async function writeLine() {
   }
 }
 
-function goLogin() {
-  router.push({ query: { ...route.query, action: 'login' } })
+function goLogin(): void {
+  void router.push({ query: { ...route.query, action: 'login' } })
 }
 
 // ---- 音频播放：本地环境音 MP3（源自 rivea0/ambient-sounds-web-components，MIT） ----
-let audioEl = null
+let audioEl: HTMLAudioElement | null = null
 
-function ensureAudio() {
+function ensureAudio(): HTMLAudioElement {
   if (audioEl) return audioEl
   audioEl = new Audio()
   audioEl.loop = true
@@ -154,21 +170,21 @@ function ensureAudio() {
   return audioEl
 }
 
-function currentSrc() {
+function currentSrc(): string {
   return activeScene.value.src
 }
 
-async function playCurrent() {
+async function playCurrent(): Promise<void> {
   const el = ensureAudio()
   el.src = currentSrc()
   try {
     await el.play()
-  } catch (e) {
+  } catch {
     playing.value = false
   }
 }
 
-function stopPlayback() {
+function stopPlayback(): void {
   if (audioEl) {
     audioEl.pause()
     audioEl.removeAttribute('src')
@@ -176,7 +192,7 @@ function stopPlayback() {
   }
 }
 
-async function toggle() {
+async function toggle(): Promise<void> {
   if (playing.value) {
     stopPlayback()
     playing.value = false
@@ -186,11 +202,11 @@ async function toggle() {
   await playCurrent()
 }
 
-function onVolume() {
+function onVolume(): void {
   if (audioEl) audioEl.volume = Math.max(0, Math.min(1, volume.value / 100))
 }
 
-function selectScene(id) {
+function selectScene(id: SceneId): void {
   if (id === activeId.value) return
   activeId.value = id
   // 清掉旧场景的 AI 结果/请求
@@ -200,7 +216,7 @@ function selectScene(id) {
   aiError.value = ''
   aiNeedLogin.value = false
   // 播放中则无缝切换声源
-  if (playing.value) playCurrent()
+  if (playing.value) void playCurrent()
 }
 
 onUnmounted(() => {

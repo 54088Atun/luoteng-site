@@ -146,12 +146,29 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAi } from '@/composables/useAi'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
+
+interface SecretNote {
+  id?: string
+  text: string
+  ts?: string
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function isSecretNote(value: unknown): value is SecretNote {
+  return isRecord(value) &&
+    (value.id === undefined || typeof value.id === 'string') &&
+    typeof value.text === 'string' &&
+    (value.ts === undefined || typeof value.ts === 'string')
+}
 
 const route = useRoute()
 const router = useRouter()
@@ -159,7 +176,7 @@ const auth = useAuthStore()
 const { ask } = useAi()
 
 // Konami 指令：↑ ↑ ↓ ↓ ← → ← → B A
-const keyGroups = [
+const keyGroups: string[][] = [
   ['↑', '↑', '↓', '↓'],
   ['←', '→', '←', '→'],
   ['B', 'A']
@@ -174,20 +191,20 @@ const draft = ref('')
 const sealTip = ref('')
 const sealOk = ref(false)
 const opened = ref(false)
-const notes = ref([])
+const notes = ref<SecretNote[]>([])
 
 const aiLoading = ref(false)
 const aiLine = ref('')
 const aiError = ref('')
 
-onMounted(async () => {
+onMounted(async (): Promise<void> => {
   loadNotes()
   // App 启动时会异步核对会话，此处兜底避免登录用户刷新后短暂看到「上锁」
   if (!auth.user) {
     checking.value = true
     try {
       await auth.checkSession()
-    } catch (e) {
+    } catch {
       // 保持未登录态即可
     } finally {
       checking.value = false
@@ -195,44 +212,46 @@ onMounted(async () => {
   }
 })
 
-function openLogin() {
-  router.push({ query: { ...route.query, action: 'login' } })
+function openLogin(): void {
+  void router.push({ query: { ...route.query, action: 'login' } })
 }
 
-function loadNotes() {
+function loadNotes(): void {
   try {
     const raw = localStorage.getItem(NOTES_KEY)
     if (!raw) {
       notes.value = []
       return
     }
-    const arr = JSON.parse(raw)
+    const arr: unknown = JSON.parse(raw)
     if (!Array.isArray(arr)) {
       notes.value = []
       return
     }
-    notes.value = arr.filter((n) => n && typeof n.text === 'string' && n.text.trim()).slice(0, MAX_NOTES)
-  } catch (e) {
+    notes.value = arr
+      .filter((n: unknown): n is SecretNote => isSecretNote(n) && n.text.trim().length > 0)
+      .slice(0, MAX_NOTES)
+  } catch {
     notes.value = []
   }
 }
 
-function persistNotes() {
+function persistNotes(): void {
   try {
     localStorage.setItem(NOTES_KEY, JSON.stringify(notes.value.slice(0, MAX_NOTES)))
-  } catch (e) {
+  } catch {
     // 隐私模式等场景下写入失败，仅提示一次
   }
 }
 
-function sealNow() {
+function sealNow(): void {
   const text = draft.value.trim()
   if (!text) {
     sealTip.value = '写点什么，再封存。'
     sealOk.value = false
     return
   }
-  const card = {
+  const card: SecretNote = {
     id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     text,
     ts: new Date().toISOString()
@@ -247,7 +266,7 @@ function sealNow() {
   sealOk.value = true
 }
 
-function formatCardDate(iso) {
+function formatCardDate(iso?: string): string {
   if (!iso) return ''
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return iso
@@ -263,7 +282,7 @@ function formatCardDate(iso) {
     .replace(/\//g, '.')
 }
 
-async function writeBlessing() {
+async function writeBlessing(): Promise<void> {
   if (aiLoading.value) return
   if (!auth.isLoggedIn) {
     openLogin()
@@ -279,13 +298,13 @@ async function writeBlessing() {
     '为这个只给 Konami 有缘人的隐藏角落写一句留言',
     {
       scene: 'secret',
-      onDelta: (d) => {
-        if (d && typeof d.text === 'string') aiLine.value += d.text
+      onDelta: (d: unknown): void => {
+        if (isRecord(d) && typeof d.text === 'string') aiLine.value += d.text
       }
     }
   )
   aiLoading.value = false
-  if (res.ok) {
+  if (res.ok && typeof res.text === 'string') {
     aiLine.value = res.text
   } else if (res.needLogin) {
     aiLine.value = prevLine

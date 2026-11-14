@@ -71,43 +71,83 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useConfessionsApi } from '@/api/confessions'
+
+type EntityId = string | number
+type MessageType = '' | 'success' | 'error'
+
+interface ConfessionItem {
+  id: EntityId
+  user_id: EntityId
+  nickname: string
+  author_nickname: string
+  content: string
+  created_at: string
+  like_count: number
+  liked: boolean
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function isEntityId(value: unknown): value is EntityId {
+  return typeof value === 'string' || typeof value === 'number'
+}
+
+function isConfession(value: unknown): value is ConfessionItem {
+  return isRecord(value) &&
+    isEntityId(value.id) &&
+    isEntityId(value.user_id) &&
+    typeof value.nickname === 'string' &&
+    typeof value.author_nickname === 'string' &&
+    typeof value.content === 'string' &&
+    typeof value.created_at === 'string' &&
+    typeof value.like_count === 'number' &&
+    typeof value.liked === 'boolean'
+}
+
+function responseMessage(response: unknown, fallback: string): string {
+  return isRecord(response) && typeof response.message === 'string' && response.message
+    ? response.message
+    : fallback
+}
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const { fetchList, post: postConfession, remove: removeConfession, toggleLike: apiToggleLike } = useConfessionsApi()
 
-const confessions = ref([])
+const confessions = ref<ConfessionItem[]>([])
 const loading = ref(false)
 const submitting = ref(false)
 const content = ref('')
 const isAnonymous = ref(true)
 const displayCount = ref(10)
 const message = ref('')
-const messageType = ref('')
+const messageType = ref<MessageType>('')
 
-let pollTimer = null
+let pollTimer: number | null = null
 let lastCount = 0
 
-const visibleConfessions = computed(() => confessions.value.slice(0, displayCount.value))
+const visibleConfessions = computed<ConfessionItem[]>(() => confessions.value.slice(0, displayCount.value))
 
-function canDelete(item) {
+function canDelete(item: ConfessionItem): boolean {
   if (!auth.isLoggedIn) return false
   const uid = auth.user?.id
-  return uid && (Number(item.user_id) === Number(uid) || auth.isAdmin)
+  return Boolean(uid && (Number(item.user_id) === Number(uid) || auth.isAdmin))
 }
 
-function displayAuthor(item) {
+function displayAuthor(item: ConfessionItem): string {
   if (item.nickname === '匿名') return '匿名'
   return item.author_nickname || item.nickname || '匿名'
 }
 
-function formatTime(value) {
+function formatTime(value: string): string {
   if (!value) return ''
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return value
@@ -119,35 +159,35 @@ function formatTime(value) {
   })
 }
 
-function showMessage(text, type) {
+function showMessage(text: string, type: Exclude<MessageType, ''>): void {
   message.value = text
   messageType.value = type
 }
 
-function clearMessage() {
+function clearMessage(): void {
   message.value = ''
 }
 
-function openLogin() {
-  router.push({ query: { ...route.query, action: 'login' } })
+function openLogin(): void {
+  void router.push({ query: { ...route.query, action: 'login' } })
 }
 
-async function loadConfessions() {
+async function loadConfessions(): Promise<void> {
   loading.value = confessions.value.length === 0
-  const res = await fetchList()
+  const res: unknown = await fetchList()
   loading.value = false
 
-  if (res.ok) {
-    confessions.value = res.confessions || []
+  if (isRecord(res) && res.ok === true) {
+    confessions.value = Array.isArray(res.confessions) ? res.confessions.filter(isConfession) : []
     if (confessions.value.length !== lastCount) {
       lastCount = confessions.value.length
     }
   } else {
-    showMessage(res.message || '加载失败', 'error')
+    showMessage(responseMessage(res, '加载失败'), 'error')
   }
 }
 
-async function post() {
+async function post(): Promise<void> {
   clearMessage()
   if (!auth.isLoggedIn) {
     openLogin()
@@ -159,58 +199,58 @@ async function post() {
 
   submitting.value = true
   const nickname = isAnonymous.value ? '' : (auth.user?.nickname || '')
-  const res = await postConfession(text, nickname)
+  const res: unknown = await postConfession(text, nickname)
   submitting.value = false
 
-  if (res.ok) {
+  if (isRecord(res) && res.ok === true) {
     content.value = ''
-    showMessage(res.message || '发布成功', 'success')
+    showMessage(responseMessage(res, '发布成功'), 'success')
     await loadConfessions()
-  } else if (res._status === 401) {
+  } else if (isRecord(res) && res._status === 401) {
     openLogin()
   } else {
-    showMessage(res.message || '发布失败', 'error')
+    showMessage(responseMessage(res, '发布失败'), 'error')
   }
 }
 
-async function remove(id) {
+async function remove(id: EntityId): Promise<void> {
   if (!confirm('确定删除这条留言吗？')) return
-  const res = await removeConfession(id)
-  if (res.ok) {
+  const res: unknown = await removeConfession(id)
+  if (isRecord(res) && res.ok === true) {
     await loadConfessions()
   } else {
-    showMessage(res.message || '删除失败', 'error')
+    showMessage(responseMessage(res, '删除失败'), 'error')
   }
 }
 
-async function toggleLike(item) {
+async function toggleLike(item: ConfessionItem): Promise<void> {
   if (!auth.isLoggedIn) {
     openLogin()
     return
   }
 
-  const res = await apiToggleLike(item.id)
-  if (res.ok) {
+  const res: unknown = await apiToggleLike(item.id)
+  if (isRecord(res) && res.ok === true && typeof res.liked === 'boolean' && typeof res.like_count === 'number') {
     item.liked = res.liked
     item.like_count = res.like_count
-  } else if (res._status === 401) {
+  } else if (isRecord(res) && res._status === 401) {
     openLogin()
   } else {
-    showMessage(res.message || '操作失败', 'error')
+    showMessage(responseMessage(res, '操作失败'), 'error')
   }
 }
 
-function loadMore() {
+function loadMore(): void {
   displayCount.value += 10
 }
 
 onMounted(() => {
-  loadConfessions()
+  void loadConfessions()
   pollTimer = window.setInterval(loadConfessions, 5000)
 })
 
 onUnmounted(() => {
-  if (pollTimer) window.clearInterval(pollTimer)
+  if (pollTimer !== null) window.clearInterval(pollTimer)
 })
 </script>
 

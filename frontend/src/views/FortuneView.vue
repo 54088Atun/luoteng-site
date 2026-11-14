@@ -116,14 +116,44 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAi } from '@/composables/useAi'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 import SpeakButton from '@/components/SpeakButton.vue'
 
-const fortunes = [
+type FortuneLevel = 'mild' | 'medium' | 'hot' | 'extreme'
+
+interface Fortune {
+  level: FortuneLevel
+  label: string
+  emoji: string
+  text: string
+}
+
+interface FortuneHistoryItem extends Fortune {
+  date: string
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function isFortuneLevel(value: unknown): value is FortuneLevel {
+  return value === 'mild' || value === 'medium' || value === 'hot' || value === 'extreme'
+}
+
+function isFortuneHistoryItem(value: unknown): value is FortuneHistoryItem {
+  return isRecord(value) &&
+    isFortuneLevel(value.level) &&
+    typeof value.label === 'string' &&
+    typeof value.emoji === 'string' &&
+    typeof value.text === 'string' &&
+    typeof value.date === 'string'
+}
+
+const fortunes: Fortune[] = [
   { level: 'mild', label: '平胡', emoji: '🀄', text: '今日平平，恰似一手平和，不多不少刚刚好。\n放慢半拍，喝杯热茶，别让小事乱了自己的阵脚。' },
   { level: 'medium', label: '断幺九', emoji: '🀫', text: '今日藏着一点小惊喜，好运正拐着弯朝你来。\n先别急着下结论，等一等，自会有人来送牌。' },
   { level: 'medium', label: '对对胡', emoji: '🀙', text: '今日喜事成双，贵人两面。\n手气正旺时记得见好就收，留三分给明天。' },
@@ -136,8 +166,8 @@ const route = useRoute()
 const router = useRouter()
 const { ask } = useAi()
 
-const history = ref([])
-const drawn = ref(null)      // 今日已抽的签（对象含 date/label/text/emoji/level）
+const history = ref<FortuneHistoryItem[]>([])
+const drawn = ref<FortuneHistoryItem | null>(null)      // 今日已抽的签（对象含 date/label/text/emoji/level）
 const alreadyToday = ref(false)
 const drawing = ref(false)
 const tipText = ref('')
@@ -150,30 +180,30 @@ const loginTip = ref(false)
 const signWriting = ref(false)
 const signDone = ref(false)
 
-let tipTimer = null
+let tipTimer: number | null = null
 
-function localDateStr() {
+function localDateStr(): string {
   const d = new Date()
-  const pad = (n) => String(n).padStart(2, '0')
+  const pad = (n: number): string => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
-function readHistory() {
+function readHistory(): void {
   try {
-    const raw = JSON.parse(localStorage.getItem('fortune_history') || '[]')
-    history.value = Array.isArray(raw) ? raw.slice(0, 20) : []
-  } catch (e) {
+    const raw: unknown = JSON.parse(localStorage.getItem('fortune_history') || '[]')
+    history.value = Array.isArray(raw) ? raw.filter(isFortuneHistoryItem).slice(0, 20) : []
+  } catch {
     history.value = []
   }
 }
 
-function flashTip(text) {
+function flashTip(text: string): void {
   tipText.value = text
-  if (tipTimer) window.clearTimeout(tipTimer)
+  if (tipTimer !== null) window.clearTimeout(tipTimer)
   tipTimer = window.setTimeout(() => { tipText.value = '' }, 2800)
 }
 
-function draw() {
+function draw(): void {
   if (alreadyToday.value) {
     flashTip('今天已经抽过啦，把好运留回牌堆，明天再来一筒。')
     return
@@ -186,10 +216,10 @@ function draw() {
     const f = fortunes[Math.floor(Math.random() * fortunes.length)]
     const date = localDateStr()
 
-    try { localStorage.setItem('fortune_draw_date', date) } catch (e) { /* 隐私模式等场景静默 */ }
+    try { localStorage.setItem('fortune_draw_date', date) } catch { /* 隐私模式等场景静默 */ }
     history.value.unshift({ date, ...f })
     if (history.value.length > 20) history.value.length = 20
-    try { localStorage.setItem('fortune_history', JSON.stringify(history.value)) } catch (e) { /* 同上 */ }
+    try { localStorage.setItem('fortune_history', JSON.stringify(history.value)) } catch { /* 同上 */ }
 
     drawn.value = history.value[0]
     alreadyToday.value = true
@@ -201,50 +231,51 @@ function draw() {
   }, 760)
 }
 
-async function aiWriteSign() {
-  if (signWriting.value || !drawn.value) return
-  const { label } = drawn.value
-  const date = drawn.value.date || localDateStr()
+async function aiWriteSign(): Promise<void> {
+  const current = drawn.value
+  if (signWriting.value || !current) return
+  const { label } = current
+  const date = current.date || localDateStr()
   signWriting.value = true
   signDone.value = false
   loginTip.value = false
   // P0-17 逐字渲染：先清空静态签文，边收边写；失败则回滚成原文，避免留下半句
-  const staticText = drawn.value.text
-  drawn.value.text = ''
+  const staticText = current.text
+  current.text = ''
   const r = await ask(
     '你是陆筒工作室的AI签文写手：风格温柔治愈、带一点麻将趣味，用中文写两行短签文，第一行点题，第二行给一句行动提醒，两行合计不超过40字；不要引号、不要标题、不要解释、不要落款日期。',
     `今天是${date}，抽中麻将签「${label}」。请结合日期即兴现写今日签文。`,
     {
       scene: 'sign',
-      onDelta: (d) => {
-        if (d && typeof d.text === 'string') drawn.value.text += d.text
+      onDelta: (d: unknown): void => {
+        if (isRecord(d) && typeof d.text === 'string') current.text += d.text
       }
     }
   )
   signWriting.value = false
-  if (r.ok) {
-    drawn.value.text = r.text.replace(/\n{2,}/g, '\n').trim()
+  if (r.ok && typeof r.text === 'string') {
+    current.text = r.text.replace(/\n{2,}/g, '\n').trim()
     // 同步写回本地手记（今天那条），再次打开页面仍是 AI 签文
     const hit = history.value.find((h) => h.date === date)
     if (hit) {
-      hit.text = drawn.value.text
-      try { localStorage.setItem('fortune_history', JSON.stringify(history.value)) } catch (e) { /* 忽略 */ }
+      hit.text = current.text
+      try { localStorage.setItem('fortune_history', JSON.stringify(history.value)) } catch { /* 忽略 */ }
     }
     signDone.value = true
   } else if (r.needLogin) {
-    drawn.value.text = staticText
+    current.text = staticText
     loginTip.value = true
   } else {
-    drawn.value.text = staticText
+    current.text = staticText
     flashTip(r.message || 'AI 走神了，稍后再试')
   }
 }
 
-function openLogin() {
-  router.push({ query: { ...route.query, action: 'login' } })
+function openLogin(): void {
+  void router.push({ query: { ...route.query, action: 'login' } })
 }
 
-async function aiExplain() {
+async function aiExplain(): Promise<void> {
   if (aiLoading.value) return
   aiLoading.value = true
   aiText.value = ''
@@ -255,13 +286,13 @@ async function aiExplain() {
     {
       scene: 'unlock',
       // P0-17 逐字渲染：首字到达即上屏
-      onDelta: (d) => {
-        if (d && typeof d.text === 'string') aiText.value += d.text
+      onDelta: (d: unknown): void => {
+        if (isRecord(d) && typeof d.text === 'string') aiText.value += d.text
       }
     }
   )
   aiLoading.value = false
-  if (r.ok) {
+  if (r.ok && typeof r.text === 'string') {
     aiText.value = r.text
   } else if (r.needLogin) {
     loginTip.value = true
@@ -283,7 +314,7 @@ onMounted(() => {
     if (hit) drawn.value = hit
     if (drawDate !== today) {
       // 旧格式或缺失时归一化为本地 yyyy-mm-dd，保证次日起逻辑一致
-      try { localStorage.setItem('fortune_draw_date', today) } catch (e) { /* 忽略 */ }
+      try { localStorage.setItem('fortune_draw_date', today) } catch { /* 忽略 */ }
     }
   }
 })

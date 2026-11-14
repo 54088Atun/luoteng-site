@@ -103,11 +103,29 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAi } from '@/composables/useAi'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
+
+interface Question {
+  q: string
+  opts: string[]
+  scores: number[]
+}
+
+interface LuckResult {
+  max: number
+  name: string
+  emoji: string
+  pct: number
+  desc: string
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
 
 const route = useRoute()
 const router = useRouter()
@@ -116,7 +134,7 @@ const { ask } = useAi()
 const optionLetters = ['A', 'B', 'C', 'D']
 
 // 沿用旧题库：5 道麻将情境题，每题 4 选项，得分 0-3
-const questions = [
+const questions: Question[] = [
   { q: '起手牌很差你会？', opts: ['直接弃胡防守', '看看能不能做七对', '坚持做清一色', '相信自己能逆天改命'], scores: [0, 1, 2, 3] },
   { q: '对家一直碰你的牌你？', opts: ['无所谓，让他碰', '稍微有点不爽', '开始盯他的牌', '心态炸了，乱打'], scores: [0, 1, 2, 3] },
   { q: '上家打出生张你会？', opts: ['谨慎，不碰', '碰了再说', '果断吃进做大牌', '杠！杠上开花'], scores: [0, 1, 2, 3] },
@@ -125,7 +143,7 @@ const questions = [
 ]
 
 // 五档结果：0-3 / 4-7 / 8-10 / 11-13 / 14-15（pct 为档位进度条宽度）
-const results = [
+const results: LuckResult[] = [
   { max: 3, name: '霉运', emoji: '🀫', pct: 15, desc: '今天牌运不太好，建议少打多观察。放平心态，好运总会来的。' },
   { max: 7, name: '平运', emoji: '🀄', pct: 40, desc: '平平淡淡才是真。今天适合小打小闹，不求大牌只求不点炮。' },
   { max: 10, name: '小吉', emoji: '🀙', pct: 65, desc: '牌运上升中！今天有不错的胡牌机会，保持冷静不要贪心。' },
@@ -135,7 +153,7 @@ const results = [
 
 const currentIdx = ref(0)
 const totalScore = ref(0)
-const selectedIdx = ref(null)
+const selectedIdx = ref<number | null>(null)
 const locked = ref(false)
 
 // AI 点评状态
@@ -144,21 +162,21 @@ const aiText = ref('')
 const aiError = ref('')
 const aiNeedLogin = ref(false)
 
-const reduceMotion =
+const reduceMotion: boolean =
   typeof window !== 'undefined' &&
-  window.matchMedia &&
+  typeof window.matchMedia === 'function' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-let stepTimer = null
+let stepTimer: number | null = null
 
-const maxScore = computed(() => questions.length * 3) // 15
-const finished = computed(() => currentIdx.value >= questions.length)
-const currentNo = computed(() => Math.min(currentIdx.value + 1, questions.length))
-const currentQuestion = computed(() => questions[Math.min(currentIdx.value, questions.length - 1)])
-const currentResult = computed(() => results.find((r) => totalScore.value <= r.max) || results[results.length - 1])
-const barPct = computed(() => currentResult.value.pct)
+const maxScore = computed<number>(() => questions.length * 3) // 15
+const finished = computed<boolean>(() => currentIdx.value >= questions.length)
+const currentNo = computed<number>(() => Math.min(currentIdx.value + 1, questions.length))
+const currentQuestion = computed<Question>(() => questions[Math.min(currentIdx.value, questions.length - 1)])
+const currentResult = computed<LuckResult>(() => results.find((r) => totalScore.value <= r.max) || results[results.length - 1])
+const barPct = computed<number>(() => currentResult.value.pct)
 
-function choose(i) {
+function choose(i: number): void {
   if (locked.value || finished.value) return
   selectedIdx.value = i
   totalScore.value += currentQuestion.value.scores[i]
@@ -167,15 +185,15 @@ function choose(i) {
   stepTimer = window.setTimeout(advance, reduceMotion ? 0 : 320)
 }
 
-function advance() {
+function advance(): void {
   stepTimer = null
   currentIdx.value += 1
   locked.value = false
   selectedIdx.value = null
 }
 
-function restart() {
-  if (stepTimer) {
+function restart(): void {
+  if (stepTimer !== null) {
     window.clearTimeout(stepTimer)
     stepTimer = null
   }
@@ -189,7 +207,7 @@ function restart() {
   aiNeedLogin.value = false
 }
 
-async function askAi() {
+async function askAi(): Promise<void> {
   if (aiLoading.value) return
   aiText.value = ''
   aiError.value = ''
@@ -202,28 +220,28 @@ async function askAi() {
     {
       scene: 'luck',
       // P0-17 逐字渲染：首字到达即上屏
-      onDelta: (d) => {
-        if (d && typeof d.text === 'string') aiText.value += d.text
+      onDelta: (d: unknown): void => {
+        if (isRecord(d) && typeof d.text === 'string') aiText.value += d.text
       }
     }
   )
 
   aiLoading.value = false
-  if (res && res.ok && res.text) {
+  if (res.ok && typeof res.text === 'string' && res.text) {
     aiText.value = res.text
-  } else if (res && res.needLogin) {
+  } else if (res.needLogin) {
     aiNeedLogin.value = true
   } else {
-    aiError.value = (res && res.message) || 'AI 牌运师刚好在洗牌，稍后再试一次吧'
+    aiError.value = res.message || 'AI 牌运师刚好在洗牌，稍后再试一次吧'
   }
 }
 
-function goLogin() {
-  router.push({ query: { ...route.query, action: 'login' } })
+function goLogin(): void {
+  void router.push({ query: { ...route.query, action: 'login' } })
 }
 
 onBeforeUnmount(() => {
-  if (stepTimer) {
+  if (stepTimer !== null) {
     window.clearTimeout(stepTimer)
     stepTimer = null
   }
