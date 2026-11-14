@@ -162,14 +162,38 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { ArrowRight, ArrowUpRight, Plus } from 'lucide-vue-next'
 import { useAssetApi, assetPreview, licenseBadge } from '@/api/assets'
+import type { AssetLike } from '@/api/assets'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal'
 import { useMaintenance } from '@/composables/useMaintenance'
 import { thumbSrcset } from '@/utils/imageUrl'
 import BannerCarousel from '@/components/BannerCarousel.vue'
+
+/** 首页目录行用到的素材字段 */
+interface HomeAsset extends AssetLike {
+  id: number
+  title: string
+  source_name?: string | null
+  created_at?: string | null
+}
+
+/** 轮播切换载荷（BannerCarousel 的 change 事件） */
+interface BannerPayload {
+  index: number
+  total: number
+  banner: unknown
+}
+
+/** 小玩意入口 */
+interface MiniPage {
+  name: string
+  desc: string
+  to: string
+  key: string
+}
 
 const { getAssets } = useAssetApi()
 
@@ -179,11 +203,11 @@ mnt.load()
 
 /* ---------------- 素材库目录：接口数据，首页只取最近 6 件 ---------------- */
 const ASSETS_LIMIT = 6
-const assets = ref([])
+const assets = ref<HomeAsset[]>([])
 const assetTotal = ref(0)
 const assetsLoading = ref(true)
 
-async function loadAssets() {
+async function loadAssets(): Promise<void> {
   assetsLoading.value = true
   const res = await getAssets({ page: 1, limit: ASSETS_LIMIT })
   assetsLoading.value = false
@@ -193,12 +217,12 @@ async function loadAssets() {
 }
 
 // 目录序号：01 … 06
-function padNo(i) {
+function padNo(i: number): string {
   return String(i + 1).padStart(2, '0')
 }
 
 // created_at 形如「2026-07-28 12:20:45」，目录里只显示到月份
-function formatMonth(value) {
+function formatMonth(value?: string | null): string {
   const m = /^(\d{4})-(\d{2})/.exec(String(value || ''))
   return m ? `${m[1]}.${m[2]}` : ''
 }
@@ -207,7 +231,7 @@ function formatMonth(value) {
 const localTime = ref(new Date().toLocaleTimeString('zh-CN', { hour12: false }))
 let timeTimer = 0
 
-function tickTime() {
+function tickTime(): void {
   localTime.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
 }
 
@@ -223,8 +247,8 @@ onBeforeUnmount(() => {
 })
 
 /* ---------------- 滚动显现：作品目录行 / 小页面入口 ---------------- */
-const worksRef = ref(null)
-const miniRef = ref(null)
+const worksRef = ref<HTMLElement | null>(null)
+const miniRef = ref<HTMLElement | null>(null)
 useScrollRevealGroup(worksRef, { selector: '.work', once: false })
 useScrollRevealGroup(miniRef, { selector: '.mini', once: false })
 
@@ -233,27 +257,27 @@ useScrollRevealGroup(miniRef, { selector: '.mini', once: false })
    保证右侧栏位始终有内容、版式不塌。 */
 const PLATE_FALLBACK_DESC = '图版不按季更新，攒够一批才换。这里同时放着做完的与只做了一半的，留下的空白占位就是还没长齐的部分。'
 
-const activeBanner = ref(null)
+const activeBanner = ref<{ description?: string | null } | null>(null)
 const bannerIndex = ref(0)
 const bannerTotal = ref(0)
 
 // 以文案本身作为过渡 key：文案相同则不播放动画，避免首屏异步加载时无谓闪烁
-const plateDesc = computed(() => String(activeBanner.value?.description || '').trim() || PLATE_FALLBACK_DESC)
-const plateDescKey = computed(() => plateDesc.value)
+const plateDesc = computed<string>(() => String(activeBanner.value?.description || '').trim() || PLATE_FALLBACK_DESC)
+const plateDescKey = computed<string>(() => plateDesc.value)
 
-const plateMeta = computed(() => {
+const plateMeta = computed<string>(() => {
   if (!bannerTotal.value) return ''
   return `图版 ${padNo(bannerIndex.value)} / ${String(bannerTotal.value).padStart(2, '0')}`
 })
 
-function onBannerChange(payload) {
-  activeBanner.value = payload?.banner || null
+function onBannerChange(payload: BannerPayload): void {
+  activeBanner.value = (payload?.banner as { description?: string | null } | null) || null
   bannerIndex.value = Number(payload?.index) || 0
   bannerTotal.value = Number(payload?.total) || 0
 }
 
 /* ---------------- 小页面入口配置（跳转与文案，维护 key 与后台分组一致） ---------------- */
-const miniPages = [
+const miniPages: MiniPage[] = [
   { name: '每日一筒', desc: '抽一张今日麻将签', to: '/extras/fortune', key: 'fortune' },
   { name: '牌运测试', desc: '测测你的今日牌运', to: '/extras/luck-meter', key: 'spicy-meter' },
   { name: '告白墙', desc: '匿名说点什么', to: '/extras/confession', key: 'confession' },

@@ -277,13 +277,51 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useProfileApi } from '@/api/profile'
 import { useAuthApi } from '@/api/auth'
 import { useAssetApi } from '@/api/assets'
+import type { AssetSubmission } from '@/api/assets'
+
+/** 个人资料（api/profile.php 返回的 user 子集） */
+interface ProfileInfo {
+  nickname?: string
+  username?: string
+  bio?: string
+  phone?: string
+  email?: string
+  role?: string
+  avatar?: string
+  email_verified?: number | string
+  email_verify_exempt?: boolean
+}
+
+/** 浏览记录行 */
+interface HistoryItem {
+  page_url?: string
+  page_name?: string
+  visited_at?: string
+}
+
+/** 我的素材投稿（列表展示字段） */
+interface SubRow {
+  id: number
+  title: string
+  cover: string
+  kind: string
+  status: AssetSubmission['status']
+  review_note: string
+  license_name: string
+  license_code: string
+  author: string
+  asset_id: number | null
+  created_at: string
+}
+
+type MsgType = '' | 'ok' | 'err'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -291,41 +329,41 @@ const router = useRouter()
 const { fetchProfile, fetchHistory, updateProfile, changePassword: apiChangePassword, uploadAvatar: apiUploadAvatar } = useProfileApi()
 const { sendVerifyEmail } = useAuthApi()
 
-const profile = ref({})
+const profile = ref<ProfileInfo>({})
 const form = ref({ nickname: '', bio: '', phone: '', email: '' })
-const history = ref([])
+const history = ref<HistoryItem[]>([])
 const loading = ref(false)
 const saving = ref(false)
 const changingPwd = ref(false)
-const avatarInput = ref(null)
+const avatarInput = ref<HTMLInputElement | null>(null)
 
 const profileMsg = ref('')
-const profileMsgType = ref('')
+const profileMsgType = ref<MsgType>('')
 const pwdMsg = ref('')
-const pwdMsgType = ref('')
+const pwdMsgType = ref<MsgType>('')
 const sendingVerify = ref(false)
 
 /* ===== 邮箱验证徽标（D3）===== */
-const emailVerifiedFlag = computed(() => Number(profile.value.email_verified) === 1)
-const emailExemptFlag = computed(() => Number(profile.value.email_verify_exempt) === 1)
-const hasEmailValue = computed(() => !!(profile.value.email || '').trim())
+const emailVerifiedFlag = computed<boolean>(() => Number(profile.value.email_verified) === 1)
+const emailExemptFlag = computed<boolean>(() => Number(profile.value.email_verify_exempt) === 1)
+const hasEmailValue = computed<boolean>(() => !!(profile.value.email || '').trim())
 
-const emailStatusText = computed(() => {
+const emailStatusText = computed<string>(() => {
   if (!hasEmailValue.value) return '未绑定'
   return (emailExemptFlag.value || emailVerifiedFlag.value) ? '已验证' : '未验证'
 })
 
-const emailBadgeClass = computed(() => {
+const emailBadgeClass = computed<string>(() => {
   if (!hasEmailValue.value) return 'email-badge--none'
   return (emailExemptFlag.value || emailVerifiedFlag.value) ? 'email-badge--ok' : 'email-badge--warn'
 })
 
 // 已绑定但未验证：展示重发按钮与「去验证」入口
-const showResendVerify = computed(
+const showResendVerify = computed<boolean>(
   () => hasEmailValue.value && !emailExemptFlag.value && !emailVerifiedFlag.value
 )
 
-async function resendVerify() {
+async function resendVerify(): Promise<void> {
   sendingVerify.value = true
   if (!auth.csrfToken) await auth.checkSession()
   const res = await sendVerifyEmail()
@@ -337,7 +375,7 @@ async function resendVerify() {
   }
 }
 
-function goBindEmail() {
+function goBindEmail(): void {
   router.push('/bind-email')
 }
 
@@ -352,7 +390,7 @@ const tabs = [
 ]
 
 /* ===== 头部身份区 ===== */
-const roleLabels = {
+const roleLabels: Record<string, string> = {
   super_admin: '超级管理员',
   admin: '管理员',
   backend: '运营',
@@ -361,19 +399,19 @@ const roleLabels = {
   user: '成员'
 }
 
-const displayName = computed(() => profile.value.nickname || profile.value.username || '陆筒用户')
+const displayName = computed<string>(() => profile.value.nickname || profile.value.username || '陆筒用户')
 
-const roleText = computed(() => {
+const roleText = computed<string>(() => {
   const r = profile.value.role || auth.user?.role || ''
   return roleLabels[r] || (r ? String(r) : '')
 })
 
-const initial = computed(() => {
+const initial = computed<string>(() => {
   const name = profile.value.nickname || profile.value.username || ''
   return name.charAt(0).toUpperCase()
 })
 
-const avatarSrc = computed(() => {
+const avatarSrc = computed<string>(() => {
   const avatar = profile.value.avatar
   if (!avatar) return ''
   if (avatar.startsWith('/') || avatar.startsWith('http')) return avatar
@@ -383,45 +421,45 @@ const avatarSrc = computed(() => {
 
 /* ===== 我的投稿（素材投稿） ===== */
 const PAGE_SIZE = 20
-const subAll = ref([])
+const subAll = ref<SubRow[]>([])
 const subTotal = ref(0)
 const subPage = ref(1)
 const subFilter = ref('all')
 const subLoading = ref(false)
 const subLoadingMore = ref(false)
-const subCounts = ref({ all: 0, approved: 0, reviewing: 0, rejected: 0 })
+const subCounts = ref<Record<string, number>>({ all: 0, approved: 0, reviewing: 0, rejected: 0 })
 const subMsg = ref('')
-const subMsgType = ref('')
+const subMsgType = ref<MsgType>('')
 
 const { getMyAssetSubmissions } = useAssetApi()
 
-const FILTERS = [
+const FILTERS: Array<{ key: string; label: string; countKey: string }> = [
   { key: 'all', label: '全部', countKey: 'all' },
   { key: 'reviewing', label: '审核中', countKey: 'reviewing' },
   { key: 'approved', label: '已通过', countKey: 'approved' },
   { key: 'rejected', label: '未通过', countKey: 'rejected' }
 ]
 
-const statCards = [
+const statCards: Array<{ key: string; label: string }> = [
   { key: 'all', label: '我的投稿' },
   { key: 'reviewing', label: '审核中' },
   { key: 'approved', label: '已通过' },
   { key: 'rejected', label: '未通过' }
 ]
 
-const STATUS_TEXT = { pending: '审核中', approved: '已通过', rejected: '未通过' }
-const KIND_TEXT = { photo: '图片', illustration: '插画', icon: '图标', texture: '纹理', other: '其他' }
+const STATUS_TEXT: Record<string, string> = { pending: '审核中', approved: '已通过', rejected: '未通过' }
+const KIND_TEXT: Record<string, string> = { photo: '图片', illustration: '插画', icon: '图标', texture: '纹理', other: '其他' }
 
-const hasMore = computed(() => subAll.value.length < subTotal.value)
+const hasMore = computed<boolean>(() => subAll.value.length < subTotal.value)
 
-const subItems = computed(() => {
+const subItems = computed<SubRow[]>(() => {
   if (subFilter.value === 'all') return subAll.value
   const status = subFilter.value === 'reviewing' ? 'pending' : subFilter.value
   return subAll.value.filter((row) => row.status === status)
 })
 
-const subEmptyText = computed(() => {
-  const map = {
+const subEmptyText = computed<string>(() => {
+  const map: Record<string, string> = {
     all: '还没有任何素材投稿，去投稿吧~',
     reviewing: '暂无审核中的投稿',
     approved: '暂无已通过的投稿',
@@ -430,25 +468,25 @@ const subEmptyText = computed(() => {
   return map[subFilter.value] || map.all
 })
 
-function setSubMsg(text, type) {
+function setSubMsg(text: string, type: MsgType = ''): void {
   subMsg.value = text
   subMsgType.value = type
 }
 
-function kindLabel(kind) {
+function kindLabel(kind: string): string {
   return KIND_TEXT[kind] || '素材'
 }
 
-function statusLabel(status) {
+function statusLabel(status: string): string {
   return STATUS_TEXT[status] || status || '未知'
 }
 
-function statusChipClass(status) {
+function statusChipClass(status: string): string {
   return 'status-' + (status || 'pending')
 }
 
 /** 接口行 → 列表展示字段 */
-function mapSubmission(item) {
+function mapSubmission(item: AssetSubmission): SubRow {
   return {
     id: item.id,
     title: item.title,
@@ -464,7 +502,7 @@ function mapSubmission(item) {
   }
 }
 
-async function loadSubmissions(reset = true) {
+async function loadSubmissions(reset = true): Promise<void> {
   if (!auth.isLoggedIn) return
   if (reset) {
     subPage.value = 1
@@ -480,7 +518,7 @@ async function loadSubmissions(reset = true) {
       setSubMsg((res && (res.msg || res.message)) || '投稿加载失败', 'err')
       return
     }
-    const rows = (res.items || []).map(mapSubmission)
+    const rows = ((res.items || []) as AssetSubmission[]).map(mapSubmission)
     subAll.value = reset ? rows : [...subAll.value, ...rows]
     subTotal.value = Number(res.total) || subAll.value.length
 
@@ -497,44 +535,44 @@ async function loadSubmissions(reset = true) {
   }
 }
 
-function selectStatus(key) {
+function selectStatus(key: string): void {
   subFilter.value = key
 }
 
-function goStat(key) {
+function goStat(key: string): void {
   activeTab.value = 'submissions'
   subFilter.value = key
 }
 
-async function loadMore() {
+async function loadMore(): Promise<void> {
   if (subLoading.value || subLoadingMore.value || !hasMore.value) return
   subPage.value += 1
   await loadSubmissions(false)
 }
 
 /* ===== 原个人中心：资料 / 密码 / 浏览记录 ===== */
-function openLogin() {
+function openLogin(): void {
   router.push({ query: { ...route.query, action: 'login' } })
 }
 
-function setProfileMsg(text, type) {
+function setProfileMsg(text: string, type: MsgType = ''): void {
   profileMsg.value = text
   profileMsgType.value = type
 }
 
-function setPwdMsg(text, type) {
+function setPwdMsg(text: string, type: MsgType = ''): void {
   pwdMsg.value = text
   pwdMsgType.value = type
 }
 
-async function loadProfile() {
+async function loadProfile(): Promise<void> {
   if (!auth.isLoggedIn) return
   loading.value = true
   const [pr, hr] = await Promise.all([fetchProfile(), fetchHistory()])
   loading.value = false
 
   if (pr.ok) {
-    profile.value = pr.user || {}
+    profile.value = (pr.user || {}) as ProfileInfo
     form.value = {
       nickname: profile.value.nickname || '',
       bio: profile.value.bio || '',
@@ -542,17 +580,17 @@ async function loadProfile() {
       email: profile.value.email || ''
     }
     // 同步更新全局用户状态
-    auth.setUser({ ...auth.user, ...profile.value })
+    auth.setUser({ ...(auth.user || {}), ...profile.value })
   } else {
     setProfileMsg(pr.message || '加载失败', 'err')
   }
 
   if (hr.ok) {
-    history.value = hr.history || []
+    history.value = (hr.history || []) as HistoryItem[]
   }
 }
 
-async function saveProfile() {
+async function saveProfile(): Promise<void> {
   setProfileMsg('保存中...', '')
   saving.value = true
   const res = await updateProfile({
@@ -569,7 +607,7 @@ async function saveProfile() {
     profile.value.bio = form.value.bio.trim()
     profile.value.phone = form.value.phone.trim() || profile.value.phone
     profile.value.email = form.value.email.trim() || profile.value.email
-    auth.setUser({ ...auth.user, ...profile.value })
+    auth.setUser({ ...(auth.user || {}), ...profile.value })
     // 改邮箱会强制重置验证状态并自动重发验证邮件：重新拉取以刷新徽标与按钮
     if (res.email_changed) await loadProfile()
   } else {
@@ -577,7 +615,7 @@ async function saveProfile() {
   }
 }
 
-async function changePassword() {
+async function changePassword(): Promise<void> {
   setPwdMsg('', '')
 
   if (!pwd.value.old) {
@@ -609,33 +647,34 @@ async function changePassword() {
   }
 }
 
-function selectAvatar() {
+function selectAvatar(): void {
   avatarInput.value?.click()
 }
 
-async function uploadAvatar() {
-  const file = avatarInput.value.files[0]
-  if (!file) return
+async function uploadAvatar(): Promise<void> {
+  const input = avatarInput.value
+  const file = input?.files?.[0]
+  if (!input || !file) return
 
   if (file.size > 2 * 1024 * 1024) {
     setProfileMsg('文件不能超过 2MB', 'err')
-    avatarInput.value.value = ''
+    input.value = ''
     return
   }
 
   const res = await apiUploadAvatar(file)
-  avatarInput.value.value = ''
+  input.value = ''
 
   if (res.ok) {
     profile.value.avatar = res.avatar
-    auth.setUser({ ...auth.user, avatar: res.avatar })
+    auth.setUser({ ...(auth.user || {}), avatar: res.avatar })
     setProfileMsg('头像上传成功', 'ok')
   } else {
     setProfileMsg(res.message || '上传失败', 'err')
   }
 }
 
-function formatTime(value) {
+function formatTime(value?: string | null): string {
   if (!value) return ''
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return value
@@ -646,7 +685,7 @@ function formatTime(value) {
   return d.toLocaleDateString('zh-CN') + ' ' + d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
 }
 
-const pageUrlMap = {
+const pageUrlMap: Record<string, string> = {
   'index.html': '/',
   'pages/profile.html': '/profile',
   'pages/contact.html': '/contact',
@@ -658,18 +697,18 @@ const pageUrlMap = {
   'pages/spicy-meter.html': '/extras/spicy-meter'
 }
 
-function historyLink(url) {
-  return pageUrlMap[url] || null
+function historyLink(url?: string): string {
+  return (url && pageUrlMap[url]) || ''
 }
 
-function initCenter() {
+function initCenter(): void {
   if (!auth.isLoggedIn) return
 
   // 站内消息跳转支持：/profile?tab=submissions&status=approved|rejected|reviewing
   const qTab = route.query.tab
-  if (qTab && tabs.some((t) => t.key === qTab)) activeTab.value = qTab
+  if (typeof qTab === 'string' && tabs.some((t) => t.key === qTab)) activeTab.value = qTab
   const qStatus = route.query.status
-  if (qTab === 'submissions') {
+  if (qTab === 'submissions' && typeof qStatus === 'string') {
     if (qStatus === 'approved') subFilter.value = 'approved'
     else if (qStatus === 'rejected') subFilter.value = 'rejected'
     else if (qStatus === 'reviewing') subFilter.value = 'reviewing'
@@ -680,10 +719,10 @@ function initCenter() {
 }
 
 onMounted(initCenter)
-watch(() => auth.isLoggedIn, (loggedIn) => {
+watch(() => auth.isLoggedIn, (loggedIn: boolean) => {
   if (loggedIn) initCenter()
 })
-watch(activeTab, (tab) => {
+watch(activeTab, (tab: string) => {
   if (tab === 'submissions' && !subLoading.value && subItems.value.length === 0) {
     loadSubmissions(true)
   }
