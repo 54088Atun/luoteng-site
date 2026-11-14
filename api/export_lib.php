@@ -17,21 +17,21 @@ function export_quota(string $plan = 'free'): array
         'free' => [
             'packs_per_day'  => 1,
             'items_per_pack' => 6,
-            'variants'       => ['preview'],
+            'variants'       => ['preview', 'thumb'],
             'max_bytes'      => 20 * 1024 * 1024,
             'min_interval'   => 60,
         ],
         'creator' => [
             'packs_per_day'  => 20,
             'items_per_pack' => 50,
-            'variants'       => ['preview', 'original'],
+            'variants'       => ['preview', 'thumb', 'original'],
             'max_bytes'      => 200 * 1024 * 1024,
             'min_interval'   => 30,
         ],
         'team' => [
             'packs_per_day'  => 200,
             'items_per_pack' => 200,
-            'variants'       => ['preview', 'original'],
+            'variants'       => ['preview', 'thumb', 'original'],
             'max_bytes'      => 500 * 1024 * 1024,
             'min_interval'   => 10,
         ],
@@ -170,6 +170,7 @@ function export_manifest_rows(array $rows): array
             'license'     => (string)($row['license_name'] ?? $row['license_code'] ?? ''),
             'license_url' => (string)($row['license_url'] ?? ''),
             'attribution' => (int)($row['attribution_required'] ?? 0) === 1,
+            'file'        => (string)($row['pack_file'] ?? ''),
         ];
     }
     return $out;
@@ -194,7 +195,9 @@ function export_manifest_html(array $rows, string $generatedAt, string $plan): s
             : '—';
         $rowsHtml .= '<tr>'
             . '<td>' . ($i + 1) . '</td>'
-            . '<td>' . export_h($item['title']) . '</td>'
+            . '<td>' . export_h($item['title'])
+            . ($item['file'] === '' ? '<br><span class="sub">未包含文件（来源仅提供外链）</span>' : '')
+            . '</td>'
             . '<td>' . export_h($item['author']) . '</td>'
             . '<td>' . export_h($item['source']) . '</td>'
             . '<td>' . export_h($item['license']) . '<br><span class="sub">' . $attr . '</span></td>'
@@ -250,6 +253,7 @@ function export_manifest_text(array $rows, string $generatedAt, string $plan): s
         $lines[] = '   许可：' . $item['license'] . ($item['attribution'] ? '（需署名）' : '（无需署名）');
         $lines[] = '   链接：' . ($item['source_url'] !== '' ? $item['source_url'] : '—');
         $lines[] = '   许可原文：' . ($item['license_url'] !== '' ? $item['license_url'] : '—');
+        $lines[] = '   包内文件：' . ($item['file'] !== '' ? $item['file'] : '未包含（来源仅提供外链）');
     }
     if (export_needs_notice($rows)) {
         $lines[] = str_repeat('-', 60);

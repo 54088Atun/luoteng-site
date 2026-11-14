@@ -36,7 +36,7 @@ function check(string $label, bool $ok, string $detail = ''): void
 $free = export_quota('free');
 check('free 每日 1 包', ($free['packs_per_day'] ?? 0) === 1, json_encode($free));
 check('free 单包 6 张', ($free['items_per_pack'] ?? 0) === 6);
-check('free 仅 preview 档', ($free['variants'] ?? []) === ['preview']);
+check('free 展示档为 preview+thumb', ($free['variants'] ?? []) === ['preview', 'thumb']);
 check('free 单包 20MB', ($free['max_bytes'] ?? 0) === 20 * 1024 * 1024);
 check('free 最小间隔 60s', ($free['min_interval'] ?? 0) === 60);
 
