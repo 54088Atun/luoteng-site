@@ -7,7 +7,7 @@ _最后更新：2026-11-14　基线：`df52490`（master + prod，W1–W11 已�
 
 ## 当前目标
 
-站点已上线并完成省赛材料递交，W1–W11 已发布到生产（`df52490`）。当前阻塞项是 **CDN 证书过期**（公网 HTTPS 打不开，源站证书正常）；其次是生产素材库只有 5 条演示数据，需决定是否从测试库同步采集结果。
+站点已上线并完成省赛材料递交，W1–W11 已发布到生产（`df52490` / 文档 `84d3bba`），生产素材库已从测试库同步 3232 条；公网 HTTPS 已恢复（www 单跳收敛到 apex）。剩余可选项是「www 作为主域」与邮箱验证链路验收。
 
 ## 已完成
 
@@ -158,7 +158,8 @@ _最后更新：2026-11-14　基线：`df52490`（master + prod，W1–W11 已�
   - [x] 计划任务：向 root crontab 追加 `gen_sitemap.php`（05:00）与 `recompute_quality.php --yes`（04:00），改前备份 `crontab_backup_20261114.txt`。
   - [x] 旧路径：SPA 路由补 `/gallery → /assets`、`/upload → /assets/submit`、`/artwork/:id → /assets/:id`，首页路由标题统一「陆筒分享」。
   - [x] 源站验证（`curl -k -H Host:luoteng.top https://127.0.0.1`）：`/` `/assets` `/kb` `/pricing` `/complaint` `/sitemap.xml` `/robots.txt` 均 200；`/api/pricing.php` 200（3 档）、`/api/complaints.php?action=meta` 200、`/api/assets.php` 200、未登录 `billing?me` 与 `admin/complaints` 均 401；首页 title 已是「陆筒分享 · 开放许可的素材与知识库」。
-  - [ ] **未完成（外部阻塞）**：公网 `https://luoteng.top` 仍 000——CDN 节点证书过期，需在阿里云控制台给 `luoteng.top` / `www` 上传新证书（源站证书 `2027-01-17` 到期，正常）。生产素材库只有 5 条 Met 演示数据（测试库 3232 条），是否同步待定。
+  - [x] 素材同步（2026-11-14）：从 `luoteng_test` 同步公开素材到生产——sources 2 个新增（nasa / cleveland）、tags 4388 个、assets 3227 条（跳过 5 条生产已有）、asset_files 2642 条、asset_tags 17348 条；重算质量分 3232 条（avg 4.01，<3 分 97 条），重建 sitemap 3244 条。公网复核：`/api/assets.php` total=3232、首条详情与详情页 200、缩略图 200。
+  - [ ] **未完成（外部阻塞）**：公网 `https://luoteng.top` 已恢复（www 单跳 301 → apex 200）；剩余可选项仅为「www 作为主域」——需先把 CDN www 源站端口改 443，再把源站 80 规则从 apex 改回 `$host`。
 
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
   - 卡点：7.16 要等 SPF / DKIM / MX 生效，7.19 要观察 48 小时发信日志，属外部依赖 + 时间窗
@@ -172,7 +173,7 @@ _最后更新：2026-11-14　基线：`df52490`（master + prod，W1–W11 已�
 4. 端侧推理（P1-3 嵌入 / P1-4 分类）：**评估已完成，结论是本期不立项**（`docs/audits/2026-11-14-ondevice-inference.md`）。线上实时端侧模型会带来数十 MB 级首访下载，与移动端 87 分目标冲突；P1-4 由「敏感词 + 云端 LLM 审核 + 人工」覆盖，端侧分类不提升可信度。二期若启动只走「构建期离线向量化」，重估条件见文档 §7
 5. 渐进 TS：**2026-11-14 完成 100%（138/138）**，`frontend/src` 下 91 个 `.vue` 全部为 `lang="ts"`、47 个 `.ts`，`.js` 已清零；后续按 TS 规范维护，不再有批量迁移任务
 6. 陆筒分享 W6 **已落地**（`7bb6ac5` + `b87fcae`）：导出接口、额度表、清单、详情页入口与后台「导出限免」全部可用。管理员/超管永久不限包数，指定用户可按起止时间限免（有效期内 20 包/日）；超管天然可改，普通管理员需勾选 `export` 模块权限。剩余两项未用真实数据覆盖：邮箱未验证 403（需未验证账号）、CC BY 不可导出 422（需 tier=1 素材）。**W8 已全部完成**：前台 `/assistant` 四帧 + 卡片、后台「筒长」只读 Agent、Agent 控制台（KPI / Top 工具 / 最近运行 / 回放）。后续若要开放写操作工具（采集 / 批量打标 / 许可修改），按 §10.6 必须 `super_admin` + 二次确认，并先补「建议→人工采纳」的落库流程。另 `assets.quality_score` 已在 W11 补齐（见上条），「质量优先」已有区分度；但库内 CC0 + 16:9 仍仅 2 条，剧本 A 的「8 张」只能靠扩充采集量满足
-7. **生产收尾（下一步）**：①阿里云控制台上传 `luoteng.top` CDN 证书，再用干净浏览器复验 HTTPS；②决定生产素材库策略——可选「从测试库导出 `assets` / `asset_files` / `tags` / `asset_tags` 导入生产」或「生产跑几轮 crawler」；③生产复跑检索 P95 与移动端 Lighthouse；④`/privacy` 与新增计划任务口径已一致，无需改文案。
+7. **生产收尾（可选）**：①若要让 www 作为主域：CDN www 源站端口改 443，然后把源站 80 的跳转从 `https://luoteng.top` 改回 `$host`；②生产复跑检索 P95 与移动端 Lighthouse（测试站已达标：P95 ≤54ms、Lighthouse 98/100/100/100）；③生产素材已同步（3232 条），后续新增量走 crawler 或再次同步。
 
 ## 已知坑
 
@@ -244,7 +245,7 @@ _最后更新：2026-11-14　基线：`df52490`（master + prod，W1–W11 已�
 | 首屏 JS 远超预算，`marked` / `DOMPurify` 混进入口包 | 路由里把 `KbDetailView` 等页面静态 import，页面依赖被算进首屏 chunk | 前台页面一律 `() => import()` 懒加载，入口只留首页与全局壳；改完用 `dist/index.html` 的 modulepreload 清单核对 |
 | Lighthouse CLS 0.39，页脚被推走 | 列表加载态只有一行「加载中」，数据回来后 24 张卡把内容整体下推 | 加载态渲染与真实卡同结构的骨架（含 `aspect-ratio`）并给卡片文字区定高，实测 CLS 0.044 |
 | 生产发布只跑 billing/complaints 迁移后页面仍 500 | 生产从 11-12 停更，缺的不止三张表：`asset_likes` / `asset_favorites` / `asset_comments` / `asset_submissions` / `export_packs` / `export_quota_grants` / `agent_runs` 全缺 | 发布前用 `information_schema` 逐表核验，一次跑完 7 个 `*_migrate.php`；不要凭「测试站能跑」推断生产表齐 |
-| 生产 sitemap 只有 17 条，测试站 3244 条 | 生产素材库只有 5 条演示数据，脚本按库内公开状态生成 | 不是脚本 bug；先决定生产素材数据策略，再复跑 sitemap |
+| 生产 sitemap 只有 17 条（2026-11-14 已解决） | 当时生产素材库只有 5 条演示数据；同步 3227 条后重跑 `gen_sitemap.php`，现为 3244 条 | 生成逻辑没问题；数据同步后必须重跑一次 sitemap |
 | 公网 HTTPS：`www` 报 `ERR_CERT_DATE_INVALID`（2026-11-14 已解决） | 原来 `www.luoteng.top` CNAME 指向旧边缘 `a1.initmm.com`，下发 2026-11-10 过期的旧证书；现 DNS 已切到 `www.luoteng.top.w.kunlunaq.com`，边缘证书为 `CN=luoteng.top`（→ 2027-01-17） | 本地/ISP DNS 有 600s 缓存，需 `ipconfig /flushdns` + 浏览器 InPrivate 复验；后续若再报证书错误，先比对 `openssl s_client` 的 NotAfter 与当前 CNAME |
 | `https://www.luoteng.top/` 301 到自己、无限跳转（2026-11-14 已解决） | 两层原因：①源站 80 原为 `return 301 https://$host`，www 回源端口 80 导致自环；②CDN 把这条 301 按 URL 缓存。已把源站 80 改为 `return 301 https://luoteng.top$request_uri`（备份 + `nginx -t` + reload），并由 CDN 刷新掉根路径缓存 | 现状：`https://www.luoteng.top/` 单跳 301 → `https://luoteng.top/` 并 200；若以后改回 www 主域，需要先把 CDN www 的源站端口改为 443，再把源站 80 规则改回 `$host` |
 | 改了 `NavBar.vue` 默认导航却看不到新入口 | 前台导航以 `nav_items.json` 为准（`api/nav.php` 读取，后台「导航管理」写它），默认数组只在接口失败时兜底 | 新增入口要改 `nav_items.json`（或在后台导航管理里加），不是只改前端默认值 |
