@@ -22,14 +22,23 @@ function export_quota(string $plan = 'free'): array
             'min_interval'   => 60,
             'unlimited'      => false,
         ],
-        // 豁免档：管理员永久、限免用户在有效期内适用；包数不限
-        'exempt' => [
+        // 管理员档：角色即永久豁免，包数不限
+        'admin' => [
             'packs_per_day'  => 0,
             'items_per_pack' => 50,
             'variants'       => ['preview', 'thumb', 'original'],
             'max_bytes'      => 200 * 1024 * 1024,
             'min_interval'   => 10,
             'unlimited'      => true,
+        ],
+        // 限免档：后台授权有效期内适用，按订阅档 20 包/日
+        'granted' => [
+            'packs_per_day'  => 20,
+            'items_per_pack' => 50,
+            'variants'       => ['preview', 'thumb', 'original'],
+            'max_bytes'      => 200 * 1024 * 1024,
+            'min_interval'   => 10,
+            'unlimited'      => false,
         ],
         'creator' => [
             'packs_per_day'  => 20,
@@ -49,10 +58,10 @@ function export_quota(string $plan = 'free'): array
     return $plans[$plan] ?? $plans['free'];
 }
 
-/** 角色 → 额度档位：管理员（含超管）永久豁免，其余按 free */
+/** 角色 → 额度档位：管理员（含超管）永久不限，其余按 free */
 function export_role_plan(string $role): string
 {
-    return in_array($role, ['admin', 'super_admin'], true) ? 'exempt' : 'free';
+    return in_array($role, ['admin', 'super_admin'], true) ? 'admin' : 'free';
 }
 
 /** 当前生效的限免授权（无则 null；表未迁移时按无授权处理） */
@@ -75,7 +84,7 @@ function export_active_grant(PDO $pdo, int $uid): ?array
 }
 
 /**
- * 解析用户档位：管理员永久豁免 → 限免期内豁免 → free。
+ * 解析用户档位：管理员永久不限 → 限免期内按订阅档 → free。
  * 会员体系（W10）落地后在此读取套餐即可，接口层不用改。
  */
 function export_plan_for_user(PDO $pdo, int $uid): string
@@ -85,8 +94,8 @@ function export_plan_for_user(PDO $pdo, int $uid): string
     $stmt->execute([$uid]);
     $role = (string)($stmt->fetchColumn() ?: '');
 
-    if (export_role_plan($role) === 'exempt') return 'exempt';
-    return export_active_grant($pdo, $uid) ? 'exempt' : 'free';
+    if (export_role_plan($role) === 'admin') return 'admin';
+    return export_active_grant($pdo, $uid) ? 'granted' : 'free';
 }
 
 /** 距次日 00:00（Asia/Shanghai）的秒数，用于 429 的 retry_after */
