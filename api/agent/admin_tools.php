@@ -377,7 +377,11 @@ function admin_tool_weekly_report(array $args, PDO $pdo): array
     $labels = admin_tool_status_labels();
 
     $added = admin_tool_count_since($pdo, 'SELECT COUNT(*) FROM assets WHERE 1=1', $days);
-    $published = (int)$pdo->query("SELECT COUNT(*) FROM assets WHERE status = 'published'")->fetchColumn();
+    // 「公开可见」包含 license_checked（前台已展示）与 published（人工上架），
+    // 只数 published 会出现「3232 条公开可见、已发布 0」这种看着像 bug 的口径。
+    $publicTotal = (int)$pdo->query(
+        'SELECT COUNT(*) FROM assets WHERE status IN ' . ADMIN_TOOL_PUBLIC_STATUS
+    )->fetchColumn();
 
     $stmt = $pdo->prepare(
         'SELECT COALESCE(SUM(fetched),0) f, COALESCE(SUM(accepted),0) a, COALESCE(SUM(blocked),0) b
@@ -423,7 +427,7 @@ function admin_tool_weekly_report(array $args, PDO $pdo): array
 
     $items = [
         ['label' => '素材新增', 'value' => $added, 'hint' => '近 ' . $days . ' 天入库'],
-        ['label' => '已发布总数', 'value' => $published, 'hint' => '当前累计'],
+        ['label' => '公开可见总数', 'value' => $publicTotal, 'hint' => '许可已核 + 已发布'],
         ['label' => '采集抓取', 'value' => (int)$ingest['f'], 'hint' => 'fetched'],
         ['label' => '采集接收', 'value' => (int)$ingest['a'], 'hint' => 'accepted'],
         ['label' => '采集拦截', 'value' => (int)$ingest['b'], 'hint' => 'blocked'],
@@ -445,7 +449,7 @@ function admin_tool_weekly_report(array $args, PDO $pdo): array
         'data'    => [
             'days' => $days,
             'assets_added' => $added,
-            'assets_published' => $published,
+            'assets_public' => $publicTotal,
             'ingest' => [
                 'fetched' => (int)$ingest['f'],
                 'accepted' => (int)$ingest['a'],
