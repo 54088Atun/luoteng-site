@@ -3,11 +3,11 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-14　基线：`d2d88cf`（master，W11 投诉闭环已上测试站）+ 全量 TS 化完成_
+_最后更新：2026-11-14　基线：`8c318bb`（master，W11 全部完成并上测试站）+ 全量 TS 化完成_
 
 ## 当前目标
 
-站点已上线并完成省赛材料递交，本阶段按改版方案推进 W10/W11（会员骨架 + 投诉合规闭环），SEO 与性能体检待做；在线支付等外部资质项暂缓。
+站点已上线并完成省赛材料递交，W10/W11（会员骨架、投诉合规、SEO、质量分、性能）已全部落地；下一步是 W12 生产发布与上线前检查。在线支付等外部资质项暂缓。
 
 ## 已完成
 
@@ -145,6 +145,12 @@ _最后更新：2026-11-14　基线：`d2d88cf`（master，W11 投诉闭环已�
   - [x] 前端：`/complaint` 公开页（关联素材标题、类型、联系方式、说明、证据链接、回执编号与截止时间）；`/admin/complaints`（4 项 KPI、状态/类型/关键词筛选、SLA 剩余与超时、处置弹窗）；素材详情许可卡下加「提交投诉」、页脚加「版权投诉」、隐私页第九节补 48h 承诺与站内入口。
   - [x] 验证：`php -l` 6 文件全绿；`complaint_selftest.php` **28/28**（编号格式、SLA 边界、联系方式、证据链接）；`type-check` / `lint` 全绿（仅既有 2 条 v-html 警告）；构建 53.7s，测试站 `.build-info` = `2026-11-14 22:13:09 / d2d88cf`，旧产物备份 `dist_bak_20261114_2213`（另有 20:56 一份）。浏览器实测：`/assets/3250` →「提交投诉」→ 关联素材标题正确 → 提交得回执 `LT261114BJEU7M`（截止 2026-11-16 22:15:49）；后台 `test3` 处置为「已处置 + 下架素材」后 `/assets/3250` 变「素材不存在或未公开」，再「恢复上架」后标题 / CC0 / 来源全部恢复。回归工单与临时改动已清理（`complaints` 0 条、素材状态 `license_checked`、test3 密码 hash 已还原）。
 
+- [x] **W11 SEO / 质量分 / 性能（2026-11-14，`468d8df` + `8c318bb`）**
+  - [x] 质量分：`crawler/quality.php`（分辨率 40% + 元数据 25% + 来源 20% + 许可 15%，0–5 分，发布门槛 3.0；方案里的「构图 15%」用「许可完整度」替代）；采集入库即写 `quality_score`；`scripts/recompute_quality.php` 支持预览 / `--yes` / `--limit`，`scripts/quality_selftest.php` **22/22**。测试库回填 3339 条：min 2.14 / max 5.00 / avg 3.96，≥3 分 3151 条、<3 分 188 条（多为 Met 早期缺尺寸条目）。`sort=quality` 首屏由 16K HDRI 占位，和 `latest` 已有明显区分。
+  - [x] SEO：`frontend/src/composables/useSeo.ts` 统一注入 canonical / description / JSON-LD；素材详情出 `ImageObject`，知识条目出 `Article`，列表页补 canonical；首页 title/description 改「陆筒分享」口径；`robots.txt` 补 `/profile`、`/messages`、`/assets/submit`；`scripts/gen_sitemap.php` 生成 3244 条（9 静态 + 3232 素材 + 3 条目，`text/xml`、XML 解析通过），`frontend/public/sitemap.xml` 改为不含 `/gallery` 的兜底；README 计划任务补 sitemap 与质量分两条。
+  - [x] 性能：前台路由统一懒加载，首屏 JS 424KB→125.9KB（gzip 153.6→46.2KB），首屏合计 gzip ≈93KB（目标 ≤180KB）；`/assets` 加载态改 12 个骨架卡 + 卡片文字区定高 + 标题改 h2。检索 P95（测试站 100 次串行）：latest 35ms / quality 52ms / relevance 54ms（目标 ≤300ms）。移动端 Lighthouse `/assets`：performance **98**（77→98）、accessibility 100、best-practices 100、SEO 100；FCP 1.53s / LCP 2.15s / TBT 80ms / CLS **0.044**（0.395→0.044）。
+  - [x] 测试站部署：`.build-info` = `2026-11-14 22:56:30 / 8c318bb`，旧产物备份 `dist_bak_20261114_2244`、`dist_bak_20261114_2256`；服务器已跑质量回填与 sitemap 重建；浏览器复验 `/assets/3250` 的 title / canonical / `ImageObject`、`/kb/1` 的 canonical / `Article` 均正确，两页 console 0。
+
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
   - 卡点：7.16 要等 SPF / DKIM / MX 生效，7.19 要观察 48 小时发信日志，属外部依赖 + 时间窗
 
@@ -156,8 +162,8 @@ _最后更新：2026-11-14　基线：`d2d88cf`（master，W11 投诉闭环已�
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类）：**评估已完成，结论是本期不立项**（`docs/audits/2026-11-14-ondevice-inference.md`）。线上实时端侧模型会带来数十 MB 级首访下载，与移动端 87 分目标冲突；P1-4 由「敏感词 + 云端 LLM 审核 + 人工」覆盖，端侧分类不提升可信度。二期若启动只走「构建期离线向量化」，重估条件见文档 §7
 5. 渐进 TS：**2026-11-14 完成 100%（138/138）**，`frontend/src` 下 91 个 `.vue` 全部为 `lang="ts"`、47 个 `.ts`，`.js` 已清零；后续按 TS 规范维护，不再有批量迁移任务
-6. 陆筒分享 W6 **已落地**（`7bb6ac5` + `b87fcae`）：导出接口、额度表、清单、详情页入口与后台「导出限免」全部可用。管理员/超管永久不限包数，指定用户可按起止时间限免（有效期内 20 包/日）；超管天然可改，普通管理员需勾选 `export` 模块权限。剩余两项未用真实数据覆盖：邮箱未验证 403（需未验证账号）、CC BY 不可导出 422（需 tier=1 素材）。**W8 已全部完成**：前台 `/assistant` 四帧 + 卡片、后台「筒长」只读 Agent、Agent 控制台（KPI / Top 工具 / 最近运行 / 回放）。后续若要开放写操作工具（采集 / 批量打标 / 许可修改），按 §10.6 必须 `super_admin` + 二次确认，并先补「建议→人工采纳」的落库流程。另 `assets.quality_score` 仍全为 0，采集侧接入打分后才谈得上「质量优先」的区分度；库内 CC0 + 16:9 仅 2 条，剧本 A 的「8 张」只能靠扩充采集量满足
-7. **W11 剩余（下一步优先）**：①SEO 基建——`robots.txt`、`sitemap.xml`（素材 / 知识条目 URL）、详情页 canonical 与 JSON-LD（`ImageObject` / `Article`），不做 SSR；②采集侧质量分（分辨率 / 元数据完整度 / 来源可信度）并让「质量优先」有区分度；③性能体检：检索 P95 ≤ 300ms、移动端 Lighthouse ≥ 85、首屏 JS ≤ 180KB（gzip）。
+6. 陆筒分享 W6 **已落地**（`7bb6ac5` + `b87fcae`）：导出接口、额度表、清单、详情页入口与后台「导出限免」全部可用。管理员/超管永久不限包数，指定用户可按起止时间限免（有效期内 20 包/日）；超管天然可改，普通管理员需勾选 `export` 模块权限。剩余两项未用真实数据覆盖：邮箱未验证 403（需未验证账号）、CC BY 不可导出 422（需 tier=1 素材）。**W8 已全部完成**：前台 `/assistant` 四帧 + 卡片、后台「筒长」只读 Agent、Agent 控制台（KPI / Top 工具 / 最近运行 / 回放）。后续若要开放写操作工具（采集 / 批量打标 / 许可修改），按 §10.6 必须 `super_admin` + 二次确认，并先补「建议→人工采纳」的落库流程。另 `assets.quality_score` 已在 W11 补齐（见上条），「质量优先」已有区分度；但库内 CC0 + 16:9 仍仅 2 条，剧本 A 的「8 张」只能靠扩充采集量满足
+7. **W12 生产发布（下一步）**：按顺序执行——①`billing_migrate.php --yes` + `complaints_migrate.php --yes`；②`recompute_quality.php --yes` 回填质量分；③`npm run build` + tar/scp 替换 `frontend/dist`；④服务器上跑 `gen_sitemap.php`；⑤配好新计划任务（sitemap 05:00、质量分 04:00）；⑥复跑检索 P95 与移动端 Lighthouse；⑦旧路径 301 与全站扫描。上线前可顺手清洗 188 条 `<3` 分素材（缺尺寸的补元数据或降权隐藏）。
 
 ## 已知坑
 
@@ -226,6 +232,8 @@ _最后更新：2026-11-14　基线：`d2d88cf`（master，W11 投诉闭环已�
 | 写测试用户时报 `Unknown column 'password'` | 本项目的 `users` 表密码列不叫 `password`，凭印象建用户会直接 1064 | 测试优先复用已有用户；不猜列名，先看 `information_schema.COLUMNS` |
 | 临时改管理员密码后登录页报「密码为 6 位旧数字密码，或 8-20 位不含空格」 | 登录页前端有 8–20 位长度校验，超长密码在浏览器侧就被拦下（服务端未必拒绝） | 回归用临时密码控制在 8–20 位；不要用 21 位以上的串 |
 | 投诉 / 会员接口在未迁移的库上 500 | 新表缺失时直接 prepare 会抛异常 | `complaints` 已显式 catch 并返回 503 + 备用渠道；上线顺序仍是先跑迁移脚本 |
+| 首屏 JS 远超预算，`marked` / `DOMPurify` 混进入口包 | 路由里把 `KbDetailView` 等页面静态 import，页面依赖被算进首屏 chunk | 前台页面一律 `() => import()` 懒加载，入口只留首页与全局壳；改完用 `dist/index.html` 的 modulepreload 清单核对 |
+| Lighthouse CLS 0.39，页脚被推走 | 列表加载态只有一行「加载中」，数据回来后 24 张卡把内容整体下推 | 加载态渲染与真实卡同结构的骨架（含 `aspect-ratio`）并给卡片文字区定高，实测 CLS 0.044 |
 | 公网 HTTPS 打不开、浏览器报证书错误 | CDN 节点证书与源站证书是两套：源站 LE 证书有效期到 2027-01-17，但 **CDN 上那张 `CN=www.luoteng.top` 于 2026-11-10 过期** | 需在 CDN 控制台重新签发/上传证书；排查时分别用 `openssl s_client -connect 127.0.0.1:443` 与 CDN IP 对比 `-dates` |
 | 改了 `NavBar.vue` 默认导航却看不到新入口 | 前台导航以 `nav_items.json` 为准（`api/nav.php` 读取，后台「导航管理」写它），默认数组只在接口失败时兜底 | 新增入口要改 `nav_items.json`（或在后台导航管理里加），不是只改前端默认值 |
 | 页面已更新但访客仍看到旧路由/404 页 | SPA 的 `index.html` 与实际 chunk 都可能被浏览器缓存，旧 JS 里没有新路由 → 渲染 NotFound | 先硬刷新；用干净浏览器上下文复验（无缓存）再判断是代码问题还是缓存问题 |
