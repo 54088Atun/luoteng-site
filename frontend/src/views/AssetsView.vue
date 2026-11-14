@@ -46,7 +46,15 @@
       <button class="assets__btn" @click="search">搜索</button>
     </div>
 
-    <div v-if="loading" class="assets__state">加载中…</div>
+    <div v-if="loading" class="assets__grid" aria-busy="true" aria-label="素材加载中">
+      <div v-for="n in 12" :key="n" class="card card--skeleton">
+        <div class="card__media"></div>
+        <div class="card__body">
+          <span class="sk-line sk-line--title"></span>
+          <span class="sk-line"></span>
+        </div>
+      </div>
+    </div>
     <div v-else-if="error" class="assets__state">{{ error }}</div>
     <div v-else-if="!list.length" class="assets__state">还没有匹配的素材</div>
 
@@ -57,7 +65,7 @@
           <span v-else class="card__ph">{{ kindLabel(item.kind) }}</span>
         </div>
         <div class="card__body">
-          <h3 class="card__title">{{ item.title }}</h3>
+          <h2 class="card__title">{{ item.title }}</h2>
           <p class="card__meta">{{ item.author || '未知作者' }} · {{ item.source_name }}</p>
           <div class="card__tags">
             <span class="badge" :class="item.commercial_ok ? 'badge--ok' : 'badge--no'">
@@ -328,6 +336,23 @@ onMounted(() => {
 }
 .card__body {
   padding: 10px 12px 12px;
+  /* 固定最小高度：标题 1–2 行、作者缺省与否都不会改变卡片高度，避免首屏 CLS */
+  min-height: 92px;
+}
+.card--skeleton {
+  pointer-events: none;
+}
+.sk-line {
+  display: block;
+  width: 70%;
+  height: 12px;
+  margin-bottom: 8px;
+  border-radius: 4px;
+  background: var(--surface-hover);
+}
+.sk-line--title {
+  width: 85%;
+  height: 16px;
 }
 .card__title {
   margin: 0 0 4px;
