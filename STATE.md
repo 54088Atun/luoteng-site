@@ -122,6 +122,7 @@ _最后更新：2026-11-14　基线：`1c43695`（master）+ 全量 TS 化完成
   - [x] 公开页面 TS 化（2026-11-14，`095d1da`）：`ConfessionView` / `MoodboardView` 用 `unknown` + 类型守卫解析接口数据；`FortuneView` / `LuckMeterView` 补抽签历史、题目与结果类型及 SSE delta 收窄；`RainView` 补场景联合类型与 `HTMLAudioElement`；`SecretView` 保留旧 localStorage 卡片仅有 `text` 的兼容行为；`UserPublicView` 用解析函数收窄作者、作品与小页面数据。type-check / lint 全绿（仅 KbDetailView 2 条预期 v-html 警告），覆盖率 89.9% → **94.9%（131/138）**；本地构建成功，部署 `.build-info` = `14:04 / 095d1da`。浏览器回归：告白墙与心情板数据可见；每日一筒抽签及历史落盘、牌运五题结算、听雨切换与播放/暂停、隐藏页封存纪念卡均正常，相关请求 200、console 无应用错误；`/user/999999` 正确显示「用户不存在」且接口按预期 404。作者公开页成功分支因测试库无公开作者 / 已发布作品而未覆盖
   - [x] 游戏 / 麻将 / 后台页面 TS 化（2026-11-14，`1c43695`）：`games/SnakeGame`（`GameState` / `Direction` / `SnakeGameSnapshot`、`HTMLAudioElement`、帧回调参数标注）、`games/TetrisGame`（`PieceKey` / `Piece` / `BoardCell`、7-bag 取块空值守卫、`HTMLAudioElement`）、`GameCenterView`（服务端月度榜数据用 `unknown` + 解析函数收窄，`ServerBoard` 缓存结构）、`MahjongCountdownView`（预设时长与谐音梗轮换的类型、定时器 `number | null`）、`mahjong/MahjongLobbyView`（地区 / 房间类型 / 番型联合类型，stats / stats2 全部走解析函数，`MahjongInvite` 解析）、`admin/AdminDashboardView`（`DashboardData` 各区块接口、`StatKey` 约束 KPI 动画索引、ECharts formatter 参数标注）、`admin/AdminMahjongView`（房间 / 对局 / 玩家行类型、`FormInstance` / `FormRules`、错误文案统一提取）。type-check / lint 全绿（仅 KbDetailView 2 条预期 v-html 警告），**TS 覆盖率 94.9% → 100%（138/138 = 91 个 `.vue` + 47 个 `.ts`，`.js` 为 0）**；构建 18.6s，部署 `.build-info` = `2026-11-14 15:12 / 1c43695`。浏览器回归：`/games` 5 款游戏 + 麻将卡、排行榜 6 个榜单（`leaderboard.php` 全 200，空数据态正常）、设置弹窗两个音量滑杆与清空按钮；`/games/snake` 画布 1117×1117 持续重绘、HUD 得分 / 长度 / 速度正常；`/games/tetris` 棋盘 381×763 逐帧变化、得分 0→10、下一个预览有图形；`/games/mahjong` 地区 5 卡、7 天周榜、30 天趋势与牌谱统计均渲染（非「暂不可用」）；`/extras/countdown` 预设 30 分钟 → `00:29:59`、写入 `stomach_clock_target`、谐音梗轮播；`/admin/dashboard` 6 项 KPI + 11 张图表全部绘制、邮件与 AI 区块含场景明细表、无 TDZ 报错；`/admin/mahjong` 概览 17/13/1/5/140、三个 tab 切换加载、重置豆子弹窗回填「测试用户3 (UID: 3)」后取消。以上页面 console 均无错误
   - [x] 端侧推理可行性评估（2026-11-14）：产出 `docs/audits/2026-11-14-ondevice-inference.md`，比对第三方端点 / 浏览器实时 / 构建期离线 / 服务端 ONNX / 现有 BM25 五种方案，结论是本期不立项（首访下载与移动端性能、需求侧无强诉求、前端判定不可信三条理由），二期只考虑构建期离线向量化，并给出 4 条可断言的重估条件与最小验证方案。本次为只读评估，未动 `package.json`、Vite 配置、`dist` 与任何 PHP 文件
+  - [x] 陆筒分享 W6 素材打包导出（2026-11-14，`7273996` + `d13c2fc` + `7bb6ac5`）：新增 `sql/2026_11_14_export_packs.sql`（导出流水，按 user_id + created_at 统计额度）与 `scripts/export_packs_migrate.php`（幂等，测试库已执行）；`api/export_lib.php`（额度常量 `export_quota()`、`license_allows_export` 同源判定、次日重置秒数、清单 HTML/TXT 渲染）；`api/export_pack.php`（登录 + 邮箱验证 + CSRF + 60 秒频率 + 日额度；许可不合格 422、超张数 422、超体积 413、当日超额 429）；`api/license_lib.php` 增加 `exportable` 字段与 `license_allows_export()`；`/assets/:id` 增加「打包导出（含授权清单）」按钮。`php -l` 全绿，`scripts/export_quota_selftest.php` 31/31 通过（本地与服务器各跑一次），`type-check` / `lint` 无新增告警（仅 KbDetailView 2 条预期 v-html 警告）。实测（test3）：未登录 401、空选择 422 no_items、7 张 422 too_many_items、1 张 CC0 → 200 ZIP 100,936 字节且含 `licenses.html` / `licenses.txt` / `assets/`、60 秒内重复 429 too_frequent、次日额度 429 quota_exceeded（`retry_after` 21637s）；`export_packs` 落 1 条记录（user 3 / free / 1 张 / 100936B）。页面点击按钮在额度用尽时正确提示「今日免费额度 1 个导出包已用完，明天 00:00 重置」，console 仅该 429 资源错误。构建 28.4s，部署 `.build-info` = `2026-11-14 18:20 / d13c2fc`（其后两次提交仅 PHP 与文档，前端无变化）。两处偏差已记录：清单为 HTML+TXT 而非 PDF；取材改为「本地多档回退 + 受限外链下载」（库内无 preview 档，Met 图床从服务器不可达）
   - [x] 陆筒分享 W5 检索与排序（2026-11-14，`6a307c7` + `f0505cd`）：`api/assets.php` 增加 `sort=latest|quality|relevance`（白名单校验，非法值回落 `latest`；`relevance` 用 `MATCH(a.title) AGAINST(... IN NATURAL LANGUAGE MODE)`，关键词不足 2 字时回落质量分并回传实际排序）与 `action=filters`（许可 / 来源 / 类型按公开状态计数，返回 `{licenses,sources,kinds}`）；前端 `AssetsView` 增加类型 / 许可 / 来源 / 排序四个下拉与 `getAssetFilters()`，筛选项加载失败只记日志不影响列表。`php -l`、`type-check`、`lint` 全绿（仅 KbDetailView 2 条预期 v-html 警告），构建 18.9s，部署 `.build-info` = `2026-11-14 16:10 / f0505cd`，旧产物备份 `dist.bak.1794648656`。实测（测试库 3232 条可见、许可 / 来源 / 类型计数与总数对齐）；`sort=latest` 首三条 3385/3384/3383；`q=缩小&sort=relevance` 首条「缩小」且后续为「整体缩小」「全局缩小2」；`q=缩`（单字）回落 `quality`；非法 sort 回落 `latest`；`license=cc0`、`commercial=1` 过滤生效。查询耗时：latest 1.2ms / quality 5.3ms / relevance 6.1ms / filters 7.3ms（均值为 10 次，远低于 300ms 目标）；EXPLAIN 显示 relevance 走 `type=ALL + Using filesort`，3.2k 行可接受，行数上万后需改索引或预计算。浏览器回归：`/assets` 四个下拉含计数、选 CC0 得 24 页、CC0+NASA 组合为 0（NASA 属 pd）、仅 NASA 23 条无分页、相关度搜索首屏命中，接口全 200、console 0
 
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
@@ -134,7 +135,7 @@ _最后更新：2026-11-14　基线：`1c43695`（master）+ 全量 TS 化完成
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类）：**评估已完成，结论是本期不立项**（`docs/audits/2026-11-14-ondevice-inference.md`）。线上实时端侧模型会带来数十 MB 级首访下载，与移动端 87 分目标冲突；P1-4 由「敏感词 + 云端 LLM 审核 + 人工」覆盖，端侧分类不提升可信度。二期若启动只走「构建期离线向量化」，重估条件见文档 §7
 5. 渐进 TS：**2026-11-14 完成 100%（138/138）**，`frontend/src` 下 91 个 `.vue` 全部为 `lang="ts"`、47 个 `.ts`，`.js` 已清零；后续按 TS 规范维护，不再有批量迁移任务
-6. 陆筒分享 W6 前置已完成（`tasks/2026-11-14-w6-export-quota.md`）：免费额度定为 **1 包/自然日 × 6 张、仅 `preview` 档、仅 `licenses.tier=0`（CC0 / PD / Apache-2.0）可打包**；未登录 401、邮箱未验证 403、超量 429（带 `retry_after`）、超张数 422、超体积 413、60 秒内重复 429。额度常量集中到 `api/export_lib.php` 的 `export_quota()`，W10 接会员时只换 `plan`。下一步按任务卡实现 `export_lib.php` + `export_pack.php` + `sql/2026_11_14_export_packs.sql`。另 `assets.quality_score` 目前全为 0，采集侧接入打分后才谈得上「质量优先」的区分度
+6. 陆筒分享 W6 **已落地**（`7bb6ac5`）：导出接口、额度表、清单与详情页入口全部可用，验收见 `tasks/2026-11-14-w6-export-quota.md`。剩余两项未用真实数据覆盖：邮箱未验证 403（需一个未验证账号）、CC BY 不可导出 422（需一条 tier=1 素材）。下一步按方案 W7 做知识库条目页与后台审核，或先补这两条验收数据。另 `assets.quality_score` 仍全为 0，采集侧接入打分后才谈得上「质量优先」的区分度
 
 ## 已知坑
 
@@ -203,6 +204,8 @@ _最后更新：2026-11-14　基线：`1c43695`（master）+ 全量 TS 化完成
 | 推了代码但测试站 `git log` 还是旧提交 | Gitee webhook 未触发（不是 key 变更，也没有失败日志），源码不会自动同步 | 确认 `git status` 干净后手动 `git pull --ff-only origin master`，再核对 `grep` 目标改动是否存在 |
 | 素材「相关度排序」在关键词不足 2 字时无效果 | MySQL ngram 最小分词为 2 字，单字查询 `MATCH` 恒为 0 | 接口在此时回落 `quality` 并在响应 `sort` 里回传实际排序；前端排序下拉保留「相关度优先」并加 title 说明 |
 | `sort=quality` 与 `sort=latest` 结果几乎一样 | `assets.quality_score` 目前全为 0（采集侧还没打分），质量优先退化为 id 倒序 | 属数据侧未填充，不是排序 bug；接入质量分后再复验区分度 |
+| 素材导出时找不到 preview 档文件 | `asset_files` 只有 `original`（2642 条 IconPark），Met / Cleveland 的缩略图是外链 URL，库里没有 preview 档 | 取材按「本地 preview→thumb→original → 来源展示图」逐级回退；不要假设 preview 一定存在 |
+| 服务端取来源图时打包卡死或临时盘被占满 | 外链响应可能极慢或体积过大 | curl 固定 8MB / 6s 上限，并用 `CURLOPT_PROGRESSFUNCTION` 超限中断；取不到就跳过并在清单标「未包含文件」 |
 
 ## 决策记录
 
@@ -213,7 +216,7 @@ _最后更新：2026-11-14　基线：`1c43695`（master）+ 全量 TS 化完成
 - AI 用量只记指标不落正文：合规成本最低，也避免隐私风险
 - 双远端（test / prod）分轨发布：测试站故障不污染生产
 - 数据库账号拆分：Web 用 `luoteng_app`（扩权版，含 CREATE/ALTER 以支撑运行时惰性 DDL），root 只留在 `/root` 下；备份脚本继续用同一份 app 配置（已去掉 `--routines`）。后续若把运行时 DDL 全挪进 `sql/` 脚本，可收回 CREATE/ALTER 回到纯 DML
-- 素材打包导出额度：免费 1 包/自然日、单包 ≤ 6 张、仅 `preview` 档、仅 `tier=0` 许可（CC0 / PD / Apache-2.0）；授权清单免费版照给（合规不阉割），页脚标注「不构成法律意见」；额度常量集中在 `export_lib.php`，收费档位等 W10
+- 素材打包导出额度：免费 1 包/自然日、单包 ≤ 6 张、展示档（本地 preview/thumb，缺失时取来源展示图）、仅 `tier=0` 许可（CC0 / PD / Apache-2.0）；授权清单免费版照给（合规不阉割），页脚标注「不构成法律意见」；额度常量集中在 `export_lib.php`，收费档位等 W10
 
 ## 暂缓事项
 

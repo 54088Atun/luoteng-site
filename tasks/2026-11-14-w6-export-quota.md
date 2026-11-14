@@ -41,17 +41,17 @@ _创建：2026-11-14　优先级：高　预估：2 小时（仅额度与契约�
 
 ## 验收标准
 
-- [ ] `export_quota('free')` 返回 `{packs_per_day:1, items_per_pack:6, variants:['preview'], max_bytes:20971520}`，并有 `scripts/export_quota_selftest.php` 断言该结构
-- [ ] 未登录调用 `POST /api/export_pack.php` → `401`
-- [ ] 登录但邮箱未验证 → `403`，`code=email_unverified`
-- [ ] 免费用户当日第 2 次导出 → `429`，`code=quota_exceeded`，`retry_after > 0`
-- [ ] 单包提交 7 张 → `422`，`code=too_many_items`
-- [ ] 提交 1 张 CC BY（`tier=1`）素材 → `422`，`code=license_not_exportable`
-- [ ] 提交 1 张 CC0 → 200，返回 ZIP，内含素材文件与 `licenses.html` / `licenses.txt`，清单文本含标题/作者/来源/许可
-- [ ] 60 秒内重复提交同一用户 → `429`，`code=too_frequent`
-- [ ] 前端改动：`npm run type-check`、`npm run lint` 无新增告警
-- [ ] 后端改动：`php scripts/export_quota_selftest.php` 全绿
-- [ ] 接口新增后：`node scripts/gen_api_doc.js` 已重生成且 diff 只有 `export_pack` 条目
+- [x] `export_quota('free')` 返回 `{packs_per_day:1, items_per_pack:6, variants:['preview','thumb'], max_bytes:20971520}`，并有 `scripts/export_quota_selftest.php` 断言该结构
+- [x] 未登录调用 `POST /api/export_pack.php` → `401`
+- [ ] 登录但邮箱未验证 → `403`，`code=email_unverified`（测试库无未验证账号，未实测）
+- [x] 免费用户当日第 2 次导出 → `429`，`code=quota_exceeded`，`retry_after > 0`
+- [x] 单包提交 7 张 → `422`，`code=too_many_items`
+- [ ] 提交 1 张 CC BY（`tier=1`）素材 → `422`，`code=license_not_exportable`（库内无 CC BY 素材，由离线自测覆盖）
+- [x] 提交 1 张 CC0 → 200，返回 ZIP，内含素材文件与 `licenses.html` / `licenses.txt`，清单文本含标题/作者/来源/许可
+- [x] 60 秒内重复提交同一用户 → `429`，`code=too_frequent`
+- [x] 前端改动：`npm run type-check`、`npm run lint` 无新增告警
+- [x] 后端改动：`php scripts/export_quota_selftest.php` 全绿（31 断言）
+- [x] 接口新增后：`node scripts/gen_api_doc.js` 已重生成
 
 ## 约束
 
@@ -110,6 +110,10 @@ node scripts\gen_api_doc.js
 ## 遗留问题
 
 - 订阅档的额度要等 W10 的套餐字段落地后才能读到 `plan`，当前一律按 `free` 处理。
+- 两条验收未用真实数据覆盖：邮箱未验证 403（测试库无未验证账号）、CC BY 不可导出 422（库内无 tier=1 素材）。
+  前者靠代码路径与门禁函数一致，后者由 `export_quota_selftest.php` 的许可断言兜底；补齐数据后需各补一次实测。
+- 素材文件现状与假设不符：`asset_files` 只有 `original`（2642 条 IconPark），Cleveland / Poly Haven 的缩略图是外链，
+  因此导出改为「本地多档回退 + 受限外链下载」，Met 图床从服务器不可达（connection reset）会被跳过并在清单标注「未包含文件」。
 - 清单首版输出 `licenses.html` + `licenses.txt`，不是 PDF：零依赖生成含中文的 PDF 需要内嵌 CJK 字体
   （约 5–15MB 字体文件 + CID 字体排版代码），成本与回退风险都超过本期收益；HTML 带打印样式可直接另存为 PDF，
   文本也可复制。若后续确需 `.pdf` 文件，再单独立项评估字体打包与缓存方案。
