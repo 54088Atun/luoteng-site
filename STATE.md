@@ -3,11 +3,11 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-14　基线：`8c318bb`（master，W11 全部完成并上测试站）+ 全量 TS 化完成_
+_最后更新：2026-11-14　基线：`df52490`（master + prod，W1–W11 已上生产）+ 全量 TS 化完成_
 
 ## 当前目标
 
-站点已上线并完成省赛材料递交，W10/W11（会员骨架、投诉合规、SEO、质量分、性能）已全部落地；下一步是 W12 生产发布与上线前检查。在线支付等外部资质项暂缓。
+站点已上线并完成省赛材料递交，W1–W11 已发布到生产（`df52490`）。当前阻塞项是 **CDN 证书过期**（公网 HTTPS 打不开，源站证书正常）；其次是生产素材库只有 5 条演示数据，需决定是否从测试库同步采集结果。
 
 ## 已完成
 
@@ -151,6 +151,15 @@ _最后更新：2026-11-14　基线：`8c318bb`（master，W11 全部完成并�
   - [x] 性能：前台路由统一懒加载，首屏 JS 424KB→125.9KB（gzip 153.6→46.2KB），首屏合计 gzip ≈93KB（目标 ≤180KB）；`/assets` 加载态改 12 个骨架卡 + 卡片文字区定高 + 标题改 h2。检索 P95（测试站 100 次串行）：latest 35ms / quality 52ms / relevance 54ms（目标 ≤300ms）。移动端 Lighthouse `/assets`：performance **98**（77→98）、accessibility 100、best-practices 100、SEO 100；FCP 1.53s / LCP 2.15s / TBT 80ms / CLS **0.044**（0.395→0.044）。
   - [x] 测试站部署：`.build-info` = `2026-11-14 22:56:30 / 8c318bb`，旧产物备份 `dist_bak_20261114_2244`、`dist_bak_20261114_2256`；服务器已跑质量回填与 sitemap 重建；浏览器复验 `/assets/3250` 的 title / canonical / `ImageObject`、`/kb/1` 的 canonical / `Article` 均正确，两页 console 0。
 
+- [x] **W12 生产发布（2026-11-14，`df52490`）**
+  - [x] 发布前：生产库 `backup_db.php` 备份 `db_20261114_225314.sql.gz`（0.09MB）；`git push prod master` 130 个提交（`e06d67c → 510b0ac`），生产 webhook 已拉到 `df52490`。
+  - [x] 迁移：生产库依次执行 `billing_migrate`（4 套餐）、`complaints_migrate`、`agent_runs_migrate`、`asset_interactions_migrate`、`asset_submissions_migrate`、`export_packs_migrate`、`export_grants_migrate`；补充核验 20 张依赖表全部存在。
+  - [x] 数据与产物：`recompute_quality.php --yes` 重算 5 条；`npm run build`（27.7s）后 tar+scp 替换 `frontend/dist`，`.build-info` = `2026-11-14 22:57:40 / df52490`，旧产物备份 `frontend/dist_bak_20261114_2258`；生产与测试站均重建 sitemap（17 / 3244 条）。
+  - [x] 计划任务：向 root crontab 追加 `gen_sitemap.php`（05:00）与 `recompute_quality.php --yes`（04:00），改前备份 `crontab_backup_20261114.txt`。
+  - [x] 旧路径：SPA 路由补 `/gallery → /assets`、`/upload → /assets/submit`、`/artwork/:id → /assets/:id`，首页路由标题统一「陆筒分享」。
+  - [x] 源站验证（`curl -k -H Host:luoteng.top https://127.0.0.1`）：`/` `/assets` `/kb` `/pricing` `/complaint` `/sitemap.xml` `/robots.txt` 均 200；`/api/pricing.php` 200（3 档）、`/api/complaints.php?action=meta` 200、`/api/assets.php` 200、未登录 `billing?me` 与 `admin/complaints` 均 401；首页 title 已是「陆筒分享 · 开放许可的素材与知识库」。
+  - [ ] **未完成（外部阻塞）**：公网 `https://luoteng.top` 仍 000——CDN 节点证书过期，需在阿里云控制台给 `luoteng.top` / `www` 上传新证书（源站证书 `2027-01-17` 到期，正常）。生产素材库只有 5 条 Met 演示数据（测试库 3232 条），是否同步待定。
+
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
   - 卡点：7.16 要等 SPF / DKIM / MX 生效，7.19 要观察 48 小时发信日志，属外部依赖 + 时间窗
 
@@ -163,7 +172,7 @@ _最后更新：2026-11-14　基线：`8c318bb`（master，W11 全部完成并�
 4. 端侧推理（P1-3 嵌入 / P1-4 分类）：**评估已完成，结论是本期不立项**（`docs/audits/2026-11-14-ondevice-inference.md`）。线上实时端侧模型会带来数十 MB 级首访下载，与移动端 87 分目标冲突；P1-4 由「敏感词 + 云端 LLM 审核 + 人工」覆盖，端侧分类不提升可信度。二期若启动只走「构建期离线向量化」，重估条件见文档 §7
 5. 渐进 TS：**2026-11-14 完成 100%（138/138）**，`frontend/src` 下 91 个 `.vue` 全部为 `lang="ts"`、47 个 `.ts`，`.js` 已清零；后续按 TS 规范维护，不再有批量迁移任务
 6. 陆筒分享 W6 **已落地**（`7bb6ac5` + `b87fcae`）：导出接口、额度表、清单、详情页入口与后台「导出限免」全部可用。管理员/超管永久不限包数，指定用户可按起止时间限免（有效期内 20 包/日）；超管天然可改，普通管理员需勾选 `export` 模块权限。剩余两项未用真实数据覆盖：邮箱未验证 403（需未验证账号）、CC BY 不可导出 422（需 tier=1 素材）。**W8 已全部完成**：前台 `/assistant` 四帧 + 卡片、后台「筒长」只读 Agent、Agent 控制台（KPI / Top 工具 / 最近运行 / 回放）。后续若要开放写操作工具（采集 / 批量打标 / 许可修改），按 §10.6 必须 `super_admin` + 二次确认，并先补「建议→人工采纳」的落库流程。另 `assets.quality_score` 已在 W11 补齐（见上条），「质量优先」已有区分度；但库内 CC0 + 16:9 仍仅 2 条，剧本 A 的「8 张」只能靠扩充采集量满足
-7. **W12 生产发布（下一步）**：按顺序执行——①`billing_migrate.php --yes` + `complaints_migrate.php --yes`；②`recompute_quality.php --yes` 回填质量分；③`npm run build` + tar/scp 替换 `frontend/dist`；④服务器上跑 `gen_sitemap.php`；⑤配好新计划任务（sitemap 05:00、质量分 04:00）；⑥复跑检索 P95 与移动端 Lighthouse；⑦旧路径 301 与全站扫描。上线前可顺手清洗 188 条 `<3` 分素材（缺尺寸的补元数据或降权隐藏）。
+7. **生产收尾（下一步）**：①阿里云控制台上传 `luoteng.top` CDN 证书，再用干净浏览器复验 HTTPS；②决定生产素材库策略——可选「从测试库导出 `assets` / `asset_files` / `tags` / `asset_tags` 导入生产」或「生产跑几轮 crawler」；③生产复跑检索 P95 与移动端 Lighthouse；④`/privacy` 与新增计划任务口径已一致，无需改文案。
 
 ## 已知坑
 
@@ -234,6 +243,8 @@ _最后更新：2026-11-14　基线：`8c318bb`（master，W11 全部完成并�
 | 投诉 / 会员接口在未迁移的库上 500 | 新表缺失时直接 prepare 会抛异常 | `complaints` 已显式 catch 并返回 503 + 备用渠道；上线顺序仍是先跑迁移脚本 |
 | 首屏 JS 远超预算，`marked` / `DOMPurify` 混进入口包 | 路由里把 `KbDetailView` 等页面静态 import，页面依赖被算进首屏 chunk | 前台页面一律 `() => import()` 懒加载，入口只留首页与全局壳；改完用 `dist/index.html` 的 modulepreload 清单核对 |
 | Lighthouse CLS 0.39，页脚被推走 | 列表加载态只有一行「加载中」，数据回来后 24 张卡把内容整体下推 | 加载态渲染与真实卡同结构的骨架（含 `aspect-ratio`）并给卡片文字区定高，实测 CLS 0.044 |
+| 生产发布只跑 billing/complaints 迁移后页面仍 500 | 生产从 11-12 停更，缺的不止三张表：`asset_likes` / `asset_favorites` / `asset_comments` / `asset_submissions` / `export_packs` / `export_quota_grants` / `agent_runs` 全缺 | 发布前用 `information_schema` 逐表核验，一次跑完 7 个 `*_migrate.php`；不要凭「测试站能跑」推断生产表齐 |
+| 生产 sitemap 只有 17 条，测试站 3244 条 | 生产素材库只有 5 条演示数据，脚本按库内公开状态生成 | 不是脚本 bug；先决定生产素材数据策略，再复跑 sitemap |
 | 公网 HTTPS 打不开、浏览器报证书错误 | CDN 节点证书与源站证书是两套：源站 LE 证书有效期到 2027-01-17，但 **CDN 上那张 `CN=www.luoteng.top` 于 2026-11-10 过期** | 需在 CDN 控制台重新签发/上传证书；排查时分别用 `openssl s_client -connect 127.0.0.1:443` 与 CDN IP 对比 `-dates` |
 | 改了 `NavBar.vue` 默认导航却看不到新入口 | 前台导航以 `nav_items.json` 为准（`api/nav.php` 读取，后台「导航管理」写它），默认数组只在接口失败时兜底 | 新增入口要改 `nav_items.json`（或在后台导航管理里加），不是只改前端默认值 |
 | 页面已更新但访客仍看到旧路由/404 页 | SPA 的 `index.html` 与实际 chunk 都可能被浏览器缓存，旧 JS 里没有新路由 → 渲染 NotFound | 先硬刷新；用干净浏览器上下文复验（无缓存）再判断是代码问题还是缓存问题 |
