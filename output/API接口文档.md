@@ -436,3 +436,29 @@ curl -N -X POST https://<host>/api/chatbot_stream.php \
 - 导出档位优先级：管理员 `admin` → 限免授权 `granted` → 生效订阅套餐 → `free`。
 - 助手每日额度：登录按订阅 `agent_runs_per_day`（管理员 1000 封顶），匿名仍 20 次/日。
 - 订阅顺延：从 `max(现在, 原到期时间)` 起算；换档不吞掉剩余时长；同一用户一行（`subscriptions.uk_user`）。
+
+## W11 投诉与许可合规契约（`/api/complaints.php`、`/api/admin/complaints.php`）
+
+> 对应设计方案 §5.2 硬规则 5：投诉入口前置、48 小时首次响应、下架留痕并可恢复。
+> SLA 按 Asia/Shanghai 实时计算，不落库；所有处置写后台操作日志。
+
+### 1. 公开
+
+| 接口 | 方法 | 参数 | 说明 |
+| --- | --- | --- | --- |
+| `/api/complaints?action=meta` | GET | - | `{ok,sla_hours:48,types:[{code,label}]}`，供前台表单渲染 |
+| `/api/complaints` | POST | `asset_id?`、`claim_type`、`contact`、`content`、`evidence_url?` | 提交投诉。每 IP 每小时 5 次；联系方式须为邮箱或 5–20 位电话；说明 10–2000 字；证据只接受 http(s)。成功返回 `complaint_no` / `due_at`；表未迁移时返回 503 并提示备用渠道 |
+
+### 2. 管理后台（模块权限键 `complaints`）
+
+| 接口 | 方法 | 参数 | 说明 |
+| --- | --- | --- | --- |
+| `/api/admin/complaints?action=summary` | GET | - | `pending` / `processing` / `overdue` / `resolved_30d` 四项计数 |
+| `/api/admin/complaints?action=list` | GET | `status=pending|processing|overdue|resolved|rejected`、`type`、`q`、`page` | 20/页，未结案优先；返回 SLA 截止、是否超时、剩余小时 |
+| `/api/admin/complaints` | POST | `action=handle`、`id`、`status=processing|resolved|rejected`、`disposition=none|takedown|restored`、`note` | 处置工单。首次处置写 `first_response_at`；结案须 ≥4 字说明；`takedown` 记录 `asset_prev_status` 并把素材置 `taken_down`，`restored` 按原状态回滚 |
+
+### 3. 状态与 SLA
+
+- 状态机：`pending → processing → resolved / rejected`；已结案或已响应不再计入超时。
+- 超时判定：未结案、未响应且 `created_at + 48h < 现在`。
+- 恢复口径：下架前是什么状态就恢复成什么状态（通常是 `license_checked`），不直接强推 `published`。
