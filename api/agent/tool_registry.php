@@ -615,16 +615,58 @@ function agent_tool_search_kb(array $args, PDO $pdo): array
         $params[] = $topic;
     }
 
-    $sql = 'SELECT k.id, k.type, k.title, k.summary, k.author, k.license_code, k.published_at,
-                   l.name AS license_name
-            FROM kb_entries k
-            LEFT JOIN licenses l ON l.code = k.license_code
-            WHERE ' . implode(' AND ', $where)
+    $selectSql = 'SELECT k.id, k.type, k.title, k.summary, k.author, k.license_code, k.published_at,
+                         l.name AS license_name
+                  FROM kb_entries k
+                  LEFT JOIN licenses l ON l.code = k.license_code';
+
+    $sql = $selectSql
+        . ' WHERE ' . implode(' AND ', $where)
         . ' ORDER BY k.published_at DESC, k.id DESC LIMIT ' . $limit;
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     $rows = $stmt->fetchAll();
+
+    // 整句检索常为 0（模型把「CC0 和 CC BY 许可有什么区别」当成一个词）。
+    // 这时按连接词/空格拆词再 OR 一次，避免明明有「开放许可速查」却回答「无覆盖」。
+    if ($rows === [] && $q !== '') {
+        $parts = preg_split('/[\s,，、\/]+/u', $q) ?: [];
+        $stop  = ['有什么', '什么', '区别', '怎么', '如何', '哪个', '是否', '可以', '能', '吗', '的'];
+        $tokens = [];
+        foreach ($parts as $p) {
+            // 去掉词尾的问法（「许可有什么区别」→「许可」），保留核心名词
+            $p = trim(preg_replace('/(有什么|是什么|有什么区别|什么|区别|怎么|如何|吗|呢)+$/u', '', trim($p)) ?? $p);
+            if (mb_strlen($p, 'UTF-8') < 2 || in_array($p, $stop, true)) {
+                continue;
+            }
+            $tokens[] = $p;
+        }
+        $tokens = array_slice(array_values(array_unique($tokens)), 0, 3);
+
+        if ($tokens !== []) {
+            $subWhere  = ['k.status IN ' . AGENT_KB_PUBLIC_STATUS];
+            $subParams = [];
+            if ($topic !== '') {
+                $subWhere[]  = 'k.type = ?';
+                $subParams[] = $topic;
+            }
+            $ors = [];
+            foreach ($tokens as $t) {
+                $ors[]       = '(k.title LIKE ? OR k.summary LIKE ?)';
+                $subParams[] = '%' . $t . '%';
+                $subParams[] = '%' . $t . '%';
+            }
+            $subWhere[] = '(' . implode(' OR ', $ors) . ')';
+
+            $stmt2 = $pdo->prepare(
+                $selectSql . ' WHERE ' . implode(' AND ', $subWhere)
+                . ' ORDER BY k.published_at DESC, k.id DESC LIMIT ' . $limit
+            );
+            $stmt2->execute($subParams);
+            $rows = $stmt2->fetchAll();
+        }
+    }
 
     $items = [];
     $refs  = [];
