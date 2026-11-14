@@ -288,6 +288,11 @@ async function runAgent(goal: string, reply: AssistantMessage): Promise<void> {
           reply.steps = typeof r.steps === 'number' ? r.steps : reply.observations.length
           reply.sources = asSources(r.sources)
           reply.blocks = mergeBlocks(reply.blocks, asBlocks(r.ui))
+          // meta 是「本次开始前」的已用次数，成功收尾后本地 +1，避免首轮一直显示 0
+          if (quotaUsed.value !== null) {
+            const next = quotaUsed.value + 1
+            quotaUsed.value = quotaLimit.value !== null ? Math.min(quotaLimit.value, next) : next
+          }
         }
         finalize(reply)
       }
