@@ -245,7 +245,7 @@ _最后更新：2026-11-14　基线：`df52490`（master + prod，W1–W11 已�
 | Lighthouse CLS 0.39，页脚被推走 | 列表加载态只有一行「加载中」，数据回来后 24 张卡把内容整体下推 | 加载态渲染与真实卡同结构的骨架（含 `aspect-ratio`）并给卡片文字区定高，实测 CLS 0.044 |
 | 生产发布只跑 billing/complaints 迁移后页面仍 500 | 生产从 11-12 停更，缺的不止三张表：`asset_likes` / `asset_favorites` / `asset_comments` / `asset_submissions` / `export_packs` / `export_quota_grants` / `agent_runs` 全缺 | 发布前用 `information_schema` 逐表核验，一次跑完 7 个 `*_migrate.php`；不要凭「测试站能跑」推断生产表齐 |
 | 生产 sitemap 只有 17 条，测试站 3244 条 | 生产素材库只有 5 条演示数据，脚本按库内公开状态生成 | 不是脚本 bug；先决定生产素材数据策略，再复跑 sitemap |
-| 公网 HTTPS 打不开、浏览器报证书错误 | CDN 节点证书与源站证书是两套：源站 LE 证书有效期到 2027-01-17，但 **CDN 上那张 `CN=www.luoteng.top` 于 2026-11-10 过期** | 需在 CDN 控制台重新签发/上传证书；排查时分别用 `openssl s_client -connect 127.0.0.1:443` 与 CDN IP 对比 `-dates` |
+| 公网 HTTPS：`www` 报 `ERR_CERT_DATE_INVALID`，apex 正常 | **`www` 与 apex 走了两套 CDN**：`www.luoteng.top` CNAME 仍指向旧边缘 `www.luoteng.top.a1.initmm.com`，下发的是 `CN=www.luoteng.top` 旧证书（2026-08-12 → **2026-11-10 过期**）；`luoteng.top` 指向 `luoteng.top.w.kunlunaq.com`，下发新证书（→ 2027-01-17）。源站证书 SAN 同时覆盖两域名，源站对两域名均 200 | 在阿里云 CDN 把 `www.luoteng.top` 加成加速域名并取它自己的 CNAME（形如 `www.luoteng.top.w.kunlunaq.com`），再把云解析里 www 的 CNAME 从 `a1.initmm.com` 改过去；应急可把 www 临时 A 记录指到 `8.137.12.37`（直连源站，证书覆盖 www）。改完用 `openssl s_client` 看 NotAfter 是否为 2027-01-17 |
 | 改了 `NavBar.vue` 默认导航却看不到新入口 | 前台导航以 `nav_items.json` 为准（`api/nav.php` 读取，后台「导航管理」写它），默认数组只在接口失败时兜底 | 新增入口要改 `nav_items.json`（或在后台导航管理里加），不是只改前端默认值 |
 | 页面已更新但访客仍看到旧路由/404 页 | SPA 的 `index.html` 与实际 chunk 都可能被浏览器缓存，旧 JS 里没有新路由 → 渲染 NotFound | 先硬刷新；用干净浏览器上下文复验（无缓存）再判断是代码问题还是缓存问题 |
 | TS 化后模板报 `aria-pressed` 类型不对 | 写成静态属性 `aria-pressed="mode === 'x'"` 时整串是字符串常量，`lang="ts"` 下按字面量类型校验，且无障碍树里值恒为真 | 布尔型 aria 属性一律用 `:aria-pressed="..."` 绑定 |
