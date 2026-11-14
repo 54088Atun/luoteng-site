@@ -79,7 +79,7 @@ const routes: RouteRecordRaw[] = [
     path: '/',
     name: 'Home',
     component: HomeView,
-    meta: { title: '陆筒工作室 | Luto Studio' }
+    meta: { title: '陆筒分享 · 开放许可的素材与知识库' }
   },
   {
     path: '/assets',
@@ -87,6 +87,10 @@ const routes: RouteRecordRaw[] = [
     component: AssetsView,
     meta: { title: '素材库 - 陆筒分享' }
   },
+  // 旧路径兼容（改版方案 §2.3）：画廊 / 作品详情 / 投稿已并入素材库与投稿页
+  { path: '/gallery', redirect: '/assets' },
+  { path: '/upload', redirect: '/assets/submit' },
+  { path: '/artwork/:id', redirect: (to) => `/assets/${String(to.params.id)}` },
   {
     path: '/assets/submit',
     name: 'AssetSubmit',
