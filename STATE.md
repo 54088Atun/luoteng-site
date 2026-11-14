@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-14　基线：`095d1da`（master）+ 7 个公开页面 TS 化_
+_最后更新：2026-11-14　基线：`1c43695`（master）+ 全量 TS 化完成_
 
 ## 当前目标
 
@@ -120,6 +120,7 @@ _最后更新：2026-11-14　基线：`095d1da`（master）+ 7 个公开页面 T
   - [x] 收尾（2026-11-13，`63d32a0`）：`ProfileView` 的「我的投稿」改读素材投稿接口（全部/审核中/已通过/未通过客户端筛选、驳回原因、通过后「查看素材」跳 `/assets/:id`），统计卡与列表封面同步；新增 `api/admin/assets.php`（素材列表/搜索/类型/状态筛选 + 状态统计 + 上架/下架，写操作 `require_admin` + `admin_log`）与 `AdminAssetsView`，`/admin/artworks` 由旧作品管理改为「素材管理」；删除已无引用的 `AdminArtworksView.vue`、`api/artworks.ts`、`api/submissions.ts`；后台删除投稿时，未入库记录的物理文件一并清理（已入库素材只下架、保留文件）。`php -l` 全绿，type-check / lint 全绿（仅 KbDetailView 2 条预期 v-html 警告），覆盖率 88.0% → **88.6%（124/140）**；构建 14.0s，部署 `.build-info` = `23:16 / 63d32a0`。浏览器回归（`test3`）：`/profile?tab=submissions` 空态与统计 0 正常；投稿后个人中心显示「1 审核中」+ 封面；后台通过后变「已通过」且「查看素材」指向 `/assets/:id`；`/admin/artworks` 显示共 3339 件、20 行、缩略图正常，对测试素材「下架」后前台 404、「上架」后恢复；删除已入库投稿后素材下架且文件保留；再投一稿并驳回后删除，投稿文件已从 `uploads/share/submissions/` 移除；测试素材与残留文件已清理（库内 3341 → 3339，投稿目录为空），相关页 console 0
   - [x] TS 收口（2026-11-14，`bbd9215`）：`HomeView` 转 `lang="ts"`（`HomeAsset` / `BannerPayload` / `MiniPage` 类型，轮播回调 `banner: unknown` 收窄后再取 `description`，`padNo` / `formatMonth` / `tickTime` 参数与返回值标注）；`ProfileView` 转 `lang="ts"`（`ProfileInfo` / `HistoryItem` / `SubRow` / `MsgType`，投稿列表 `AssetSubmission` 映射、筛选与统计强类型，`uploadAvatar` 空值守卫，`route.query` 先收窄为 string）；删除已无引用的 `CommentItem.vue`、`ShareCardModal.vue`。type-check / lint 全绿（仅 KbDetailView 2 条预期 v-html 警告），覆盖率 88.6% → **89.9%（124/138）**；构建 24.0s，部署 `.build-info` = `12:34 / bbd9215`。浏览器回归：首页 hero / 本地时间 / 图版文案 / 最近 6 件素材（共 3232 件）/ 6 个小玩意入口正常、缩略图 480px 加载；个人中心登录后「我的投稿」空态与统计 0、「基本资料」邮箱回填、「浏览记录」tab 正常；两页 console 0
   - [x] 公开页面 TS 化（2026-11-14，`095d1da`）：`ConfessionView` / `MoodboardView` 用 `unknown` + 类型守卫解析接口数据；`FortuneView` / `LuckMeterView` 补抽签历史、题目与结果类型及 SSE delta 收窄；`RainView` 补场景联合类型与 `HTMLAudioElement`；`SecretView` 保留旧 localStorage 卡片仅有 `text` 的兼容行为；`UserPublicView` 用解析函数收窄作者、作品与小页面数据。type-check / lint 全绿（仅 KbDetailView 2 条预期 v-html 警告），覆盖率 89.9% → **94.9%（131/138）**；本地构建成功，部署 `.build-info` = `14:04 / 095d1da`。浏览器回归：告白墙与心情板数据可见；每日一筒抽签及历史落盘、牌运五题结算、听雨切换与播放/暂停、隐藏页封存纪念卡均正常，相关请求 200、console 无应用错误；`/user/999999` 正确显示「用户不存在」且接口按预期 404。作者公开页成功分支因测试库无公开作者 / 已发布作品而未覆盖
+  - [x] 游戏 / 麻将 / 后台页面 TS 化（2026-11-14，`1c43695`）：`games/SnakeGame`（`GameState` / `Direction` / `SnakeGameSnapshot`、`HTMLAudioElement`、帧回调参数标注）、`games/TetrisGame`（`PieceKey` / `Piece` / `BoardCell`、7-bag 取块空值守卫、`HTMLAudioElement`）、`GameCenterView`（服务端月度榜数据用 `unknown` + 解析函数收窄，`ServerBoard` 缓存结构）、`MahjongCountdownView`（预设时长与谐音梗轮换的类型、定时器 `number | null`）、`mahjong/MahjongLobbyView`（地区 / 房间类型 / 番型联合类型，stats / stats2 全部走解析函数，`MahjongInvite` 解析）、`admin/AdminDashboardView`（`DashboardData` 各区块接口、`StatKey` 约束 KPI 动画索引、ECharts formatter 参数标注）、`admin/AdminMahjongView`（房间 / 对局 / 玩家行类型、`FormInstance` / `FormRules`、错误文案统一提取）。type-check / lint 全绿（仅 KbDetailView 2 条预期 v-html 警告），**TS 覆盖率 94.9% → 100%（138/138 = 91 个 `.vue` + 47 个 `.ts`，`.js` 为 0）**；构建 18.6s，部署 `.build-info` = `2026-11-14 15:12 / 1c43695`。浏览器回归：`/games` 5 款游戏 + 麻将卡、排行榜 6 个榜单（`leaderboard.php` 全 200，空数据态正常）、设置弹窗两个音量滑杆与清空按钮；`/games/snake` 画布 1117×1117 持续重绘、HUD 得分 / 长度 / 速度正常；`/games/tetris` 棋盘 381×763 逐帧变化、得分 0→10、下一个预览有图形；`/games/mahjong` 地区 5 卡、7 天周榜、30 天趋势与牌谱统计均渲染（非「暂不可用」）；`/extras/countdown` 预设 30 分钟 → `00:29:59`、写入 `stomach_clock_target`、谐音梗轮播；`/admin/dashboard` 6 项 KPI + 11 张图表全部绘制、邮件与 AI 区块含场景明细表、无 TDZ 报错；`/admin/mahjong` 概览 17/13/1/5/140、三个 tab 切换加载、重置豆子弹窗回填「测试用户3 (UID: 3)」后取消。以上页面 console 均无错误
 
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
   - 卡点：7.16 要等 SPF / DKIM / MX 生效，7.19 要观察 48 小时发信日志，属外部依赖 + 时间窗
@@ -130,7 +131,7 @@ _最后更新：2026-11-14　基线：`095d1da`（master）+ 7 个公开页面 T
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
 4. 端侧推理（P1-3 嵌入 / P1-4 分类，Transformers.js）先做可行性评估再决定要不要动（README 已列为后续项）
-5. 渐进 TS：**2026-11-14 基线 94.9%（131/138）**，`.js` 已清零；剩余 7 个 `.vue` 仍是无类型 script（`games/SnakeGame`、`games/TetrisGame`、`GameCenterView`、`MahjongCountdownView`、`MahjongLobbyView`、`AdminDashboardView`、`AdminMahjongView`）
+5. 渐进 TS：**2026-11-14 完成 100%（138/138）**，`frontend/src` 下 91 个 `.vue` 全部为 `lang="ts"`、47 个 `.ts`，`.js` 已清零；后续按 TS 规范维护，不再有批量迁移任务
 
 ## 已知坑
 
@@ -193,6 +194,8 @@ _最后更新：2026-11-14　基线：`095d1da`（master）+ 7 个公开页面 T
 | 页面已更新但访客仍看到旧路由/404 页 | SPA 的 `index.html` 与实际 chunk 都可能被浏览器缓存，旧 JS 里没有新路由 → 渲染 NotFound | 先硬刷新；用干净浏览器上下文复验（无缓存）再判断是代码问题还是缓存问题 |
 | TS 化后模板报 `aria-pressed` 类型不对 | 写成静态属性 `aria-pressed="mode === 'x'"` 时整串是字符串常量，`lang="ts"` 下按字面量类型校验，且无障碍树里值恒为真 | 布尔型 aria 属性一律用 `:aria-pressed="..."` 绑定 |
 | TS 化后 `import QRCode from 'qrcode'` 报「找不到声明文件」 | `qrcode` 不带 d.ts，也未装 `@types/qrcode` | 在 `env.d.ts`（全局脚本文件）里 `declare module 'qrcode'` 补最小声明；勿在 `export {}` 的模块文件里写，否则会被当成模块增强 |
+| 类型签名里的参数名被 lint 判「未使用」 | `fn: (x: number, y: number) => void` 的参数名只是类型占位，但 `no-unused-vars` 仍按变量统计 | 类型位置的占位参数一律写 `_x` / `_y`；TS 文件里 `catch (e)` 不使用时同理改可选绑定 |
+| ssh 远程脚本里的 `$(date +%s)` 被本机展开 | 双引号包 ssh 命令时 PowerShell 先解析 `$()`，远程收到空值，`mv dist dist.bak.` 失败并可能半途中断 | 远程脚本整体用单引号包裹；失败后先 `ls -ld dist` 确认产物未被破坏再重跑 |
 
 ## 决策记录
 
@@ -207,6 +210,5 @@ _最后更新：2026-11-14　基线：`095d1da`（master）+ 7 个公开页面 T
 ## 暂缓事项
 
 - 端侧模型推理（P1-3 / P1-4）
-- 全量 TypeScript 迁移
 - 访问 / 操作 / 邮件日志的自动清理：`/privacy` 明确写"无计划任务，后台手动触发"，加任务就得同步改文案
 - 任何移动端 App / 小程序形态
