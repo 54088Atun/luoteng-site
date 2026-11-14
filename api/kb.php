@@ -113,13 +113,14 @@ if ($id > 0) {
         $license['tier']        = (int)$row['tier'];
     }
 
-    // 相关条目：同类型、已发布、排除自身；按发布时间倒序取 4 条
+    // 相关条目：同类型优先，不足时用其他类型的最新条目补齐（排除自身）。
+    // 早期语料只有几条、且类型互不相同时，纯同类型会得到空列表，页面上就少了连读入口。
     $stmt = $pdo->prepare(
         "SELECT id, type, title, summary FROM kb_entries
-         WHERE status IN " . KB_PUBLIC_STATUS . " AND type = ? AND id <> ?
-         ORDER BY published_at DESC, id DESC LIMIT 4"
+         WHERE status IN " . KB_PUBLIC_STATUS . " AND id <> ?
+         ORDER BY (type = ?) DESC, published_at DESC, id DESC LIMIT 4"
     );
-    $stmt->execute([$row['type'], $id]);
+    $stmt->execute([$id, $row['type']]);
     $related = [];
     foreach ($stmt->fetchAll() as $r) {
         $related[] = [
