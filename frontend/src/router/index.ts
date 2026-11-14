@@ -361,6 +361,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '导出限免 - 管理后台' }
       },
       {
+        path: 'kb',
+        name: 'AdminKb',
+        component: () => import('@/views/admin/AdminKbView.vue'),
+        meta: { title: '知识库管理 - 管理后台' }
+      },
+      {
         path: 'config',
         name: 'AdminConfig',
         component: AdminConfigView,
@@ -530,7 +536,8 @@ function adminPathPerm(path: string): string | null {
     ['/admin/banners', 'banners'],
     ['/admin/extra-pages', 'extras'],
     ['/admin/review', 'review'],
-    ['/admin/export-quota', 'export']
+    ['/admin/export-quota', 'export'],
+    ['/admin/kb', 'kb']
   ]
   const hit = map.find(([p]) => path.startsWith(p))
   return hit ? hit[1] : null

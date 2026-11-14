@@ -19,5 +19,6 @@ export const ADMIN_MODULES: Record<string, string> = {
   ai: 'AI 文案助手',
   extras: '小玩意管理',
   review: '素材投稿',
-  export: '导出限免'
+  export: '导出限免',
+  kb: '知识库'
 }

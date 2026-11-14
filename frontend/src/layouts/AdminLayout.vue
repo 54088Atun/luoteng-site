@@ -17,7 +17,7 @@
           <span>数据概览</span>
         </el-menu-item>
         <!-- 内容管理 -->
-        <el-sub-menu v-if="menuVisible(['artworks', 'categories', 'banners', 'media', 'comments', 'changelog', 'extras', 'review'])" index="grp-content">
+        <el-sub-menu v-if="menuVisible(['artworks', 'categories', 'banners', 'media', 'comments', 'changelog', 'extras', 'review', 'kb'])" index="grp-content">
           <template #title>
             <el-icon><Picture /></el-icon>
             <span>内容管理</span>
@@ -45,6 +45,9 @@
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('review')" index="/admin/review">
             <span>素材投稿</span>
+          </el-menu-item>
+          <el-menu-item v-if="visibleMenu('kb')" index="/admin/kb">
+            <span>知识库</span>
           </el-menu-item>
         </el-sub-menu>
 

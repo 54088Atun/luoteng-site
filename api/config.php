@@ -22,6 +22,7 @@ const ADMIN_MODULES = [
     'ai'            => 'AI 文案助手',
     'review'        => '投稿审核',
     'export'        => '导出限免',
+    'kb'            => '知识库',
 ];
 
 /**
@@ -52,6 +53,7 @@ function current_admin_module(): ?string {
         'ai_agent.php'       => 'review',
         'extra_pages.php'    => 'extras',
         'export_grants.php'  => 'export',
+        'kb.php'             => 'kb',
     ];
     return $map[$script] ?? null;
 }

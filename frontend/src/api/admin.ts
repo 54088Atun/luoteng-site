@@ -111,6 +111,31 @@ export function useAdminApi() {
       return post('/admin/export_grants.php', { action: 'revoke', id })
     },
 
+    // 知识库管理（含草稿）
+    getKbEntries(params: QueryParams = {}) {
+      return get('/admin/kb.php?' + qs(params))
+    },
+
+    getKbEntry(id: number | string) {
+      return get('/admin/kb.php?id=' + id)
+    },
+
+    getKbMeta() {
+      return get('/admin/kb.php?action=meta')
+    },
+
+    saveKbEntry(data: Body) {
+      return post('/admin/kb.php', { action: 'save', ...data })
+    },
+
+    setKbStatus(id: number | string, status: 'draft' | 'published') {
+      return post('/admin/kb.php', { action: 'status', id, status })
+    },
+
+    deleteKbEntry(id: number | string) {
+      return post('/admin/kb.php', { action: 'delete', id })
+    },
+
     // 作品管理
     getArtworks(params: QueryParams = {}) {
       return get('/admin/artworks.php?' + qs(params))
