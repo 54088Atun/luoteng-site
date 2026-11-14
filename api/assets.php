@@ -179,6 +179,8 @@ if ($sort === 'quality') {
         $orderSql = ' ORDER BY MATCH(a.title) AGAINST (? IN NATURAL LANGUAGE MODE) DESC, a.quality_score DESC, a.id DESC';
         $listParams[] = $q;
     } else {
+        // 回传实际生效的排序，避免前端以为走了相关度
+        $sort = 'quality';
         $orderSql = ' ORDER BY a.quality_score DESC, a.id DESC';
     }
 }
