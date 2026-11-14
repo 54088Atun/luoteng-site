@@ -98,6 +98,19 @@ export function useAdminApi() {
       return post('/admin/users.php', { action: 'delete_user', user_id: id })
     },
 
+    // 素材导出限免（管理员永久豁免，这里只管限时授权）
+    getExportGrants(params: QueryParams = {}) {
+      return get('/admin/export_grants.php?' + qs(params))
+    },
+
+    saveExportGrant(data: Body) {
+      return post('/admin/export_grants.php', { action: 'grant', ...data })
+    },
+
+    revokeExportGrant(id: number | string) {
+      return post('/admin/export_grants.php', { action: 'revoke', id })
+    },
+
     // 作品管理
     getArtworks(params: QueryParams = {}) {
       return get('/admin/artworks.php?' + qs(params))

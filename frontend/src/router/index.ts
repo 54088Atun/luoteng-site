@@ -355,6 +355,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '麻将管理 - 管理后台' }
       },
       {
+        path: 'export-quota',
+        name: 'AdminExportQuota',
+        component: () => import('@/views/admin/AdminExportQuotaView.vue'),
+        meta: { title: '导出限免 - 管理后台' }
+      },
+      {
         path: 'config',
         name: 'AdminConfig',
         component: AdminConfigView,
@@ -523,7 +529,8 @@ function adminPathPerm(path: string): string | null {
     ['/admin/media', 'media'],
     ['/admin/banners', 'banners'],
     ['/admin/extra-pages', 'extras'],
-    ['/admin/review', 'review']
+    ['/admin/review', 'review'],
+    ['/admin/export-quota', 'export']
   ]
   const hit = map.find(([p]) => path.startsWith(p))
   return hit ? hit[1] : null

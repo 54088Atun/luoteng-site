@@ -21,6 +21,7 @@ const ADMIN_MODULES = [
     'banners'       => '轮播管理',
     'ai'            => 'AI 文案助手',
     'review'        => '投稿审核',
+    'export'        => '导出限免',
 ];
 
 /**
@@ -50,6 +51,7 @@ function current_admin_module(): ?string {
         'ai_writer.php'      => 'ai',
         'ai_agent.php'       => 'review',
         'extra_pages.php'    => 'extras',
+        'export_grants.php'  => 'export',
     ];
     return $map[$script] ?? null;
 }

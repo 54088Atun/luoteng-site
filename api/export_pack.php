@@ -90,8 +90,9 @@ foreach ($rawIds as $raw) {
     if ($id > 0 && !in_array($id, $ids, true)) $ids[] = $id;
 }
 
-$plan  = export_plan_for_user($uid);
+$plan  = export_plan_for_user($pdo, $uid);
 $quota = export_quota($plan);
+$unlimited = !empty($quota['unlimited']);
 
 if (!$ids) {
     json_out(['ok' => false, 'code' => 'no_items', 'msg' => '请至少选择 1 件素材'], 422);
@@ -106,6 +107,7 @@ if (count($ids) > (int)$quota['items_per_pack']) {
 }
 
 // 频率与日额度：按用户而非 IP，避免同一出口下的多人互相误伤
+// 管理员永久豁免、限免用户在有效期内同样不限包数，只保留一个很小的防连点间隔
 $lastTs = export_pack_last_ts($pdo, $uid);
 $interval = (int)$quota['min_interval'];
 if ($lastTs > 0 && (time() - $lastTs) < $interval) {
@@ -117,16 +119,18 @@ if ($lastTs > 0 && (time() - $lastTs) < $interval) {
     ], 429);
 }
 
-$used = export_pack_day_count($pdo, $uid);
-if ($used >= (int)$quota['packs_per_day']) {
-    json_out([
-        'ok'          => false,
-        'code'        => 'quota_exceeded',
-        'msg'         => '今日免费额度 ' . (int)$quota['packs_per_day'] . ' 个导出包已用完，明天 00:00 重置',
-        'retry_after' => export_retry_after(),
-        'limit'       => (int)$quota['packs_per_day'],
-        'used'        => $used,
-    ], 429);
+if (!$unlimited) {
+    $used = export_pack_day_count($pdo, $uid);
+    if ($used >= (int)$quota['packs_per_day']) {
+        json_out([
+            'ok'          => false,
+            'code'        => 'quota_exceeded',
+            'msg'         => '今日免费额度 ' . (int)$quota['packs_per_day'] . ' 个导出包已用完，明天 00:00 重置',
+            'retry_after' => export_retry_after(),
+            'limit'       => (int)$quota['packs_per_day'],
+            'used'        => $used,
+        ], 429);
+    }
 }
 
 $placeholders = implode(',', array_fill(0, count($ids), '?'));

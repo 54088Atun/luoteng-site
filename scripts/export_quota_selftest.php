@@ -46,6 +46,16 @@ check('未知档位回落 free', $unknown === $free);
 $creator = export_quota('creator');
 check('creator 额度高于 free', $creator['packs_per_day'] > $free['packs_per_day'] && $creator['items_per_pack'] > $free['items_per_pack']);
 
+/* 1b. 管理员永久豁免 / 限免档 */
+$exempt = export_quota('exempt');
+check('exempt 不限包数', ($exempt['unlimited'] ?? false) === true && (int)$exempt['packs_per_day'] === 0);
+check('exempt 单包 50 张', (int)$exempt['items_per_pack'] === 50);
+check('free 不是不限', ($free['unlimited'] ?? true) === false);
+check('admin 角色 → exempt', export_role_plan('admin') === 'exempt');
+check('super_admin 角色 → exempt', export_role_plan('super_admin') === 'exempt');
+check('user 角色 → free', export_role_plan('user') === 'free');
+check('observer 角色 → free', export_role_plan('observer') === 'free');
+
 /* 2. 许可可导出判定 */
 check('CC0（tier=0/可商用）可导出', export_license_exportable(['tier' => 0, 'commercial_ok' => 1]));
 check('Apache-2.0（tier=0/可商用）可导出', export_license_exportable(['tier' => 0, 'commercial_ok' => 1, 'license_code' => 'apache-2']));

@@ -1,6 +1,6 @@
 # luoteng.top API 接口文档
 
-> 自动生成于 2026/11/14 17:53:07，共 107 个接口、23 个内部工具库。
+> 自动生成于 2026/11/14 18:06:00，共 108 个接口、23 个内部工具库。
 > 基础路径：`/api`，响应格式逐步统一为 `{ success, data, message }`，旧格式保留 `ok/msg`。
 
 ## 目录
@@ -115,6 +115,7 @@
 | `/api/admin/check` | GET | backend(observer+) | - | admin/check.php |
 | `/api/admin/comments` | GET, DELETE | admin / CSRF | `page`, `search`, `artwork_id`, `status`, `id` | admin/comments.php |
 | `/api/admin/dashboard` | GET | backend(observer+) | - | 近 $days 天日期轴（含今天），基准取 MySQL CURDATE()，避免与 PHP 时区不一致 |
+| `/api/admin/export_grants` | GET | admin / CSRF | `status` | api/admin/export_grants.php —— 素材导出「限免」授权（后台） |
 | `/api/admin/extra_pages` | GET, POST, PUT, DELETE | admin / CSRF | `action`, `id`, `page`, `q`, `status`, `key`, `name`, `icon`, `description`, `url`, `link_type`, `is_active`, `sort_order` | api/admin/extra_pages.php - 小小众小页面卡片管理接口 |
 | `/api/admin/logs` | POST | super_admin / CSRF | `list_actions`, `admin_name`, `action`, `keyword`, `date_from`, `date_to`, `page`, `export`, `keep_days` | 操作日志查询 / 导出 / 清理 API（A-05） |
 | `/api/admin/mahjong` | GET, POST | admin / CSRF | `action`, `page`, `status`, `type`, `room_id` | 麻将管理后台 API |

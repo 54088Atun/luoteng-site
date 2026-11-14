@@ -20,6 +20,16 @@ function export_quota(string $plan = 'free'): array
             'variants'       => ['preview', 'thumb'],
             'max_bytes'      => 20 * 1024 * 1024,
             'min_interval'   => 60,
+            'unlimited'      => false,
+        ],
+        // 豁免档：管理员永久、限免用户在有效期内适用；包数不限
+        'exempt' => [
+            'packs_per_day'  => 0,
+            'items_per_pack' => 50,
+            'variants'       => ['preview', 'thumb', 'original'],
+            'max_bytes'      => 200 * 1024 * 1024,
+            'min_interval'   => 10,
+            'unlimited'      => true,
         ],
         'creator' => [
             'packs_per_day'  => 20,
@@ -39,10 +49,44 @@ function export_quota(string $plan = 'free'): array
     return $plans[$plan] ?? $plans['free'];
 }
 
-/** 当前用户的档位。会员体系未上线，一律 free */
-function export_plan_for_user(int $uid): string
+/** 角色 → 额度档位：管理员（含超管）永久豁免，其余按 free */
+function export_role_plan(string $role): string
 {
-    return $uid > 0 ? 'free' : 'free';
+    return in_array($role, ['admin', 'super_admin'], true) ? 'exempt' : 'free';
+}
+
+/** 当前生效的限免授权（无则 null；表未迁移时按无授权处理） */
+function export_active_grant(PDO $pdo, int $uid): ?array
+{
+    $now = (new DateTime('now', new DateTimeZone('Asia/Shanghai')))->format('Y-m-d H:i:s');
+    try {
+        $stmt = $pdo->prepare(
+            'SELECT id, starts_at, expires_at, note FROM export_quota_grants
+             WHERE user_id = ? AND starts_at <= ? AND expires_at >= ?
+             ORDER BY id DESC LIMIT 1'
+        );
+        $stmt->execute([$uid, $now, $now]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    } catch (Throwable $e) {
+        error_log('[EXPORT_GRANT] ' . $e->getMessage());
+        return null;
+    }
+}
+
+/**
+ * 解析用户档位：管理员永久豁免 → 限免期内豁免 → free。
+ * 会员体系（W10）落地后在此读取套餐即可，接口层不用改。
+ */
+function export_plan_for_user(PDO $pdo, int $uid): string
+{
+    if ($uid <= 0) return 'free';
+    $stmt = $pdo->prepare('SELECT role FROM users WHERE id = ?');
+    $stmt->execute([$uid]);
+    $role = (string)($stmt->fetchColumn() ?: '');
+
+    if (export_role_plan($role) === 'exempt') return 'exempt';
+    return export_active_grant($pdo, $uid) ? 'exempt' : 'free';
 }
 
 /** 距次日 00:00（Asia/Shanghai）的秒数，用于 429 的 retry_after */
