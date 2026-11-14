@@ -94,7 +94,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useGameCanvas } from '@/composables/useGameCanvas'
 import { useGameStorage } from '@/composables/useGameStorage'
@@ -104,6 +104,23 @@ const { getHighScore, saveHighScore, addScore, getSettings, saveSettings } = use
 const { submitScore } = useLeaderboardApi()
 
 /* ---------------- 基础常量 ---------------- */
+type GameState = 'idle' | 'running' | 'paused' | 'over'
+type PieceKey = 'i' | 'j' | 'l' | 'o' | 's' | 't' | 'z'
+type BoardCell = PieceKey | null
+
+interface Piece {
+  type: PieceKey
+  x: number
+  y: number
+  dir: number
+}
+
+interface PieceDefinition {
+  size: number
+  blocks: number[]
+  type: PieceKey
+}
+
 const NX = 10 // 棋盘列数
 const NY = 20 // 棋盘行数
 const NU = 5  // 预览区格数
@@ -112,14 +129,15 @@ const SOUNDS = {
   move: '/pages/games/audio/sounds/move.ogg',
   collect: '/pages/games/audio/sounds/success.ogg',
   fail: '/pages/games/audio/sounds/fail.ogg'
-}
+} as const
+type SoundName = keyof typeof SOUNDS
 // 方块配色（深色舞台高对比）
-const PIECE_COLORS = {
+const PIECE_COLORS: Record<PieceKey, string> = {
   i: '#00e0c6', j: '#4a90e2', l: '#f5a623',
   o: '#f7d154', s: '#4ec66b', t: '#a06bdd', z: '#ef5b5b'
 }
 // 各形状：4 个旋转位图（16bit = 4x4），沿用经典定义
-const PIECES = {
+const PIECES: Record<PieceKey, PieceDefinition> = {
   i: { size: 4, blocks: [0x0f00, 0x2222, 0x00f0, 0x4444], type: 'i' },
   j: { size: 3, blocks: [0x44c0, 0x8e00, 0x6440, 0x0e20], type: 'j' },
   l: { size: 3, blocks: [0x4460, 0x0e80, 0xc440, 0x2e00], type: 'l' },
@@ -128,38 +146,38 @@ const PIECES = {
   t: { size: 3, blocks: [0x0e40, 0x4c40, 0x4e00, 0x4640], type: 't' },
   z: { size: 3, blocks: [0x0c60, 0x4c80, 0xc600, 0x2640], type: 'z' }
 }
-const PIECE_KEYS = ['i', 'j', 'l', 'o', 's', 't', 'z']
+const PIECE_KEYS: PieceKey[] = ['i', 'j', 'l', 'o', 's', 't', 'z']
 
 /* ---------------- 界面状态 ---------------- */
-const state = ref('idle') // idle | running | paused | over
-const score = ref(0)
-const rows = ref(0)
-const highScore = ref(0)
-const isNewRecord = ref(false)
-const soundOn = ref(true)
-const musicOn = ref(false)
+const state = ref<GameState>('idle')
+const score = ref<number>(0)
+const rows = ref<number>(0)
+const highScore = ref<number>(0)
+const isNewRecord = ref<boolean>(false)
+const soundOn = ref<boolean>(true)
+const musicOn = ref<boolean>(false)
 let sfxVolume = 0.7
 let bgmVolume = 0.5
-let bgm = null
+let bgm: HTMLAudioElement | null = null
 
-const overlayType = computed(() => {
+const overlayType = computed<string>(() => {
   if (state.value === 'over') return 'is-over'
   if (state.value === 'paused') return 'is-paused'
   return 'is-idle'
 })
 
 /* ---------------- 非响应式游戏内部状态 ---------------- */
-const board = []      // board[x][y] = pieceType 或 null
-let current = null    // { type, x, y, dir }
-let next = null       // { type, x, y, dir }
-let pieceBag = []
+const board: BoardCell[][] = [] // board[x][y] = pieceType 或 null
+let current: Piece | null = null
+let next: Piece | null = null
+let pieceBag: PieceKey[] = []
 let dt = 0            // 重力计时（秒）
 let dropStep = 0.6    // 当前每格下落秒数
 let playing = false   // 与 state 同步的低开销标志
-let sfxLast = {}      // 音效限流
+let sfxLast: Partial<Record<SoundName, number>> = {} // 音效限流
 
-const canvasRef = ref(null)
-const upcomingRef = ref(null)
+const canvasRef = ref<HTMLCanvasElement | null>(null)
+const upcomingRef = ref<HTMLCanvasElement | null>(null)
 const {
   ctx,
   beginFrame,
@@ -179,7 +197,7 @@ let cellH = 1
 let nextCell = 1
 
 /* ---------------- 音频（与主站共享 gameSettings） ---------------- */
-function startMusic() {
+function startMusic(): void {
   if (!musicOn.value || state.value !== 'running') return
   if (!bgm) {
     bgm = new Audio('/pages/games/audio/music/bgm-game.mp3')
@@ -188,12 +206,12 @@ function startMusic() {
   bgm.volume = bgmVolume
   bgm.play().catch(() => {})
 }
-function stopMusic() {
+function stopMusic(): void {
   if (!bgm) return
   bgm.pause()
   bgm.currentTime = 0
 }
-function applyVolumeSettings() {
+function applyVolumeSettings(): void {
   const s = getSettings()
   soundOn.value = s.soundEnabled !== false
   musicOn.value = s.musicEnabled !== false
@@ -201,7 +219,7 @@ function applyVolumeSettings() {
   bgmVolume = Math.min(1, Math.max(0, s.musicVolume ?? 0.5))
   if (bgm) bgm.volume = bgmVolume
 }
-function persistAudio() {
+function persistAudio(): void {
   const s = getSettings()
   s.soundEnabled = soundOn.value
   s.musicEnabled = musicOn.value
@@ -209,17 +227,17 @@ function persistAudio() {
   s.musicVolume = bgmVolume
   saveSettings(s)
 }
-function toggleSound() {
+function toggleSound(): void {
   soundOn.value = !soundOn.value
   persistAudio()
 }
-function toggleMusic() {
+function toggleMusic(): void {
   musicOn.value = !musicOn.value
   persistAudio()
   if (musicOn.value) startMusic()
   else stopMusic()
 }
-function playSfx(name) {
+function playSfx(name: SoundName): void {
   if (!soundOn.value) return
   const now = performance.now()
   if (name === 'move' && now - (sfxLast.move || 0) < 320) return // 方向/下落音限流
@@ -234,22 +252,22 @@ function playSfx(name) {
 }
 
 /* ---------------- 棋盘与方块工具 ---------------- */
-function clearBoard() {
+function clearBoard(): void {
   board.length = 0
   for (let x = 0; x < NX; x++) {
     board[x] = []
     for (let y = 0; y < NY; y++) board[x][y] = null
   }
 }
-function getBlock(x, y) {
+function getBlock(x: number, y: number): BoardCell {
   return board[x] ? board[x][y] || null : null
 }
-function setBlock(x, y, type) {
+function setBlock(x: number, y: number, type: PieceKey): void {
   if (!board[x]) board[x] = []
   board[x][y] = type
 }
 // 遍历方块 type 在 (x, y, dir) 占据的每个格
-function eachCell(typeKey, x, y, dir, fn) {
+function eachCell(typeKey: PieceKey, x: number, y: number, dir: number, fn: (_x: number, _y: number) => void): void {
   const mask = PIECES[typeKey].blocks[dir]
   let row = 0
   let col = 0
@@ -261,28 +279,30 @@ function eachCell(typeKey, x, y, dir, fn) {
     }
   }
 }
-function fits(typeKey, x, y, dir) {
+function fits(typeKey: PieceKey, x: number, y: number, dir: number): boolean {
   let ok = true
   eachCell(typeKey, x, y, dir, (gx, gy) => {
     if (gx < 0 || gx >= NX || gy < 0 || gy >= NY || getBlock(gx, gy)) ok = false
   })
   return ok
 }
-function placePiece(p) {
+function placePiece(p: Piece): void {
   eachCell(p.type, p.x, p.y, p.dir, (gx, gy) => setBlock(gx, gy, p.type))
 }
 // 7-bag 随机
-function nextPieceKey() {
+function nextPieceKey(): PieceKey {
   if (!pieceBag.length) pieceBag = [...PIECE_KEYS].sort(() => Math.random() - 0.5)
-  return pieceBag.pop()
+  const key = pieceBag.pop()
+  if (key === undefined) throw new Error('方块袋不能为空')
+  return key
 }
-function makePiece() {
+function makePiece(): Piece {
   const key = nextPieceKey()
   return { type: key, x: Math.floor((NX - PIECES[key].size) / 2), y: 0, dir: 0 }
 }
 
 /* ---------------- 游戏流程 ---------------- */
-function resetGame() {
+function resetGame(): void {
   clearBoard()
   current = makePiece()
   next = makePiece()
@@ -292,7 +312,7 @@ function resetGame() {
   isNewRecord.value = false
   dropStep = 0.6
 }
-function startGame() {
+function startGame(): void {
   resetGame()
   playing = true
   state.value = 'running'
@@ -300,13 +320,13 @@ function startGame() {
   startLoop()
   startMusic()
 }
-function resumeGame() {
+function resumeGame(): void {
   playing = true
   state.value = 'running'
   startLoop()
   startMusic()
 }
-function pauseGame() {
+function pauseGame(): void {
   if (state.value !== 'running') return
   playing = false
   state.value = 'paused'
@@ -314,11 +334,11 @@ function pauseGame() {
   stopMusic()
   playSfx('click')
 }
-function togglePause() {
+function togglePause(): void {
   if (state.value === 'running') pauseGame()
   else if (state.value === 'paused') resumeGame()
 }
-function lose() {
+function lose(): void {
   playing = false
   state.value = 'over'
   stopLoop()
@@ -326,7 +346,7 @@ function lose() {
   playSfx('fail')
   recordEnd(score.value)
 }
-function recordEnd(finalScore) {
+function recordEnd(finalScore: number): void {
   if (!finalScore || finalScore <= 0) return
   if (finalScore > highScore.value) {
     highScore.value = finalScore
@@ -338,42 +358,44 @@ function recordEnd(finalScore) {
 }
 
 /* ---------------- 操作（键盘 / 触摸共用） ---------------- */
-function ensureStarted() {
+function ensureStarted(): boolean {
   if (state.value === 'idle' || state.value === 'over') {
     startGame()
     return true
   }
   return false
 }
-function move(dirX, dirY) {
-  if (!playing) return false
-  const nx = current.x + dirX
-  const ny = current.y + dirY
-  if (fits(current.type, nx, ny, current.dir)) {
-    current.x = nx
-    current.y = ny
+function move(dirX: number, dirY: number): boolean {
+  const piece = current
+  if (!playing || !piece) return false
+  const nx = piece.x + dirX
+  const ny = piece.y + dirY
+  if (fits(piece.type, nx, ny, piece.dir)) {
+    piece.x = nx
+    piece.y = ny
     return true
   }
   return false
 }
-function rotate() {
-  if (!playing) return
-  const nd = (current.dir + 1) % 4
+function rotate(): boolean | undefined {
+  const piece = current
+  if (!playing || !piece) return
+  const nd = (piece.dir + 1) % 4
   // 简单踢墙：原地 / 左移一格 / 右移一格
   const kicks = [0, -1, 1]
   for (let i = 0; i < kicks.length; i++) {
-    const kx = current.x + kicks[i]
-    if (fits(current.type, kx, current.y, nd)) {
-      current.x = kx
-      current.dir = nd
+    const kx = piece.x + kicks[i]
+    if (fits(piece.type, kx, piece.y, nd)) {
+      piece.x = kx
+      piece.dir = nd
       return true
     }
   }
   return false
 }
 // 消行：返回消除行数
-function removeFullRows() {
-  const fullRows = []
+function removeFullRows(): number {
+  const fullRows: number[] = []
   for (let y = 0; y < NY; y++) {
     let complete = true
     for (let x = 0; x < NX; x++) {
@@ -386,11 +408,11 @@ function removeFullRows() {
   }
   if (!fullRows.length) return 0
   const fullSet = new Set(fullRows)
-  const kept = []
+  const kept: number[] = []
   for (let y = 0; y < NY; y++) if (!fullSet.has(y)) kept.push(y)
-  const nextBoard = []
+  const nextBoard: BoardCell[][] = []
   for (let x = 0; x < NX; x++) {
-    const col = new Array(NY).fill(null)
+    const col = new Array<BoardCell>(NY).fill(null)
     let w = NY - 1
     for (let i = kept.length - 1; i >= 0; i--) {
       col[w--] = board[x] ? board[x][kept[i]] || null : null
@@ -401,16 +423,17 @@ function removeFullRows() {
   for (let x = 0; x < NX; x++) board[x] = nextBoard[x]
   return fullRows.length
 }
-function spawnNext() {
+function spawnNext(): void {
   current = next
   next = makePiece()
 }
 // 自然下落一步：落不了则锁定、消行并生成新方块
-function stepDown() {
-  if (!playing) return
+function stepDown(): void {
+  const piece = current
+  if (!playing || !piece) return
   if (move(0, 1)) return
   // 锁定当前方块
-  placePiece(current)
+  placePiece(piece)
   playSfx('move')
   const cleared = removeFullRows()
   if (cleared > 0) {
@@ -422,32 +445,33 @@ function stepDown() {
     score.value += 10
   }
   spawnNext()
-  if (!fits(current.type, current.x, current.y, current.dir)) lose()
+  const spawned = current
+  if (!spawned || !fits(spawned.type, spawned.x, spawned.y, spawned.dir)) lose()
 }
 
 // 触摸按钮（未开始时先开局）
-function actLeft() {
+function actLeft(): void {
   if (ensureStarted()) return
   if (move(-1, 0)) playSfx('move')
 }
-function actRight() {
+function actRight(): void {
   if (ensureStarted()) return
   if (move(1, 0)) playSfx('move')
 }
-function actRotate() {
+function actRotate(): void {
   if (ensureStarted()) return
   if (rotate()) playSfx('click')
 }
-function actDrop() {
+function actDrop(): void {
   if (ensureStarted()) return
   stepDown()
 }
-function actEnd() {
+function actEnd(): void {
   if (state.value === 'running') lose()
 }
 
 /* ---------------- 帧循环 ---------------- */
-function onGameFrame(_ts, delta) {
+function onGameFrame(_ts: number, delta: number): void {
   if (playing) {
     dt += Math.min(delta, 100) / 1000
     while (playing && dt >= dropStep) {
@@ -458,12 +482,13 @@ function onGameFrame(_ts, delta) {
   drawMainScene()
   drawUpcoming()
 }
-function drawMainScene() {
+function drawMainScene(): void {
   const c = ctx.value
-  if (!c) return
+  const canvas = canvasRef.value
+  if (!c || !canvas) return
   beginFrame()
-  const cssW = canvasRef.value.clientWidth
-  const cssH = canvasRef.value.clientHeight
+  const cssW = canvas.clientWidth
+  const cssH = canvas.clientHeight
   cellW = cssW / NX
   cellH = cssH / NY
 
@@ -494,26 +519,28 @@ function drawMainScene() {
   }
   // 当前下落方块
   if (playing && current) {
-    eachCell(current.type, current.x, current.y, current.dir, (gx, gy) => {
-      if (gy >= 0) drawBlockCell(c, gx * cellW, gy * cellH, cellW, cellH, current.type)
+    const piece = current
+    eachCell(piece.type, piece.x, piece.y, piece.dir, (gx, gy) => {
+      if (gy >= 0) drawBlockCell(c, gx * cellW, gy * cellH, cellW, cellH, piece.type)
     })
   }
 }
-function drawUpcoming() {
+function drawUpcoming(): void {
   const c = nctx.value
-  if (!c || !next) return
+  const piece = next
   const el = upcomingRef.value
+  if (!c || !piece || !el) return
   const size = el.clientWidth
   nextCell = size / NU
   c.setTransform(ndpr.value, 0, 0, ndpr.value, 0, 0)
   c.clearRect(0, 0, size, size)
-  const p = PIECES[next.type]
+  const p = PIECES[piece.type]
   const off = (NU - p.size) / 2
-  eachCell(next.type, off, off, next.dir, (gx, gy) => {
-    drawBlockCell(c, gx * nextCell, gy * nextCell, nextCell, nextCell, next.type)
+  eachCell(piece.type, off, off, piece.dir, (gx, gy) => {
+    drawBlockCell(c, gx * nextCell, gy * nextCell, nextCell, nextCell, piece.type)
   })
 }
-function drawBlockCell(c, x, y, w, h, type) {
+function drawBlockCell(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, type: PieceKey): void {
   const inset = Math.max(1, Math.min(w, h) * 0.05)
   const r = Math.max(2, Math.min(w, h) * 0.14)
   c.fillStyle = PIECE_COLORS[type] || '#8cb4c5'
@@ -528,7 +555,7 @@ function drawBlockCell(c, x, y, w, h, type) {
   roundRectPath(c, x + inset, y + inset, w - inset * 2, Math.max(1, (h - inset * 2) * 0.18), r * 0.6)
   c.fill()
 }
-function roundRectPath(c, x, y, w, h, r) {
+function roundRectPath(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   const rr = Math.min(r, w / 2, h / 2)
   c.beginPath()
   c.moveTo(x + rr, y)
@@ -540,7 +567,7 @@ function roundRectPath(c, x, y, w, h, r) {
 }
 
 /* ---------------- 输入 ---------------- */
-function onKeydown(e) {
+function onKeydown(e: KeyboardEvent): void {
   const key = e.key
   if (key === ' ') {
     e.preventDefault()
@@ -553,7 +580,7 @@ function onKeydown(e) {
     lose()
     return
   }
-  const dirMap = {
+  const dirMap: Record<string, [number, number]> = {
     ArrowLeft: [-1, 0],
     ArrowRight: [1, 0],
     ArrowDown: [0, 1],
@@ -573,13 +600,13 @@ function onKeydown(e) {
     if (move(d[0], d[1])) playSfx('move')
   }
 }
-function onSettingsStorage(e) {
+function onSettingsStorage(e: StorageEvent): void {
   if (e.key !== 'gameSettings') return
   applyVolumeSettings()
   if (musicOn.value && state.value === 'running') startMusic()
   else if (!musicOn.value) stopMusic()
 }
-function onVisibilityChange() {
+function onVisibilityChange(): void {
   if (document.hidden && state.value === 'running') pauseGame()
 }
 
@@ -599,7 +626,7 @@ onMounted(() => {
   requestAnimationFrame(drawUpcoming)
 })
 
-let removeFrameCb = null
+let removeFrameCb: (() => void) | null = null
 onBeforeUnmount(() => {
   stopLoop()
   stopMusic()

@@ -213,11 +213,12 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useMahjongStore } from '@/stores/mahjong'
+import type { MahjongInvite } from '@/stores/mahjong'
 import { useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import MahjongModal from './components/MahjongModal.vue'
@@ -226,6 +227,94 @@ import FriendModal from './components/FriendModal.vue'
 import InviteNotify from './components/InviteNotify.vue'
 import '@/styles/game-mahjong.css'
 
+type RegionType = 'guizhou' | 'chongqing' | 'chengdu' | 'guangdong' | 'beifang'
+type RoomType = 'private' | 'match'
+type ChickenAlgorithm = 'x+1' | 'x-1'
+type HandKey = 'qidui' | 'qingYiSe' | 'daDuizi' | 'tianHu'
+type FanKey = 'pinghu' | 'qidui' | 'longQidui' | 'haoHuaLongQidui' | 'daDuizi' | 'qingYiSe' | 'qingDaDuizi' | 'tianHu'
+
+interface RegionOption {
+  type: RegionType
+  name: string
+  icon: string
+  desc: string
+  diff: string
+}
+
+interface RuleForm {
+  chickenAlgorithm: ChickenAlgorithm
+  goldenMultiplier: number
+  goldenOneMultiplier: number
+  goldenOneEnabled: boolean
+  baseScore: number
+  drawPenalty: number
+  enabledHands: Record<HandKey, boolean>
+  fanMultipliers: Record<FanKey, number>
+}
+
+interface DailyCount {
+  date: string
+  count: number
+}
+
+interface TopWinner {
+  name: string
+  count: number
+  diff: number
+  trend: 'up' | 'down' | 'equal'
+}
+
+interface Streak {
+  name: string
+  count: number
+}
+
+interface HotGame {
+  winner: string
+  fan_type: string
+  fan: number
+  golden: number
+  full_house: number
+  time: string
+}
+
+interface MjStats {
+  daily: DailyCount[]
+  topWinners: TopWinner[]
+  streaks: Streak[]
+  hottest: HotGame[]
+}
+
+interface MjSummary {
+  total: number
+  win_count: number
+  avg_fan: number
+  self_draw: number
+  golden: number
+  full_house: number
+}
+
+interface WinTypes {
+  self_draw: number
+  discard: number
+}
+
+interface FanTypeCount {
+  type: string
+  count: number
+}
+
+interface MjStats2 {
+  summary: MjSummary
+  winTypes: WinTypes
+  fanTypeDist: FanTypeCount[]
+  dailyWin: DailyCount[]
+}
+
+type CreateRoomResult =
+  | { ok: true; roomId: string }
+  | { ok: false; error: string }
+
 const API_BASE = '/mj'
 const router = useRouter()
 const auth = useAuthStore()
@@ -233,7 +322,7 @@ const store = useMahjongStore()
 const { get } = useApi()
 const toast = useToast()
 
-const regions = [
+const regions: RegionOption[] = [
   { type: 'guizhou', name: '贵阳捉鸡麻将', icon: '🐔', desc: '翻鸡定乾坤 · 冲锋鸡加倍 · 七对龙七对', diff: '★★★☆☆' },
   { type: 'chongqing', name: '重庆换三张', icon: '🌶️', desc: '缺一门翻倍 · 换三张策略 · 血战到底', diff: '★★★★★' },
   { type: 'chengdu', name: '成都血战麻将', icon: '🐼', desc: '血流成河 · 胡牌不停 · 刮风下雨', diff: '★★★☆☆' },
@@ -241,14 +330,14 @@ const regions = [
   { type: 'beifang', name: '北方推倒胡', icon: '🏮', desc: '吃碰杠听 · 点炮包庄 · 门清算番', diff: '★★★☆☆' }
 ]
 
-const handOptions = [
+const handOptions: Array<{ key: HandKey; label: string }> = [
   { key: 'qidui', label: '七对' },
   { key: 'qingYiSe', label: '清一色' },
   { key: 'daDuizi', label: '大对子' },
   { key: 'tianHu', label: '天胡' }
 ]
 
-const fanOptions = [
+const fanOptions: Array<{ key: FanKey; label: string }> = [
   { key: 'pinghu', label: '平胡' },
   { key: 'qidui', label: '七对' },
   { key: 'longQidui', label: '龙七对' },
@@ -259,30 +348,30 @@ const fanOptions = [
   { key: 'tianHu', label: '天胡' }
 ]
 
-const selectedRegion = ref('')
-const introVisible = ref(false)
-const modeVisible = ref(false)
-const ruleVisible = ref(false)
-const joinRoomVisible = ref(false)
-const signinVisible = ref(false)
-const friendVisible = ref(false)
-const rejectVisible = ref(false)
-const advancedVisible = ref(false)
-const joinRoomCode = ref('')
-const joinRoomError = ref('')
-const friendCount = ref(0)
-const statsLoading = ref(true)
-const statsHtml = ref('')
-const stats2Loading = ref(true)
-const stats2Html = ref('')
+const selectedRegion = ref<RegionType | ''>('')
+const introVisible = ref<boolean>(false)
+const modeVisible = ref<boolean>(false)
+const ruleVisible = ref<boolean>(false)
+const joinRoomVisible = ref<boolean>(false)
+const signinVisible = ref<boolean>(false)
+const friendVisible = ref<boolean>(false)
+const rejectVisible = ref<boolean>(false)
+const advancedVisible = ref<boolean>(false)
+const joinRoomCode = ref<string>('')
+const joinRoomError = ref<string>('')
+const friendCount = ref<number>(0)
+const statsLoading = ref<boolean>(true)
+const statsHtml = ref<string>('')
+const stats2Loading = ref<boolean>(true)
+const stats2Html = ref<string>('')
 
-const currentInvite = computed(() => store.currentInvite)
-const inviteCountdown = computed(() => store.inviteCountdown)
-const beansText = computed(() => (store.beans == null ? '--' : store.beans))
-const displayName = computed(() => auth.user?.nickname || auth.user?.username || '玩家')
-const selectedRegionName = computed(() => regions.find((r) => r.type === selectedRegion.value)?.name || '')
+const currentInvite = computed<MahjongInvite | null>(() => store.currentInvite)
+const inviteCountdown = computed<number>(() => store.inviteCountdown)
+const beansText = computed<string | number>(() => (store.beans == null ? '--' : store.beans))
+const displayName = computed<string>(() => auth.user?.nickname || auth.user?.username || '玩家')
+const selectedRegionName = computed<string>(() => regions.find((r) => r.type === selectedRegion.value)?.name || '')
 
-const ruleForm = ref({
+const ruleForm = ref<RuleForm>({
   chickenAlgorithm: 'x+1',
   goldenMultiplier: 2,
   goldenOneMultiplier: 2,
@@ -295,14 +384,136 @@ const ruleForm = ref({
 
 const rejectReasons = ['有点忙，下次再玩', '现在不太方便', '下次一定！', '不想玩', '不会玩', '先不玩了']
 
-let invitePollTimer = null
+let invitePollTimer: number | null = null
 
-function selectRegion(type) {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function readString(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
+function readNumber(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0
+}
+
+function parseArray<T>(value: unknown, parseItem: (_item: unknown) => T | null): T[] {
+  if (!Array.isArray(value)) return []
+  const result: T[] = []
+  for (const item of value) {
+    const parsed = parseItem(item)
+    if (parsed !== null) result.push(parsed)
+  }
+  return result
+}
+
+function parseCreateRoomResult(value: unknown): CreateRoomResult {
+  if (!isRecord(value)) return { ok: false, error: '' }
+  if (value.ok !== true) {
+    return { ok: false, error: readString(value.error) }
+  }
+  if (typeof value.room_id !== 'string') return { ok: false, error: '' }
+  return { ok: true, roomId: value.room_id }
+}
+
+function parseInvite(value: unknown): MahjongInvite | null {
+  if (!isRecord(value)) return null
+  return {
+    ...value,
+    id: typeof value.id === 'number' || typeof value.id === 'string' ? value.id : undefined,
+    invite_id: typeof value.invite_id === 'number' || typeof value.invite_id === 'string' ? value.invite_id : undefined,
+    room_id: typeof value.room_id === 'string' ? value.room_id : undefined,
+    roomId: typeof value.roomId === 'string' ? value.roomId : undefined,
+    remaining_seconds:
+      typeof value.remaining_seconds === 'number' && Number.isFinite(value.remaining_seconds)
+        ? value.remaining_seconds
+        : undefined
+  }
+}
+
+function unwrapApiData(value: unknown): unknown {
+  return isRecord(value) && value.data ? value.data : value
+}
+
+function parseDailyCount(value: unknown): DailyCount | null {
+  if (!isRecord(value)) return null
+  return { date: readString(value.date), count: readNumber(value.count) }
+}
+
+function parseTopWinner(value: unknown): TopWinner | null {
+  if (!isRecord(value)) return null
+  const trend = value.trend === 'up' || value.trend === 'down' || value.trend === 'equal'
+    ? value.trend
+    : 'equal'
+  return {
+    name: readString(value.name),
+    count: readNumber(value.count),
+    diff: readNumber(value.diff),
+    trend
+  }
+}
+
+function parseStreak(value: unknown): Streak | null {
+  if (!isRecord(value)) return null
+  return { name: readString(value.name), count: readNumber(value.count) }
+}
+
+function parseHotGame(value: unknown): HotGame | null {
+  if (!isRecord(value)) return null
+  return {
+    winner: readString(value.winner),
+    fan_type: readString(value.fan_type),
+    fan: readNumber(value.fan),
+    golden: readNumber(value.golden),
+    full_house: readNumber(value.full_house),
+    time: readString(value.time)
+  }
+}
+
+function parseFanTypeCount(value: unknown): FanTypeCount | null {
+  if (!isRecord(value)) return null
+  return { type: readString(value.type), count: readNumber(value.count) }
+}
+
+function parseMjStats(value: unknown): MjStats | null {
+  if (!isRecord(value) || value.ok !== true) return null
+  return {
+    daily: parseArray(value.daily, parseDailyCount),
+    topWinners: parseArray(value.topWinners, parseTopWinner),
+    streaks: parseArray(value.streaks, parseStreak),
+    hottest: parseArray(value.hottest, parseHotGame)
+  }
+}
+
+function parseMjStats2(value: unknown): MjStats2 | null {
+  if (!isRecord(value) || value.ok !== true) return null
+  const summary = isRecord(value.summary) ? value.summary : {}
+  const winTypes = isRecord(value.winTypes) ? value.winTypes : {}
+  return {
+    summary: {
+      total: readNumber(summary.total),
+      win_count: readNumber(summary.win_count),
+      avg_fan: readNumber(summary.avg_fan),
+      self_draw: readNumber(summary.self_draw),
+      golden: readNumber(summary.golden),
+      full_house: readNumber(summary.full_house)
+    },
+    winTypes: {
+      self_draw: readNumber(winTypes.self_draw),
+      discard: readNumber(winTypes.discard)
+    },
+    fanTypeDist: parseArray(value.fanTypeDist, parseFanTypeCount),
+    dailyWin: parseArray(value.dailyWin, parseDailyCount)
+  }
+}
+
+function selectRegion(type: RegionType): void {
   selectedRegion.value = type
   modeVisible.value = true
 }
 
-function chooseMode(mode) {
+function chooseMode(mode: RoomType): void {
   modeVisible.value = false
   if (mode === 'private') {
     ruleVisible.value = true
@@ -311,20 +522,21 @@ function chooseMode(mode) {
   }
 }
 
-async function createRoom(roomType, settings) {
-  const res = await store.createRoom(selectedRegion.value, roomType, settings)
+async function createRoom(roomType: RoomType, settings: Record<string, unknown>): Promise<void> {
+  const response: unknown = await store.createRoom(selectedRegion.value, roomType, settings)
+  const res = parseCreateRoomResult(response)
   if (!res.ok) {
     toast.error(res.error || '创建房间失败')
     return
   }
-  router.push(`/games/mahjong/room/${res.room_id}?type=${selectedRegion.value}${roomType === 'match' ? '&mode=match' : ''}`)
+  router.push(`/games/mahjong/room/${res.roomId}?type=${selectedRegion.value}${roomType === 'match' ? '&mode=match' : ''}`)
 }
 
-async function createMatchRoom() {
+async function createMatchRoom(): Promise<void> {
   await createRoom('match', { chickenAlgorithm: 'x+1' })
 }
 
-async function confirmCreatePrivateRoom() {
+async function confirmCreatePrivateRoom(): Promise<void> {
   if (!ruleForm.value.baseScore || ruleForm.value.baseScore < 1) {
     toast.warning('基础底分至少为 1')
     return
@@ -351,92 +563,95 @@ async function confirmCreatePrivateRoom() {
   await createRoom('private', settings)
 }
 
-async function doJoinRoom() {
+async function doJoinRoom(): Promise<void> {
   joinRoomError.value = ''
   const code = joinRoomCode.value.trim()
   if (!code || code.length !== 6) {
     joinRoomError.value = '请输入6位房间号'
     return
   }
-  const res = await store.joinRoom(code)
-  if (!res.ok) {
-    joinRoomError.value = res.error || '加入失败'
+  const response: unknown = await store.joinRoom(code)
+  const data = isRecord(response) ? response : null
+  if (!data || data.ok !== true) {
+    const message = data && typeof data.error === 'string' ? data.error : ''
+    joinRoomError.value = message || '加入失败'
     return
   }
   joinRoomVisible.value = false
   router.push(`/games/mahjong/room/${code}?type=guizhou`)
 }
 
-function openSignin() {
+function openSignin(): void {
   signinVisible.value = true
 }
 
-function openFriendModal() {
+function openFriendModal(): void {
   friendVisible.value = true
 }
 
-function showRejectReasons() {
+function showRejectReasons(): void {
   rejectVisible.value = true
 }
 
-async function respondInvite(response, reason) {
+async function respondInvite(response: string, reason?: string): Promise<void> {
   rejectVisible.value = false
   await store.respondInvite(response, reason)
 }
 
-async function loadUserInfo() {
+async function loadUserInfo(): Promise<void> {
   await auth.checkSession()
   await store.loadBeans()
 }
 
-async function loadFriendCount() {
-  const data = await store.loadFriends()
-  if (data.ok) friendCount.value = (data.friends || []).length
+async function loadFriendCount(): Promise<void> {
+  const response: unknown = await store.loadFriends()
+  if (!isRecord(response) || response.ok !== true || !Array.isArray(response.friends)) return
+  friendCount.value = response.friends.length
 }
 
-async function checkInvites() {
+async function checkInvites(): Promise<void> {
   if (currentInvite.value) return
-  const data = await store.checkInvites()
-  if (data.ok && data.invites?.length) {
-    store.showInviteNotify(data.invites[0])
-  }
+  const response: unknown = await store.checkInvites()
+  if (!isRecord(response) || response.ok !== true || !Array.isArray(response.invites)) return
+  const invite = parseInvite(response.invites[0])
+  if (invite) store.showInviteNotify(invite)
 }
 
-async function loadMjStats() {
+async function loadMjStats(): Promise<void> {
   statsLoading.value = true
   try {
-    const res = await get(`${API_BASE}/stats.php?days=7`)
-    const data = res.data || res
-    if (!data.ok) {
+    const response: unknown = await get(`${API_BASE}/stats.php?days=7`)
+    const data = parseMjStats(unwrapApiData(response))
+    if (!data) {
       statsHtml.value = '<p class="mj-stats-empty">榜单暂不可用</p>'
       return
     }
     statsHtml.value = renderMjStats(data)
-  } catch (e) {
+  } catch {
     statsHtml.value = '<p class="mj-stats-empty">榜单加载失败</p>'
   } finally {
     statsLoading.value = false
   }
 }
 
-async function loadMjStats2() {
+async function loadMjStats2(): Promise<void> {
   stats2Loading.value = true
   try {
-    const res = await get(`${API_BASE}/stats2.php?days=30`)
-    const data = res.data || res
-    if (!data.ok) {
+    const response: unknown = await get(`${API_BASE}/stats2.php?days=30`)
+    const data = parseMjStats2(unwrapApiData(response))
+    if (!data) {
       stats2Html.value = '<p class="mj-stats-empty">分析暂不可用</p>'
       return
     }
     stats2Html.value = renderMjStats2(data)
-  } catch (e) {
+  } catch {
     stats2Html.value = '<p class="mj-stats-empty">分析加载失败</p>'
   } finally {
     stats2Loading.value = false
   }
 }
 
-function renderMjStats(data) {
+function renderMjStats(data: MjStats): string {
   let html = ''
   const daily = data.daily || []
   let maxC = 1
@@ -495,9 +710,9 @@ function renderMjStats(data) {
   return html
 }
 
-function renderMjStats2(data) {
+function renderMjStats2(data: MjStats2): string {
   let html = ''
-  const s = data.summary || {}
+  const s = data.summary
   html += '<div class="mj-stat-summary">'
   html += `<div class="mj-stat-summary-item"><div class="mj-stat-summary-num">${s.total || 0}</div><div class="mj-stat-summary-label">总牌局</div></div>`
   html += `<div class="mj-stat-summary-item"><div class="mj-stat-summary-num">${s.win_count || 0}</div><div class="mj-stat-summary-label">胡牌局</div></div>`
@@ -568,8 +783,9 @@ function renderMjStats2(data) {
   return html
 }
 
-function escapeHtml(str) {
-  return String(str == null ? '' : str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+function escapeHtml(str: unknown): string {
+  const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
+  return String(str == null ? '' : str).replace(/[&<>"']/g, (c) => entities[c] ?? c)
 }
 
 onMounted(() => {

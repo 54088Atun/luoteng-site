@@ -90,7 +90,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useGameCanvas } from '@/composables/useGameCanvas'
 import { useGameStorage } from '@/composables/useGameStorage'
@@ -99,7 +99,30 @@ import { useLeaderboardApi } from '@/api/leaderboard'
 const { getHighScore, saveHighScore, addScore, getSettings, saveSettings } = useGameStorage()
 const { submitScore } = useLeaderboardApi()
 
-const canvasRef = ref(null)
+type GameState = 'idle' | 'running' | 'paused' | 'over'
+type Direction = 'up' | 'down' | 'left' | 'right'
+
+interface Point {
+  x: number
+  y: number
+}
+
+interface DirectionVector {
+  dx: number
+  dy: number
+}
+
+interface SnakeGameSnapshot {
+  snake: Point[]
+  dx: number
+  dy: number
+  pendingDir: DirectionVector | null
+  food: Point | null
+  tickAcc: number
+  speed: number
+}
+
+const canvasRef = ref<HTMLCanvasElement | null>(null)
 const {
   ctx,
   dpr,
@@ -120,21 +143,22 @@ const SOUNDS = {
   click: '/pages/games/audio/sounds/click.ogg',
   collect: '/pages/games/audio/sounds/collect.ogg',
   fail: '/pages/games/audio/sounds/fail.ogg'
-}
+} as const
+type SoundName = keyof typeof SOUNDS
 
 // 游戏状态（响应式仅用于 HUD / 覆盖层，逐帧高频数据走闭包）
-const state = ref('idle') // idle | running | paused | over
-const score = ref(0)
-const highScore = ref(0)
-const isNewRecord = ref(false)
-const soundOn = ref(true)
-const musicOn = ref(false)
+const state = ref<GameState>('idle')
+const score = ref<number>(0)
+const highScore = ref<number>(0)
+const isNewRecord = ref<boolean>(false)
+const soundOn = ref<boolean>(true)
+const musicOn = ref<boolean>(false)
 let sfxVolume = 0.7
 let bgmVolume = 0.5
 
 // 背景音乐（循环播放共享 BGM，音量走全局设置）
-let bgm = null
-function startMusic() {
+let bgm: HTMLAudioElement | null = null
+function startMusic(): void {
   if (!musicOn.value || state.value !== 'running') return
   if (!bgm) {
     bgm = new Audio('/pages/games/audio/music/bgm-game.mp3')
@@ -143,14 +167,14 @@ function startMusic() {
   bgm.volume = bgmVolume
   bgm.play().catch(() => {})
 }
-function stopMusic() {
+function stopMusic(): void {
   if (!bgm) return
   bgm.pause()
   bgm.currentTime = 0
 }
 
 // 速度档位（用于 HUD 直观展示“越长越快”）
-const speedTier = computed(() => {
+const speedTier = computed<string>(() => {
   const grown = game.snake.length - 3
   if (grown < 0) return '慢'
   const interval = Math.max(MIN_SPEED, BASE_SPEED - grown * SPEED_DECAY)
@@ -161,7 +185,7 @@ const speedTier = computed(() => {
 })
 
 // 非响应式游戏快照（避免逐帧触发 Vue 更新）
-const game = reactive({
+const game = reactive<SnakeGameSnapshot>({
   snake: [],
   dx: 0,
   dy: 0,
@@ -173,17 +197,17 @@ const game = reactive({
 
 // 固定网格数量：画布放大后按单元格等比放大（21×21，中心 10,10）
 const tileCount = 21
-let removeFrame = null
+let removeFrame: (() => void) | null = null
 const colorTheme = { snake: '#4a90e2', body: '#3fae6a', bodyAlt: '#50c878', food: '#e74c3c' }
 
-const overlayType = computed(() => {
+const overlayType = computed<string>(() => {
   if (state.value === 'over') return 'is-over'
   if (state.value === 'paused') return 'is-paused'
   return 'is-idle'
 })
 
 /* ---------------- 音频 ---------------- */
-function applyVolumeSettings() {
+function applyVolumeSettings(): void {
   const s = getSettings()
   soundOn.value = s.soundEnabled !== false
   musicOn.value = s.musicEnabled !== false
@@ -192,7 +216,7 @@ function applyVolumeSettings() {
   if (bgm) bgm.volume = bgmVolume
 }
 
-function persistAudio() {
+function persistAudio(): void {
   const s = getSettings()
   s.soundEnabled = soundOn.value
   s.musicEnabled = musicOn.value
@@ -201,19 +225,19 @@ function persistAudio() {
   saveSettings(s)
 }
 
-function toggleSound() {
+function toggleSound(): void {
   soundOn.value = !soundOn.value
   persistAudio()
 }
 
-function toggleMusic() {
+function toggleMusic(): void {
   musicOn.value = !musicOn.value
   persistAudio()
   if (musicOn.value) startMusic()
   else stopMusic()
 }
 
-function playSound(name) {
+function playSound(name: SoundName): void {
   if (!soundOn.value) return
   try {
     const audio = new Audio(SOUNDS[name])
@@ -226,12 +250,12 @@ function playSound(name) {
 
 /* ---------------- 游戏逻辑 ---------------- */
 // 随长度递增的速度：越长越快，触底为 MIN_SPEED
-function currentSpeed() {
+function currentSpeed(): number {
   const grown = game.snake.length - 3 // 出生长度 3
   return Math.max(MIN_SPEED, BASE_SPEED - grown * SPEED_DECAY)
 }
 
-function seedDefault() {
+function seedDefault(): void {
   const startX = Math.floor(tileCount / 2)
   const startY = Math.floor(tileCount / 2)
   game.snake = [
@@ -243,7 +267,7 @@ function seedDefault() {
   game.dy = 0
 }
 
-function resetGame() {
+function resetGame(): void {
   seedDefault()
   game.pendingDir = null
   game.tickAcc = 0
@@ -253,8 +277,8 @@ function resetGame() {
   spawnFood()
 }
 
-function spawnFood() {
-  const empty = []
+function spawnFood(): void {
+  const empty: Point[] = []
   const occupied = new Set(game.snake.map((s) => `${s.x},${s.y}`))
   for (let y = 0; y < tileCount; y++) {
     for (let x = 0; x < tileCount; x++) {
@@ -265,7 +289,7 @@ function spawnFood() {
   game.food = empty[Math.floor(Math.random() * empty.length)]
 }
 
-function startGame() {
+function startGame(): void {
   resetGame()
   state.value = 'running'
   playSound('click')
@@ -273,13 +297,13 @@ function startGame() {
   startMusic()
 }
 
-function resumeGame() {
+function resumeGame(): void {
   state.value = 'running'
   startLoop()
   startMusic()
 }
 
-function pauseGame() {
+function pauseGame(): void {
   if (state.value !== 'running') return
   state.value = 'paused'
   stopLoop()
@@ -287,13 +311,13 @@ function pauseGame() {
   playSound('click')
 }
 
-function togglePause() {
+function togglePause(): void {
   if (state.value === 'running') pauseGame()
   else if (state.value === 'paused') resumeGame()
 }
 
-function changeDirection(dir) {
-  const dirs = {
+function changeDirection(dir: Direction): void {
+  const dirs: Record<Direction, DirectionVector> = {
     up: { dx: 0, dy: -1 },
     down: { dx: 0, dy: 1 },
     left: { dx: -1, dy: 0 },
@@ -311,7 +335,7 @@ function changeDirection(dir) {
   game.pendingDir = nd
 }
 
-function tick() {
+function tick(): void {
   // 每次位移前按最新长度刷新速度，实现“越长越快”
   game.speed = currentSpeed()
   if (game.pendingDir) {
@@ -344,7 +368,7 @@ function tick() {
   }
 }
 
-function endGame() {
+function endGame(): void {
   stopLoop()
   stopMusic()
   state.value = 'over'
@@ -360,7 +384,7 @@ function endGame() {
 }
 
 /* ---------------- 渲染 ---------------- */
-function draw() {
+function draw(): void {
   const c = ctx.value
   if (!c) return
   beginFrame()
@@ -443,8 +467,9 @@ function draw() {
   }
 }
 
-function roundRect(x, y, w, h, r) {
+function roundRect(x: number, y: number, w: number, h: number, r: number): void {
   const c = ctx.value
+  if (!c) return
   const rr = Math.min(r, w / 2, h / 2)
   c.beginPath()
   c.moveTo(x + rr, y)
@@ -456,7 +481,7 @@ function roundRect(x, y, w, h, r) {
 }
 
 /* ---------------- 帧循环 ---------------- */
-function onGameFrame(_ts, delta) {
+function onGameFrame(_ts: number, delta: number): void {
   if (state.value === 'running') {
     // 使用真实帧间隔（ms），避免高刷新率下游戏加速
     game.tickAcc += Math.min(delta, 100)
@@ -469,8 +494,8 @@ function onGameFrame(_ts, delta) {
 }
 
 /* ---------------- 输入 ---------------- */
-function onKeydown(e) {
-  const map = {
+function onKeydown(e: KeyboardEvent): void {
+  const map: Record<string, Direction> = {
     ArrowUp: 'up',
     ArrowDown: 'down',
     ArrowLeft: 'left',
@@ -490,7 +515,7 @@ function onKeydown(e) {
     // 空闲 / 结束时按方向 = 开局（延续旧版手感）
     if (state.value === 'idle' || state.value === 'over') {
       startGame()
-      const dirs = { up: { dx: 0, dy: -1 }, down: { dx: 0, dy: 1 }, left: { dx: -1, dy: 0 }, right: { dx: 1, dy: 0 } }
+      const dirs: Record<Direction, DirectionVector> = { up: { dx: 0, dy: -1 }, down: { dx: 0, dy: 1 }, left: { dx: -1, dy: 0 }, right: { dx: 1, dy: 0 } }
       const nd = dirs[dirKey]
       if (nd && !(nd.dx === -game.dx && nd.dy === -game.dy)) {
         game.pendingDir = nd
@@ -505,23 +530,23 @@ function onKeydown(e) {
   }
 }
 
-function onSettingsStorage(e) {
+function onSettingsStorage(e: StorageEvent): void {
   if (e.key !== 'gameSettings') return
   applyVolumeSettings()
   if (musicOn.value && state.value === 'running') startMusic()
   else if (!musicOn.value) stopMusic()
 }
 
-function onVisibilityChange() {
+function onVisibilityChange(): void {
   if (document.hidden && state.value === 'running') pauseGame()
 }
 
-let touchStart = null
-function onTouchStart(e) {
+let touchStart: Point | null = null
+function onTouchStart(e: TouchEvent): void {
   const t = e.touches[0]
   touchStart = { x: t.clientX, y: t.clientY }
 }
-function onTouchEnd(e) {
+function onTouchEnd(e: TouchEvent): void {
   if (!touchStart) return
   const t = e.changedTouches[0]
   const dx = t.clientX - touchStart.x

@@ -392,8 +392,9 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { reactive, ref, computed, onMounted, onUnmounted } from 'vue'
+import type { Component } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   User, UserFilled, View, Timer, Picture, ChatDotRound,
@@ -416,6 +417,7 @@ import {
   mailStatusTagType,
   mailClickResultLabel
 } from '@/constants/mailLogs'
+import type { MailLogLabelRow } from '@/constants/mailLogs'
 import { aiSceneLabel, aiSceneTagType, fmtTokens } from '@/constants/aiUsage'
 
 use([
@@ -429,11 +431,177 @@ use([
   TitleComponent
 ])
 
+interface StatRow {
+  total_users?: number
+  admin_count?: number
+  total_visits?: number
+  uv_total?: number
+  today_visits?: number
+  uv_today?: number
+  total_artworks?: number
+  today_artworks?: number
+  total_comments?: number
+  today_comments?: number
+}
+
+/** KPI 卡片可动画的字段（animated 的键集合） */
+type StatKey =
+  | 'total_users'
+  | 'admin_count'
+  | 'total_visits'
+  | 'uv_total'
+  | 'today_visits'
+  | 'uv_today'
+  | 'total_artworks'
+  | 'total_comments'
+
+interface RoleDistRow {
+  role?: string
+  cnt?: string | number
+}
+
+interface DailyRow {
+  date?: string
+  pv?: string | number
+  uv?: string | number
+}
+
+interface TopPageRow {
+  page_name?: string
+  page_url?: string
+  cnt?: string | number
+}
+
+interface HourlyRow {
+  hour?: string
+  cnt?: string
+}
+
+interface SourceRow {
+  src?: string
+  cnt?: string | number
+}
+
+interface ContentDailyRow {
+  date?: string
+  artworks?: string | number
+  comments?: string | number
+}
+
+interface AiSceneRow {
+  scene: string
+  cnt?: string | number
+  hits?: string | number
+  ctx_cached?: string | number
+  prompt_tokens?: string | number
+  reply_tokens?: string | number
+  failed?: string | number
+}
+
+/** 后端「近 30 日」补零后的行，键随调用方传入（calls / prompt_tokens / sent …） */
+type DailyPointRow = Record<string, string | number>
+
+interface LatencyBucketRow {
+  label?: string
+  cnt?: string | number
+}
+
+interface MailStats {
+  total: number
+  sent: number
+  failed: number
+  pending: number
+  today: number
+  clicked: number
+  click_rate: number
+}
+
+interface VerifyStats {
+  need: number
+  verified: number
+  exempt: number
+  rate: number
+}
+
+interface AiStats {
+  total: number
+  today: number
+  failed: number
+  ok_rate: number
+  cache_hits: number
+  cache_hit_rate: number
+  upstream_calls: number
+  avg_upstream_ms: number
+  prompt_tokens: number
+  prompt_cached_tokens: number
+  real_input_tokens: number
+  ctx_cache_hit_rate: number
+  reply_tokens: number
+}
+
+interface RecentUserRow {
+  id?: number
+  username?: string
+  nickname?: string
+  role?: string
+  created_at?: string
+}
+
+interface RecentVisitRow {
+  is_login?: boolean
+  nickname?: string
+  page_name?: string
+  page_url?: string
+  visited_at?: string
+}
+
+interface RecentMailRow extends MailLogLabelRow {
+  id?: number
+  email?: string
+  click_count: number
+  last_click_result?: string
+  sent_at?: string
+  created_at?: string
+}
+
+interface RecentLogRow {
+  admin_name?: string
+  action?: string
+  created_at?: string
+}
+
+interface DashboardData {
+  stats: StatRow
+  role_dist: RoleDistRow[]
+  daily_30: DailyRow[]
+  top_pages: TopPageRow[]
+  hourly_dist: HourlyRow[]
+  recent_users: RecentUserRow[]
+  recent_visits: RecentVisitRow[]
+  recent_logs: RecentLogRow[]
+  mail_stats: MailStats
+  mail_daily_30: DailyPointRow[]
+  recent_mails: RecentMailRow[]
+  verify_stats: VerifyStats
+  mail_ready: boolean
+  email_verified_ready: boolean
+  ai_stats: AiStats
+  ai_scene_dist: AiSceneRow[]
+  ai_daily_30: DailyPointRow[]
+  ai_ready: boolean
+  ai_ctx_cache_ready: boolean
+  ai_cache_hit_ready: boolean
+  visits_ready: boolean
+  sources: SourceRow[]
+  content_daily_30: ContentDailyRow[]
+  ai_latency_buckets: LatencyBucketRow[]
+}
+
 const { getDashboard } = useAdminApi()
 const loading = ref(false)
 const loadError = ref('')
 
-const data = reactive({
+const data = reactive<DashboardData>({
   stats: {},
   role_dist: [],
   daily_30: [],
@@ -472,7 +640,7 @@ const data = reactive({
   ai_latency_buckets: []
 })
 
-const animated = reactive({
+const animated = reactive<Record<StatKey, number>>({
   total_users: 0,
   admin_count: 0,
   total_visits: 0,
@@ -487,13 +655,21 @@ const animated = reactive({
 // 图表文字/标签密度需按屏宽收缩，而 echarts 的 autoresize 只重算画布尺寸、
 // 不会改字号，故这里用 matchMedia 同步一个响应式标记供 option 消费。
 const narrow = ref(false)
-let narrowMq = null
-function onNarrowChange(e) {
+let narrowMq: MediaQueryList | null = null
+function onNarrowChange(e: MediaQueryListEvent): void {
   narrow.value = e.matches
 }
 
+/** 站点 KPI 卡片 */
+interface StatCardItem {
+  key: StatKey
+  label: string
+  icon: Component
+  delta: string
+}
+
 // ---- 站点 KPI（含今日增量，消费后端 today_artworks / today_comments） ----
-const statList = computed(() => [
+const statList = computed<StatCardItem[]>(() => [
   { key: 'total_users', label: '用户总数', icon: User, delta: '' },
   { key: 'admin_count', label: '管理员', icon: UserFilled, delta: '' },
   { key: 'total_visits', label: '总访问量(PV)', icon: View, delta: '' },
@@ -502,13 +678,13 @@ const statList = computed(() => [
     key: 'total_artworks',
     label: '作品总数',
     icon: Picture,
-    delta: data.stats.today_artworks > 0 ? `今日 +${data.stats.today_artworks}` : ''
+    delta: Number(data.stats.today_artworks) > 0 ? `今日 +${data.stats.today_artworks}` : ''
   },
   {
     key: 'total_comments',
     label: '评论总数',
     icon: ChatDotRound,
-    delta: data.stats.today_comments > 0 ? `今日 +${data.stats.today_comments}` : ''
+    delta: Number(data.stats.today_comments) > 0 ? `今日 +${data.stats.today_comments}` : ''
   }
 ])
 
@@ -599,7 +775,7 @@ const aiSectionNote = computed(() => {
 })
 
 /** 单场景的「按全价计费输入」= 输入总量 − 上下文缓存命中量 */
-function realInputOf(row) {
+function realInputOf(row?: AiSceneRow | null): number {
   return Math.max(0, Number(row?.prompt_tokens || 0) - Number(row?.ctx_cached || 0))
 }
 
@@ -669,7 +845,7 @@ const aiSceneOption = computed(() => {
     tooltip: {
       trigger: 'item',
       // 饼图只看占比不够，tooltip 里补上 token 与缓存命中，便于判断开销来源
-      formatter: (p) => {
+      formatter: (p: { dataIndex: number; name: string }): string => {
         const row = list[p.dataIndex] || {}
         const real = Math.max(0, Number(row.prompt_tokens || 0) - Number(row.ctx_cached || 0))
         return `${p.name}<br/>调用 ${row.cnt || 0} 次<br/>` +
@@ -696,10 +872,10 @@ const aiSceneOption = computed(() => {
 const aiTrendOption = computed(() => {
   const filled = fillLastNDaysMulti(data.ai_daily_30, 30,
     ['calls', 'prompt_tokens', 'ctx_cached', 'reply_tokens'])
-  const dates = filled.map(v => v.date.substring(5))
-  const fullPrice = filled.map(v => Math.max(0, v.prompt_tokens - v.ctx_cached))
-  const ctxCached = filled.map(v => v.ctx_cached)
-  const reply = filled.map(v => v.reply_tokens)
+  const dates = filled.map(v => String(v.date).substring(5))
+  const fullPrice = filled.map(v => Math.max(0, Number(v.prompt_tokens) - Number(v.ctx_cached)))
+  const ctxCached = filled.map(v => Number(v.ctx_cached))
+  const reply = filled.map(v => Number(v.reply_tokens))
   return {
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
     legend: { top: 0, textStyle: { color: '#aaa', fontSize: narrow.value ? 10 : 12 }, itemWidth: 12, itemHeight: 8 },
@@ -745,41 +921,41 @@ const aiTrendOption = computed(() => {
   }
 })
 
-function fmtInt(n) {
+function fmtInt(n: unknown): string {
   const num = Number(n)
   return Number.isFinite(num) ? String(num) : '0'
 }
 
-function fmtPct(n) {
+function fmtPct(n: unknown): string {
   const num = Number(n)
   if (!Number.isFinite(num)) return '0%'
   // 整数不带小数位，小数保留一位（后端已 round 到 1 位）
   return `${Number.isInteger(num) ? num : num.toFixed(1)}%`
 }
 
-function initial(name) {
+function initial(name?: string | null): string {
   const s = String(name || '').trim()
   return s ? s.charAt(0).toUpperCase() : '·'
 }
 
-function roleName(role) {
-  const map = {
+function roleName(role?: string): string {
+  const map: Record<string, string> = {
     super_admin: '超级管理员',
     admin: '管理员',
     observer: '观察者',
     user: '普通用户'
   }
-  return map[role] || role
+  return map[role || ''] || role || ''
 }
 
-function roleTagType(role) {
+function roleTagType(role?: string): string {
   if (role === 'super_admin') return 'danger'
   if (role === 'admin') return 'warning'
   if (role === 'observer') return 'info'
   return ''
 }
 
-function animateCount(key, target) {
+function animateCount(key: StatKey, target: number): void {
   const step = Math.max(1, Math.floor(target / 40))
   let current = 0
   const timer = setInterval(() => {
@@ -806,7 +982,7 @@ const roleOption = computed(() => {
       itemStyle: { borderRadius: 4, borderColor: 'transparent', borderWidth: 3 },
       label: { color: '#ccc', fontSize: narrow.value ? 11 : 13 },
       emphasis: { scaleSize: 10 },
-      data: dist.map(r => ({ name: roleName(r.role), value: parseInt(r.cnt) }))
+      data: dist.map(r => ({ name: roleName(r.role), value: parseInt(String(r.cnt ?? ''), 10) || 0 }))
     }]
   }
 })
@@ -918,7 +1094,9 @@ const topPagesOption = computed(() => {
 // 访问时段分布（0-23 点）
 // 24 个类目在窄屏必须抽稀，否则横轴文字会连成一片。
 const hourlyOption = computed(() => {
-  const map = new Map(data.hourly_dist.map(v => [parseInt(v.hour), parseInt(v.cnt)]))
+  const map = new Map<number, number>(
+    data.hourly_dist.map((v): [number, number] => [Number(v.hour), Number(v.cnt) || 0])
+  )
   const hours = Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}时`)
   const values = Array.from({ length: 24 }, (_, i) => map.get(i) || 0)
   return {
@@ -961,13 +1139,13 @@ const hourlyOption = computed(() => {
 // 访客来源分布（近 30 日）：直接 / 站内 / 站外
 const sourcesOption = computed(() => {
   const list = data.sources || []
-  const labelMap = { direct: '直接访问', internal: '站内跳转', external: '站外来源' }
-  const colorMap = { direct: '#3498db', internal: '#27ae60', external: '#f39c12' }
+  const labelMap: Record<string, string> = { direct: '直接访问', internal: '站内跳转', external: '站外来源' }
+  const colorMap: Record<string, string> = { direct: '#3498db', internal: '#27ae60', external: '#f39c12' }
   // 不能命名为 data：会遮蔽外层同名 reactive，前面的 data.sources 会命中 TDZ
   const pieData = list.map(r => ({
-    name: labelMap[r.src] || r.src,
+    name: labelMap[r.src || ''] || r.src,
     value: Number(r.cnt) || 0,
-    itemStyle: { color: colorMap[r.src] }
+    itemStyle: { color: colorMap[r.src || ''] }
   }))
   return {
     tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
@@ -1077,7 +1255,7 @@ const aiLatencyOption = computed(() => {
 // 近 30 日邮件发送趋势（已发出 / 失败 堆叠）
 const mailTrendOption = computed(() => {
   const filled = fillLastNDaysMulti(data.mail_daily_30, 30, ['sent', 'failed'])
-  const dates = filled.map(v => v.date.substring(5))
+  const dates = filled.map(v => String(v.date).substring(5))
   return {
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
     legend: { top: 0, textStyle: { color: '#aaa' }, itemWidth: 12, itemHeight: 8 },
@@ -1142,13 +1320,13 @@ const verifyOption = computed(() => {
   }
 })
 
-function trimLabel(text, max) {
+function trimLabel(text: string | null | undefined, max: number): string {
   const s = String(text || '未知页面')
   return s.length > max ? s.slice(0, max) + '…' : s
 }
 
 // 按本地时区补齐最近 N 天（避免 toISOString 的 UTC 偏差导致跨天错位）
-function localDateStr(d) {
+function localDateStr(d: Date): string {
   const y = d.getFullYear()
   const m = String(d.getMonth() + 1).padStart(2, '0')
   const day = String(d.getDate()).padStart(2, '0')
@@ -1156,16 +1334,16 @@ function localDateStr(d) {
 }
 
 // 多序列版本：按 keys 逐列补零，供邮件发送趋势（sent/failed）使用
-function fillLastNDaysMulti(list, days, keys) {
-  const result = []
-  const map = new Map((list || []).map(v => [v.date, v]))
+function fillLastNDaysMulti(list: DailyPointRow[] | undefined, days: number, keys: readonly string[]): DailyPointRow[] {
+  const result: DailyPointRow[] = []
+  const map = new Map<string, DailyPointRow>((list || []).map(v => [String(v.date ?? ''), v]))
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date()
     d.setDate(d.getDate() - i)
     const dateStr = localDateStr(d)
     const src = map.get(dateStr) || {}
-    const row = { date: dateStr }
-    keys.forEach(k => { row[k] = parseInt(src[k]) || 0 })
+    const row: DailyPointRow = { date: dateStr }
+    keys.forEach(k => { row[k] = parseInt(String(src[k] ?? '')) || 0 })
     result.push(row)
   }
   return result
@@ -1191,7 +1369,8 @@ async function load() {
       animateCount(item.key, data.stats[item.key] || 0)
     })
   } catch (e) {
-    loadError.value = '加载仪表盘失败: ' + (e?.message || '网络异常')
+    const message = e instanceof Error && e.message ? e.message : '网络异常'
+    loadError.value = '加载仪表盘失败: ' + message
     ElMessage.error(loadError.value)
   } finally {
     loading.value = false

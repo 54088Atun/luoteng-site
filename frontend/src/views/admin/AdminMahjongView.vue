@@ -264,11 +264,52 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { reactive, ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import type { FormInstance, FormRules } from 'element-plus'
 import { useAdminApi } from '@/api/admin'
 import { useAuthStore } from '@/stores/auth'
+
+interface MahjongOverview {
+  rooms_total: number
+  rooms_active: number
+  games_total: number
+  users_total: number
+  beans_avg: number
+}
+
+interface MahjongRoomRow {
+  id: number
+  room_code?: string
+  game_type?: string
+  status?: string
+  owner_name?: string
+  created_at?: string
+}
+
+interface MahjongGameRow {
+  id: number
+  room_id?: number
+  winner_uid?: number | null
+  score_change?: number
+  created_at?: string
+}
+
+interface MahjongUserRow {
+  uid: number
+  nickname?: string
+  username?: string
+  beans?: number
+  last_reset_time?: string
+}
+
+interface MahjongPlayerRow {
+  position?: string | number
+  uid?: number
+  nickname?: string
+  ready?: boolean
+}
 
 const adminApi = useAdminApi()
 const auth = useAuthStore()
@@ -277,7 +318,7 @@ const loading = ref(false)
 const saving = ref(false)
 const activeTab = ref('rooms')
 
-const overview = reactive({
+const overview = reactive<MahjongOverview>({
   rooms_total: 0,
   rooms_active: 0,
   games_total: 0,
@@ -285,67 +326,72 @@ const overview = reactive({
   beans_avg: 0
 })
 
-const rooms = ref([])
+const rooms = ref<MahjongRoomRow[]>([])
 const roomTotal = ref(0)
 const roomQuery = reactive({ page: 1, status: '', type: '' })
 
-const games = ref([])
+const games = ref<MahjongGameRow[]>([])
 const gameTotal = ref(0)
 const gameQuery = reactive({ page: 1 })
 
-const users = ref([])
+const users = ref<MahjongUserRow[]>([])
 const userTotal = ref(0)
 const userQuery = reactive({ page: 1 })
 
-const players = ref([])
+const players = ref<MahjongPlayerRow[]>([])
 const playersVisible = ref(false)
-const currentRoom = ref(null)
+const currentRoom = ref<MahjongRoomRow | null>(null)
 
 const resetVisible = ref(false)
-const resetFormRef = ref(null)
+const resetFormRef = ref<FormInstance | null>(null)
 const resetForm = reactive({ uid: 0, nickname: '', beans: 500 })
-const resetRules = {
+const resetRules: FormRules = {
   beans: [{ required: true, message: '请输入豆子数', trigger: 'change' }]
 }
 
-const typeMap = {
+const typeMap: Record<string, string> = {
   blood: '血流成河',
   fight: '血战到底',
   classic: '经典麻将'
 }
 
-const statusMap = {
+const statusMap: Record<string, string> = {
   waiting: '等待中',
   playing: '游戏中',
   finished: '已结束'
 }
 
-function typeName(type) {
-  return typeMap[type] || type
+/** 统一取接口错误文案（后端 msg 缺失时回退到 Error.message，再回退到兜底文案） */
+function errMessage(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message ? err.message : fallback
 }
 
-function statusName(status) {
-  return statusMap[status] || status
+function typeName(type?: string): string {
+  return typeMap[type || ''] || type || ''
 }
 
-function statusTagType(status) {
+function statusName(status?: string): string {
+  return statusMap[status || ''] || status || ''
+}
+
+function statusTagType(status?: string): string {
   if (status === 'waiting') return 'warning'
   if (status === 'playing') return 'success'
   return 'info'
 }
 
-async function loadOverview() {
+async function loadOverview(): Promise<void> {
   try {
     const res = await adminApi.getMahjongOverview()
     if (res.ok) {
       Object.assign(overview, res.overview)
     }
-  } catch (err) {
+  } catch {
     // 概览失败不阻断主流程
   }
 }
 
-async function loadRooms() {
+async function loadRooms(): Promise<void> {
   loading.value = true
   try {
     const res = await adminApi.getMahjongRooms({
@@ -360,13 +406,13 @@ async function loadRooms() {
       ElMessage.error(res.msg || '获取房间列表失败')
     }
   } catch (err) {
-    ElMessage.error(err?.message || '获取房间列表失败')
+    ElMessage.error(errMessage(err, '获取房间列表失败'))
   } finally {
     loading.value = false
   }
 }
 
-async function loadGames() {
+async function loadGames(): Promise<void> {
   loading.value = true
   try {
     const res = await adminApi.getMahjongGames({ page: gameQuery.page })
@@ -377,13 +423,13 @@ async function loadGames() {
       ElMessage.error(res.msg || '获取对局记录失败')
     }
   } catch (err) {
-    ElMessage.error(err?.message || '获取对局记录失败')
+    ElMessage.error(errMessage(err, '获取对局记录失败'))
   } finally {
     loading.value = false
   }
 }
 
-async function loadUsers() {
+async function loadUsers(): Promise<void> {
   loading.value = true
   try {
     const res = await adminApi.getMahjongUsers({ page: userQuery.page })
@@ -394,24 +440,24 @@ async function loadUsers() {
       ElMessage.error(res.msg || '获取玩家列表失败')
     }
   } catch (err) {
-    ElMessage.error(err?.message || '获取玩家列表失败')
+    ElMessage.error(errMessage(err, '获取玩家列表失败'))
   } finally {
     loading.value = false
   }
 }
 
-function searchRooms() {
+function searchRooms(): void {
   roomQuery.page = 1
   loadRooms()
 }
 
-function onTabChange(tab) {
+function onTabChange(tab: string | number): void {
   if (tab === 'rooms') loadRooms()
   if (tab === 'games') loadGames()
   if (tab === 'users') loadUsers()
 }
 
-async function showPlayers(row) {
+async function showPlayers(row: MahjongRoomRow): Promise<void> {
   currentRoom.value = row
   try {
     const res = await adminApi.getMahjongPlayers(row.id)
@@ -422,11 +468,11 @@ async function showPlayers(row) {
       ElMessage.error(res.msg || '获取玩家失败')
     }
   } catch (err) {
-    ElMessage.error(err?.message || '获取玩家失败')
+    ElMessage.error(errMessage(err, '获取玩家失败'))
   }
 }
 
-function confirmCloseRoom(row) {
+function confirmCloseRoom(row: MahjongRoomRow): void {
   ElMessageBox.confirm(
     `确定强制关闭房间 ${row.room_code || row.id} 吗？`,
     '关闭房间',
@@ -444,14 +490,15 @@ function confirmCloseRoom(row) {
     .catch(() => {})
 }
 
-function openResetBeans(row) {
+function openResetBeans(row: MahjongUserRow): void {
   resetForm.uid = row.uid
   resetForm.nickname = row.nickname || row.username || ''
   resetForm.beans = row.beans || 500
   resetVisible.value = true
 }
 
-async function handleResetBeans() {
+async function handleResetBeans(): Promise<void> {
+  if (!resetFormRef.value) return
   const valid = await resetFormRef.value.validate().catch(() => false)
   if (!valid) return
 
@@ -466,7 +513,7 @@ async function handleResetBeans() {
       ElMessage.error(res.msg || '重置失败')
     }
   } catch (err) {
-    ElMessage.error(err?.message || '重置失败')
+    ElMessage.error(errMessage(err, '重置失败'))
   } finally {
     saving.value = false
   }

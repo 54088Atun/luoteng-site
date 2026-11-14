@@ -58,7 +58,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAi } from '@/composables/useAi'
@@ -90,64 +90,68 @@ const route = useRoute()
 const router = useRouter()
 const { ask } = useAi()
 
-const now = ref(Date.now())
-const targetIso = ref('') // 空串 = 未设置;存 ISO(兼容旧数据)
-const draft = ref('') // datetime-local 输入框值(本地时间字符串)
-const activeMinutes = ref(null)
-const joke = ref(IDLE_JOKE)
+const now = ref<number>(Date.now())
+const targetIso = ref<string>('') // 空串 = 未设置;存 ISO(兼容旧数据)
+const draft = ref<string>('') // datetime-local 输入框值(本地时间字符串)
+const activeMinutes = ref<number | null>(null)
+const joke = ref<string>(IDLE_JOKE)
 
-const aiBusy = ref(false)
-const aiText = ref('')
-const aiNotice = ref('')
-const aiNeedLogin = ref(false)
+const aiBusy = ref<boolean>(false)
+const aiText = ref<string>('')
+const aiNotice = ref<string>('')
+const aiNeedLogin = ref<boolean>(false)
 
-let tickTimer = null
-let jokeTimer = null
+let tickTimer: number | null = null
+let jokeTimer: number | null = null
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
 
 /* ---------- 派生状态 ---------- */
-const hasTarget = computed(() => !!targetIso.value)
-const targetTime = computed(() => (hasTarget.value ? new Date(targetIso.value).getTime() : 0))
-const isDone = computed(() => hasTarget.value && targetTime.value - now.value <= 0)
-const countingActive = computed(() => hasTarget.value && !isDone.value)
+const hasTarget = computed<boolean>(() => !!targetIso.value)
+const targetTime = computed<number>(() => (hasTarget.value ? new Date(targetIso.value).getTime() : 0))
+const isDone = computed<boolean>(() => hasTarget.value && targetTime.value - now.value <= 0)
+const countingActive = computed<boolean>(() => hasTarget.value && !isDone.value)
 
-const statusText = computed(() => {
+const statusText = computed<string>(() => {
   if (!hasTarget.value) return '先选个开牌时刻吧'
   if (isDone.value) return '牌局开始！'
   return '距离牌局开始还有'
 })
 
-const displayText = computed(() => {
+const displayText = computed<string>(() => {
   if (!hasTarget.value) return '--:--:--'
   const diff = targetTime.value - now.value
   if (diff <= 0) return '胡了！'
   const h = Math.floor(diff / 3600000)
   const m = Math.floor((diff % 3600000) / 60000)
   const s = Math.floor((diff % 60000) / 1000)
-  const pad = (n) => String(n).padStart(2, '0')
+  const pad = (n: number): string => String(n).padStart(2, '0')
   return `${pad(h)}:${pad(m)}:${pad(s)}`
 })
 
 /* ---------- 时刻读写 ---------- */
-function toLocalInputValue(date) {
-  const pad = (n) => String(n).padStart(2, '0')
+function toLocalInputValue(date: Date): string {
+  const pad = (n: number): string => String(n).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
     `T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-function saveTarget(iso) {
+function saveTarget(iso: string): void {
   targetIso.value = iso
   try {
     localStorage.setItem(STORAGE_KEY, iso)
-  } catch (e) {
+  } catch {
     /* 隐私模式等场景下静默降级 */
   }
 }
 
-function loadTarget() {
-  let raw = null
+function loadTarget(): void {
+  let raw: string | null = null
   try {
     raw = localStorage.getItem(STORAGE_KEY)
-  } catch (e) {
+  } catch {
     raw = null
   }
   if (!raw) return
@@ -155,7 +159,7 @@ function loadTarget() {
   if (Number.isNaN(t)) {
     try {
       localStorage.removeItem(STORAGE_KEY)
-    } catch (e) {
+    } catch {
       /* ignore */
     }
     return
@@ -168,12 +172,12 @@ function loadTarget() {
   activeMinutes.value = hit ? hit.minutes : null
 }
 
-function rollJoke() {
+function rollJoke(): void {
   joke.value = JOKES[Math.floor(Math.random() * JOKES.length)]
 }
 
 /* ---------- 控制操作 ---------- */
-function applyDraft() {
+function applyDraft(): void {
   const val = (draft.value || '').trim()
   if (!val) return
   const d = new Date(val)
@@ -184,7 +188,7 @@ function applyDraft() {
   rollJoke()
 }
 
-function quickSet(minutes) {
+function quickSet(minutes: number): void {
   const d = new Date(Date.now() + minutes * 60000)
   saveTarget(d.toISOString())
   draft.value = toLocalInputValue(d)
@@ -192,10 +196,10 @@ function quickSet(minutes) {
   rollJoke()
 }
 
-function resetTarget() {
+function resetTarget(): void {
   try {
     localStorage.removeItem(STORAGE_KEY)
-  } catch (e) {
+  } catch {
     /* ignore */
   }
   targetIso.value = ''
@@ -206,18 +210,18 @@ function resetTarget() {
 }
 
 /* ---------- AI 提醒签 ---------- */
-function clearAiResult() {
+function clearAiResult(): void {
   aiText.value = ''
   aiNotice.value = ''
   aiNeedLogin.value = false
 }
 
-async function askBless() {
+async function askBless(): Promise<void> {
   if (aiBusy.value) return
   aiBusy.value = true
   clearAiResult()
 
-  let scene
+  let scene: string
   if (!hasTarget.value || isDone.value) {
     scene = '已经可以开局了'
   } else {
@@ -231,15 +235,15 @@ async function askBless() {
     {
       scene: 'countdown',
       // P0-17 逐字渲染：正文块由 aiText 驱动，首字到达即上屏
-      onDelta: (d) => {
-        if (d && typeof d.text === 'string') aiText.value += d.text
+      onDelta: (d: unknown): void => {
+        if (isRecord(d) && typeof d.text === 'string') aiText.value += d.text
       }
     }
   )
   aiBusy.value = false
 
   if (res.ok) {
-    aiText.value = res.text
+    aiText.value = res.text ?? ''
   } else if (res.needLogin) {
     aiNotice.value = res.message || '请先登录后再使用 AI 能力'
     aiNeedLogin.value = true
@@ -248,17 +252,17 @@ async function askBless() {
   }
 }
 
-function goLogin() {
+function goLogin(): void {
   router.push({ query: { ...route.query, action: 'login' } })
 }
 
 /* ---------- 生命周期 ---------- */
-function onStorage(e) {
+function onStorage(e: StorageEvent): void {
   if (e.key !== STORAGE_KEY) return
   loadTarget()
 }
 
-function toggleJokeTimer(on) {
+function toggleJokeTimer(on: boolean): void {
   if (jokeTimer) {
     clearInterval(jokeTimer)
     jokeTimer = null

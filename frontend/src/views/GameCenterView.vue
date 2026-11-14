@@ -153,12 +153,14 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useGameStorage } from '@/composables/useGameStorage'
 import { GAMES, MAHJONG, GAME_IDS } from '@/constants/games'
+import type { GameItem } from '@/constants/games'
+import type { GameSettings } from '@/composables/useGameStorage'
 import { useLeaderboardApi, currentMonthKey } from '@/api/leaderboard'
 import { useToast } from '@/composables/useToast'
 
@@ -171,28 +173,41 @@ const {
 } = useGameStorage()
 const toast = useToast()
 
-const currentFilter = ref('')
-const leaderboardVisible = ref(false)
-const settingsVisible = ref(false)
-const leaderboardContent = ref(null)
+interface ServerLeaderboardRecord {
+  rank: number
+  username: string
+  score: number
+  is_me: boolean
+}
+
+interface ServerBoard {
+  list: ServerLeaderboardRecord[]
+  myRank: number | null
+  loaded: boolean
+}
+
+const currentFilter = ref<string>('')
+const leaderboardVisible = ref<boolean>(false)
+const settingsVisible = ref<boolean>(false)
+const leaderboardContent = ref<HTMLElement | null>(null)
 const categories = ['', '休闲', '益智']
 
 // 服务端账号月度榜（按服务端游戏名 game.lb 缓存）
-const serverBoards = reactive({})
+const serverBoards = reactive<Record<string, ServerBoard>>({})
 const monthKey = currentMonthKey()
 const monthLabel = `${monthKey.slice(0, 4)} 年 ${parseInt(monthKey.slice(5, 7), 10)} 月`
 
-const settings = ref(getSettings())
-const soundEnabled = ref(settings.value.soundEnabled)
-const musicEnabled = ref(settings.value.musicEnabled)
-const soundVolume = ref(settings.value.soundVolume)
-const musicVolume = ref(settings.value.musicVolume)
+const settings = ref<GameSettings>(getSettings())
+const soundEnabled = ref<boolean>(settings.value.soundEnabled)
+const musicEnabled = ref<boolean>(settings.value.musicEnabled)
+const soundVolume = ref<number>(settings.value.soundVolume)
+const musicVolume = ref<number>(settings.value.musicVolume)
 
-let lbScrollTimer = null
+let lbScrollTimer: number | null = null
 
-const displayName = computed(() => auth.user?.nickname || auth.user?.username || '玩家')
-const userInitial = computed(() => displayName.value.charAt(0))
-const userAvatar = computed(() => {
+const displayName = computed<string>(() => auth.user?.nickname || auth.user?.username || '玩家')
+const userInitial = computed<string>(() => displayName.value.charAt(0))
+const userAvatar = computed<string>(() => {
   const avatar = auth.user?.avatar
   if (!avatar) return ''
   if (avatar.startsWith('/') || avatar.startsWith('http')) return avatar
@@ -200,28 +215,28 @@ const userAvatar = computed(() => {
   return '/uploads/avatars/' + avatar
 })
 
-const filteredGames = computed(() => {
+const filteredGames = computed<GameItem[]>(() => {
   if (!currentFilter.value) return GAMES
   return GAMES.filter(g => g.category === currentFilter.value)
 })
 
-const totalGames = computed(() => GAMES.length)
-const allScores = computed(() => getAllScores(GAME_IDS))
-const totalScore = computed(() => Object.values(allScores.value).reduce((a, b) => a + b, 0))
-const playedGames = computed(() => Object.values(allScores.value).filter(s => s > 0).length)
+const totalGames = computed<number>(() => GAMES.length)
+const allScores = computed<Record<string, number>>(() => getAllScores(GAME_IDS))
+const totalScore = computed<number>(() => Object.values(allScores.value).reduce((a, b) => a + b, 0))
+const playedGames = computed<number>(() => Object.values(allScores.value).filter(s => s > 0).length)
 
-const allLeaderboardGames = computed(() => [...GAMES, MAHJONG])
+const allLeaderboardGames = computed<GameItem[]>(() => [...GAMES, MAHJONG])
 
-function openLogin() {
+function openLogin(): void {
   router.push({ query: { ...route.query, action: 'login' } })
 }
 
-function setFilter(cat) {
+function setFilter(cat: string): void {
   currentFilter.value = cat
 }
 
-function updateSettings() {
-  const next = {
+function updateSettings(): void {
+  const next: GameSettings = {
     soundEnabled: soundEnabled.value,
     musicEnabled: musicEnabled.value,
     soundVolume: soundVolume.value,
@@ -233,18 +248,18 @@ function updateSettings() {
   if (!musicEnabled.value) stopBgm()
 }
 
-function toggleSound() {
+function toggleSound(): void {
   soundEnabled.value = !soundEnabled.value
   updateSettings()
 }
 
-function toggleMusic() {
+function toggleMusic(): void {
   musicEnabled.value = !musicEnabled.value
   updateSettings()
   if (musicEnabled.value) startBgm() // 处于点击手势内，可直接播放
 }
 
-function syncSettingsFromStore() {
+function syncSettingsFromStore(): void {
   const s = getSettings()
   soundEnabled.value = s.soundEnabled
   musicEnabled.value = s.musicEnabled
@@ -255,14 +270,14 @@ function syncSettingsFromStore() {
 
 /* ---- 主页循环背景音乐（与各游戏共享 gameSettings，bgm-main.mp3） ---- */
 const BGM_SRC = '/pages/games/audio/music/bgm-main.mp3'
-let bgm = null
+let bgm: HTMLAudioElement | null = null
 let bgmStarted = false
 let wakeAttached = false
 
-function applyBgmVolume() {
+function applyBgmVolume(): void {
   if (bgm) bgm.volume = musicVolume.value
 }
-function startBgm() {
+function startBgm(): void {
   if (!musicEnabled.value || bgmStarted) return
   if (!bgm) {
     bgm = new Audio(BGM_SRC)
@@ -274,81 +289,101 @@ function startBgm() {
     bgmStarted = false // 浏览器拦截时等待下次交互再试
   })
 }
-function stopBgm() {
+function stopBgm(): void {
   if (!bgm) return
   bgm.pause()
   bgm.currentTime = 0
   bgmStarted = false
 }
 // 自动播放限制：开启状态下等首次用户交互后再响
-function onFirstInteract() {
+function onFirstInteract(): void {
   wakeAttached = false
   document.removeEventListener('pointerdown', onFirstInteract)
   document.removeEventListener('keydown', onFirstInteract)
   document.removeEventListener('touchstart', onFirstInteract)
   startBgm()
 }
-function attachWakeListener() {
+function attachWakeListener(): void {
   if (wakeAttached || !musicEnabled.value) return
   wakeAttached = true
   document.addEventListener('pointerdown', onFirstInteract)
   document.addEventListener('keydown', onFirstInteract)
   document.addEventListener('touchstart', onFirstInteract)
 }
-function onAudioStorage(e) {
+function onAudioStorage(e: StorageEvent): void {
   if (e.key !== 'gameSettings') return
   syncSettingsFromStore()
   if (!musicEnabled.value) stopBgm()
   else if (!bgmStarted) attachWakeListener() // 别处重新开启：等本页下一次交互再响
 }
 
-function showLeaderboard() {
+function showLeaderboard(): void {
   leaderboardVisible.value = true
   refreshBoards()
   startLeaderboardScroll()
 }
 
-async function refreshBoards() {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function parseLeaderboardRecord(value: unknown): ServerLeaderboardRecord | null {
+  if (!isRecord(value)) return null
+  if (typeof value.rank !== 'number' || typeof value.username !== 'string' || typeof value.score !== 'number') return null
+  return {
+    rank: value.rank,
+    username: value.username,
+    score: value.score,
+    is_me: value.is_me === true
+  }
+}
+
+function parseServerBoard(value: unknown): Omit<ServerBoard, 'loaded'> {
+  if (!isRecord(value)) return { list: [], myRank: null }
+  const list = Array.isArray(value.data)
+    ? value.data.map(parseLeaderboardRecord).filter((record): record is ServerLeaderboardRecord => record !== null)
+    : []
+  const myRank = typeof value.my_rank === 'number' && Number.isFinite(value.my_rank) ? value.my_rank : null
+  return { list, myRank }
+}
+
+async function refreshBoards(): Promise<void> {
   const games = allLeaderboardGames.value
   await Promise.all(
     games.map(async (game) => {
       try {
-        const res = await getMonthly(game.lb, monthKey)
-        const list = Array.isArray(res?.data) ? res.data : []
-        serverBoards[game.lb] = {
-          list,
-          myRank: res?.my_rank || null,
-          loaded: true
-        }
-      } catch (e) {
+        const response: unknown = await getMonthly(game.lb, monthKey)
+        const board = parseServerBoard(response)
+        serverBoards[game.lb] = { ...board, loaded: true }
+      } catch {
         serverBoards[game.lb] = { list: [], myRank: null, loaded: true }
       }
     })
   )
 }
 
-function closeLeaderboard() {
+function closeLeaderboard(): void {
   leaderboardVisible.value = false
   stopLeaderboardScroll()
 }
 
-function showSettings() {
+function showSettings(): void {
   syncSettingsFromStore()
   settingsVisible.value = true
 }
 
-function closeSettings() {
+function closeSettings(): void {
   settingsVisible.value = false
 }
 
-function clearAllData() {
+function clearAllData(): void {
   if (!confirm('确定要清除所有游戏数据吗？此操作不可恢复！')) return
   clearAll()
   syncSettingsFromStore()
   toast.success('数据已清除')
 }
 
-function lbStep() {
+function lbStep(): void {
   const sc = leaderboardContent.value
   if (!sc) return
   if (sc.scrollHeight > sc.clientHeight + 4) {
@@ -361,25 +396,25 @@ function lbStep() {
   lbScrollTimer = window.setTimeout(lbStep, 60)
 }
 
-function startLeaderboardScroll() {
+function startLeaderboardScroll(): void {
   stopLeaderboardScroll()
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   if (reduceMotion) return
   lbStep()
 }
 
-function stopLeaderboardScroll() {
+function stopLeaderboardScroll(): void {
   if (lbScrollTimer) {
     window.clearTimeout(lbScrollTimer)
     lbScrollTimer = null
   }
 }
 
-function onLeaderboardHover() {
+function onLeaderboardHover(): void {
   stopLeaderboardScroll()
 }
 
-function onLeaderboardLeave() {
+function onLeaderboardLeave(): void {
   if (leaderboardVisible.value) startLeaderboardScroll()
 }
 
@@ -392,11 +427,11 @@ watch(leaderboardContent, (el) => {
 })
 
 watch(() => auth.user, (user) => {
-  if (user) setPlayerName(user.nickname || user.username)
+  if (user) setPlayerName(user.nickname || user.username || '')
 }, { immediate: true })
 
 onMounted(() => {
-  if (auth.user) setPlayerName(auth.user.nickname || auth.user.username)
+  if (auth.user) setPlayerName(auth.user.nickname || auth.user.username || '')
   attachWakeListener()
   window.addEventListener('storage', onAudioStorage)
 })
