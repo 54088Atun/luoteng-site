@@ -79,6 +79,7 @@ import { useRoute } from 'vue-router'
 import { useComplaintApi } from '@/api/complaints'
 import type { ComplaintTypeOption } from '@/api/complaints'
 import { useAssetApi } from '@/api/assets'
+import { useSeo } from '@/composables/useSeo'
 
 const route = useRoute()
 const { getMeta, submit: submitComplaint } = useComplaintApi()
@@ -101,6 +102,12 @@ const evidenceUrl = ref('')
 const submitting = ref(false)
 const error = ref('')
 const receipt = ref<{ no: string; dueAt: string; msg: string } | null>(null)
+
+useSeo(() => ({
+  title: '版权与内容投诉 - 陆筒分享',
+  description: '版权、隐私或许可标注问题投诉入口：承诺 48 小时内首次响应，核实侵权将先行下架。',
+  path: '/complaint'
+}))
 
 async function loadMeta() {
   try {

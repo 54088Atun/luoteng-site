@@ -98,6 +98,7 @@ import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import { useKbApi, kbTypeLabel } from '@/api/kb'
 import { streamAiRequest } from '@/composables/useAi'
+import { useSeo } from '@/composables/useSeo'
 import { useAuthStore } from '@/stores/auth'
 
 /** 详情页用到的条目字段 */
@@ -155,6 +156,29 @@ const translating = ref(false)
 const currentTranslation = ref('')
 
 const canAiTranslate = computed(() => auth.isLoggedIn)
+
+// SEO：标题 / 描述 / canonical / Article 结构化数据（SPA 运行时注入）
+useSeo(() => {
+  const e = entry.value
+  const path = `/kb/${route.params.id}`
+  if (!e) return { path }
+
+  return {
+    title: `${e.title} - 知识库 - 陆筒分享`,
+    description: e.summary || `${e.title}：来源、许可与引用格式。`,
+    path,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: e.title,
+      description: e.summary || undefined,
+      datePublished: e.published_at || undefined,
+      author: { '@type': 'Organization', name: e.author || '陆筒分享' },
+      isAccessibleForFree: true,
+      inLanguage: 'zh-CN'
+    }
+  }
+})
 
 // asset_ids → 链接
 const assetLinks = computed(() => {

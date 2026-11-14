@@ -171,6 +171,7 @@ import {
   exportAssetPack,
   ExportPackError
 } from '@/api/assets'
+import { useSeo } from '@/composables/useSeo'
 import type { AssetLike, AssetInteractionState, AssetComment } from '@/api/assets'
 import { streamAiRequest } from '@/composables/useAi'
 import { useAuthStore } from '@/stores/auth'
@@ -247,6 +248,33 @@ const titleHasCjk = computed(() => /[\u4e00-\u9fa5]/.test(asset.value?.title || 
 
 const preview = computed(() => assetPreview(asset.value))
 const canDownload = computed(() => !!license.value.download)
+
+// SEO：标题 / 描述 / canonical / ImageObject 结构化数据（SPA 运行时注入）
+useSeo(() => {
+  const a = asset.value
+  const path = `/assets/${route.params.id}`
+  if (!a) return { path }
+
+  const desc = [a.title, a.author, license.value.name || license.value.code, sourceName.value]
+    .filter(Boolean)
+    .join(' · ')
+  return {
+    title: `${a.title} - 素材库 - 陆筒分享`,
+    description: `开放许可素材：${desc}`,
+    path,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'ImageObject',
+      name: a.title,
+      description: desc,
+      contentUrl: a.original_url || preview.value || undefined,
+      thumbnailUrl: preview.value || undefined,
+      license: license.value.license_url || undefined,
+      creditText: sourceName.value || undefined,
+      creator: a.author ? { '@type': 'Person', name: a.author } : undefined
+    }
+  }
+})
 
 function kindLabel(k: string): string {
   const map: Record<string, string> = { photo: '图片', icon: '图标', texture: '纹理', model: '模型', audio: '音频', video: '视频' }

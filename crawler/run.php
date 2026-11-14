@@ -24,6 +24,7 @@ $ROOT = dirname(__DIR__);
 require_once $ROOT . '/api/license_lib.php';   // 内含 api/config.php → db()
 require_once __DIR__ . '/lib/http.php';
 require_once __DIR__ . '/lib/normalize.php';
+require_once __DIR__ . '/quality.php';
 
 // config.php 会把 error_reporting 关掉（Web 端兜底口径），CLI 采集需要看到真实报错
 error_reporting(E_ALL);
@@ -33,7 +34,7 @@ ini_set('display_errors', '1');
 const CRAWLER_ASSET_COLUMNS = [
     'source_id', 'source_asset_id', 'kind', 'title', 'author', 'license_code', 'license_url',
     'source_url', 'original_url', 'thumb_path', 'width', 'height', 'bytes', 'mime',
-    'phash', 'status', 'reject_reason',
+    'phash', 'status', 'reject_reason', 'quality_score',
 ];
 
 /** 单 job 的 info 日志上限（超出只记 warn / error） */
@@ -336,6 +337,11 @@ try {
                     $accepted++;
                 }
             }
+
+            // 质量分：0–5，发布门槛 3.0（口径见 crawler/quality.php）
+            $row['quality_score'] = crawler_quality_score($row + [
+                'source_tier' => (int)($source['tier'] ?? 2),
+            ]);
 
             $assetId = crawler_insert_asset($row);
             if ($assetId > 0 && !empty($row['tags']) && is_array($row['tags'])) {

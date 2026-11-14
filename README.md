@@ -163,6 +163,8 @@ node scripts/gen_api_doc.js
 | `0 3 * * *` | `php scripts/backup_db.php` | 数据库定期备份 |
 | `*/10 * * * *` | `php scripts/health_check.php` | 站点健康检查 |
 | `*/10 * * * *` | `php scripts/ocr_prescreen_worker.php --apply` | 投稿图片 OCR 回填 |
+| `0 5 * * *` | `php scripts/gen_sitemap.php` | 重建 `frontend/dist/sitemap.xml`（素材 / 知识条目） |
+| `0 4 * * *` | `php scripts/recompute_quality.php --yes` | 重算素材质量分（新增源或口径变更后也会用到） |
 
 > 访问日志 / 后台操作日志 / 邮件发送日志的清理是**后台手动触发**（默认保留 90 天），
 > 目前**没有**计划任务——`/privacy` 里就是这么写的。若日后加了自动任务，请同步改那句话。

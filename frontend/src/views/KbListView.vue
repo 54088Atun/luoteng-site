@@ -52,6 +52,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useKbApi, kbTypeLabel } from '@/api/kb'
+import { useSeo } from '@/composables/useSeo'
 
 /** 列表卡片用到的条目字段（接口返回的子集） */
 interface KbEntry {
@@ -64,6 +65,11 @@ interface KbEntry {
 }
 
 const { getEntries } = useKbApi()
+
+useSeo(() => ({
+  description: '知识库：词条、古籍与公版书、开放教材与教程，每条都标来源、许可与引用格式，可直接复制引用。',
+  path: '/kb'
+}))
 
 const list = ref<KbEntry[]>([])
 const total = ref(0)

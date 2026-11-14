@@ -95,6 +95,7 @@ import { useRouter } from 'vue-router'
 import { useBillingApi } from '@/api/billing'
 import type { PlanItem, MyBilling } from '@/api/billing'
 import { useAuthStore } from '@/stores/auth'
+import { useSeo } from '@/composables/useSeo'
 
 const { getPlans, getMyBilling, createOrder, redeem: redeemCode } = useBillingApi()
 const auth = useAuthStore()
@@ -111,6 +112,11 @@ const code = ref('')
 const notice = ref('')
 const noticeErr = ref(false)
 const paymentHint = ref('在线支付通道接入中：可先用兑换码开通，或通过「联系我们」开通团队版。')
+
+useSeo(() => ({
+  description: '陆筒分享会员：更大的导出包、更低的操作间隔、更多的助手次数。查看免费版、创作者版与专业版的额度与价格。',
+  path: '/pricing'
+}))
 
 function priceOf(plan: PlanItem): number {
   return cycle.value === 'year' ? plan.price_year : plan.price_month

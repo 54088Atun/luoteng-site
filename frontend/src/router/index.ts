@@ -2,37 +2,41 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useMaintenance } from '@/composables/useMaintenance'
 import HomeView from '@/views/HomeView.vue'
-import AssetsView from '@/views/AssetsView.vue'
-import AssetDetailView from '@/views/AssetDetailView.vue'
-import AssetSubmitView from '@/views/AssetSubmitView.vue'
-import KbListView from '@/views/KbListView.vue'
-import KbDetailView from '@/views/KbDetailView.vue'
-import AssistantView from '@/views/AssistantView.vue'
-import ContactView from '@/views/ContactView.vue'
-import ExtrasView from '@/views/ExtrasView.vue'
-import ConfessionView from '@/views/ConfessionView.vue'
-import MoodboardView from '@/views/MoodboardView.vue'
-import FortuneView from '@/views/FortuneView.vue'
-import LuckMeterView from '@/views/LuckMeterView.vue'
-import MahjongCountdownView from '@/views/MahjongCountdownView.vue'
-import RainView from '@/views/RainView.vue'
-import SecretView from '@/views/SecretView.vue'
-import MessagesView from '@/views/MessagesView.vue'
-import ProfileView from '@/views/ProfileView.vue'
-import UserPublicView from '@/views/UserPublicView.vue'
-import MyCollectionsView from '@/views/MyCollectionsView.vue'
-import GameCenterView from '@/views/GameCenterView.vue'
-import GamePlayerView from '@/views/GamePlayerView.vue'
-import ChangelogView from '@/views/ChangelogView.vue'
-import MahjongLobbyView from '@/views/mahjong/MahjongLobbyView.vue'
-import MahjongRoomView from '@/views/mahjong/MahjongRoomView.vue'
-import MahjongGameView from '@/views/mahjong/MahjongGameView.vue'
-import NotFoundView from '@/views/NotFoundView.vue'
-import MaintenanceView from '@/views/MaintenanceView.vue'
-import ForgotPasswordView from '@/views/ForgotPasswordView.vue'
-import ResetPasswordView from '@/views/ResetPasswordView.vue'
-import VerifyEmailView from '@/views/VerifyEmailView.vue'
-import BindEmailView from '@/views/BindEmailView.vue'
+
+// 前台页面统一懒加载：首屏只留首页与全局壳（NavBar / 布局 / 弹窗），
+// 其余路由各自成块。KbDetailView 依赖 marked + DOMPurify，静态导入会把
+// 它们塞进首屏 chunk（实测首屏 JS gzip ≈ 200KB，目标 ≤180KB）。
+const AssetsView = () => import('@/views/AssetsView.vue')
+const AssetDetailView = () => import('@/views/AssetDetailView.vue')
+const AssetSubmitView = () => import('@/views/AssetSubmitView.vue')
+const KbListView = () => import('@/views/KbListView.vue')
+const KbDetailView = () => import('@/views/KbDetailView.vue')
+const AssistantView = () => import('@/views/AssistantView.vue')
+const ContactView = () => import('@/views/ContactView.vue')
+const ExtrasView = () => import('@/views/ExtrasView.vue')
+const ConfessionView = () => import('@/views/ConfessionView.vue')
+const MoodboardView = () => import('@/views/MoodboardView.vue')
+const FortuneView = () => import('@/views/FortuneView.vue')
+const LuckMeterView = () => import('@/views/LuckMeterView.vue')
+const MahjongCountdownView = () => import('@/views/MahjongCountdownView.vue')
+const RainView = () => import('@/views/RainView.vue')
+const SecretView = () => import('@/views/SecretView.vue')
+const MessagesView = () => import('@/views/MessagesView.vue')
+const ProfileView = () => import('@/views/ProfileView.vue')
+const UserPublicView = () => import('@/views/UserPublicView.vue')
+const MyCollectionsView = () => import('@/views/MyCollectionsView.vue')
+const GameCenterView = () => import('@/views/GameCenterView.vue')
+const GamePlayerView = () => import('@/views/GamePlayerView.vue')
+const ChangelogView = () => import('@/views/ChangelogView.vue')
+const MahjongLobbyView = () => import('@/views/mahjong/MahjongLobbyView.vue')
+const MahjongRoomView = () => import('@/views/mahjong/MahjongRoomView.vue')
+const MahjongGameView = () => import('@/views/mahjong/MahjongGameView.vue')
+const NotFoundView = () => import('@/views/NotFoundView.vue')
+const MaintenanceView = () => import('@/views/MaintenanceView.vue')
+const ForgotPasswordView = () => import('@/views/ForgotPasswordView.vue')
+const ResetPasswordView = () => import('@/views/ResetPasswordView.vue')
+const VerifyEmailView = () => import('@/views/VerifyEmailView.vue')
+const BindEmailView = () => import('@/views/BindEmailView.vue')
 
 // 后台（含 AdminLayout 壳）全部懒加载：ECharts、Element Plus 管理视图代码移出首屏 chunk
 const AdminLayout = () => import('@/layouts/AdminLayout.vue')

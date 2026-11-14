@@ -9,6 +9,9 @@ Disallow: /sql/
 Disallow: /scripts/
 Disallow: /ws/
 Disallow: /vendor/
+Disallow: /profile
+Disallow: /messages
+Disallow: /assets/submit
 
 # ---- 站点地图 ----
 Sitemap: https://luoteng.top/sitemap.xml

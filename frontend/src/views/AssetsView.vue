@@ -80,6 +80,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useAssetApi, assetPreview } from '@/api/assets'
+import { useSeo } from '@/composables/useSeo'
 import type { AssetLike, AssetFilterOption, AssetFilterSets } from '@/api/assets'
 
 /** 列表卡片用到的素材字段 */
@@ -94,6 +95,11 @@ interface AssetRow extends AssetLike {
 }
 
 const { getAssets, getAssetFilters } = useAssetApi()
+
+useSeo(() => ({
+  description: '开放许可的图片、图标与纹理素材库：可按类型、许可、来源筛选，许可与署名写在明处，CC0/公有领域可直接打包导出。',
+  path: '/assets'
+}))
 
 const list = ref<AssetRow[]>([])
 const total = ref(0)
