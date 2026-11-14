@@ -113,6 +113,23 @@ if ($id > 0) {
         $license['tier']        = (int)$row['tier'];
     }
 
+    // 相关条目：同类型、已发布、排除自身；按发布时间倒序取 4 条
+    $stmt = $pdo->prepare(
+        "SELECT id, type, title, summary FROM kb_entries
+         WHERE status IN " . KB_PUBLIC_STATUS . " AND type = ? AND id <> ?
+         ORDER BY published_at DESC, id DESC LIMIT 4"
+    );
+    $stmt->execute([$row['type'], $id]);
+    $related = [];
+    foreach ($stmt->fetchAll() as $r) {
+        $related[] = [
+            'id'      => (int)$r['id'],
+            'type'    => (string)$r['type'],
+            'title'   => (string)$r['title'],
+            'summary' => (string)($r['summary'] ?? ''),
+        ];
+    }
+
     json_success([
         'entry' => [
             'id'             => (int)$row['id'],
@@ -129,6 +146,7 @@ if ($id > 0) {
             'published_at'   => $row['published_at'],
         ],
         'license' => $license,
+        'related' => $related,
     ]);
 }
 

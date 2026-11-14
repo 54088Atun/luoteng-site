@@ -53,6 +53,31 @@
         <span v-for="t in entry.tags" :key="t" class="tag">{{ t }}</span>
       </div>
 
+      <!-- 引用格式：一次给两种常用格式，便于论文/公众号直接取用 -->
+      <div class="kdetail__cite">
+        <p class="kdetail__section-head">引用格式</p>
+        <div v-for="c in citations" :key="c.label" class="kdetail__cite-row">
+          <span class="kdetail__cite-label">{{ c.label }}</span>
+          <code class="kdetail__cite-text">{{ c.text }}</code>
+          <button type="button" class="kdetail__cite-copy" @click="copyCitation(c)">复制</button>
+        </div>
+        <p v-if="copyMsg" class="kdetail__hint">{{ copyMsg }}</p>
+      </div>
+
+      <!-- 相关条目：同类型下一篇更容易连读 -->
+      <div v-if="related.length" class="kdetail__related">
+        <p class="kdetail__section-head">相关条目</p>
+        <ul class="kdetail__related-list">
+          <li v-for="r in related" :key="r.id">
+            <router-link :to="`/kb/${r.id}`" class="kdetail__related-link">
+              <span class="kdetail__related-type">{{ kbTypeLabel(r.type) }}</span>
+              <span class="kdetail__related-title">{{ r.title }}</span>
+            </router-link>
+            <p v-if="r.summary" class="kdetail__related-summary">{{ r.summary }}</p>
+          </li>
+        </ul>
+      </div>
+
       <!-- 关联素材 -->
       <div v-if="assetLinks.length" class="kdetail__assets">
         <p class="kdetail__assets-head">关联素材（{{ assetLinks.length }}）</p>
@@ -81,12 +106,26 @@ interface KbEntry {
   type: string
   title: string
   content: string
+  summary?: string | null
   author?: string | null
   published_at?: string | null
   tags?: string[] | null
   asset_ids?: number[] | null
   ai_translation?: Record<string, string> | null
   ai_assisted?: boolean
+}
+
+/** 相关条目（api/kb.php 的 related 字段） */
+interface RelatedEntry {
+  id: number
+  type: string
+  title: string
+  summary?: string
+}
+
+interface Citation {
+  label: string
+  text: string
 }
 
 /** 许可信息（api/license_lib.php 返回的子集） */
@@ -104,6 +143,8 @@ const auth = useAuthStore()
 // ---- 数据 ----
 const entry = ref<KbEntry | null>(null)
 const license = ref<LicenseInfo>({})
+const related = ref<RelatedEntry[]>([])
+const copyMsg = ref('')
 const loading = ref(true)
 const error = ref('')
 
@@ -121,6 +162,48 @@ const assetLinks = computed(() => {
   if (!Array.isArray(ids)) return []
   return ids.filter((x) => Number.isInteger(x) && x > 0)
 })
+
+// ---- 引用格式（GB/T 7714 与 APA 7，取材于条目自身字段） ----
+function pad2(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+function dateParts(s?: string | null): { y: string; m: string; d: string } | null {
+  if (!s) return null
+  const dt = new Date(s.replace(' ', 'T'))
+  if (isNaN(dt.getTime())) return null
+  return { y: String(dt.getFullYear()), m: pad2(dt.getMonth() + 1), d: pad2(dt.getDate()) }
+}
+
+const citations = computed<Citation[]>(() => {
+  const e = entry.value
+  if (!e) return []
+  const author = (e.author || '陆筒').trim()
+  const url = `${window.location.origin}/kb/${e.id}`
+  const p = dateParts(e.published_at)
+  const gb = p
+    ? `${author}. ${e.title}[EB/OL]. 陆筒分享, ${p.y}-${p.m}-${p.d}. ${url}.`
+    : `${author}. ${e.title}[EB/OL]. 陆筒分享. ${url}.`
+  const apa = p
+    ? `${author}. (${p.y}, ${p.m} ${p.d}). ${e.title}. 陆筒分享. ${url}`
+    : `${author}. (n.d.). ${e.title}. 陆筒分享. ${url}`
+  return [
+    { label: 'GB/T 7714', text: gb },
+    { label: 'APA 7', text: apa }
+  ]
+})
+
+async function copyCitation(c: Citation): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(c.text)
+    copyMsg.value = `已复制 ${c.label} 引用`
+  } catch {
+    copyMsg.value = '复制失败，请手动选中文本'
+  }
+  window.setTimeout(() => {
+    copyMsg.value = ''
+  }, 2500)
+}
 
 // ---- Markdown 渲染 ----
 marked.setOptions({ breaks: true, gfm: true })
@@ -157,6 +240,7 @@ async function load() {
     const data = res.data || {}
     entry.value = data.entry || null
     license.value = data.license || {}
+    related.value = Array.isArray(data.related) ? data.related : []
     // 预取已缓存的翻译
     const cached = entry.value?.ai_translation
     if (cached && typeof cached === 'object' && cached.en) {
@@ -436,5 +520,90 @@ onMounted(async () => {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* ---- 引用格式 + 相关条目 ---- */
+.kdetail__section-head {
+  margin: 22px 0 10px;
+  font-size: 0.82rem;
+  color: var(--text-dim);
+}
+.kdetail__cite-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.kdetail__cite-label {
+  flex: none;
+  padding-top: 1px;
+  font-size: 0.72rem;
+  color: var(--text-3);
+}
+.kdetail__cite-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  word-break: break-all;
+  color: var(--text);
+}
+.kdetail__cite-copy {
+  flex: none;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+.kdetail__cite-copy:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.kdetail__related-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kdetail__related-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--text);
+  text-decoration: none;
+}
+.kdetail__related-link:hover .kdetail__related-title {
+  color: var(--accent);
+}
+.kdetail__related-type {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--text-3);
+  font-size: 0.7rem;
+}
+.kdetail__related-title {
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.kdetail__related-summary {
+  margin: 4px 0 0;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 </style>
