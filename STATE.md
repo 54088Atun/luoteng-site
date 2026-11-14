@@ -3,11 +3,11 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-14　基线：`1c43695`（master）+ 全量 TS 化完成_
+_最后更新：2026-11-14（W10 已完成，待提交）　基线：`1c43695`（master）+ 全量 TS 化完成_
 
 ## 当前目标
 
-站点已上线并完成省赛材料递交，本阶段转为**稳定运营 + 补齐邮箱验证链路验收**，新功能暂缓。
+站点已上线并完成省赛材料递交，本阶段按改版方案推进 W9/W10（素材化 + Agent + 会员骨架），同时补齐邮箱验证链路验收；在线支付等外部资质项暂缓。
 
 ## 已完成
 
@@ -133,11 +133,18 @@ _最后更新：2026-11-14　基线：`1c43695`（master）+ 全量 TS 化完成
   - [x] 前台助手页与四帧渲染（2026-11-14，`05974ce` + `ee59dc6` + `39ea13f`）：新增 `/assistant`（`AssistantView`）与 `AssistantUiBlocks`——`useAi.ts` 增加 `streamAgent()` 并透传 `plan` / `observation` / `artifact` / `ui` 四个回调（沿用同一 SSE 解析与 CSRF 自愈）；页面渲染计划条、每步执行摘要、流式正文、停止/重试、来源列表、执行步数与估算成本，额度按 `meta` + 成功收尾本地 +1 展示；卡片支持 `asset_cards` / `asset_card` / `license_card` / `kb_cards`，未知块类型静默忽略，图片加载失败只隐藏图片。入口：悬浮客服右上「全屏」、⌘K 快捷导航、`/assistant?q=`；测试站 `nav_items.json` 仍是 5 项（未改数据，导航管理可自行添加）。后端顺带修 `search_kb` 整句检索：0 命中时按空格/标点拆核心词再 OR 一次（`39ea13f`），并把「q 只放核心名词」写进规划提示词。type-check / lint 全绿（仅 KbDetailView 2 条预期 v-html 警告），构建 53.7s，部署 `.build-info` = `2026-11-14 20:34 / ee59dc6`。浏览器实测：A「找 8 张可商用 16:9」→ 1 步计划 + 2 张素材卡（CC0 / 可商用 / 3400×1897）+ 2 条来源 + ¥0.0015；B「素材 3334 能印包装吗」→ 2 步计划 + 素材卡 + 许可卡（可商用 / 无需署名 / 允许下载 / 允许导出）+「不构成法律意见」；KB 问题修正后命中「开放许可速查」卡并给出 CC0 与 CC BY 的署名差异；额度 `3/20 → 4/20` 随运行递增；相关页 console 0；测试轨迹已清空（0/0）
   - [x] 后台「筒长」Agent 与控制台（2026-11-14，`d3eda5c` + `089cf50` + `2f59293`）：新增 `api/agent/admin_tools.php`（`asset_stats` / `audit_batch` / `weekly_report` / `search_assets_admin`，全部只读，UI 块 `stat_cards` / `audit_list` / `asset_rows` / `report_card`）、`api/agent/admin_run.php`（同四帧 SSE；`sse_require_admin(false)` + 模块权限 `agent` + CSRF；限流 4 次/分、额度 100 次/日，`agent='admin'`；写操作工具不提供）与 `api/admin/agent_console.php`（概览 / Top 工具 / 趋势 / 最近 20 条 / 单次回放，`require_backend` 观察者可读）；`api/config.php` 增 `agent` 模块与 `admin_run.php` 映射，`budget_lib` 增后台额度与按端统计。后台新增 `/admin/agent`（KPI 5 项、筒长对话、Top 工具、最近运行、回放抽屉），菜单挂「运营互动」，权限键 `agent`；`useAi` 增 `streamAdminAgent()`，前端 UI 块渲染器 `AdminAgentBlocks`。`php -l` 全绿，`agent_tools_selftest.php` 扩到 **65/65 通过**（后台 4 工具 / 非法入参 / 只读拒绝 / 100 次额度）。HTTP 实测（test3 超管）：概况 → `stat_cards` + 1 步 ¥0.0015；初筛 → `audit_list`（当前 0 条待处理）；周报 → `report_card` 11 项；控制台 `runs=3 / success_rate=100 / avg_steps=1 / avg_cost=0.0014`，回放抽屉显示步骤与参数。浏览器实测：KPI、Top 工具、最近运行、周报卡与素材概况卡正常，回放抽屉可打开，console 0；测试轨迹已清空（0/0）。写操作（采集 / 批量打标）按 §10.6 留待后续版本（需 super_admin + 二次确认）
 
+- [x] **W10 会员与订单骨架（2026-11-14，待提交）**
+  - [x] 库与套餐：`sql/2026_11_14_billing.sql` + `scripts/billing_migrate.php`（幂等）建 `plans` / `orders` / `subscriptions` / `billing_redeem_codes`，种子 4 档：free（1 包/日、6 张、助手 20）、creator（¥19/168、20/50、200）、pro（¥49/468、50/100、500）、team（¥1980/年、200/200、2000，`is_public=0` 仅后台开通）。本机库已执行（`plans` 4 条、`--check` 通过）；**生产库尚未执行**。
+  - [x] 后端：`api/billing_lib.php`（套餐归一、生效订阅解析、自然月顺延、订单号、下单、幂等入账、兑换码事务核销；表缺失时一律按免费档降级）+ `api/pricing.php`（公开套餐）+ `api/billing.php`（`me` / `create_order` / `redeem` / `notify`）+ `api/admin/billing.php`（概览 / 订单分页 / 兑换码 / 保存套餐 / 手动开通 / 退订 / 退款 / 批量生成码），`ADMIN_MODULES` 新增 `billing`。`export_lib` 增 `export_quota_for()`，`export_plan_for_user()` 改为「管理员 → 限免 → 订阅 → free」；`budget_lib` 登录额度改读套餐（匿名仍 20）。导出超额文案由「今日免费额度」改为「今日导出额度」。
+  - [x] 前端：`/pricing`（月/年切换、三档对比、兑换码、当前套餐与今日用量、team 转「联系我们」）、后台 `/admin/billing`（4 项 KPI + 订单/套餐/订阅/兑换码四个 tab、手动开通、退款、退订、生成码）、`NavBar` 固定「会员」入口（进主菜单、不依赖 `nav_items.json`）、`ProfileView` 头部一行「我的套餐 + 今日用量」。`api/billing.ts` 含前台与后台两套方法。
+  - [x] 验证：`php -l` 10 文件全绿；`billing_selftest.php` **64/64**（含「兜底套餐与 `export_quota()` 数值防漂移」、SQLite 读路径验证套餐驱动额度、月末顺延边界、兑换码字符集与订单号格式）；`export_quota_selftest.php` **40/40**；`type-check` / `lint` 全绿（仅 KbDetailView 2 条预期 v-html 警告）；构建 53.3s。本机 HTTP：`/api/pricing.php` 200 且 4 档数据与种子一致、未登录 `billing?me` 与 `admin/billing` 均 401。本地冒烟（临时脚本已删）：兑换 → 订阅 creator → 同码二次被拒 → 顺延 +2 月 → 支付回调两次（`paid` / `already_paid`）→ 清理归零，全过。浏览器（临时 5174，代理指本机 8080）：`/pricing` 三张卡、按年 168/468、导航「会员」可点、console 0；后台页面无测试账号未做浏览器回归，改用 CLI 会话探针验证 `overview` / `orders` / `codes` 均 200。`output/API接口文档.md` 追加 W10 契约段。
+
 - [ ] 邮箱验证 / 忘记密码链路的人工验收（`EMAIL_AUTH_CHECKLIST.md` 第 7 章，7.8 → 7.19）
   - 卡点：7.16 要等 SPF / DKIM / MX 生效，7.19 要观察 48 小时发信日志，属外部依赖 + 时间窗
 
 ## 下一步
 
+0. **W10 上线前置（硬顺序）**：发布新代码前先执行 `php scripts/billing_migrate.php --yes`（或 mysql 跑 `sql/2026_11_14_billing.sql`），否则 `/pricing` 能看、下单与兑换会 500；「会员」是 `NavBar` 的全局固定入口，发布节奏必须跟迁移一致。真实支付（支付宝 / 微信）仍需商户资质与密钥：接之前先配 `BILLING_NOTIFY_SECRET`，再用 `action=notify` 联调，回调已按 `order_no` 幂等。后台页面待用测试账号做一次浏览器回归（本次只有 CLI 探针）。
 1. 陆筒分享 W3 收尾：**测试站已全部跑通**（`/assets` 列表与详情、`/kb`、CMA 138 条、许可卡与下载链接均实测通过），按用户指示**生产暂缓**；后续动生产时再执行 `sql/2026_11_13_add_cleveland_source.sql`、发布 `crawler/sources/cleveland.php` 并跑一轮。`/kb` 译文落库仍需登录后人工验收（`SELECT ai_translation, ai_assisted FROM kb_entries WHERE id=1;`）；Openverse 已因 DNS 污染放弃、Smithsonian 因无媒体直链不接入，两份快照已写明结论（`docs/licenses/` 图源侧收口）
 2. **CDN 证书收尾（时效项）**：生产站新证书（2027-01-17 到期）2026-11-12 已在阿里云控制台上传，待网络恢复后 SSH 探测边缘节点确认全覆盖 + 浏览器干净上下文复验 `https://luoteng.top/kb/1`；**test.luoteng.top 的 CDN 证书 2026-11-16 到期，需在阿里云控制台对 test 域名同样上传新证书**（证书文件在 `C:\Users\32327\Downloads\luoteng_cdn_cert\`，用完记得删 privkey.pem）；期间本机到阿里云系 IP（CDN 节点 / SSH 8.137.12.37:54088）曾全部超时，属本机链路故障非证书问题
 3. 按 `EMAIL_AUTH_CHECKLIST.md` 逐条过 7.8–7.19：防枚举文案一致、重复邮箱拒绝、存量空邮箱用户绑定、观察者引导、375/414px 实测、DNS 三记录、48h 退信观察
@@ -206,6 +213,10 @@ _最后更新：2026-11-14　基线：`1c43695`（master）+ 全量 TS 化完成
 | 流式译文只剩最后 1–2 个字 | `onDelta` 把分片直接赋值（`x = text`）而不是累加，每帧覆盖前文；KB 场景还会把截断文本存进库 | 一律 `x += text`，并在 `done` 后用 `result.text` 收口；流式消费方都要按这个模式写 |
 | 画布整块空白但控制台无报错 | `<script setup lang="ts">` 下模板的字符串 `ref="canvasRef"` 不被 `vue-tsc` 计入使用，`canvasRef` 会被判 unused；一旦从解构里删掉，就再没人回写 composable 的 Ref，`init()` 直接返回 false | 画布用函数 ref（`:ref="bindCanvas"`）显式 `canvasRef.value = el`；遇到「渲染无输出但零报错」先查 ref 绑定，别只看 console |
 | 测试站 `/gallery` 显示「暂无作品」 | 测试库 `artworks` 中 `status='published'` 为 0 条（接口 200 且 `ok:true`），属数据为空而非接口故障 | 要验证作品列表需先导入已发布作品；不要把空态当成前端回归 |
+| 迁移脚本报 1064，位置指向 `SHOW TABLES LIKE ?` | MySQL 不支持在 `SHOW TABLES LIKE` 里用占位符 | 查表存在性走 `information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`（`billing_migrate.php` 已改） |
+| 前端拿不到新接口数据，`res.data.plans` 是 undefined | `useApi` 会把旧格式 `{ok:...}` 归一成 `{success, data: 整个响应体}`，字段挂在 `res.data` 下 | 读旧格式接口先解包：`const p = res.data as {...}`，不要直接 `res.plans` |
+| 本地页面访问新接口 404（`404 Not Found nginx`） | `frontend/.env.development` 的 `VITE_API_PROXY_TARGET` 指向 `https://test.luoteng.top`，新接口还没部署到测试站 | 本机验证另起一个 Vite 实例并覆盖代理：`$env:VITE_API_PROXY_TARGET='http://127.0.0.1:8080'; npx vite --port 5174` |
+| 写测试用户时报 `Unknown column 'password'` | 本项目的 `users` 表密码列不叫 `password`，凭印象建用户会直接 1064 | 测试优先复用已有用户；不猜列名，先看 `information_schema.COLUMNS` |
 | 公网 HTTPS 打不开、浏览器报证书错误 | CDN 节点证书与源站证书是两套：源站 LE 证书有效期到 2027-01-17，但 **CDN 上那张 `CN=www.luoteng.top` 于 2026-11-10 过期** | 需在 CDN 控制台重新签发/上传证书；排查时分别用 `openssl s_client -connect 127.0.0.1:443` 与 CDN IP 对比 `-dates` |
 | 改了 `NavBar.vue` 默认导航却看不到新入口 | 前台导航以 `nav_items.json` 为准（`api/nav.php` 读取，后台「导航管理」写它），默认数组只在接口失败时兜底 | 新增入口要改 `nav_items.json`（或在后台导航管理里加），不是只改前端默认值 |
 | 页面已更新但访客仍看到旧路由/404 页 | SPA 的 `index.html` 与实际 chunk 都可能被浏览器缓存，旧 JS 里没有新路由 → 渲染 NotFound | 先硬刷新；用干净浏览器上下文复验（无缓存）再判断是代码问题还是缓存问题 |

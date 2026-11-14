@@ -397,3 +397,42 @@ curl -N -X POST https://<host>/api/chatbot_stream.php \
 控制台 `GET /api/admin/agent_console.php` 返回 `window / totals / today / top_tools / trend / recent`；
 `?action=run&id=` 返回运行详情与逐步回放。读接口走 `require_backend()`，观察者可查看。
 
+
+## W10 会员与订单契约（`/api/pricing.php`、`/api/billing.php`、`/api/admin/billing.php`）
+
+> 本轮不接在线支付：下单只落 `pending` 订单；开通走后台手动或兑换码；支付回调按幂等实现但需配置 `BILLING_NOTIFY_SECRET` 才启用。
+> 套餐额度唯一真值是 `plans.limits_json`，导出（`export_lib`）与助手（`budget_lib`）都从这里取。
+
+### 1. 公共
+
+| 接口 | 方法 | 参数 | 说明 |
+| --- | --- | --- | --- |
+| `/api/pricing` | GET | - | 公开套餐列表：`{ok,currency,plans[],payment:{mode,msg}}`；表未迁移时回落 `billing_lib` 的兜底定义 |
+
+### 2. 需登录
+
+| 接口 | 方法 | 参数 | 说明 |
+| --- | --- | --- | --- |
+| `/api/billing?action=me` | GET | `action=me` | 当前档位、订阅、额度、今日用量、最近 5 笔订单；未登录 401 |
+| `/api/billing` | POST | `action=create_order`、`plan`、`cycle=month|year` | 创建 `pending` 订单（10 次/分）。`is_public=0` 的套餐返回 422 `contact_us`，免费档返回 422 `free_plan` |
+| `/api/billing` | POST | `action=redeem`、`code` | 兑换码核销（登录 + 邮箱已验证 + CSRF + 5 次/5 分钟）。返回 `plan_code`、`expires_at`；失败码 `not_found` / `expired` / `used_up` / `bad_plan` |
+| `/api/billing` | POST | `action=notify`、`order_no`、`channel`、`pay_no`、`secret` | 支付回调占位：未配置密钥 503；签名错 403；重复回调返回 `already_paid`（幂等，只入账一次） |
+
+### 3. 管理后台（模块权限键 `billing`）
+
+| 接口 | 方法 | 参数 | 说明 |
+| --- | --- | --- | --- |
+| `/api/admin/billing?action=overview` | GET | - | 统计（近 30 天已付笔数/流水、生效订阅、待支付）+ 套餐 + 最近订单/订阅/兑换码 |
+| `/api/admin/billing?action=orders` | GET | `status`、`plan`、`q`、`page` | 订单分页（20/页） |
+| `/api/admin/billing?action=codes` | GET | - | 最近 100 个兑换码 |
+| `/api/admin/billing` | POST | `action=save_plan`、`code`、`name`、`tagline`、`price_month`、`price_year`、`is_public`、`enabled`、`limits{packs_per_day,items_per_pack,max_bytes,min_interval,agent_runs_per_day}` | 修改套餐价格与额度 |
+| `/api/admin/billing` | POST | `action=open`、`user_id`、`plan_code`、`months=1..36`、`note` | 手动开通/顺延：写一笔 `paid` 订单（`source=manual`）并顺延订阅 |
+| `/api/admin/billing` | POST | `action=cancel`、`user_id` | 立即退订，恢复免费额度 |
+| `/api/admin/billing` | POST | `action=refund`、`order_id`、`reason` | 订单退款；若该订单是订阅的最后一笔，一并退订 |
+| `/api/admin/billing` | POST | `action=create_codes`、`plan_code`、`months`、`count=1..50`、`max_uses`、`expires_at`、`note` | 批量生成兑换码（易混字符已剔除） |
+
+### 4. 额度规则
+
+- 导出档位优先级：管理员 `admin` → 限免授权 `granted` → 生效订阅套餐 → `free`。
+- 助手每日额度：登录按订阅 `agent_runs_per_day`（管理员 1000 封顶），匿名仍 20 次/日。
+- 订阅顺延：从 `max(现在, 原到期时间)` 起算；换档不吞掉剩余时长；同一用户一行（`subscriptions.uk_user`）。
