@@ -1,4 +1,4 @@
-import { useApi } from '@/composables/useApi'
+import { useApi, buildApiUrl, buildApiHeaders } from '@/composables/useApi'
 
 /** 素材列表查询参数（与 api/assets.php 的 GET 参数一致） */
 export interface AssetListParams {
@@ -172,4 +172,54 @@ export function formatBytes(n?: number | null): string {
 export function licenseBadge(item?: AssetLike | null): string {
   if (!item) return ''
   return item.license_name || item.license_code || ''
+}
+
+/** 打包导出失败：带上后端 code 与 retry_after，便于 UI 精确提示 */
+export class ExportPackError extends Error {
+  code: string
+  retryAfter?: number
+
+  constructor(message: string, code = '', retryAfter?: number) {
+    super(message)
+    this.name = 'ExportPackError'
+    this.code = code
+    this.retryAfter = retryAfter
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+/**
+ * 打包导出（ZIP + 授权清单）。
+ * 响应是二进制，不能走 useApi 的 request()，此处与流式请求同样复用 buildApi* 口径。
+ */
+export async function exportAssetPack(assetIds: number[]): Promise<{ blob: Blob; filename: string }> {
+  const res = await fetch(buildApiUrl('/export_pack.php'), {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...buildApiHeaders() },
+    body: JSON.stringify({ asset_ids: assetIds })
+  })
+
+  const contentType = res.headers.get('Content-Type') || ''
+  if (!res.ok || !contentType.includes('zip')) {
+    let payload: unknown = null
+    try {
+      payload = await res.json()
+    } catch {
+      payload = null
+    }
+    const rec = isRecord(payload) ? payload : {}
+    throw new ExportPackError(
+      typeof rec.msg === 'string' ? rec.msg : '导出失败，请稍后重试',
+      typeof rec.code === 'string' ? rec.code : '',
+      typeof rec.retry_after === 'number' ? rec.retry_after : undefined
+    )
+  }
+
+  const disposition = res.headers.get('Content-Disposition') || ''
+  const matched = /filename="([^"]+)"/.exec(disposition)
+  return { blob: await res.blob(), filename: matched ? matched[1] : 'luto-assets.zip' }
 }

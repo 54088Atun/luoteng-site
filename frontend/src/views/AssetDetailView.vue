@@ -90,6 +90,15 @@
         >下载原文件</a>
         <p v-else-if="!canDownload" class="detail__note">该许可不提供站内下载，请通过来源页获取。</p>
 
+        <button
+          v-if="license.exportable"
+          type="button"
+          class="detail__export"
+          :disabled="exportBusy"
+          @click="exportPack"
+        >{{ exportBusy ? '打包中…' : '打包导出（含授权清单）' }}</button>
+        <p v-if="exportMsg" class="detail__note">{{ exportMsg }}</p>
+
         <!-- 互动：点赞 / 收藏 -->
         <div class="interact">
           <button
@@ -154,7 +163,9 @@ import { useRoute } from 'vue-router'
 import {
   useAssetApi,
   assetPreview,
-  formatBytes
+  formatBytes,
+  exportAssetPack,
+  ExportPackError
 } from '@/api/assets'
 import type { AssetLike, AssetInteractionState, AssetComment } from '@/api/assets'
 import { streamAiRequest } from '@/composables/useAi'
@@ -181,6 +192,7 @@ interface LicenseInfo {
   attribution_text?: string | null
   license_url?: string | null
   download?: boolean
+  exportable?: boolean
 }
 
 interface AssetTag {
@@ -235,6 +247,35 @@ const canDownload = computed(() => !!license.value.download)
 function kindLabel(k: string): string {
   const map: Record<string, string> = { photo: '图片', icon: '图标', texture: '纹理', model: '模型', audio: '音频', video: '视频' }
   return map[k] || '素材'
+}
+
+const exportBusy = ref(false)
+const exportMsg = ref('')
+
+/** 打包导出当前素材：成功后直接触发浏览器下载 */
+async function exportPack(): Promise<void> {
+  if (exportBusy.value) return
+  exportBusy.value = true
+  exportMsg.value = ''
+  try {
+    const id = Number(route.params.id)
+    const { blob, filename } = await exportAssetPack([id])
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    link.click()
+    URL.revokeObjectURL(url)
+    exportMsg.value = '已生成压缩包，内含素材文件与授权清单（licenses.html / licenses.txt）'
+  } catch (err) {
+    if (err instanceof ExportPackError && err.code === 'login_required') {
+      exportMsg.value = '请先登录后再导出'
+    } else {
+      exportMsg.value = err instanceof Error ? err.message : '导出失败，请稍后重试'
+    }
+  } finally {
+    exportBusy.value = false
+  }
 }
 
 async function load() {
@@ -588,6 +629,25 @@ onMounted(async () => {
   margin: 0;
   color: var(--text-3);
   font-size: 0.84rem;
+}
+.detail__export {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 10px 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.detail__export:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.detail__export:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 /* 互动：点赞 / 收藏 */
 .interact {

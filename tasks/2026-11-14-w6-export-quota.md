@@ -47,7 +47,7 @@ _创建：2026-11-14　优先级：高　预估：2 小时（仅额度与契约�
 - [ ] 免费用户当日第 2 次导出 → `429`，`code=quota_exceeded`，`retry_after > 0`
 - [ ] 单包提交 7 张 → `422`，`code=too_many_items`
 - [ ] 提交 1 张 CC BY（`tier=1`）素材 → `422`，`code=license_not_exportable`
-- [ ] 提交 1 张 CC0 → 200，返回 ZIP，内含素材文件与 `licenses.pdf`，PDF 文本含标题/作者/来源/许可
+- [ ] 提交 1 张 CC0 → 200，返回 ZIP，内含素材文件与 `licenses.html` / `licenses.txt`，清单文本含标题/作者/来源/许可
 - [ ] 60 秒内重复提交同一用户 → `429`，`code=too_frequent`
 - [ ] 前端改动：`npm run type-check`、`npm run lint` 无新增告警
 - [ ] 后端改动：`php scripts/export_quota_selftest.php` 全绿
@@ -110,3 +110,6 @@ node scripts\gen_api_doc.js
 ## 遗留问题
 
 - 订阅档的额度要等 W10 的套餐字段落地后才能读到 `plan`，当前一律按 `free` 处理。
+- 清单首版输出 `licenses.html` + `licenses.txt`，不是 PDF：零依赖生成含中文的 PDF 需要内嵌 CJK 字体
+  （约 5–15MB 字体文件 + CID 字体排版代码），成本与回退风险都超过本期收益；HTML 带打印样式可直接另存为 PDF，
+  文本也可复制。若后续确需 `.pdf` 文件，再单独立项评估字体打包与缓存方案。

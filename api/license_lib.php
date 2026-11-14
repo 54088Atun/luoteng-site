@@ -105,9 +105,18 @@ function license_tier(string $code): int {
     return (int)license_row($code)['tier'];
 }
 
-/** 能否提供站内下载 / 打包导出（tier <= 1） */
+/** 能否提供站内单张下载（tier <= 1） */
 function license_allows_download(string $code): bool {
     return license_tier($code) <= 1;
+}
+
+/**
+ * 能否打包导出。比单张下载更严：仅 tier=0 且可商用
+ * （CC0 / 公有领域 / Apache-2.0），CC BY 及以下只能单张下载与外链。
+ */
+function license_allows_export(string $code): bool {
+    $row = license_row($code);
+    return (int)$row['tier'] === 0 && (int)$row['commercial_ok'] === 1;
 }
 
 /** 能否进付费链路（commercial_ok = 1 且 tier <= 1） */
@@ -203,6 +212,7 @@ function license_view(array $asset): array {
         'commercial'       => (int)$row['commercial_ok'] === 1,
         'attribution'      => (int)$row['attribution_required'] === 1,
         'download'         => license_allows_download($row['code']),
+        'exportable'       => license_allows_export($row['code']),
         'attribution_text' => license_attribution($asset),
         'license_url'      => (string)($asset['license_url'] ?? ''),
     ];
