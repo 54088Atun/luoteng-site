@@ -698,12 +698,12 @@ export function streamAgent(goal: string, opts: StreamAiOptions = {}): Cancellab
 }
 
 /**
- * 调用后台运营 Agent「筒长」（/api/admin/agent_run.php）。
+ * 调用后台运营 Agent「筒长」（/api/agent/admin_run.php）。
  * 帧集合与前台一致；权限与额度由后端按管理员身份校验。
  */
 export function streamAdminAgent(goal: string, opts: StreamAiOptions = {}): Cancellable<StreamResult> {
   return streamAiRequest(
-    '/admin/agent_run.php',
+    '/agent/admin_run.php',
     { goal },
     {
       ...opts,
