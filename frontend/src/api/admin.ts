@@ -136,6 +136,14 @@ export function useAdminApi() {
       return post('/admin/kb.php', { action: 'delete', id })
     },
 
+    // W8 Agent 控制台（读接口，观察者可看）
+    getAgentConsole(params: QueryParams = {}) {
+      return get('/admin/agent_console.php?' + qs(params))
+    },
+    getAgentRun(id: number | string) {
+      return get('/admin/agent_console.php?action=run&id=' + id)
+    },
+
     // 作品管理
     getArtworks(params: QueryParams = {}) {
       return get('/admin/artworks.php?' + qs(params))

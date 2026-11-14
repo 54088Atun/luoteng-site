@@ -20,6 +20,7 @@ require_once __DIR__ . '/../api/config.php';
 require_once __DIR__ . '/../api/sse_stream_lib.php';
 require_once __DIR__ . '/../api/agent/budget_lib.php';
 require_once __DIR__ . '/../api/agent/tool_registry.php';
+require_once __DIR__ . '/../api/agent/admin_tools.php';
 
 $fail = 0;
 $pass = 0;
@@ -173,6 +174,61 @@ try {
     $pdo->exec('DELETE FROM agent_runs WHERE anon_key = ' . $pdo->quote($qKey));
 } catch (Throwable $e) {
     check('日额度刹车', false, $e->getMessage());
+}
+
+/* 10. 后台「筒长」工具（全部只读） */
+$adminNames = array_map(static fn(array $d): string => (string)$d['function']['name'], admin_agent_tool_definitions());
+check('后台工具定义恰为 4 个', count($adminNames) === 4, implode(',', $adminNames));
+check('后台工具名与白名单一致', $adminNames === ['asset_stats', 'audit_batch', 'weekly_report', 'search_assets_admin'], implode(',', $adminNames));
+
+$adminBad = admin_agent_tool_dispatch('run_ingest', [], $pdo);
+check('写工具 run_ingest 被拒绝', $adminBad['ok'] === false && $adminBad['error'] === 'tool_not_allowed', (string)$adminBad['error']);
+
+$stats = admin_agent_tool_dispatch('asset_stats', ['days' => 7], $pdo);
+check('asset_stats 可执行', $stats['ok'] === true && isset($stats['data']['total'], $stats['data']['by_status']), (string)$stats['error']);
+check('asset_stats ui 为 stat_cards', ($stats['ui']['blocks'][0]['type'] ?? '') === 'stat_cards', json_encode($stats['ui']['blocks'] ?? []));
+check('asset_stats 总量等于各状态之和', (int)$stats['data']['total'] === array_sum((array)$stats['data']['by_status']), '');
+
+$auditBad = admin_agent_tool_dispatch('audit_batch', ['issue' => 'nope'], $pdo);
+check('audit_batch 非法 issue 返回 bad_arg', $auditBad['ok'] === false && $auditBad['error'] === 'bad_arg', (string)$auditBad['error']);
+$audit = admin_agent_tool_dispatch('audit_batch', ['issue' => 'all', 'limit' => 5], $pdo);
+check('audit_batch 可执行', $audit['ok'] === true, (string)$audit['error']);
+check('audit_batch 条数不超过 limit', count((array)$audit['data']['items']) <= 5, (string)count((array)$audit['data']['items']));
+check('audit_batch ui 为 audit_list', ($audit['ui']['blocks'][0]['type'] ?? '') === 'audit_list', '');
+
+$report = admin_agent_tool_dispatch('weekly_report', ['days' => 7], $pdo);
+check('weekly_report 可执行', $report['ok'] === true && isset($report['data']['assets_added'], $report['data']['agent']), (string)$report['error']);
+check('weekly_report ui 为 report_card', ($report['ui']['blocks'][0]['type'] ?? '') === 'report_card', '');
+
+$adminSearchBad = admin_agent_tool_dispatch('search_assets_admin', ['status' => 'nope'], $pdo);
+check('后台检索非法状态返回 bad_arg', $adminSearchBad['ok'] === false && $adminSearchBad['error'] === 'bad_arg', (string)$adminSearchBad['error']);
+$adminSearch = admin_agent_tool_dispatch('search_assets_admin', ['status' => 'published', 'limit' => 3], $pdo);
+check('后台检索可执行', $adminSearch['ok'] === true, (string)$adminSearch['error']);
+$allPublished = true;
+foreach ((array)$adminSearch['data']['items'] as $it) {
+    if (($it['status'] ?? '') !== 'published') $allPublished = false;
+}
+check('后台检索状态过滤生效', $allPublished, '');
+
+/* 11. 后台额度刹车（100 次/日） */
+check('后台额度上限 100 次/日', AGENT_ADMIN_DAILY_RUNS === 100);
+try {
+    $aKey = 'a:adminselftest-' . substr(hash('sha256', (string)microtime(true)), 0, 12);
+    $ident = ['user_id' => null, 'anon_key' => $aKey];
+    $ins = $pdo->prepare("INSERT INTO agent_runs (user_id, anon_key, agent, goal, status) VALUES (NULL, ?, 'admin', '后台额度自测', 'ok')");
+    for ($i = 0; $i < 99; $i++) {
+        $ins->execute([$aKey]);
+    }
+    $a99 = agent_admin_budget_check($pdo, $ident);
+    check('后台已用 99 次仍可用', $a99['ok'] === true && $a99['used'] === 99 && $a99['limit'] === 100, json_encode($a99));
+
+    $ins->execute([$aKey]);
+    $a100 = agent_admin_budget_check($pdo, $ident);
+    check('后台已用 100 次触发刹车', $a100['ok'] === false && $a100['used'] === 100, json_encode($a100));
+
+    $pdo->exec('DELETE FROM agent_runs WHERE anon_key = ' . $pdo->quote($aKey));
+} catch (Throwable $e) {
+    check('后台额度刹车', false, $e->getMessage());
 }
 
 echo "\n通过 {$pass} 项，失败 {$fail} 项\n";

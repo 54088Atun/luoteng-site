@@ -14,6 +14,8 @@
  */
 
 const AGENT_FREE_DAILY_RUNS   = 20;
+/** 后台「筒长」每日上限：运营用途，高于前台，但仍有刹车防止脚本刷 */
+const AGENT_ADMIN_DAILY_RUNS  = 100;
 const AGENT_MAX_STEPS         = 4;
 const AGENT_MAX_SECONDS       = 90;
 const AGENT_STEP_MAX_SECONDS  = 30;
@@ -47,20 +49,20 @@ function agent_identity(): array
     ];
 }
 
-/** 当日已用次数（按身份维度） */
-function agent_runs_today(PDO $pdo, array $identity): int
+/** 当日已用次数（按身份 + 端维度） */
+function agent_runs_today(PDO $pdo, array $identity, string $agent = 'front'): int
 {
     if (!empty($identity['user_id'])) {
         $stmt = $pdo->prepare(
-            'SELECT COUNT(*) FROM agent_runs WHERE user_id = ? AND agent = \'front\' AND created_at >= CURDATE()'
+            'SELECT COUNT(*) FROM agent_runs WHERE user_id = ? AND agent = ? AND created_at >= CURDATE()'
         );
-        $stmt->execute([(int)$identity['user_id']]);
+        $stmt->execute([(int)$identity['user_id'], $agent]);
         return (int)$stmt->fetchColumn();
     }
     $stmt = $pdo->prepare(
-        'SELECT COUNT(*) FROM agent_runs WHERE anon_key = ? AND agent = \'front\' AND created_at >= CURDATE()'
+        'SELECT COUNT(*) FROM agent_runs WHERE anon_key = ? AND agent = ? AND created_at >= CURDATE()'
     );
-    $stmt->execute([(string)($identity['anon_key'] ?? '')]);
+    $stmt->execute([(string)($identity['anon_key'] ?? ''), $agent]);
     return (int)$stmt->fetchColumn();
 }
 
@@ -76,6 +78,24 @@ function agent_budget_check(PDO $pdo, array $identity): array
         'ok'          => $used < AGENT_FREE_DAILY_RUNS,
         'used'        => $used,
         'limit'       => AGENT_FREE_DAILY_RUNS,
+        'retry_after' => max(0, $next),
+    ];
+}
+
+/**
+ * 后台「筒长」额度刹车：按管理员个人统计 agent='admin'，每日 100 次。
+ * 观察者不会走到这里（agent_run 只允许 admin/super_admin）。
+ *
+ * @return array{ok:bool,used:int,limit:int,retry_after:int}
+ */
+function agent_admin_budget_check(PDO $pdo, array $identity): array
+{
+    $used = agent_runs_today($pdo, $identity, 'admin');
+    $next = strtotime('tomorrow 00:00:00') - time();
+    return [
+        'ok'          => $used < AGENT_ADMIN_DAILY_RUNS,
+        'used'        => $used,
+        'limit'       => AGENT_ADMIN_DAILY_RUNS,
         'retry_after' => max(0, $next),
     ];
 }

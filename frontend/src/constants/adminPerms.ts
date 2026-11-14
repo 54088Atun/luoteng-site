@@ -20,5 +20,6 @@ export const ADMIN_MODULES: Record<string, string> = {
   extras: '小玩意管理',
   review: '素材投稿',
   export: '导出限免',
-  kb: '知识库'
+  kb: '知识库',
+  agent: '筒长 Agent'
 }

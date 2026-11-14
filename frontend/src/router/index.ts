@@ -56,6 +56,7 @@ const AdminMediaView = () => import('@/views/admin/AdminMediaView.vue')
 const AdminBannersView = () => import('@/views/admin/AdminBannersView.vue')
 const AdminExtraPagesView = () => import('@/views/admin/AdminExtraPagesView.vue')
 const AdminAssetSubmissionsView = () => import('@/views/admin/AdminAssetSubmissionsView.vue')
+const AdminAgentView = () => import('@/views/admin/AdminAgentView.vue')
 
 // 自定义路由元信息（meta）字段：统一声明，避免各页面各自 as any
 declare module 'vue-router' {
@@ -374,6 +375,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '知识库管理 - 管理后台' }
       },
       {
+        path: 'agent',
+        name: 'AdminAgent',
+        component: AdminAgentView,
+        meta: { title: '筒长 Agent - 管理后台' }
+      },
+      {
         path: 'config',
         name: 'AdminConfig',
         component: AdminConfigView,
@@ -544,7 +551,8 @@ function adminPathPerm(path: string): string | null {
     ['/admin/extra-pages', 'extras'],
     ['/admin/review', 'review'],
     ['/admin/export-quota', 'export'],
-    ['/admin/kb', 'kb']
+    ['/admin/kb', 'kb'],
+    ['/admin/agent', 'agent']
   ]
   const hit = map.find(([p]) => path.startsWith(p))
   return hit ? hit[1] : null

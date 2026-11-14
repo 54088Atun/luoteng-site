@@ -23,6 +23,7 @@ const ADMIN_MODULES = [
     'review'        => '投稿审核',
     'export'        => '导出限免',
     'kb'            => '知识库',
+    'agent'         => '筒长 Agent',
 ];
 
 /**
@@ -54,6 +55,7 @@ function current_admin_module(): ?string {
         'extra_pages.php'    => 'extras',
         'export_grants.php'  => 'export',
         'kb.php'             => 'kb',
+        'admin_run.php'      => 'agent',
     ];
     return $map[$script] ?? null;
 }

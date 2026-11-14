@@ -333,3 +333,111 @@ export interface AgentDone extends Omit<SseDone, 'ui'> {
   /** 助手端点的 ui 是对象而不是数组 */
   ui?: { blocks?: AssistantUiBlock[] }
 }
+
+/* ------------------------------------------------------------------ */
+/* W8 后台「筒长」Agent UI 块                                          */
+/* ------------------------------------------------------------------ */
+
+/** 指标卡（asset_stats / report_card 共用） */
+export interface AdminStatItem {
+  label: string
+  value: string | number
+  hint?: string
+}
+
+/** 初筛清单条目 */
+export interface AdminAuditItem {
+  id: number
+  title: string
+  status: string
+  status_label: string
+  license_name: string
+  issues: string[]
+  href: string
+}
+
+/** 后台检索行 */
+export interface AdminAssetRow {
+  id: number
+  title: string
+  status: string
+  status_label: string
+  kind: string
+  author: string
+  license_name: string
+  source_name: string
+  created_at: string
+  href: string
+}
+
+/** 后台 Agent 的生成式 UI 块（白名单，未知类型忽略） */
+export type AdminAgentUiBlock =
+  | { type: 'stat_cards'; title?: string; items: AdminStatItem[] }
+  | { type: 'audit_list'; title?: string; items: AdminAuditItem[] }
+  | { type: 'asset_rows'; title?: string; items: AdminAssetRow[] }
+  | { type: 'report_card'; title?: string; items: AdminStatItem[] }
+
+export const ADMIN_AGENT_UI_BLOCK_TYPES = ['stat_cards', 'audit_list', 'asset_rows', 'report_card'] as const
+
+/** 控制台概览（api/admin/agent_console.php） */
+export interface AgentConsoleTotals {
+  runs: number
+  ok: number
+  limited: number
+  error: number
+  success_rate: number
+  avg_steps: number
+  avg_cost: number
+  total_cost: number
+  tool_calls: number
+  front: number
+  admin: number
+}
+
+export interface AgentConsoleTool {
+  tool: string
+  calls: number
+  ok: number
+  fail: number
+  success_rate: number
+  avg_ms: number
+}
+
+export interface AgentConsoleRun {
+  id: number
+  user_id: number | null
+  user_name: string
+  agent: string
+  goal: string
+  status: string
+  status_label: string
+  step_count: number
+  tool_calls: number
+  cost_yuan: number
+  duration_ms: number
+  created_at: string
+}
+
+export interface AgentConsoleSummary {
+  window: { days: number; trend_days: number }
+  totals: AgentConsoleTotals
+  today: { runs: number; cost: number }
+  top_tools: AgentConsoleTool[]
+  trend: Array<{ date: string; runs: number; cost: number }>
+  recent: AgentConsoleRun[]
+}
+
+export interface AgentConsoleStep {
+  step_no: number
+  tool: string
+  args: Record<string, unknown>
+  ok: boolean
+  summary: string
+  duration_ms: number
+  created_at: string
+}
+
+export interface AgentConsoleRunDetail {
+  run: AgentConsoleRun & { plan: AgentPlanStep[] }
+  steps: AgentConsoleStep[]
+}

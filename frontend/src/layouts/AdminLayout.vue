@@ -52,7 +52,7 @@
         </el-sub-menu>
 
         <!-- 运营互动 -->
-        <el-sub-menu v-if="menuVisible(['announcements', 'feedback', 'mahjong', 'export'])" index="grp-ops">
+        <el-sub-menu v-if="menuVisible(['announcements', 'feedback', 'mahjong', 'export', 'agent'])" index="grp-ops">
           <template #title>
             <el-icon><Bell /></el-icon>
             <span>运营互动</span>
@@ -68,6 +68,9 @@
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('export')" index="/admin/export-quota">
             <span>导出限免</span>
+          </el-menu-item>
+          <el-menu-item v-if="visibleMenu('agent')" index="/admin/agent">
+            <span>筒长 Agent</span>
           </el-menu-item>
         </el-sub-menu>
 

@@ -77,6 +77,8 @@
 | `/api/admin/artwork_images` | GET, POST, DELETE | CSRF | `id`, `artwork_id`, `image_url` | admin/artwork_images.php |
 | `/api/ai-proxy` | GET | login / RateLimit | - | AI 代理接口（SSE 流式） 前端不再直接调用上游模型（DeepSeek），统一由后端代理 |
 | `/api/agent/agent_run` | POST | RateLimit / CSRF(登录) | `goal` | 前台导览 Agent「小筒」：规划 + 只读工具 + 四道刹车（W8，SSE 流式） |
+| `/api/agent/admin_run` | POST | admin(agent 模块) / CSRF / RateLimit | `goal` | 后台运营 Agent「筒长」：只读统计/初筛/周报（W8，SSE 流式） |
+| `/api/admin/agent_console` | GET | backend(observer+) | `days`, `action`, `id` | Agent 控制台：概览指标 / Top 工具 / 最近运行 / 单次回放（W8） |
 | `/api/asset_interactions` | GET, POST | CSRF / RateLimit | `action`, `asset_id`, `type`, `content` | api/asset_interactions.php —— 素材互动（点赞 / 收藏 / 评论） |
 | `/api/asset_submissions` | GET, POST | CSRF / RateLimit | `page`, `title`, `description`, `kind`, `license_code`, `author`, `source_url`, `declaration` | api/asset_submissions.php —— 素材投稿（用户侧） |
 | `/api/chatbot` | GET | RateLimit | `choices` | AI 智能客服（AI-01） |
@@ -379,4 +381,19 @@ curl -N -X POST https://<host>/api/chatbot_stream.php \
 
 每次运行写 `agent_runs`（一次一行）与 `agent_steps`（一步一行），字段见
 `sql/2026_11_15_agent_runs.sql`。`done.run_id` 可用于后台回放。
+
+### 7. 后台「筒长」Agent（`/api/agent/admin_run.php`）
+
+与前台共用帧集合与四道刹车，差异如下：
+
+| 项 | 值 |
+| --- | --- |
+| 鉴权 | `require_admin` + 模块权限 `agent`（观察者不放行）；CSRF 必校验 |
+| 限流 / 额度 | 每管理员每分钟 4 次；100 次/日（按 `agent='admin'` 统计） |
+| 工具 | `asset_stats` / `audit_batch` / `weekly_report` / `search_assets_admin`，全部只读 |
+| UI 块 | `stat_cards` / `audit_list` / `asset_rows` / `report_card` |
+| 写操作 | v1 不提供采集 / 批量打标；建议动作仅文字提示，不自动执行 |
+
+控制台 `GET /api/admin/agent_console.php` 返回 `window / totals / today / top_tools / trend / recent`；
+`?action=run&id=` 返回运行详情与逐步回放。读接口走 `require_backend()`，观察者可查看。
 
