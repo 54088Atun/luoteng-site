@@ -84,6 +84,6 @@ try {
     exit(1);
 }
 
-$stmt = $pdo->query('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?');
+$stmt = $pdo->prepare('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?');
 $stmt->execute(['export_packs']);
 echo '列数：' . (int)$stmt->fetchColumn() . "\n";
