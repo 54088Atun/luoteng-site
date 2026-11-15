@@ -23,6 +23,8 @@
       </div>
 
       <div class="kdetail__content">
+        <!-- 正文统一经 renderMarkdown() 的 marked + DOMPurify 净化，此处注入的是净化后 HTML -->
+        <!-- eslint-disable vue/no-v-html -->
         <!-- 原文 -->
         <div v-show="showOriginal" class="markdown-body" v-html="renderMarkdown(entry.content)"></div>
         <!-- 翻译：要么是已缓存的，要么是流式刚生成的 -->
@@ -31,6 +33,7 @@
           class="markdown-body"
           v-html="renderMarkdown(currentTranslation || '')"
         ></div>
+        <!-- eslint-enable vue/no-v-html -->
       </div>
 
       <div class="kdetail__bar">
