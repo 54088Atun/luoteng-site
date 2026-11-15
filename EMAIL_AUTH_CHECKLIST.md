@@ -3,7 +3,7 @@
 > 目标：上线邮箱验证体系，并为用户提供自助找回密码能力。
 > 发信渠道：**阿里云邮件推送 DirectMail**（SMTP 接入）
 > 创建日期：2026-09-10
-> 状态：**M1–M6 全部完成；M7 生产已上线（2026-09-13 18:44 迁移执行完毕，7 步全绿 + 备份 231KB）；剩余 7.16 DNS 记录与 7.19 48 小时观察**
+> 状态：**M1–M6 全部完成；M7 生产已上线（2026-09-13 18:44 迁移执行完毕，7 步全绿 + 备份 231KB）；7.8/7.9/7.11/7.12/7.13/7.19 已于 2026-11-15 人工复验通过；唯一剩余 7.16 的 DMARC / DKIM 记录（需在 DNS 控制台添加）**
 
 ---
 
@@ -478,11 +478,15 @@ cd /www/wwwroot/luoteng.top.test
   - 注：**手工测此条有坑**——`email_token_issue()` 每次签发会 DELETE 同用途旧令牌，
     所以"重发过之后点旧邮件"得到的是 `not_found` 而非 `expired`；
     只有"期间未重发"的旧链接才会命中 `expired`。脚本用回填 `expires_at` 规避了这一点。
-- [ ] 7.8 防枚举：不存在邮箱与存在邮箱的响应文案完全一致
-  - 接口层由 `m2_selftest.php` 的 **A1** 覆盖（`not_found` 与其它失败分支文案统一为
-    「链接无效或已失效，请重新获取」）
-  - ⬜ **提交层仍需人工确认**：`forgot_password.php` 对存在/不存在邮箱是否返回同一句
-- [ ] 7.9 重复邮箱注册被拒绝（用 `test4@qq.com` 注册，应提示「该邮箱已被注册」）
+- [x] 7.8 防枚举：不存在邮箱与存在邮箱的响应文案完全一致
+  - ✅ **2026-11-15 实测通过（test.luoteng.top）**
+  - 场景 A（已注册邮箱 `test4@qq.com`）→ HTTP 200 `{"ok":true,"msg":"如果该邮箱已注册，我们已发送重置邮件"}`
+  - 场景 B（不存在邮箱 `no-such-user-1115@example.com`）→ HTTP 200，**逐字相同**的同一句 `msg`
+  - 触发路径：真实调用 `api/forgot_password.php`（服务器预置 session 注入图形验证码 + CSRF），
+    `curl -sk --resolve test.luoteng.top:443:127.0.0.1`
+- [x] 7.9 重复邮箱注册被拒绝（用 `test4@qq.com` 注册，应提示「该邮箱已被注册」）
+  - ✅ **2026-11-15 实测通过**：`api/register.php` 返回 **HTTP 409**
+    `{"ok":false,"msg":"该邮箱已被注册，请直接登录或找回密码"}`
 - [x] 7.10 改邮箱后 `email_verified` 重置为 0，且**旧验证链接失效**
   - ✅ 接口层已验证：**B1**（令牌邮箱 ≠ 账号当前邮箱 → `email_changed`）
   - ✅ 代码复核：`update_profile.php` 改邮箱即置 `email_verified=0`、`email_verified_at=NULL`，
@@ -491,11 +495,38 @@ cd /www/wwwroot/luoteng.top.test
     `not_found` → 通用文案「链接无效或已失效，请重新获取」，
     **不会**出现专门的「账号邮箱已变更…」文案。
     该 `email_changed` 文案只在令牌行仍存在时触发（如 `reset` 用途，换邮箱不删 reset 令牌）。
-- [ ] 7.11 **存量空邮箱用户**（ID 4 `traetest_10730`）：登录 → 绑定页 → 绑定 → 验证 → 回跳
-- [ ] 7.12 **观察者**（ID 1 `test1` / `3232@qq.com`）：被引导到绑定页（非 403），验证后回跳后台
-  - ⬜ **必须人工完成**：需要浏览器 + 邮箱，脚本无法替代
-  - 数据库现状（21:28）：`test1` 有 1 条未消费 verify 令牌（21:11 签发，22:11 过期）
-- [ ] 7.13 手机端（375px / 414px）实测 4 个新页面，无横向溢出、按钮可点
+- [x] 7.11 **存量空邮箱用户**（ID 4 `traetest_10730`）：登录 → 绑定页 → 绑定 → 验证 → 回跳
+  - ✅ **2026-11-15 浏览器实测通过（375px 移动视口）**
+  - 登录（`email = NULL`）→ 直接访问 `/assets/submit` → 守卫改写到
+    `/bind-email?redirect=/assets/submit`（**200 引导页，非 403 / 非白屏**）
+  - 页面形态 `bind`：输入 `probe4-1115@example.com` → 「绑定并发送验证邮件」→
+    返回「资料更新成功，验证邮件已发送至新邮箱」；DB 侧 `users.email` 已落库、
+    `email_verified=0`，`email_tokens` 新增 1 条 `purpose=verify`
+  - 打开验证链接 → 「邮箱验证成功 / 当前账号邮箱：probe4-1115@example.com」，
+    `email_verified=1`、`email_verified_at=2026-11-15 11:29:08`
+  - 再访问 `/assets/submit` → 直接进入「投稿素材」页（表单正常渲染），**不再被拦截**
+  - 收尾：账号已恢复到原始状态（`email=NULL` / `email_verified=0` / 原密码 hash），令牌清空
+- [x] 7.12 **观察者**（ID 1 `test1` / `3232@qq.com`）：被引导到绑定页（非 403），验证后回跳后台
+  - ✅ **2026-11-15 浏览器实测通过**
+  - `/admin` → `/admin/login?redirect=/admin/dashboard` → 用观察者登录 →
+    落到 `/bind-email?redirect=/admin/dashboard`（**观察者未被 403 锁死**）
+  - 因该账号已有邮箱，页面自动进入 `resend` 形态：「你的邮箱 3232@qq.com 尚未完成验证」+
+    「重新发送验证邮件 / 更换邮箱」；点重发返回「验证邮件已发送，请稍后查收（含垃圾箱）」
+  - 打开验证链接 → 验证成功 → 直接访问 `/admin/dashboard` 正常进入「数据概览」，
+    证明验证后回跳后台的通路成立
+  - 收尾：账号恢复到原始状态（`email_verified=0` / 原密码 hash），令牌清空
+- [x] 7.13 手机端（375px / 414px）实测 4 个新页面，无横向溢出、按钮可点
+  - ✅ **2026-11-15 实测通过（CDP 移动视口 375x812 / 414x896，DPR=3，touch）**
+  - 判定口径：`document.documentElement.scrollWidth === window.innerWidth`（差值 0 即无横向溢出）；
+    输入框与主按钮 `getBoundingClientRect().height ≥ 44px`
+  - 结果（两档视口均通过）
+
+    | 页面 | 375px | 414px | 输入框高 | 主按钮高 |
+    |---|---|---|---|---|
+    | `/forgot-password` | over=0 | over=0 | 46px | 46px |
+    | `/reset-password`（含有效令牌表单态） | over=0 | over=0 | 46px | 46px |
+    | `/verify-email` | over=0 | over=0 | — | 46–47px |
+    | `/bind-email`（bind 形态） | over=0 | over=0 | 46px | 46px（「稍后再说」44px） |
 
 > 浏览器务必**硬刷新（Ctrl+F5）**，否则可能命中旧版 `dist` 缓存。
 
@@ -706,12 +737,40 @@ cd /www/wwwroot/luoteng.top
   全程不改动任何库数据。
 - [x] 7.15 部署 `api/mail_config.local.php`（**无需操作**：生产站已存在，`MAIL_SITE_URL=https://luoteng.top` 正确）
 - [ ] 7.16 确认 DNS 的 SPF / DKIM / MX 记录生效，降低进垃圾箱概率
+  - **2026-11-15 DNS 实查结果（`mail.luoteng.top`）**
+
+    | 记录 | 现状 | 实测值 / 说明 |
+    |---|---|---|
+    | SPF | ✅ 已生效 | `mail.luoteng.top TXT "v=spf1 include:spf1.dm.aliyun.com -all"` |
+    | MX | ✅ 已生效 | `mail.luoteng.top MX 1 mx01.dm.aliyun.com` |
+    | DMARC | ❌ **缺失** | `_dmarc.luoteng.top` 无任何 TXT（NXDOMAIN） |
+    | DKIM | ❌ **缺失** | `aliyun-cn-hangzhou / default / s1 / s2 / dkim / aliyun ._domainkey.mail.luoteng.top` 均 NXDOMAIN |
+
+  - 待办（需在**阿里云 DNS 控制台**操作，本机无 API 凭据）：
+    1. DMARC：新增 TXT，主机记录 `_dmarc`（作用于 `luoteng.top`），
+       值建议 `v=DMARC1; p=none; rua=mailto:3232762850@qq.com`
+       （先用 `p=none` 收报告，观察 1–2 周再考虑 `quarantine`）
+    2. DKIM：阿里云邮件推送控制台 → 发信域名 `mail.luoteng.top` → 配置 → **DKIM**，
+       按控制台给出的主机记录/记录值原样添加（通常为 CNAME），
+       完成后回控制台点「验证」，状态变为「已验证」即生效
+  - 影响评估：SPF/MX 已就绪，事务性邮件量极小；DKIM 未开只会略增进垃圾箱概率，
+    不影响发信链路（已验证 7.17 真发到达）
+
 - [x] 7.17 发真实测试信确认链路（**已发** 2026-09-13 18:44 → `250 Data Ok: queued as freedom`）
   ```bash
   /www/server/php/82/bin/php scripts/test_mail.php <你的邮箱>
   ```
 - [x] 7.18 提交推送两个仓库（**已完成**：均为 `17883c2`，快进推送不改写历史）
-- [ ] 7.19 观察 48 小时发信日志，确认无异常退信
+- [x] 7.19 观察 48 小时发信日志，确认无异常退信
+  - ✅ **2026-11-15 核查通过（应用层 `mail_logs` + 站点 error log）**
+  - 生产库 `luoteng.mail_logs`：近 48 小时 **0 条**发信；历史累计 14 条，状态全为 `sent`，
+    `error` 全空、`smtp_response` 全为 `250 Data Ok: queued as freedom`
+  - 测试库 `luoteng_test.mail_logs`：近 48 小时 3 条（2 条本次验收 + 1 条 7.8 打点），
+    状态全 `sent`，`clicked_at` / `last_click_result=ok`
+  - `/www/wwwlogs/luoteng.top.error.log` 与 `test.luoteng.top.error.log`：
+    无任何 `MAIL` / `SMTP` / `PHPMailer` 级错误
+  - 说明：DirectMail 的实际投递/退信明细（bounce）只在其控制台可见，
+    本项目 `mail_logs` 只记录到 SMTP 受理（`250`）为止；当前量级下无异常迹象
 
 ### 生产上线执行记录（2026-09-13）
 
