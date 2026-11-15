@@ -3,7 +3,7 @@
 > 目标：上线邮箱验证体系，并为用户提供自助找回密码能力。
 > 发信渠道：**阿里云邮件推送 DirectMail**（SMTP 接入）
 > 创建日期：2026-09-10
-> 状态：**M1–M6 全部完成；M7 生产已上线（2026-09-13 18:44 迁移执行完毕，7 步全绿 + 备份 231KB）；7.8/7.9/7.11/7.12/7.13/7.19 已于 2026-11-15 人工复验通过；唯一剩余 7.16 的 DMARC / DKIM 记录（需在 DNS 控制台添加）**
+> 状态：**M1–M7 全部完成；M7 生产已上线（2026-09-13 18:44 迁移执行完毕，7 步全绿 + 备份 231KB）；7.8–7.19 已于 2026-11-15 全部验收通过，SPF / DKIM / DMARC / MX 公网 DNS 均已生效**
 
 ---
 
@@ -736,25 +736,17 @@ cd /www/wwwroot/luoteng.top
   无残留 `.part` → **逐表与库中 `COUNT(*)` 比对** → 通过则自动删除测试文件。
   全程不改动任何库数据。
 - [x] 7.15 部署 `api/mail_config.local.php`（**无需操作**：生产站已存在，`MAIL_SITE_URL=https://luoteng.top` 正确）
-- [ ] 7.16 确认 DNS 的 SPF / DKIM / MX 记录生效，降低进垃圾箱概率
-  - **2026-11-15 DNS 实查结果（`mail.luoteng.top`）**
+- [x] 7.16 确认 DNS 的 SPF / DKIM / DMARC / MX 记录生效，降低进垃圾箱概率
+  - **2026-11-15 验收通过**：DirectMail 控制台四项均显示「验证通过」；本机经阿里云公共 DNS `223.5.5.5` 实查结果如下。
 
     | 记录 | 现状 | 实测值 / 说明 |
     |---|---|---|
-    | SPF | ✅ 已生效 | `mail.luoteng.top TXT "v=spf1 include:spf1.dm.aliyun.com -all"` |
-    | MX | ✅ 已生效 | `mail.luoteng.top MX 1 mx01.dm.aliyun.com` |
-    | DMARC | ❌ **缺失** | `_dmarc.luoteng.top` 无任何 TXT（NXDOMAIN） |
-    | DKIM | ❌ **缺失** | `aliyun-cn-hangzhou / default / s1 / s2 / dkim / aliyun ._domainkey.mail.luoteng.top` 均 NXDOMAIN |
+    | SPF | 已生效 | `mail.luoteng.top TXT "v=spf1 include:spf1.dm.aliyun.com -all"` |
+    | MX | 已生效 | `mail.luoteng.top MX 1 mx01.dm.aliyun.com` |
+    | DMARC | 已生效 | `_dmarc.mail.luoteng.top TXT "v=DMARC1;p=none;rua=mailto:dmarc_report@service.aliyun.com"` |
+    | DKIM | 已生效 | `aliyun-cn-hangzhou._domainkey.mail.luoteng.top TXT`；1024 位 RSA 公钥与控制台一致 |
 
-  - 待办（需在**阿里云 DNS 控制台**操作，本机无 API 凭据）：
-    1. DMARC：新增 TXT，主机记录 `_dmarc`（作用于 `luoteng.top`），
-       值建议 `v=DMARC1; p=none; rua=mailto:3232762850@qq.com`
-       （先用 `p=none` 收报告，观察 1–2 周再考虑 `quarantine`）
-    2. DKIM：阿里云邮件推送控制台 → 发信域名 `mail.luoteng.top` → 配置 → **DKIM**，
-       按控制台给出的主机记录/记录值原样添加（通常为 CNAME），
-       完成后回控制台点「验证」，状态变为「已验证」即生效
-  - 影响评估：SPF/MX 已就绪，事务性邮件量极小；DKIM 未开只会略增进垃圾箱概率，
-    不影响发信链路（已验证 7.17 真发到达）
+  - 说明：DMARC 按 DirectMail 控制台要求配置在发信子域，主机记录为 `_dmarc.mail`，不是此前建议的根域 `_dmarc`；当前策略为 `p=none`，先收集报告，不主动隔离或拒收。
 
 - [x] 7.17 发真实测试信确认链路（**已发** 2026-09-13 18:44 → `250 Data Ok: queued as freedom`）
   ```bash
@@ -997,7 +989,7 @@ cd /www/wwwroot/luoteng.top
 | M4 | 忘记密码闭环 | 未登录可自助重置，旧/过期令牌被拒 | ✅ 已完成 |
 | M5 | 前端页面与守卫 | 全流程手机端可完成 | ✅ 已完成（构建通过） |
 | M6 | 安全加固 | 令牌四要素 + 限流 + 防枚举全达标 | ✅ 已完成（功能测试待执行） |
-| M7 | 验证与上线 | 13 项功能测试通过 + 双仓库推送 | ✅ **生产已上线**（2026-09-13）：迁移 7 步全绿 + 备份 231KB；测试站令牌自测 10/10；生产接口冒烟 5/5 符合预期；双仓库均 `17883c2`。剩余 7.16 DNS 记录、7.19 48 小时发信观察 |
+| M7 | 验证与上线 | 13 项功能测试通过 + 双仓库推送 | ✅ **生产已上线**（2026-09-13）：迁移 7 步全绿 + 备份 231KB；测试站令牌自测 10/10；生产接口冒烟 5/5 符合预期；双仓库均 `17883c2`。2026-11-15 人工复验及 SPF / DKIM / DMARC / MX 复查完成，7.8–7.19 全部通过 |
 
 ---
 
