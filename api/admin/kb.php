@@ -12,6 +12,7 @@
  * 权限：require_admin()。超管天然放行；普通管理员需勾选「知识库」模块（ADMIN_MODULES 的 kb）。
  */
 require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/../kb_chunk_lib.php';
 
 $pdo    = db();
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -246,6 +247,9 @@ try {
         $id = (int)$pdo->lastInsertId();
         admin_log('kb_create', json_encode(['id' => $id, 'title' => $data['title']]));
     }
+
+    // 条目正文变更后同步来源文档与切片；未执行 kb_docs 迁移的库只记录日志，不阻断保存
+    kb_docs_sync_entry($pdo, $id, $data);
 } catch (PDOException $e) {
     if ((int)$e->errorInfo[1] === 1062) {
         json_out(['ok' => false, 'msg' => '同名条目已存在，请改标题'], 422);
@@ -254,3 +258,72 @@ try {
 }
 
 json_out(['ok' => true, 'id' => $id, 'status' => $data['status'], 'msg' => '已保存']);
+
+/**
+ * 把条目同步为 kb_docs 来源文档并重建切片。
+ *
+ * 后台保存不应因迁移缺失而失败：表不存在或切片异常只记日志，条目本身已保存成功。
+ * source_url 用站内条目地址，保证四要素里的「来源」始终可点击。
+ */
+function kb_docs_sync_entry(PDO $pdo, int $entryId, array $data): void
+{
+    if ($entryId <= 0) return;
+
+    try {
+        $sourceUrl = 'https://luoteng.top/kb/' . $entryId;
+        $content   = (string)$data['content'];
+
+        $upsert = $pdo->prepare(
+            "INSERT INTO kb_docs
+                (entry_id, doc_type, title, author, publisher, language,
+                 license_code, license_url, source_url, content, content_hash, status, fetched_at)
+             VALUES (?, 'entry', ?, ?, '陆筒分享', 'zh', ?, '', ?, ?, SHA2(?, 256), 'active', NOW())
+             ON DUPLICATE KEY UPDATE
+                title        = VALUES(title),
+                author       = VALUES(author),
+                license_code = VALUES(license_code),
+                source_url   = VALUES(source_url),
+                content      = VALUES(content),
+                content_hash = VALUES(content_hash)"
+        );
+        $upsert->execute([
+            $entryId,
+            (string)$data['title'],
+            (string)$data['author'],
+            (string)$data['license_code'],
+            $sourceUrl,
+            $content,
+            $content,
+        ]);
+
+        $find = $pdo->prepare('SELECT id FROM kb_docs WHERE entry_id = ? LIMIT 1');
+        $find->execute([$entryId]);
+        $docId = (int)$find->fetchColumn();
+        if ($docId <= 0) return;
+
+        $chunks = kb_chunk_split($content);
+
+        $pdo->beginTransaction();
+        $pdo->prepare('DELETE FROM kb_chunks WHERE doc_id = ?')->execute([$docId]);
+        $insert = $pdo->prepare(
+            'INSERT INTO kb_chunks (doc_id, seq, heading, anchor, content, char_count)
+             VALUES (?, ?, ?, ?, ?, ?)'
+        );
+        foreach ($chunks as $i => $chunk) {
+            $insert->execute([
+                $docId,
+                $i + 1,
+                $chunk['heading'],
+                $chunk['anchor'],
+                $chunk['content'],
+                $chunk['char_count'],
+            ]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('kb_docs_sync_entry(' . $entryId . '): ' . $e->getMessage());
+    }
+}

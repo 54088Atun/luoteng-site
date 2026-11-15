@@ -161,12 +161,21 @@ $type  = trim((string)($_GET['type'] ?? ''));
 
 $where  = ['k.status IN ' . KB_PUBLIC_STATUS];
 $params = [];
+$orderSql = ' ORDER BY k.published_at DESC';
 
 if ($q !== '') {
-    // 标题 + 摘要 LIKE 模糊匹配（未建 FULLTEXT，条目量级小，LIKE 足够）
-    $where[]  = '(k.title LIKE ? OR k.summary LIKE ?)';
-    $params[] = '%' . $q . '%';
-    $params[] = '%' . $q . '%';
+    // 优先用 kb_chunks 的 ngram 全文召回（方案 §9.3）；未迁移 / 无命中时回退 LIKE
+    $hitIds = kb_search_entry_ids($pdo, $q);
+    if ($hitIds !== []) {
+        $placeholders = implode(',', array_fill(0, count($hitIds), '?'));
+        $where[]  = "k.id IN ({$placeholders})";
+        $params   = array_merge($params, $hitIds);
+        $orderSql = ' ORDER BY FIELD(k.id, ' . implode(',', $hitIds) . ')';
+    } else {
+        $where[]  = '(k.title LIKE ? OR k.summary LIKE ?)';
+        $params[] = '%' . $q . '%';
+        $params[] = '%' . $q . '%';
+    }
 }
 if ($type !== '' && in_array($type, ['knowledge','tutorial','case','faq'], true)) {
     $where[]  = 'k.type = ?';
@@ -186,7 +195,7 @@ $sql = "SELECT k.id, k.type, k.title, k.summary, k.author, k.license_code, k.tag
         FROM kb_entries k
         LEFT JOIN licenses l ON l.code = k.license_code"
        . $whereSql
-       . ' ORDER BY k.published_at DESC LIMIT ' . $limit . ' OFFSET ' . $offset;
+       . $orderSql . ' LIMIT ' . $limit . ' OFFSET ' . $offset;
 
 // WHERE 段带 ? 占位符，必须 prepare + execute 传参；
 // 用 query() 直跑会在带筛选条件时抛 500（LIMIT/OFFSET 已强转整数，无注入面）
@@ -207,3 +216,39 @@ json_success([
     'pageSize'   => $limit,
     'totalPages' => (int)ceil($total / $limit),
 ]);
+
+/**
+ * 用切片全文索引找命中的条目 id（按相关度倒序）。
+ *
+ * 返回空数组代表「没有可用的切片结果」：可能是表未迁移、全文索引不可用，
+ * 或查询词确实无命中，调用方统一回退到 kb_entries 的 LIKE 匹配。
+ */
+function kb_search_entry_ids(PDO $pdo, string $q, int $limit = 200): array
+{
+    $q = trim($q);
+    if ($q === '') return [];
+    $limit = max(1, min(500, $limit));
+
+    try {
+        $stmt = $pdo->prepare(
+            "SELECT d.entry_id,
+                    MAX(MATCH(c.heading, c.content) AGAINST (? IN NATURAL LANGUAGE MODE)) AS score
+             FROM kb_chunks c
+             JOIN kb_docs d ON d.id = c.doc_id
+             WHERE d.status = 'active' AND d.entry_id IS NOT NULL
+             GROUP BY d.entry_id
+             HAVING score > 0
+             ORDER BY score DESC
+             LIMIT {$limit}"
+        );
+        $stmt->execute([$q]);
+        $ids = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $entryId = (int)($row['entry_id'] ?? 0);
+            if ($entryId > 0) $ids[] = $entryId;
+        }
+        return $ids;
+    } catch (Throwable $e) {
+        return [];
+    }
+}

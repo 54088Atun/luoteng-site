@@ -11,6 +11,11 @@ _最后更新：2026-11-15　基线：`df52490`（master + prod，W1–W11 已�
 
 ## 已完成
 
+- [x] **M1-1 素材许可与疑似重复只读审计（2026-11-15，仅测试站，未提交）**：新增 `crawler/lib/asset_audit_lib.php`、`scripts/asset_audit.php`、`scripts/asset_audit_selftest.php`；本地与测试站新增 PHP 文件语法检查均通过，内存自测均为 `PASS=47 FAIL=0`。
+  - 测试站 PHP 8.3.6、实际库 `luoteng_test` 实测：素材 3339 条（`license_checked=3232`、`blocked=107`），`duplicate_of` 非空 0；许可四要素问题 0、状态异常 0；有效 pHash 0、缺失 3339、非法 0。
+  - 疑似重复候选：pHash 0 对（没有有效哈希可比较，不代表不存在重复图片）；标题作者归一化候选 151 组 / 498 对，只供人工复核，不能直接判定同图。
+  - 审计前后素材总数、状态分布、`duplicate_of` 非空数量完全一致；全程只读，未改素材、未下载图片或补算 pHash，未连接生产库，未提交、推送或部署生产。
+
 - [x] 省赛技术文档 v1.3（25 页 A4）+ 作品介绍 PPT 23 页，目录可点击跳转（`bb995d1`）
 - [x] 前台文案与文档统一为自研智能体「小筒」口径（2026-10-25）
 - [x] 仓库公开：补 LICENSE、README 重写、分工细化到模块（2026-10-23 / 10-24）
@@ -113,6 +118,12 @@ _最后更新：2026-11-15　基线：`df52490`（master + prod，W1–W11 已�
 
 ## 进行中
 
+- [x] **W7 知识库扩到 200 条（2026-11-15，测试站已上线）**：新增 `sql/2026_11_16_kb_docs_chunks.sql` + `scripts/kb_docs_migrate.php`（`kb_docs` 来源文档 / `kb_chunks` 切片，ngram 全文索引，回填现有条目）、`api/kb_chunk_lib.php`（按标题路径切 500–800 字、重叠 15%、稳定锚点）、`scripts/kb_chunk.php`（`--all` / `--doc=ID` 事务重建）、`scripts/kb_chunk_selftest.php`（**27/27 全绿**，本机与测试站各跑一次）、`scripts/kb_import.php`（OpenAlex 按主题取论文元数据 + 本地种子，四要素缺失即跳过，`--dry-run`）、`data/kb_seed.json`（30 条许可/素材/AI 术语 + 20 条公版古诗文）。`api/kb.php` 的 `q` 改为优先 `kb_chunks` 全文召回、未命中回退 LIKE；`api/admin/kb.php` 保存后同步 `kb_docs` 与切片（表缺失只记日志）。
+  - 测试库执行：迁移回填 3 条；种子导入 50 条 / 50 片；OpenAlex 两轮共导入 200 条 / 531 片（同名论文按 title 幂等合并，实际净增 189 条）。当前 **242 条 published / 242 篇 docs / 565 片**，超过 200 条目标。
+  - 接口实测：`/api/kb.php` total=242；`q=开放许可` 首条为「合理使用不是免费通行证」、`q=道德经` 两条古籍命中、`q=CC0` 命中许可速查；`?id=1` 详情正常。
+  - 浏览器回归（test.luoteng.top）：`/kb` 首屏 12 卡、分页 `1/21` 双向可用；搜索「开放许可」得 `1/17` 且结果相关；`/kb/1` 正文、许可卡、GB/T 7714 与 APA 引用、相关条目均正常，console 0。前端无改动，未重新构建 dist。
+  - 已知偏差：OpenAlex 前三个主题（open access licensing / creative commons / copyright law）就填满了配额，论文条目偏许可与版权方向；后续扩量可改按主题配额分配。
+
 - [ ] **素材化改造（P0，仅测试站）**：作品集前台整体下线，「小小众页面」改名「小玩意」，素材库承接后续互动能力
   - [x] 第一阶段（2026-11-13，`d6b5e5e` + `e941ec0`）：删除 `/gallery`、`/artwork/:id`、`/upload` 路由与 `GalleryView` / `ArtworkDetailView` / `UploadView` 三个页面文件；首页作品集区块改为「素材库」最近 6 件（数据来自 `/api/assets.php`，卡片跳 `/assets/:id`），hero CTA 改「浏览素材库 / 看看小玩意」；NavBar 默认项与 `QuickNavMenu`、`AiStreamText` 白名单移除作品相关路径；「小小众页面」全站更名「小玩意」（导航、首页区块、维护管理分组、`ADMIN_MODULES`、快捷导航）；后台菜单文案改为 素材管理 / 素材分类 / 素材评论 / 素材投稿 / 小玩意管理；维护管理移除「作品集」卡片与 `gallery-page`、`artwork` 开关；`useMaintenance` 去掉 `gallery` 字段；`MyCollectionsView` 链接暂指 `/assets`；`ProfileView` 投稿「查看」暂落 `/extras`。测试站 `nav_items.json` 重写为 首页/素材库/知识库/小玩意/联系我们（5 项）。type-check / lint 全绿，覆盖率 **86.5%（122/141）**；浏览器回归：首页素材卡 6 行 + 更多素材、导航 5 项无「作品集/投稿」、`/gallery` 404、`/extras` 标题「小玩意」、后台菜单与维护分组均无作品集；console 0
   - [x] 第二阶段（2026-11-13，`f97782f`）：素材点赞 / 收藏 / 评论。新增 `sql/2026_11_13_asset_interactions.sql` + `scripts/asset_interactions_migrate.php`（幂等、`--yes`/`--check`），测试库三表已建（`asset_likes` / `asset_favorites` / `asset_comments`）；`api/asset_interactions.php`（`state` / `comments` / `my` 查询 + `like` / `favorite` / `comment` 写操作，登录 + 邮箱验证 + CSRF + 限流，评论默认 pending 并做长度/敏感词校验）；`api/admin/asset_comments.php`（列表 / 改状态 / 删除，写操作 `require_admin` + `admin_log`）；`api/assets.ts` / `api/admin.ts` 补接口；`AssetDetailView` 增加点赞/收藏按钮与评论区（500 字、先审后显）；`MyCollectionsView` 整体重写为「我的收藏 / 我的点赞」并转 TS；`AdminCommentsView` 切到素材评论接口、标题改「素材评论」、字段 `asset_*`。`php -l` 3 文件全绿，type-check / lint 全绿（仅 KbDetailView 2 条预期 v-html 警告），覆盖率 86.5% → **87.2%（123/141）**；构建 15.1s，部署 `.build-info` = `22:56 / f97782f`。浏览器回归（`test3`）：`/assets/3385` 点赞 0→1、收藏 0→1（刷新后 `is-active` 保持）；发表评论返回「评论已提交，审核通过后展示」且列表不显示；`/profile/collections` 收藏 1 卡、切「点赞」tab 正常；后台 `/admin/comments` 列表显示「素材评论 + 归属素材标题 + 待审核」，改「已通过」后前台评论数 1、内容与昵称正常，删除后回「暂无评论」并提示「删除成功」；相关页 console 0
@@ -175,11 +186,14 @@ _最后更新：2026-11-15　基线：`df52490`（master + prod，W1–W11 已�
 5. 渐进 TS：**2026-11-14 完成 100%（138/138）**，`frontend/src` 下 91 个 `.vue` 全部为 `lang="ts"`、47 个 `.ts`，`.js` 已清零；后续按 TS 规范维护，不再有批量迁移任务
 6. 陆筒分享 W6 **已落地**（`7bb6ac5` + `b87fcae`）：导出接口、额度表、清单、详情页入口与后台「导出限免」全部可用。管理员/超管永久不限包数，指定用户可按起止时间限免（有效期内 20 包/日）；超管天然可改，普通管理员需勾选 `export` 模块权限。剩余两项未用真实数据覆盖：邮箱未验证 403（需未验证账号）、CC BY 不可导出 422（需 tier=1 素材）。**W8 已全部完成**：前台 `/assistant` 四帧 + 卡片、后台「筒长」只读 Agent、Agent 控制台（KPI / Top 工具 / 最近运行 / 回放）。后续若要开放写操作工具（采集 / 批量打标 / 许可修改），按 §10.6 必须 `super_admin` + 二次确认，并先补「建议→人工采纳」的落库流程。另 `assets.quality_score` 已在 W11 补齐（见上条），「质量优先」已有区分度；但库内 CC0 + 16:9 仍仅 2 条，剧本 A 的「8 张」只能靠扩充采集量满足
 7. **生产收尾（可选）**：①若要让 www 作为主域：CDN www 源站端口改 443，然后把源站 80 的跳转从 `https://luoteng.top` 改回 `$host`；②生产复跑检索 P95 与移动端 Lighthouse（测试站已达标：P95 ≤54ms、Lighthouse 98/100/100/100）；③生产素材已同步（3232 条），后续新增量走 crawler 或再次同步。
+8. **M1 剩余验收**：M1-1 只读审计已完成，但 M1 总验收未完成。3339 条素材 pHash 全部缺失，需另行确认补算与覆盖策略后才能产生图像哈希候选；151 组 / 498 对标题作者候选只能人工复核，不能自动写 `duplicate_of`。五源各至少 1000 条、随机 20 条元数据核验、连续 2 小时采集无内存增长仍未闭环；W1–W2 的 `published`、同批复跑、备份回滚演练等字面验收差异也不由本审计替代。
 
 ## 已知坑
 
 | 现象 | 原因 | 绕过方式 |
 |---|---|---|
+| 审计显示 pHash 候选为 0，但实际没有完成图像判重 | 有效 pHash 为 0 时没有哈希对可比较 | 先看有效 / 缺失 / 非法覆盖；缺失或非法值不参与距离计算，0 候选不能解释为不存在重复图片 |
+| 审计前后状态分布数值相同，严格数组比较却失败 | MySQL ENUM 的 `ORDER BY status` 按定义顺序而非字典序返回 | 对状态关联数组先 `ksort()` 再严格比较，避免把键顺序差异误判为数据变化 |
 | 本地代理下 POST 全变 GET，接口莫名 401 | `VITE_API_PROXY_TARGET` 写成 `http://`，301 到 https 后浏览器把 POST 降级为 GET | 代理目标必须写 `https://` |
 | `127.0.0.1:5173` 打不开，`localhost` 能开 | Windows 上 Node 把 localhost 解析成 `::1`，只绑 IPv6 | `vite.config.js` 已设 `server.host: true` |
 | 本地登录后立刻掉登录态 | 代理透传了带 `Secure` 的 Set-Cookie，http 下浏览器丢弃 | dev 代理里剥掉 `Secure`（仅开发环境） |
@@ -246,6 +260,7 @@ _最后更新：2026-11-15　基线：`df52490`（master + prod，W1–W11 已�
 | 首屏 JS 远超预算，`marked` / `DOMPurify` 混进入口包 | 路由里把 `KbDetailView` 等页面静态 import，页面依赖被算进首屏 chunk | 前台页面一律 `() => import()` 懒加载，入口只留首页与全局壳；改完用 `dist/index.html` 的 modulepreload 清单核对 |
 | Lighthouse CLS 0.39，页脚被推走 | 列表加载态只有一行「加载中」，数据回来后 24 张卡把内容整体下推 | 加载态渲染与真实卡同结构的骨架（含 `aspect-ratio`）并给卡片文字区定高，实测 CLS 0.044 |
 | 生产发布只跑 billing/complaints 迁移后页面仍 500 | 生产从 11-12 停更，缺的不止三张表：`asset_likes` / `asset_favorites` / `asset_comments` / `asset_submissions` / `export_packs` / `export_quota_grants` / `agent_runs` 全缺 | 发布前用 `information_schema` 逐表核验，一次跑完 7 个 `*_migrate.php`；不要凭「测试站能跑」推断生产表齐 |
+| 导入 150 条论文后条目数只有 192（预期 203） | `kb_import` 按 `kb_entries.title` 幂等，不同来源的同名论文被当成同一条更新 | 这是有意的去重口径；要凑够目标条数就继续扩量导入，或给同名条目加来源后缀后再写 |
 | 生产 sitemap 只有 17 条（2026-11-14 已解决） | 当时生产素材库只有 5 条演示数据；同步 3227 条后重跑 `gen_sitemap.php`，现为 3244 条 | 生成逻辑没问题；数据同步后必须重跑一次 sitemap |
 | 公网 HTTPS：`www` 报 `ERR_CERT_DATE_INVALID`（2026-11-14 已解决） | 原来 `www.luoteng.top` CNAME 指向旧边缘 `a1.initmm.com`，下发 2026-11-10 过期的旧证书；现 DNS 已切到 `www.luoteng.top.w.kunlunaq.com`，边缘证书为 `CN=luoteng.top`（→ 2027-01-17） | 本地/ISP DNS 有 600s 缓存，需 `ipconfig /flushdns` + 浏览器 InPrivate 复验；后续若再报证书错误，先比对 `openssl s_client` 的 NotAfter 与当前 CNAME |
 | `https://www.luoteng.top/` 301 到自己、无限跳转（2026-11-14 已解决） | 两层原因：①源站 80 原为 `return 301 https://$host`，www 回源端口 80 导致自环；②CDN 把这条 301 按 URL 缓存。已把源站 80 改为 `return 301 https://luoteng.top$request_uri`（备份 + `nginx -t` + reload），并由 CDN 刷新掉根路径缓存 | 现状：`https://www.luoteng.top/` 单跳 301 → `https://luoteng.top/` 并 200；若以后改回 www 主域，需要先把 CDN www 的源站端口改为 443，再把源站 80 规则改回 `$host` |
