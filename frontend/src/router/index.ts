@@ -468,7 +468,7 @@ const routes: RouteRecordRaw[] = [
     path: '/:pathMatch(.*)*',
     name: 'NotFound',
     component: NotFoundView,
-    meta: { title: '404 - 页面不存在' }
+    meta: { title: '404 页面不存在 - 陆筒分享' }
   }
 ]
 
