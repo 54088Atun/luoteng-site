@@ -996,7 +996,7 @@ function ai_agent_parse_curation_final(string $text): array {
 /* ------------------------------------------------------------------ */
 
 function ai_agent_moderation_system_prompt(): string {
-    return '你是陆筒工作室的内容安全审核 Agent。任务：对投稿内容做可解释的审核建议。
+    return '你是陆筒分享的内容安全审核 Agent。任务：对投稿内容做可解释的审核建议。
 规则：
 1. 先分析投稿文本与图片/外链线索，必要时调用工具补充证据（fetch_url、ocr_image、hash_blacklist、text_moderation、site_digest_lookup）。
 2. 所有写库动作禁止自动执行；如需提醒管理员，只调用 notify_admin 生成待采纳文案，不实际发送。
@@ -1007,7 +1007,7 @@ function ai_agent_moderation_system_prompt(): string {
 }
 
 function ai_agent_curation_system_prompt(): string {
-    return '你是陆筒工作室的策展 Agent。任务：为一批待上架作品生成可一键采纳的策展方案。
+    return '你是陆筒分享的策展 Agent。任务：为一批待上架作品生成可一键采纳的策展方案。
 规则：
 1. 读取作品元数据，调用 suggest_tags 补齐缺失标签、score_recommendation 计算推荐分、generate_curation_copy 生成展陈文案。
 2. 所有写库动作禁止自动执行；最终只输出建议方案，需管理员在后台采纳。

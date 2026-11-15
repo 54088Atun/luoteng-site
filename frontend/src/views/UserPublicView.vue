@@ -163,7 +163,7 @@ onMounted(async (): Promise<void> => {
     minis.value = Array.isArray(res.minis)
       ? res.minis.map(parsePublicMini).filter((mini): mini is PublicMini => mini !== null)
       : []
-    document.title = `${displayName.value} 的主页 - 陆筒工作室`
+    document.title = `${displayName.value} 的主页 - 陆筒分享`
   } else {
     errorText.value = responseError(res)
   }

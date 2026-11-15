@@ -1,6 +1,6 @@
 # AGENTS.md（Trae 总入口）
 
-本项目（陆筒工作室站点 / luoteng-site）用 Vibe Coding 工作流。规则在 `.trae/rules/` 自动注入，这里只做索引与最小的硬约束复述。
+本项目（陆筒分享站点 / luoteng-site）用 Vibe Coding 工作流。规则在 `.trae/rules/` 自动注入，这里只做索引与最小的硬约束复述。
 
 ## 必读上下文（每次会话先读）
 

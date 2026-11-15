@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * P1-6 陆筒工作室站点工具 · MCP Server（stdio）
+ * P1-6 陆筒分享站点工具 · MCP Server（stdio）
  *
  * 让**任何 MCP 客户端**（Claude Desktop / Cursor / Trae 等）都能查询本站公开数据，
  * 与站内客服共用**同一份工具定义**（由 scripts/export_tool_defs.php 从 PHP 导出）与

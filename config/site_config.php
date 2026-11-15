@@ -5,7 +5,7 @@
  */
 return [
     'site_name'     => '落滕',
-    'sub_title'     => '陆筒工作室',
+    'sub_title'     => '陆筒分享',
     'domain'        => 'luoteng.top',
     'test_domain'   => 'test.luoteng.top',
     'icp'           => '黔ICP备2025046386号-2',

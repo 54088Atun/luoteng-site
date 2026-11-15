@@ -213,7 +213,7 @@ function site_digest_site(): array {
         }
     }
     return [
-        'site_name'     => (string)($cfg['site_name'] ?? '陆筒工作室'),
+        'site_name'     => (string)($cfg['site_name'] ?? '陆筒分享'),
         'sub_title'     => (string)($cfg['sub_title'] ?? ''),
         'domain'        => (string)($cfg['domain'] ?? ''),
         'owner'         => (string)($cfg['owner'] ?? ''),

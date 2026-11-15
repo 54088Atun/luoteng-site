@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* === 陆筒工作室 Vue 前端 - 全局基础样式 === */
+/* === 陆筒分享 Vue 前端 - 全局基础样式 === */
 /* 继承原 style.css 的配色与关键动画，后续可逐步迁移完整样式 */
 
 :root {

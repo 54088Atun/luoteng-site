@@ -12,7 +12,7 @@ require_once __DIR__ . '/mail_log_lib.php';
 /** 邮件主题前缀用的站点署名 */
 function email_site_name(): string {
     $cfg = mail_config();
-    return $cfg['from_name'] !== '' ? $cfg['from_name'] : '陆筒工作室';
+    return $cfg['from_name'] !== '' ? $cfg['from_name'] : '陆筒分享';
 }
 
 /**

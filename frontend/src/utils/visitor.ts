@@ -12,8 +12,8 @@
 import type { Router, RouteLocationNormalized } from 'vue-router'
 
 const KEY_STORAGE = 'lt_visitor_key'
-const SITE_SUFFIX = ' - 陆筒工作室'
-const SITE_TITLE = '陆筒工作室 | Luto Studio'
+const SITE_SUFFIX = ' - 陆筒分享'
+const SITE_TITLE = '陆筒分享 | 可商用的素材与知识库'
 
 /** 同一页面在该间隔内重复进入只上报一次（与服务端 30s 去重形成双保险） */
 const CLIENT_THROTTLE_MS = 10000

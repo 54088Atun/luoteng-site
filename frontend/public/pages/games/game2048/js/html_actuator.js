@@ -1,6 +1,6 @@
 /*!
  * 2048 · MIT License · Copyright (c) 2014 Gabriele Cirulli
- * 界面本地化适配（陆筒工作室）：界面可见文案中文化
+ * 界面本地化适配（陆筒分享）：界面可见文案中文化
  */
 
 function HTMLActuator() {

@@ -12,11 +12,11 @@
       <!-- 品牌 -->
       <header class="mnt-brand">
         <div class="mnt-logo">
-          <img src="/images/logo2D.png" alt="陆筒工作室" decoding="async" />
+          <img src="/images/logo2D.png" alt="陆筒分享" decoding="async" />
         </div>
         <div class="mnt-brand-text">
-          <strong>陆筒工作室</strong>
-          <span>Luto Studio</span>
+          <strong>陆筒分享</strong>
+          <span>Luto Share</span>
         </div>
       </header>
 

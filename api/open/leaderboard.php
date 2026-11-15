@@ -1,6 +1,6 @@
 <?php
 /**
- * 陆筒工作室开放 API - 麻将战绩排行榜（创新模块5）
+ * 陆筒分享开放 API - 麻将战绩排行榜（创新模块5）
  * GET /api/open/leaderboard.php
  *
  * 公开只读接口，无需登录即可调用；可选 API Key 提升配额与字段完整度。
@@ -120,7 +120,7 @@ if ($type === 'winners') {
 
 json_out([
     'ok'           => true,
-    'source'       => 'luoteng.top 陆筒工作室',
+    'source'       => 'luoteng.top 陆筒分享',
     'type'         => $type,
     'days'         => $days,
     'authenticated'=> $hasKey,

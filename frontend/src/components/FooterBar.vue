@@ -4,7 +4,7 @@
       <!-- 上排：品牌字标 + 一句定位 -->
       <div class="footer__brand">
         <span class="footer__name">{{ studioName }}</span>
-        <span class="footer__sub">LUTO STUDIO</span>
+        <span class="footer__sub">LUTO SHARE</span>
         <p class="footer__note">{{ tagline }}</p>
       </div>
 
@@ -57,7 +57,7 @@ const isWideLayout = computed(() => route.path === '/')
 
 const year = new Date().getFullYear()
 
-const studioName = computed(() => config.value?.sub_title || '陆筒工作室')
+const studioName = computed(() => config.value?.sub_title || '陆筒分享')
 const tagline = computed(() => config.value?.footer_tagline || 'AI 策展 × 独立创作，六圆点构筑的创作隔间')
 const icp = computed(() => config.value?.icp || DEFAULT_ICP)
 const beianText = computed(() => config.value?.beian_text || DEFAULT_BEIAN_TEXT)

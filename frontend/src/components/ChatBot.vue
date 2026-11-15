@@ -321,7 +321,7 @@ function onVoice() {
   })
 }
 
-const WELCOME = '你好呀！我是小筒，陆筒工作室自主研发的 AI 导览智能体。想了解作品、小游戏，还是怎么登录？随时问我～'
+const WELCOME = '你好呀！我是小筒，陆筒分享自主研发的 AI 导览智能体。想了解作品、小游戏，还是怎么登录？随时问我～'
 const IDLE_STATUS = '在线，随时问我'
 
 const open = ref(false)

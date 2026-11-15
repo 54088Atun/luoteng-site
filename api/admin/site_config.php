@@ -70,9 +70,9 @@ function validateConfig(array $input, array &$errors): array {
     }
 
     if (empty($out['sub_title'])) {
-        $errors['sub_title'] = '工作室名称不能为空';
+        $errors['sub_title'] = '站点名称不能为空';
     } elseif (mb_strlen($out['sub_title'], 'UTF-8') > 30) {
-        $errors['sub_title'] = '工作室名称不能超过 30 个字符';
+        $errors['sub_title'] = '站点名称不能超过 30 个字符';
     }
 
     if (!empty($out['site_name']) && mb_strlen($out['site_name'], 'UTF-8') > 30) {

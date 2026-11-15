@@ -128,7 +128,7 @@ if (file_exists($settingsFile)) {
     }
 }
 
-$studioName = $cfg['sub_title'] ?? '陆筒工作室';
+$studioName = $cfg['sub_title'] ?? '陆筒分享';
 $domain = $cfg['domain'] ?? 'luoteng.top';
 $contactQq = $cfg['contact_qq_group'] ?? ($cfg['contact']['qq_group'] ?? '');
 $contactEmail = $cfg['contact_email'] ?? '';

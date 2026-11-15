@@ -90,7 +90,7 @@
 | `/api/log_error` | GET | RateLimit | - | 前端错误日志接收接口 接收 JS 运行时错误、未处理 Promise 异常、Vue 渲染错误，并落盘到 logs/client_errors/ |
 | `/api/login` | POST | RateLimit | `account`, `password` | login.php |
 | `/api/notifications` | GET, POST | CSRF | `action`, `kind`, `page`, `per_page`, `id` | api/notifications.php - 用户站内消息 GET ?action=list&page&per_page 我的消息（kind announcement/submission） GET ?action=unread 未读数  |
-| `/api/open/leaderboard` | GET | RateLimit | `key`, `days`, `type` | 陆筒工作室开放 API - 麻将战绩排行榜（创新模块5） |
+| `/api/open/leaderboard` | GET | RateLimit | `key`, `days`, `type` | 陆筒分享开放 API - 麻将战绩排行榜（创新模块5） |
 | `/api/post_confession` | POST | RateLimit | `content`, `nickname` | post_confession.php |
 | `/api/post_mood` | POST | RateLimit | `content`, `mood_type` | post_mood.php |
 | `/api/register` | POST | RateLimit | `username`, `password`, `confirm_password`, `phone`, `email` | register.php |

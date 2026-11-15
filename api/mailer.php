@@ -42,7 +42,7 @@ function mail_config(): array {
         'user'       => defined('MAIL_USER') ? (string)MAIL_USER : '',
         'pass'       => defined('MAIL_PASS') ? (string)MAIL_PASS : '',
         'from'       => defined('MAIL_FROM') ? (string)MAIL_FROM : '',
-        'from_name'  => defined('MAIL_FROM_NAME') ? (string)MAIL_FROM_NAME : '陆筒工作室',
+        'from_name'  => defined('MAIL_FROM_NAME') ? (string)MAIL_FROM_NAME : '陆筒分享',
         'reply_to'   => defined('MAIL_REPLY_TO') ? (string)MAIL_REPLY_TO : '',
         'site_url'   => defined('MAIL_SITE_URL') ? rtrim((string)MAIL_SITE_URL, '/') : '',
         // 允许测试脚本通过 $GLOBALS['__MAIL_DEBUG_OVERRIDE'] 强制开启调试输出
@@ -301,7 +301,7 @@ function mail_button_block(string $url, string $btnText, string $note = ''): str
  * @param string $intro  场景首句，空串用默认
  */
 function render_verify_email(string $url, string $email = '', string $intro = ''): string {
-    $first = $intro !== '' ? $intro : '你的陆筒工作室账号尚未完成邮箱验证。';
+    $first = $intro !== '' ? $intro : '你的陆筒分享账号尚未完成邮箱验证。';
     $body = '<p style="margin:0 0 16px;color:#4a4a4a;">'
         . htmlspecialchars($first, ENT_QUOTES, 'UTF-8') . '</p>'
         . '<p style="margin:0 0 24px;color:#4a4a4a;">'

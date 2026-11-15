@@ -2,7 +2,7 @@
 alwaysApply: true
 ---
 
-你在「陆筒工作室站点」（luoteng-site）仓库里协作。写业务代码前先读：
+你在「陆筒分享站点」（luoteng-site）仓库里协作。写业务代码前先读：
 
 - `PROJECT.md`（项目边界，尤其"明确不做"）
 - `STACK.md`（版本 / 命令 / 目录约定，禁止猜技术栈）

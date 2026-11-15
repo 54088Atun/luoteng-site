@@ -141,164 +141,164 @@ const routes: RouteRecordRaw[] = [
     path: '/contact',
     name: 'Contact',
     component: ContactView,
-    meta: { title: '联系我们 - 陆筒工作室', maintenanceKey: 'contact' }
+    meta: { title: '联系我们 - 陆筒分享', maintenanceKey: 'contact' }
   },
   {
     path: '/extras',
     name: 'Extras',
     component: ExtrasView,
-    meta: { title: '小玩意 - 陆筒工作室', maintenanceKey: 'extras' }
+    meta: { title: '小玩意 - 陆筒分享', maintenanceKey: 'extras' }
   },
   {
     path: '/messages',
     name: 'Messages',
     component: MessagesView,
-    meta: { title: '我的消息 - 陆筒工作室', requiresAuth: true }
+    meta: { title: '我的消息 - 陆筒分享', requiresAuth: true }
   },
   {
     path: '/extras/confession',
     name: 'Confession',
     component: ConfessionView,
-    meta: { title: '告白墙 - 陆筒工作室', maintenanceKey: 'confession' }
+    meta: { title: '告白墙 - 陆筒分享', maintenanceKey: 'confession' }
   },
   {
     path: '/extras/moodboard',
     name: 'Moodboard',
     component: MoodboardView,
-    meta: { title: '心情板 - 陆筒工作室', maintenanceKey: 'moodboard' }
+    meta: { title: '心情板 - 陆筒分享', maintenanceKey: 'moodboard' }
   },
   {
     path: '/extras/fortune',
     name: 'Fortune',
     component: FortuneView,
-    meta: { title: '每日一筒 - 陆筒工作室', maintenanceKey: 'fortune', requiresAuth: true }
+    meta: { title: '每日一筒 - 陆筒分享', maintenanceKey: 'fortune', requiresAuth: true }
   },
   {
     path: '/extras/luck-meter',
     name: 'LuckMeter',
     component: LuckMeterView,
-    meta: { title: '牌运测试 - 陆筒工作室', maintenanceKey: 'spicy-meter', requiresAuth: true }
+    meta: { title: '牌运测试 - 陆筒分享', maintenanceKey: 'spicy-meter', requiresAuth: true }
   },
   {
     path: '/extras/countdown',
     name: 'MahjongCountdown',
     component: MahjongCountdownView,
-    meta: { title: '摸牌倒计时 - 陆筒工作室', maintenanceKey: 'clock', requiresAuth: true }
+    meta: { title: '摸牌倒计时 - 陆筒分享', maintenanceKey: 'clock', requiresAuth: true }
   },
   {
     path: '/extras/rain',
     name: 'Rain',
     component: RainView,
-    meta: { title: '听雨 - 陆筒工作室', maintenanceKey: 'rain', requiresAuth: true }
+    meta: { title: '听雨 - 陆筒分享', maintenanceKey: 'rain', requiresAuth: true }
   },
   {
     path: '/extras/secret',
     name: 'Secret',
     component: SecretView,
-    meta: { title: '你发现了秘密 - 陆筒工作室', maintenanceKey: 'secret', requiresAuth: true }
+    meta: { title: '你发现了秘密 - 陆筒分享', maintenanceKey: 'secret', requiresAuth: true }
   },
   {
     path: '/profile',
     name: 'Profile',
     component: ProfileView,
-    meta: { title: '个人中心 - 陆筒工作室', maintenanceKey: 'profile' }
+    meta: { title: '个人中心 - 陆筒分享', maintenanceKey: 'profile' }
   },
   {
     path: '/profile/collections',
     name: 'MyCollections',
     component: MyCollectionsView,
-    meta: { title: '我的互动 - 陆筒工作室', maintenanceKey: 'profile', requiresAuth: true }
+    meta: { title: '我的互动 - 陆筒分享', maintenanceKey: 'profile', requiresAuth: true }
   },
   {
     path: '/user/:id',
     name: 'UserPublic',
     component: UserPublicView,
-    meta: { title: '作者主页 - 陆筒工作室' }
+    meta: { title: '作者主页 - 陆筒分享' }
   },
   {
     path: '/games',
     name: 'Games',
     component: GameCenterView,
-    meta: { title: '小游戏合集 - 陆筒工作室', maintenanceKey: 'games' }
+    meta: { title: '小游戏合集 - 陆筒分享', maintenanceKey: 'games' }
   },
   {
     path: '/games/:id',
     name: 'GamePlayer',
     component: GamePlayerView,
-    meta: { title: '游戏中 - 陆筒工作室', maintenanceKey: 'games' }
+    meta: { title: '游戏中 - 陆筒分享', maintenanceKey: 'games' }
   },
   {
     path: '/games/mahjong',
     name: 'MahjongLobby',
     component: MahjongLobbyView,
-    meta: { title: '麻将大厅 - 陆筒工作室', requiresAuth: true, maintenanceKey: 'mahjong' }
+    meta: { title: '麻将大厅 - 陆筒分享', requiresAuth: true, maintenanceKey: 'mahjong' }
   },
   {
     path: '/games/mahjong/room/:roomId',
     name: 'MahjongRoom',
     component: MahjongRoomView,
-    meta: { title: '麻将房间 - 陆筒工作室', requiresAuth: true, maintenanceKey: 'mahjong' }
+    meta: { title: '麻将房间 - 陆筒分享', requiresAuth: true, maintenanceKey: 'mahjong' }
   },
   {
     path: '/games/mahjong/game/:roomId',
     name: 'MahjongGame',
     component: MahjongGameView,
-    meta: { title: '麻将对局 - 陆筒工作室', requiresAuth: true, maintenanceKey: 'mahjong' }
+    meta: { title: '麻将对局 - 陆筒分享', requiresAuth: true, maintenanceKey: 'mahjong' }
   },
   {
     path: '/changelog',
     name: 'Changelog',
     component: ChangelogView,
-    meta: { title: '更新日志 - 陆筒工作室', maintenanceKey: 'changelog' }
+    meta: { title: '更新日志 - 陆筒分享', maintenanceKey: 'changelog' }
   },
   // 内容与隐私说明（静态政策页）：懒加载，不进首屏包；不受维护开关拦截，必须始终可达
   {
     path: '/privacy',
     name: 'Privacy',
     component: () => import('@/views/PrivacyView.vue'),
-    meta: { title: '内容与隐私说明 - 陆筒工作室' }
+    meta: { title: '内容与隐私说明 - 陆筒分享' }
   },
   {
     path: '/maintenance',
     name: 'Maintenance',
     component: MaintenanceView,
-    meta: { title: '网站维护中 - 陆筒工作室', layout: null }
+    meta: { title: '网站维护中 - 陆筒分享', layout: null }
   },
   // ---- 邮箱验证 / 找回密码（公开或半公开页面） ----
   {
     path: '/forgot-password',
     name: 'ForgotPassword',
     component: ForgotPasswordView,
-    meta: { title: '忘记密码 - 陆筒工作室' }
+    meta: { title: '忘记密码 - 陆筒分享' }
   },
   {
     path: '/reset-password',
     name: 'ResetPassword',
     component: ResetPasswordView,
-    meta: { title: '重置密码 - 陆筒工作室' }
+    meta: { title: '重置密码 - 陆筒分享' }
   },
   {
     path: '/verify-email',
     name: 'VerifyEmail',
     component: VerifyEmailView,
-    meta: { title: '邮箱验证 - 陆筒工作室' }
+    meta: { title: '邮箱验证 - 陆筒分享' }
   },
   {
     path: '/bind-email',
     name: 'BindEmail',
     component: BindEmailView,
-    meta: { title: '绑定邮箱 - 陆筒工作室', requiresAuth: true }
+    meta: { title: '绑定邮箱 - 陆筒分享', requiresAuth: true }
   },
   {
     path: '/admin/login',
     name: 'AdminLogin',
     component: AdminLoginView,
-    meta: { title: '管理后台登录 - 陆筒工作室', layout: null }
+    meta: { title: '管理后台登录 - 陆筒分享', layout: null }
   },
   {
     path: '/admin',
     component: AdminLayout,
-    meta: { requiresAdmin: true, layout: null, title: '管理后台 - 陆筒工作室' },
+    meta: { requiresAdmin: true, layout: null, title: '管理后台 - 陆筒分享' },
     children: [
       {
         path: '',
@@ -461,7 +461,7 @@ const routes: RouteRecordRaw[] = [
     path: '/design',
     name: 'DesignSystem',
     component: () => import('@/views/DesignSystemView.vue'),
-    meta: { title: '设计系统 - 陆筒工作室' }
+    meta: { title: '设计系统 - 陆筒分享' }
   },
   // 兜底：未匹配路由 → 趣味 404 页（F-10）
   {
@@ -495,7 +495,7 @@ const EMAIL_VERIFY_OPEN_PATHS = [
 
 // 根据路由元信息动态设置页面标题
 router.beforeEach(async (to) => {
-  document.title = to.meta.title || '陆筒工作室 | Luto Studio'
+  document.title = to.meta.title || '陆筒分享 | 可商用的素材与知识库'
 
   // 后台专属依赖（Element Plus）在首次进入 /admin 时动态注入，
   // 前台首屏不加载 UI 库；@/layouts/AdminLayout 及各后台页均为懒加载，时序安全

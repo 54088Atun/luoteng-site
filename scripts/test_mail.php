@@ -43,7 +43,7 @@ echo mail_reset_url('DEMOSELECTOR123', 'DEMOTOKEN456') . "\n";
 
 echo "\n=== 开始发送测试邮件到 {$to} ===\n";
 $html = render_verify_email(mail_verify_url('DEMOSELECTOR123', 'DEMOTOKEN456'));
-$ok = send_mail($to, '【测试】邮箱验证功能连通性测试 - 陆筒工作室', $html);
+$ok = send_mail($to, '【测试】邮箱验证功能连通性测试 - 陆筒分享', $html);
 
 echo "\n=== 结果 ===\n";
 if ($ok) {

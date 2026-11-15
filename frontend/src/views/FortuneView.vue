@@ -243,7 +243,7 @@ async function aiWriteSign(): Promise<void> {
   const staticText = current.text
   current.text = ''
   const r = await ask(
-    '你是陆筒工作室的AI签文写手：风格温柔治愈、带一点麻将趣味，用中文写两行短签文，第一行点题，第二行给一句行动提醒，两行合计不超过40字；不要引号、不要标题、不要解释、不要落款日期。',
+    '你是陆筒分享的AI签文写手：风格温柔治愈、带一点麻将趣味，用中文写两行短签文，第一行点题，第二行给一句行动提醒，两行合计不超过40字；不要引号、不要标题、不要解释、不要落款日期。',
     `今天是${date}，抽中麻将签「${label}」。请结合日期即兴现写今日签文。`,
     {
       scene: 'sign',
@@ -281,7 +281,7 @@ async function aiExplain(): Promise<void> {
   aiText.value = ''
   const { label, text } = drawn.value || {}
   const r = await ask(
-    '你是陆筒工作室的AI签文解读师，文风简短温柔、带麻将趣味，输出不超过80字，直接给结果不要前后缀',
+    '你是陆筒分享的AI签文解读师，文风简短温柔、带麻将趣味，输出不超过80字，直接给结果不要前后缀',
     `今日抽到「${label}」：${text}，帮访客写一句今日锦囊或运势提醒。`,
     {
       scene: 'unlock',

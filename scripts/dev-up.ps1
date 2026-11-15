@@ -140,7 +140,7 @@ if ($Stop) {
 # 启动前检查
 # ===========================================================================
 Write-Host ''
-Write-Host '陆筒工作室 · 本地开发环境一键启动' -ForegroundColor White
+Write-Host '陆筒分享 · 本地开发环境一键启动' -ForegroundColor White
 Write-Host ''
 
 $phpPath = Resolve-Php -Explicit $Php

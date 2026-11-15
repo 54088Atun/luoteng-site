@@ -7,7 +7,7 @@
           <div class="hero__lead">
             <h1 class="lockup">
               <span class="lockup__display">陆筒</span>
-              <span class="lockup__sub">工作室</span>
+              <span class="lockup__sub">分享</span>
             </h1>
             <div class="hero__baseline" aria-hidden="true"></div>
             <p class="hero__lead-text">

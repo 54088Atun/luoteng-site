@@ -1,4 +1,4 @@
-# 陆筒工作室站点工具 · MCP Server
+# 陆筒分享站点工具 · MCP Server
 
 把站点**公开只读**数据能力，以 [MCP](https://modelcontextprotocol.io) 协议暴露给**任何 MCP 客户端**
 （Claude Desktop / Cursor / Trae 等）。这是「双形态工具层」的站外形态：

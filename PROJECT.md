@@ -1,7 +1,7 @@
 # PROJECT.md — 项目定位
 
 > AI 每次会话第一个读的文件。写清"是什么、给谁、不做什么"。
-> 项目：陆筒工作室站点（luoteng.top / 仓库 luoteng-site，Gitee 已公开）
+> 项目：陆筒分享站点（luoteng.top / 仓库 luoteng-site，Gitee 已公开）
 
 ## 一句话描述
 

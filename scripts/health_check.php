@@ -115,7 +115,7 @@ if ($problems) {
             'method' => 'POST',
             'header' => "Content-Type: application/x-www-form-urlencoded\r\n",
             'content' => http_build_query([
-                'title' => '【陆筒工作室】站点告警',
+                'title' => '【陆筒分享】站点告警',
                 'desp'  => implode("\n\n", $problems),
             ]),
             'timeout' => 10,

@@ -29,7 +29,7 @@
       <router-link v-magnet to="/games" class="btn nf-ghost">去游戏中心</router-link>
     </div>
 
-    <router-link to="/" class="nf-back">← 返回陆筒工作室</router-link>
+    <router-link to="/" class="nf-back">← 返回陆筒分享</router-link>
   </section>
 </template>
 

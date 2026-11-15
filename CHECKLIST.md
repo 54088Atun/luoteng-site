@@ -1,4 +1,4 @@
-# CHECKLIST — 陆筒工作室版
+# CHECKLIST — 陆筒分享版
 
 > 打印出来或钉在屏幕角。每次 commit 前过一遍。
 

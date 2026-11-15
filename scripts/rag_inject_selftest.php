@@ -194,7 +194,7 @@ check_true('chatCompletion 调用点传入 7 个实参',
 
 l('[3] 提示词层');
 
-$prompt = buildSystemPrompt('陆筒工作室', 'luoteng.top', '123456', 'a@b.c');
+$prompt = buildSystemPrompt('陆筒分享', 'luoteng.top', '123456', 'a@b.c');
 
 check_true('系统提示词含「' . $LABEL . '」使用方式段落',
     str_contains($prompt, "【{$LABEL}】的使用方式"));

@@ -27,7 +27,7 @@ define('MAIL_PASS', '请填写SMTP密码');      // 控制台「设置 SMTP 密�
 
 // ---- 发件人显示 ----
 define('MAIL_FROM', MAIL_USER);              // 一般与 MAIL_USER 一致
-define('MAIL_FROM_NAME', '陆筒工作室');
+define('MAIL_FROM_NAME', '陆筒分享');
 // SMTP 接口无法自动获取控制台的回信地址，必须在此显式指定，否则用户回信无人接收
 define('MAIL_REPLY_TO', '3232762850@qq.com');
 

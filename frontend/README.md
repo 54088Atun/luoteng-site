@@ -1,6 +1,6 @@
 # luoteng.top 前端（Vue 3 + Vite）
 
-这是陆筒工作室官网的 Vue 3 前端工程，位于仓库 `frontend/` 目录（仓库同时部署到 `luoteng.top` 生产与 `test.luoteng.top` 测试；构建产物 `dist/` **不入库**，本地构建后上传，见下文「构建」一节）。
+这是陆筒分享官网的 Vue 3 前端工程，位于仓库 `frontend/` 目录（仓库同时部署到 `luoteng.top` 生产与 `test.luoteng.top` 测试；构建产物 `dist/` **不入库**，本地构建后上传，见下文「构建」一节）。
 
 ## 技术栈
 

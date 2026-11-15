@@ -16,8 +16,8 @@
         </template>
         <el-row :gutter="20">
           <el-col :span="12" :xs="24">
-            <el-form-item label="工作室名称（前台展示）" prop="sub_title">
-              <el-input v-model="form.sub_title" placeholder="陆筒工作室" :disabled="isObserver" />
+            <el-form-item label="站点名称（前台展示）" prop="sub_title">
+              <el-input v-model="form.sub_title" placeholder="陆筒分享" :disabled="isObserver" />
             </el-form-item>
           </el-col>
           <el-col :span="12" :xs="24">
@@ -119,7 +119,7 @@
             v-model="form.seo_keywords"
             type="textarea"
             :rows="2"
-            placeholder="用英文逗号分隔，如：陆筒工作室, Luto Studio, 作品集"
+            placeholder="用英文逗号分隔，如：陆筒分享, Luto Share, 作品集"
             :disabled="isObserver"
           />
         </el-form-item>
@@ -182,7 +182,7 @@ const form = reactive({
 })
 
 const rules: FormRules = {
-  sub_title: [{ required: true, message: '请输入工作室名称', trigger: 'blur' }],
+  sub_title: [{ required: true, message: '请输入站点名称', trigger: 'blur' }],
   contact_email: [
     {
       validator: (_rule, value, callback) => {

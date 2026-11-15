@@ -15,7 +15,7 @@
       </div>
       <h2 class="locked-title">还差一把钥匙</h2>
       <p class="locked-text">
-        暗号你已经背熟了，这里只对陆筒工作室的自己人敞开。
+        暗号你已经背熟了，这里只对陆筒分享的自己人敞开。
       </p>
       <p class="locked-text dim">登录只用于推开这扇门，你的心事仍只存在自己的浏览器里。</p>
       <button type="button" class="btn-login" @click="openLogin">登录后进入</button>
@@ -34,7 +34,7 @@
         </div>
 
         <h2 class="hero-title">
-          你发现了<span class="hl-brand">陆筒工作室</span>的隐藏角落
+          你发现了<span class="hl-brand">陆筒分享</span>的隐藏角落
         </h2>
         <p class="hero-sub">
           一张不会出现在导航里的纸页。没有粉丝数，没有广告位，

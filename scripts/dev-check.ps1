@@ -91,7 +91,7 @@ function Resolve-Php {
 }
 
 Write-Host ''
-Write-Host '陆筒工作室 · 本地开发环境体检' -ForegroundColor White
+Write-Host '陆筒分享 · 本地开发环境体检' -ForegroundColor White
 Write-Host "项目根目录：$Root" -ForegroundColor DarkGray
 
 # ---------------------------------------------------------------------------

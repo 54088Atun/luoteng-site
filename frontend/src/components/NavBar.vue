@@ -6,7 +6,7 @@
       <img :src="logoSrc" :alt="siteName" width="28" height="28" decoding="async" />
       <span class="nav-logo__meta">
         <span class="nav-logo__name">{{ siteName }}</span>
-        <small>LUTO STUDIO</small>
+        <small>LUTO SHARE</small>
       </span>
     </router-link>
 
@@ -161,7 +161,7 @@ async function loadNav(): Promise<void> {
   }
 }
 
-const siteName = computed(() => config.value?.sub_title || '陆筒工作室')
+const siteName = computed(() => config.value?.sub_title || '陆筒分享')
 const logoSrc = computed(() => config.value?.logo_2d || '/images/logo2D.png')
 
 // 主页为编辑式全宽版式（1440 版心 + 大留白），顶栏需与之对齐；

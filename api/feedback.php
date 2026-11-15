@@ -95,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === '') {
 
     // 通知 — Server酱优先（复用 SERVERCHAN_KEY 环境变量），失败则 mail() 兜底并写日志
     $serverKey = getenv('SERVERCHAN_KEY') ?: '';
-    $title = '【陆筒工作室】新反馈';
+    $title = '【陆筒分享】新反馈';
     $desp  = "反馈内容：{$content}\n联系方式：{$contact}\n用户ID：" . ($user_id ?: '游客') . "\n时间：" . date('Y-m-d H:i:s');
     $notified = false;
 
