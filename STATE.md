@@ -18,6 +18,8 @@ _最后更新：2026-11-16　基线：`2f4025c`（master + prod，已推送双�
   - 验证：`php -l` 通过；`type-check` / `lint` / `build` 全绿（19.1s）；线上 `POST + 覆盖头` 未登录返回 401（证明已进入 PHP，不再是 CDN 400）。
   - 生产发布（`2f4025c`）：上传 `api/config.php` 与 dist（926 → 1002 个文件，旧文件缺失 0，`.build-info = 2026-11-16 23:41:59 / 2f4025c`），入口 `index-DvtcZGI-.js`。
   - 浏览器复验（luoteng 账号）：Cleveland 停用 → 启用数与行状态同步变化（4→3），再次启用 → 恢复 4/4；两次请求均为 `POST /api/admin/sources.php` 200；控制台 0 报错。
+  - 同通道补验两处 PATCH 接口：更新日志启用开关（记录 21 关闭→激活，两请求 `POST /admin/changelog.php` 200，刷新后保持激活）；素材上下架（#3233 下架后 `/assets/3233` 不可见、上架后恢复，两请求 `POST /admin/assets.php` 200）。验收后已把 #3233 状态由 `published` 还原为 `license_checked`（`affected=1`，详情页 200）。
+  - 顺带补验「我的收藏」卡片：临时收藏 #3233 后卡片出现（圆角 14px、描边 `rgb(28,35,64)`、缩略图/标题/来源许可齐全），取消收藏后回到 0 件空态，状态已复原。
   - 注意：部署过程中有一次 `tar -C frontend` 在 `frontend` 目录内执行导致失败，已改为在该目录内直接 `tar -czf ... dist` 重新部署，未产生半截上传。
 
 - [x] **采集队列定时消费（2026-11-16，生产已生效）**
