@@ -3,13 +3,21 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-16　基线：`29e3b81`（master + prod，已推送双远端并发布生产）_
+_最后更新：2026-11-16　基线：`dfbdf38`（master + prod，已推送双远端并发布生产）_
 
 ## 当前目标
 
-站点已上线并完成省赛材料递交，W1–W11 已发布到生产（`df52490` / 文档 `84d3bba`），生产素材库已从测试库同步 3232 条；公网 HTTPS 已恢复（www 单跳收敛到 apex）。邮箱验证链路 7.8–7.19 已全部验收（含 SPF / DKIM / DMARC / MX）；剩余可选项是「www 作为主域」。2026-11-16 已把极光视觉、全字段 AI 翻译、KB 扩容、素材题材标签、双库聚合搜索、首页「今日可商用推荐 / 知识库与许可」与素材库「比例筛选 + 无限滚动」发布到生产（`29e3b81`）。
+站点已上线并完成省赛材料递交，W1–W11 已发布到生产（`df52490` / 文档 `84d3bba`），生产素材库已从测试库同步 3232 条；公网 HTTPS 已恢复（www 单跳收敛到 apex）。邮箱验证链路 7.8–7.19 已全部验收（含 SPF / DKIM / DMARC / MX）；剩余可选项是「www 作为主域」。2026-11-16 已把极光视觉、全字段 AI 翻译、KB 扩容、素材题材标签、双库聚合搜索、首页「今日可商用推荐 / 知识库与许可」、素材库「比例筛选 + 无限滚动」与后台「采集源管理」发布到生产（`dfbdf38`）。
 
 ## 已完成
+
+- [x] **后台采集源管理（2026-11-16，已发布生产）**
+  - 新增 `api/admin/sources.php`：`GET` 列表（源/许可分层/限速/UA/条款快照/素材总数与已公开数/最近采集/连续失败），`PATCH { id, enabled }` 启停；重新启用时清零 `fail_streak`；写操作 `require_admin` + `verify_csrf` + `admin_log`，读操作 `require_backend`（观察者只读）。
+  - 新增 `/admin/sources` 页（`AdminSourcesView.vue`）：搜索、启用状态筛选、启停二次确认；`api/admin.ts` 加 `getSources` / `patchSourceEnabled`；`ADMIN_MODULES`、`adminPathPerm`、`AdminLayout` 内容管理菜单同步。
+  - 口径：素材数统计「总数 / 已公开」，已公开 = `license_checked + published`（与前台 `ASSET_PUBLIC_STATUS` 一致）；若只数 `published`，测试库会全部显示 0。
+  - 验证：`php -l` 双文件通过；`type-check` / `lint` / `build` 全绿（17.2s）；测试库 SQL 实跑 8 个源数据正确（met 500 / iconpark 2658 / polyhaven 20 / nasa 23 / cleveland 138，smithsonian / openverse / user_submission 停用）；未登录访问接口返回 401。
+  - 生产发布（`dfbdf38`）：上传 `api/admin/sources.php` + `api/config.php` + dist（618 → 694 个文件，旧文件缺失 0，`.build-info = 2026-11-16 23:05:14 / dfbdf38`），入口 `index-fvA56HBF.js`，`AdminSourcesView` chunk 200，`/admin/sources` 200。
+  - 未做：试采（后台触发 crawler）需要先确定执行方式（同步跑 3 条 / 写 `ingest_jobs` 队列）；管理员登录后的页面级验收待补。
 
 - [x] **素材库比例筛选 + 无限滚动（2026-11-16，已发布生产）**
   - `api/assets.php` 新增 `ratio` 参数：`landscape`（宽 > 1.05×高）、`portrait`（高 > 1.05×宽）、`square`（0.95〜1.05 倍）、`wide`（宽 ≥ 2×高）；宽高缺失或高度 ≤ 0 的素材在应用比例筛选时排除，参数非法忽略。
