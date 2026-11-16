@@ -245,6 +245,25 @@ export function useAdminApi() {
       return post('/admin/ingest.php', { action: 'cancel', id })
     },
 
+    // 许可字典（列表 / 超管保存）
+    getLicenses() {
+      return get('/admin/licenses.php')
+    },
+
+    updateLicense(payload: {
+      code: string
+      name: string
+      commercial_ok: boolean
+      attribution_required: boolean
+      share_alike: boolean
+      redistribute_ok: boolean
+      tier: number
+      template: string
+      sort_order: number
+    }) {
+      return post('/admin/licenses.php', { action: 'update', ...payload })
+    },
+
     // 操作日志
     getLogs(params: QueryParams = {}) {
       return get('/admin/logs.php?' + qs(params))

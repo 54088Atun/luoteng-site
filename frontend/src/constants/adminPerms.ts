@@ -23,5 +23,6 @@ export const ADMIN_MODULES: Record<string, string> = {
   kb: '知识库',
   agent: '筒长 Agent',
   sources: '采集源管理',
-  ingest: '采集任务'
+  ingest: '采集任务',
+  licenses: '许可字典'
 }

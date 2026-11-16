@@ -17,7 +17,7 @@
           <span>数据概览</span>
         </el-menu-item>
         <!-- 内容管理 -->
-        <el-sub-menu v-if="menuVisible(['artworks', 'sources', 'ingest', 'categories', 'banners', 'media', 'comments', 'changelog', 'extras', 'review', 'kb'])" index="grp-content">
+        <el-sub-menu v-if="menuVisible(['artworks', 'sources', 'ingest', 'licenses', 'categories', 'banners', 'media', 'comments', 'changelog', 'extras', 'review', 'kb'])" index="grp-content">
           <template #title>
             <el-icon><Picture /></el-icon>
             <span>内容管理</span>
@@ -30,6 +30,9 @@
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('ingest')" index="/admin/ingest">
             <span>采集任务</span>
+          </el-menu-item>
+          <el-menu-item v-if="visibleMenu('licenses')" index="/admin/licenses">
+            <span>许可字典</span>
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('categories')" index="/admin/categories">
             <span>素材分类</span>
