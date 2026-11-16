@@ -3,13 +3,22 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-16　基线：`b22ba58`（master + prod，已推送双远端并发布生产）_
+_最后更新：2026-11-16　基线：`b22ba58`（master + prod）；工作区有未提交的首页改版 `HomeView.vue`_
 
 ## 当前目标
 
 站点已上线并完成省赛材料递交，W1–W11 已发布到生产（`df52490` / 文档 `84d3bba`），生产素材库已从测试库同步 3232 条；公网 HTTPS 已恢复（www 单跳收敛到 apex）。邮箱验证链路 7.8–7.19 已全部验收（含 SPF / DKIM / DMARC / MX）；剩余可选项是「www 作为主域」。2026-11-16 已把极光视觉、全字段 AI 翻译、KB 扩容、素材题材标签与双库聚合搜索发布到生产（`b22ba58`）。
 
 ## 已完成
+
+- [ ] **首页补齐改版（2026-11-16，代码完成，未提交）**
+  - 只改 `frontend/src/views/HomeView.vue`（+237 / −8，245 行 diff）：图版区后新增独立 `#daily`「今日可商用推荐」，最近入库 `#works` 不动；`#works` 与「小玩意」之间新增 `#knowledge`「知识库与许可」。
+  - 今日推荐与最近入库是两条独立数据流：推荐走 `getAssets({ limit: 6, commercial: 1, sort: 'quality' })`，按访问者**本地自然日**取 `Date.UTC(y,m,d)/86400000 % 页数` 定页，同一天刷新结果稳定、次日换批；目标页不足 6 件时用第一页按 id 去重补齐。
+  - 知识区块一次 `getEntries({ page: 1, limit: 3 })` 同时取公开总数与最新 3 条；许可卡与「进入知识库」入口不依赖接口成功，许可卡固定链到 `/kb?q=许可`。
+  - 三个模块各自有 loading / error / empty 态，单接口失败不影响其他区块；`assetPreview` / `thumbSrcset` / `licenseBadge` / `kbTypeLabel` 全部复用既有工具，未新增依赖、未改 PHP、未改库表。
+  - 验证：`npm run type-check` / `npm run lint` / `git diff --check` / `npm run build` 均 exit=0（构建 27.4s，仅既有 chunk 体积与重复导入告警）。
+  - 测试站源站已合并部署（上传前后 523 → 597 个文件，`missing-old-files=0`，未用 `--delete`，未在服务器构建）；**公网 `test.luoteng.top` 根路径仍被 CDN 缓存旧 `index.html`（`X-Cache: HIT TCP_HIT`，缓存期 30 天），新首页浏览器验收未完成**。
+  - 按用户指示线上验收先跳过（CDN 刷新后的浏览器复验待处理）。
 
 - [x] **双库聚合搜索（2026-11-16，已发布生产）**
   - 新增 `api/search_lib.php`（关键词归一化 / 长度校验 / LIKE 通配符转义）与 `scripts/search_selftest.php`（13 条断言全绿）；新增 `api/search.php`，一次请求同时返回素材（标题/作者，公开状态、质量分排序）与知识条目（标题/摘要，published）。

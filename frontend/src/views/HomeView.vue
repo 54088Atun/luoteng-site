@@ -95,7 +95,67 @@
       </div>
     </section>
 
-    <!-- 4) 素材库：最近入库目录行，数据来自接口 -->
+    <!-- 4) 今日推荐：与最近入库分开取数，按本地自然日确定性轮换 -->
+    <section id="daily" class="section">
+      <div class="wrap">
+        <div class="head">
+          <h2 class="head__title">今日可商用推荐</h2>
+          <span class="head__meta">每日 6 件 · 本地自然日轮换</span>
+        </div>
+
+        <div class="works__cols" aria-hidden="true">
+          <span>编号</span>
+          <span>素材</span>
+          <span>来源</span>
+          <span>时间</span>
+        </div>
+
+        <p v-if="dailyLoading" class="section-loading">正在挑选今日推荐…</p>
+        <p v-else-if="dailyError" class="section-empty" role="alert">{{ dailyError }}</p>
+        <p v-else-if="!dailyAssets.length" class="section-empty">暂无可商用推荐，稍后再来看看</p>
+        <ul v-else class="works">
+          <li v-for="(item, i) in dailyAssets" :key="item.id">
+            <router-link class="work" :to="'/assets/' + item.id">
+              <span class="work__thumb">
+                <img
+                  v-if="assetPreview(item)"
+                  :src="assetPreview(item)"
+                  :srcset="thumbSrcset(assetPreview(item)) || undefined"
+                  sizes="112px"
+                  :alt="item.title"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </span>
+              <span class="work__main">
+                <span class="work__title">{{ item.title }}</span>
+                <span v-if="licenseBadge(item)" class="work__desc">{{ licenseBadge(item) }}</span>
+              </span>
+              <span class="work__meta">
+                <span class="work__no">{{ padNo(i) }}</span>
+                <span class="work__cat">{{ item.source_name || '—' }}</span>
+                <span class="work__date">{{ formatMonth(item.created_at) }}</span>
+              </span>
+              <span class="work__arrow" aria-hidden="true"><ArrowRight :size="16" /></span>
+            </router-link>
+          </li>
+          <li>
+            <router-link class="work work--more" to="/assets">
+              <span class="work__thumb work__thumb--more" aria-hidden="true">
+                <Plus :size="18" />
+              </span>
+              <span class="work__main">
+                <span class="work__title">浏览素材库</span>
+                <span class="work__desc">查看全部素材与许可信息</span>
+              </span>
+              <span class="work__arrow" aria-hidden="true"><ArrowRight :size="16" /></span>
+            </router-link>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 5) 素材库：保留最近入库目录行，数据来自接口 -->
     <section id="works" ref="worksRef" class="section">
       <div class="section__ambient section__ambient--right" aria-hidden="true"></div>
       <div class="wrap">
@@ -113,6 +173,7 @@
 
         <div id="gallery">
           <p v-if="assetsLoading" class="section-loading">正在加载素材…</p>
+          <p v-else-if="assetsError" class="section-empty" role="alert">{{ assetsError }}</p>
           <p v-else-if="!assets.length" class="section-empty">暂无素材，稍后再来看看</p>
           <ul v-else class="works">
             <li v-for="(item, i) in assets" :key="item.id">
@@ -164,7 +225,67 @@
       </div>
     </section>
 
-    <!-- 5) 小玩意入口 -->
+    <!-- 6) 知识库：固定入口与许可卡不受最新条目接口结果影响 -->
+    <section id="knowledge" class="section">
+      <div class="wrap">
+        <div class="head">
+          <h2 class="head__title">知识库与许可</h2>
+          <span class="head__meta">来源、许可与使用方式</span>
+        </div>
+
+        <div class="mini-grid">
+          <router-link class="mini" to="/kb">
+            <span class="mini__top">
+              <span class="mini__no">{{ kbPortalMeta }}</span>
+              <span class="mini__arrow" aria-hidden="true"><ArrowUpRight :size="16" /></span>
+            </span>
+            <h3 class="mini__name">进入知识库</h3>
+            <p class="mini__desc">许可、教程与开放知识，逐条标注来源。</p>
+          </router-link>
+
+          <div v-if="kbLoading" class="mini">
+            <h3 class="mini__name">最新条目</h3>
+            <p class="mini__desc">正在加载…</p>
+          </div>
+          <div v-else-if="kbError" class="mini" role="alert">
+            <h3 class="mini__name">最新条目</h3>
+            <p class="mini__desc">{{ kbError }}</p>
+          </div>
+          <template v-else>
+            <router-link
+              v-for="item in kbEntries"
+              :key="item.id"
+              class="mini"
+              :to="'/kb/' + item.id"
+            >
+              <span class="mini__top">
+                <span class="mini__no">{{ kbTypeLabel(item.type) }}</span>
+                <span class="mini__arrow" aria-hidden="true"><ArrowUpRight :size="16" /></span>
+              </span>
+              <h3 class="mini__name">{{ item.title }}</h3>
+              <p class="mini__desc">查看条目、来源与引用信息</p>
+            </router-link>
+            <div v-if="!kbEntries.length" class="mini">
+              <h3 class="mini__name">最新条目</h3>
+              <p class="mini__desc">暂无公开条目</p>
+            </div>
+          </template>
+
+          <router-link class="mini" to="/kb?q=许可">
+            <span class="mini__top">
+              <span class="mini__no">许可说明</span>
+              <span class="mini__arrow" aria-hidden="true"><ArrowUpRight :size="16" /></span>
+            </span>
+            <h3 class="mini__name">可商用不等于无条件</h3>
+            <p class="mini__desc">
+              使用前请查看素材详情与原始许可。需要署名的素材应保留作者、来源与许可信息；修改、再分发、商用范围和相同方式共享等要求，以原许可条款为准。
+            </p>
+          </router-link>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7) 小玩意入口 -->
     <section id="mini-pages" ref="miniRef" class="section">
       <div class="section__ambient section__ambient--left" aria-hidden="true"></div>
       <div class="wrap">
@@ -199,6 +320,7 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { ArrowRight, ArrowUpRight, Plus } from 'lucide-vue-next'
 import { useAssetApi, assetPreview, licenseBadge } from '@/api/assets'
 import type { AssetLike } from '@/api/assets'
+import { useKbApi, kbTypeLabel } from '@/api/kb'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal'
 import { useMaintenance } from '@/composables/useMaintenance'
 import { thumbSrcset } from '@/utils/imageUrl'
@@ -212,6 +334,13 @@ interface HomeAsset extends AssetLike {
   title: string
   source_name?: string | null
   created_at?: string | null
+}
+
+/** 首页最新知识条目 */
+interface HomeKbEntry {
+  id: number
+  title: string
+  type: string
 }
 
 /** 轮播切换载荷（BannerCarousel 的 change 事件） */
@@ -230,6 +359,7 @@ interface MiniPage {
 }
 
 const { getAssets } = useAssetApi()
+const { getEntries } = useKbApi()
 
 /* ---------------- 维护管理联动（小页面入口由全局点击拦截弹提示） ---------------- */
 const mnt = useMaintenance()
@@ -240,14 +370,111 @@ const ASSETS_LIMIT = 6
 const assets = ref<HomeAsset[]>([])
 const assetTotal = ref(0)
 const assetsLoading = ref(true)
+const assetsError = ref('')
 
 async function loadAssets(): Promise<void> {
   assetsLoading.value = true
-  const res = await getAssets({ page: 1, limit: ASSETS_LIMIT })
-  assetsLoading.value = false
-  const list = res?.list || res?.data?.list || []
-  assets.value = Array.isArray(list) ? list.slice(0, ASSETS_LIMIT) : []
-  assetTotal.value = Number(res?.total ?? res?.data?.total ?? assets.value.length) || assets.value.length
+  assetsError.value = ''
+  try {
+    const res = await getAssets({ page: 1, limit: ASSETS_LIMIT })
+    if (!res || res.success === false) throw new Error('素材列表加载失败')
+    const list = res.list || res.data?.list || []
+    assets.value = Array.isArray(list) ? list.slice(0, ASSETS_LIMIT) : []
+    assetTotal.value = Number(res.total ?? res.data?.total ?? assets.value.length) || assets.value.length
+  } catch {
+    assets.value = []
+    assetTotal.value = 0
+    assetsError.value = '素材加载失败，请稍后刷新重试'
+  } finally {
+    assetsLoading.value = false
+  }
+}
+
+/* ---------------- 今日推荐：质量排序的全库分页按本地自然日轮换 ---------------- */
+const DAILY_LIMIT = 6
+const dailyAssets = ref<HomeAsset[]>([])
+const dailyLoading = ref(true)
+const dailyError = ref('')
+
+function dailyPageNumber(total: number): number {
+  const pageCount = Math.ceil(total / DAILY_LIMIT)
+  if (pageCount <= 1) return 1
+  const now = new Date()
+  // 取本地年月日再转日序号，避免按 UTC 换日导致本地早上 8 点才换批
+  const daySerial = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000)
+  return (daySerial % pageCount) + 1
+}
+
+async function loadDailyAssets(): Promise<void> {
+  dailyLoading.value = true
+  dailyError.value = ''
+  try {
+    const query = { limit: DAILY_LIMIT, commercial: 1, sort: 'quality' }
+    const firstRes = await getAssets({ ...query, page: 1 })
+    if (!firstRes || firstRes.success === false) throw new Error('今日推荐加载失败')
+
+    const firstList = firstRes.list || firstRes.data?.list || []
+    const firstPage: HomeAsset[] = Array.isArray(firstList) ? firstList.slice(0, DAILY_LIMIT) : []
+    const total = Math.max(0, Number(firstRes.total ?? firstRes.data?.total ?? firstPage.length) || 0)
+    const targetPage = dailyPageNumber(total)
+    let daily = firstPage
+
+    if (targetPage > 1) {
+      const res = await getAssets({ ...query, page: targetPage })
+      if (!res || res.success === false) throw new Error('今日推荐分页加载失败')
+      const list = res.list || res.data?.list || []
+      daily = Array.isArray(list) ? list.slice(0, DAILY_LIMIT) : []
+    }
+
+    // 最后一页不足 6 件时用第一页从头补齐，并按 id 去重
+    if (daily.length < DAILY_LIMIT && total >= DAILY_LIMIT) {
+      const seen = new Set(daily.map((item) => item.id))
+      for (const item of firstPage) {
+        if (daily.length >= DAILY_LIMIT) break
+        if (!seen.has(item.id)) {
+          daily.push(item)
+          seen.add(item.id)
+        }
+      }
+    }
+    dailyAssets.value = daily
+  } catch {
+    dailyAssets.value = []
+    dailyError.value = '今日推荐加载失败，请稍后刷新重试'
+  } finally {
+    dailyLoading.value = false
+  }
+}
+
+/* ---------------- 知识库：一次请求同时取得公开总数与最新 3 条 ---------------- */
+const kbEntries = ref<HomeKbEntry[]>([])
+const kbTotal = ref(0)
+const kbLoading = ref(true)
+const kbError = ref('')
+
+const kbPortalMeta = computed<string>(() => {
+  if (kbLoading.value) return '正在统计公开条目'
+  if (kbError.value) return '公开条目数暂不可用'
+  return `${kbTotal.value} 条公开条目`
+})
+
+async function loadKbEntries(): Promise<void> {
+  kbLoading.value = true
+  kbError.value = ''
+  try {
+    const res = await getEntries({ page: 1, limit: 3 })
+    if (!res || res.success === false) throw new Error('知识条目加载失败')
+    const data = res.data || {}
+    const list = Array.isArray(data.list) ? data.list : []
+    kbEntries.value = list.slice(0, 3)
+    kbTotal.value = Math.max(0, Number(data.total) || 0)
+  } catch {
+    kbEntries.value = []
+    kbTotal.value = 0
+    kbError.value = '最新条目加载失败，请稍后刷新重试'
+  } finally {
+    kbLoading.value = false
+  }
 }
 
 // 目录序号：01 … 06
@@ -272,7 +499,9 @@ function tickTime(): void {
 onMounted(() => {
   tickTime()
   timeTimer = window.setInterval(tickTime, 1000)
-  loadAssets()
+  void loadAssets()
+  void loadDailyAssets()
+  void loadKbEntries()
 })
 
 onBeforeUnmount(() => {
