@@ -3,13 +3,22 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-16　基线：`2f4025c`（master + prod，已推送双远端并发布生产）_
+_最后更新：2026-11-17　基线：`da8b866`（master + prod；后端发布，前端产物仍为 `2f4025c` 构建）_
 
 ## 当前目标
 
 站点已上线并完成省赛材料递交，W1–W11 已发布到生产（`df52490` / 文档 `84d3bba`），生产素材库已从测试库同步 3232 条；公网 HTTPS 已恢复（www 单跳收敛到 apex）。邮箱验证链路 7.8–7.19 已全部验收（含 SPF / DKIM / DMARC / MX）；剩余可选项是「www 作为主域」。2026-11-16 已把极光视觉、全字段 AI 翻译、KB 扩容、素材题材标签、双库聚合搜索、首页「今日可商用推荐 / 知识库与许可」、素材库「比例筛选 + 无限滚动」、后台「采集源管理 / 采集任务 / 许可字典」与「我的收藏」极光布局发布到生产（`24bb15e`）。
 
 ## 已完成
+
+- [x] **导出授权清单新增 PDF（2026-11-17，已发布生产）**
+  - 设计文档要求清单为 PDF，此前只有 `licenses.html` + `licenses.txt`。本次补 `licenses.pdf`，导出包现为三份清单并存。
+  - 实现取向：不引第三方库，也不做 CJK 字体子集化（纯 PHP 解析 TrueType 风险与体积都不划算）。改为 GD 把每页按 150dpi（1240×1754）画成位图 → JPEG → 手写最小 PDF（`DCTDecode` 整页嵌入，含 catalog/pages/xref/trailer）。代价是 PDF 内文字不可复制，故 HTML/TXT 保留供检索复制。
+  - 字体按候选链自动挑选：服务器命中 `/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc`，本机命中 `C:\Windows\Fonts\msyh.ttc`；GD 或字体缺失时 `export_manifest_pdf()` 返回 null，导出自动降级为 HTML/TXT，不阻断。
+  - 代码：`api/export_lib.php` 新增 `ExportPdfCanvas`（换行/分页/页脚）、`export_pdf_from_jpegs()`、`export_manifest_pdf()`；`api/export_pack.php` 在写完 HTML/TXT 后按需加入 `licenses.pdf`（+295 / −2）。
+  - 验证：`php -l` 双文件通过；本机生成 1 页 120KB、非白像素 2.88%；服务器 6 条素材生成 2 页 344KB、非白像素 5.91%、耗时 367ms、峰值内存 24MB，字体为 Noto Sans CJK。
+  - 生产装配验证：用生产库取 2 条 tier=0 素材模拟导出包，ZIP 内 3 个条目 `licenses.html` 1664B / `licenses.txt` 949B / `licenses.pdf` 109592B，PDF 头 `%PDF-1.4`、1 页。
+  - 生产部署（后端，`da8b866`）：上传 `api/export_lib.php` + `api/export_pack.php`；前端无改动，dist 与 `.build-info` 不变。用户已在生产实测「打包导出」正常。
 
 - [x] **PATCH 请求被 CDN 拒绝的修复（2026-11-16，已发布生产）**
   - 起因：验收采集源启停时，停用请求返回 400 且非 JSON。直连复现得到 `HTTP/1.1 400`、`Server: Tengine`、`X-Swift-Error: request parse msg error`，说明阿里云 CDN 直接把 PATCH 拒在边缘，请求根本没到 PHP。同一时刻 DELETE（无 body）与 PUT 都能正常回 401，只有 PATCH 被拦。
