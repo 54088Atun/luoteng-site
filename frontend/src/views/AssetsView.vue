@@ -28,6 +28,13 @@
           {{ t.name || t.code }}<template v-if="t.count">（{{ t.count }}）</template>
         </option>
       </select>
+      <select v-model="ratio" class="assets__select" aria-label="画面比例" @change="search">
+        <option value="">全部比例</option>
+        <option value="landscape">横图</option>
+        <option value="portrait">竖图</option>
+        <option value="square">方图</option>
+        <option value="wide">超宽（≥2:1）</option>
+      </select>
       <select v-model="license" class="assets__select" aria-label="许可" @change="search">
         <option value="">全部许可</option>
         <option v-for="l in filters.licenses" :key="l.code" :value="l.code">
@@ -85,16 +92,19 @@
       </router-link>
     </div>
 
-    <div v-if="totalPages > 1" class="assets__pager">
-      <button :disabled="page <= 1" @click="go(page - 1)">上一页</button>
-      <span class="assets__pageinfo">{{ page }} / {{ totalPages }}</span>
-      <button :disabled="page >= totalPages" @click="go(page + 1)">下一页</button>
+    <!-- 无限滚动：滚到底自动追加；按钮兜底，观察器不可用时仍能继续加载 -->
+    <div v-if="hasMore" ref="moreRef" class="assets__more">
+      <p v-if="error && list.length" class="assets__more-error">{{ error }}</p>
+      <button class="assets__btn" :disabled="loadingMore" @click="loadMore">
+        {{ loadingMore ? '正在加载…' : '加载更多' }}
+      </button>
     </div>
+    <p v-else-if="list.length" class="assets__state assets__state--end">已加载全部 {{ total }} 件</p>
   </section>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAssetApi, assetPreview } from '@/api/assets'
 import { useSeo } from '@/composables/useSeo'
@@ -124,13 +134,18 @@ const total = ref(0)
 const page = ref(1)
 const totalPages = ref(1)
 const loading = ref(false)
+const loadingMore = ref(false)
 const error = ref('')
+
+/** 还有下一页才显示「加载更多」，也是无限滚动的判定条件 */
+const hasMore = computed<boolean>(() => page.value < totalPages.value)
 
 const filters = ref<AssetFilterSets>({ licenses: [], sources: [], kinds: [], topics: [] })
 
 const q = ref('')
 const kind = ref('')
 const topic = ref('')
+const ratio = ref('')
 const license = ref('')
 const source = ref('')
 const sort = ref('latest')
@@ -158,8 +173,14 @@ const topicOptions = computed<AssetFilterOption[]>(() => filters.value.topics)
 
 const LIMIT = 24
 
-async function load() {
-  loading.value = true
+/** reset=true 时回到第 1 页并替换列表；false 时按当前页码追加 */
+async function load(reset = false) {
+  if (reset) {
+    page.value = 1
+    loading.value = true
+  } else {
+    loadingMore.value = true
+  }
   error.value = ''
   try {
     const res = await getAssets({
@@ -168,6 +189,7 @@ async function load() {
       q: q.value,
       kind: kind.value,
       topic: topic.value,
+      ratio: ratio.value,
       license: license.value,
       source: source.value,
       sort: sort.value,
@@ -175,18 +197,22 @@ async function load() {
     })
     if (!res || res.success === false) {
       error.value = (res && res.message) || '加载失败'
-      list.value = []
+      if (reset) list.value = []
+      else page.value -= 1
       return
     }
     const data = res.data || {}
-    list.value = data.list || []
+    const rows: AssetRow[] = Array.isArray(data.list) ? data.list : []
+    list.value = reset ? rows : list.value.concat(rows)
     total.value = data.total || 0
     totalPages.value = data.totalPages || 1
   } catch {
     error.value = '加载失败，请稍后重试'
-    list.value = []
+    if (reset) list.value = []
+    else page.value -= 1
   } finally {
     loading.value = false
+    loadingMore.value = false
   }
 }
 
@@ -206,15 +232,13 @@ async function loadFilters() {
 }
 
 function search() {
-  page.value = 1
-  load()
+  void load(true)
 }
 
-function go(p: number) {
-  if (p < 1 || p > totalPages.value) return
-  page.value = p
-  load()
-  window.scrollTo({ top: 0 })
+function loadMore() {
+  if (!hasMore.value || loading.value || loadingMore.value) return
+  page.value += 1
+  void load()
 }
 
 function kindLabel(k: string): string {
@@ -226,10 +250,39 @@ function routeQueryQ(): string {
   return typeof route.query.q === 'string' ? route.query.q : ''
 }
 
+/* ---------------- 无限滚动：哨兵进入视口即追加下一页 ---------------- */
+const moreRef = ref<HTMLElement | null>(null)
+let moreObserver: IntersectionObserver | null = null
+
 onMounted(() => {
   q.value = routeQueryQ()
-  loadFilters()
-  load()
+  void loadFilters()
+  void load(true)
+
+  if (typeof IntersectionObserver !== 'undefined') {
+    moreObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) loadMore()
+      },
+      // 提前 400px 预取，滚动到底前下一批已就位
+      { rootMargin: '400px' }
+    )
+    // 哨兵是 v-if 渲染的，挂载/卸载都要重新绑定
+    watch(
+      moreRef,
+      (el) => {
+        if (!moreObserver) return
+        moreObserver.disconnect()
+        if (el) moreObserver.observe(el)
+      },
+      { flush: 'post' }
+    )
+  }
+})
+
+onBeforeUnmount(() => {
+  moreObserver?.disconnect()
+  moreObserver = null
 })
 
 watch(
@@ -322,6 +375,10 @@ watch(
 }
 .assets__btn:hover {
   opacity: 0.86;
+}
+.assets__btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 .assets__state {
   padding: 48px 0;
@@ -429,28 +486,21 @@ watch(
   background: #fef2f2;
   color: #b91c1c;
 }
-.assets__pager {
+.assets__more {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 16px;
+  gap: 10px;
   margin-top: 32px;
 }
-.assets__pager button {
-  height: 36px;
-  padding: 0 16px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-  cursor: pointer;
-}
-.assets__pager button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.assets__pageinfo {
-  font-size: 0.88rem;
+.assets__more-error {
+  margin: 0;
+  font-size: 0.86rem;
   color: var(--text-dim);
+}
+.assets__state--end {
+  padding-top: 32px;
+  font-size: 0.88rem;
 }
 @media (max-width: 640px) {
   .assets {

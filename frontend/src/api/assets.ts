@@ -8,6 +8,8 @@ export interface AssetListParams {
   kind?: string
   /** 受控题材 code（landscape / people / ... / other） */
   topic?: string
+  /** 画面比例：landscape（横）/ portrait（竖）/ square（方）/ wide（超宽 ≥2:1） */
+  ratio?: string
   license?: string
   source?: string
   commercial?: number | string

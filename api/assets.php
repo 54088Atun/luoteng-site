@@ -3,7 +3,7 @@
  * api/assets.php —— 素材库公开只读接口
  *
  * GET ?id=123                                 取单条（含许可卡、文件、标签）
- * GET ?page=1&limit=24&q=&kind=&license=&commercial=1&source=&topic=&sort=
+ * GET ?page=1&limit=24&q=&kind=&license=&commercial=1&source=&topic=&ratio=&sort=
  *      sort ∈ latest（默认）| quality | relevance
  *      relevance 需 q 至少 2 字（ngram 最小分词为 2），否则回落 quality
  *      topic ∈ 受控题材 code（landscape / people / ... / other）
@@ -177,6 +177,7 @@ $kind       = trim((string)($_GET['kind'] ?? ''));
 $license    = trim((string)($_GET['license'] ?? ''));
 $sourceCode = trim((string)($_GET['source'] ?? ''));
 $topic      = trim((string)($_GET['topic'] ?? ''));
+$ratio      = trim((string)($_GET['ratio'] ?? ''));
 $commercial = (int)($_GET['commercial'] ?? 0);
 $sort       = trim((string)($_GET['sort'] ?? ''));
 if (!in_array($sort, ['latest', 'quality', 'relevance'], true)) {
@@ -206,6 +207,20 @@ if ($topic !== '' && asset_topic_is_valid($topic)) {
     // 每条素材只有一个受控题材，用 EXISTS 避免 JOIN 造成重复行
     $where[]  = 'EXISTS (SELECT 1 FROM asset_tags at2 JOIN tags t2 ON t2.id = at2.tag_id WHERE at2.asset_id = a.id AND t2.slug = ?)';
     $params[] = asset_topic_db_slug($topic);
+}
+if ($ratio !== '' && in_array($ratio, ['landscape', 'portrait', 'square', 'wide'], true)) {
+    // 宽高缺失的行无法判断比例，直接排除，避免它们混进任何一档
+    $where[] = 'a.width IS NOT NULL AND a.height IS NOT NULL AND a.height > 0';
+    if ($ratio === 'landscape') {
+        $where[] = 'a.width > a.height * 1.05';
+    } elseif ($ratio === 'portrait') {
+        $where[] = 'a.height > a.width * 1.05';
+    } elseif ($ratio === 'square') {
+        // 与横/竖的阈值衔接：0.95〜1.05 视为方图，不重叠也不留空档
+        $where[] = 'a.width BETWEEN a.height * 0.95 AND a.height * 1.05';
+    } else {
+        $where[] = 'a.width >= a.height * 2';
+    }
 }
 if ($commercial === 1) {
     $where[] = 'l.commercial_ok = 1 AND l.tier <= 1';
