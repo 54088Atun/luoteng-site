@@ -1,5 +1,7 @@
 <template>
-  <nav class="navbar" :class="{ 'navbar--wide': isWideLayout }">
+  <nav class="navbar" :class="{ 'navbar--wide': isWideLayout, 'navbar--scrolled': scrolled }">
+    <!-- 胶囊底部的极光描边：滚动后淡入，提示"已离开首屏" -->
+    <span class="nav-edge" aria-hidden="true"></span>
     <div v-if="menuOpen" class="nav-backdrop" @click="closeMenu"></div>
 
     <router-link to="/" class="nav-logo">
@@ -135,6 +137,9 @@ const { config } = useSiteStatus()
 const { getNav } = useSiteApi()
 
 const menuOpen = ref(false)
+// 滚动后胶囊收紧：首屏留出呼吸感，离开首屏后给内容让位
+const scrolled = ref(false)
+let scrollHandler: () => void = () => {}
 // A-02：导航项来自后台配置（api/nav.php）；加载失败时使用本地默认四项
 const navItems = ref<NavItem[]>([
   { id: 'home', label: '首页', type: 'internal', path: '/', match: 'exact' },
@@ -194,10 +199,19 @@ onMounted(() => {
   loadNav()
   // 打开菜单时同步一次服务端会话，避免登录/登出后菜单状态滞后
   window.addEventListener('keydown', onMenuKeydown)
+
+  // 滚动状态：只在阈值附近切换一次，避免每帧写 class
+  scrollHandler = () => {
+    const next = window.scrollY > 28
+    if (next !== scrolled.value) scrolled.value = next
+  }
+  scrollHandler()
+  window.addEventListener('scroll', scrollHandler, { passive: true })
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onMenuKeydown)
+  window.removeEventListener('scroll', scrollHandler)
 })
 
 function onMenuKeydown(e: KeyboardEvent): void {
@@ -246,38 +260,105 @@ async function logoutAndClose(): Promise<void> {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.9rem 2rem;
   gap: 1rem;
-  position: relative;
+  flex-wrap: nowrap;
+
+  /* 悬浮玻璃胶囊：吸顶，左右留边，圆角与内阴影一起把顶栏从页面里"拎"出来 */
+  position: sticky;
+  top: 14px;
   z-index: 100;
-  flex-wrap: wrap;
-  border-bottom: 1px solid var(--line);
+  width: calc(100% - clamp(20px, 4vw, 48px));
+  max-width: 1440px;
+  margin: 14px auto 0;
+  padding: 9px 10px 9px 18px;
+
+  border: 1px solid var(--glass-line);
+  border-radius: 18px;
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--surface) 82%, transparent) 0%,
+      color-mix(in srgb, var(--surface) 58%, transparent) 100%
+    );
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(24px) saturate(170%);
+  box-shadow:
+    0 14px 44px -26px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 var(--glass-highlight);
+  transition:
+    padding var(--dur-base) var(--ease-soft),
+    background var(--dur-base) var(--ease-soft),
+    border-color var(--dur-base) var(--ease-soft),
+    box-shadow var(--dur-base) var(--ease-soft);
 }
 
-/* 主页：顶栏对齐编辑式 1440 版心，与首屏栅格同一条左右基线。
-   width: 100% 不可省略：顶栏是纵向 flex 容器的子项，只写 max-width + margin:auto
-   会因 auto 外边距吸收剩余空间而收缩到内容宽度，导致内部导航与工具簇重叠。 */
+[data-theme='light'] .navbar {
+  box-shadow:
+    0 14px 36px -26px rgba(18, 24, 60, 0.32),
+    inset 0 1px 0 var(--glass-highlight);
+}
+
+/* 滚动后：胶囊收紧、底色加深，视觉重心从"首屏一部分"变成"浮在内容上的工具条" */
+.navbar--scrolled {
+  top: 10px;
+  padding-block: 6px;
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--glass-line));
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--surface) 92%, transparent) 0%,
+      color-mix(in srgb, var(--surface) 76%, transparent) 100%
+    );
+}
+
+/* 底部极光描边：只在滚动后出现 */
+.nav-edge {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -1px;
+  height: 1px;
+  border-radius: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--accent) 70%, transparent),
+    color-mix(in srgb, var(--accent2) 60%, transparent),
+    transparent
+  );
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease-out);
+  pointer-events: none;
+}
+
+.navbar--scrolled .nav-edge {
+  opacity: 1;
+}
+
+/* 全宽版式：胶囊本身已是 1440 版心，这里不再追加左右留白 */
 .navbar--wide {
-  width: 100%;
-  max-width: 1440px;
-  margin-inline: auto;
-  padding-inline: clamp(20px, 5vw, 84px);
+  padding-inline: 18px;
 }
 
 .nav-logo {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.6rem;
   color: inherit;
   text-decoration: none;
   flex: none;
+  padding-right: 4px;
 }
 
+/* logo 镶一圈极光边，避免小图标在深底上糊成一团方块 */
 .nav-logo img {
-  width: 28px;
-  height: 28px;
-  border-radius: 4px;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
   object-fit: cover;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent),
+    0 6px 18px -8px color-mix(in srgb, var(--accent) 70%, transparent);
 }
 
 /* 两行品牌字标：站名 + 等宽英文小字 */
@@ -292,14 +373,15 @@ async function logoutAndClose(): Promise<void> {
   font-weight: 700;
   color: var(--text);
   white-space: nowrap;
+  letter-spacing: 0.01em;
 }
 
 .nav-logo small {
   font-family: var(--font-mono);
   font-size: 0.62rem;
-  letter-spacing: 0.14em;
-  color: var(--text-3);
-  font-weight: 400;
+  letter-spacing: 0.16em;
+  color: color-mix(in srgb, var(--accent) 72%, var(--text-3));
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -319,10 +401,10 @@ async function logoutAndClose(): Promise<void> {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
-  gap: 0.5rem 1.5rem;
+  gap: 0.25rem;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   pointer-events: auto;
 }
 
@@ -332,8 +414,11 @@ async function logoutAndClose(): Promise<void> {
   text-decoration: none;
   font-size: 0.85rem;
   position: relative;
-  padding: 0.25rem 0;
-  transition: color var(--dur-fast) var(--ease-out);
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
 }
 
 /* 英文小字：等宽 + 松字距，承担技术注释感 */
@@ -342,17 +427,47 @@ async function logoutAndClose(): Promise<void> {
   font-family: var(--font-mono);
   font-size: 0.6rem;
   font-style: normal;
-  letter-spacing: 0.08em;
-  opacity: 0.65;
+  letter-spacing: 0.1em;
+  opacity: 0.6;
   text-align: center;
   line-height: 1;
   margin-top: 3px;
 }
 
-/* 激活态只用字色一种强调方式，不叠加下划线或加粗 */
+/* 激活态：胶囊底色 + 字色，再用一条极光短线做重音 */
+.nav-links a::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  transform: translateX(-50%) scaleX(0);
+  transform-origin: 50% 50%;
+  transition: transform var(--dur-base) var(--ease-spring);
+  opacity: 0.95;
+}
+
 .nav-links a:hover,
 .nav-links a.active {
   color: var(--text);
+}
+
+.nav-links a:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.nav-links a.active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.nav-links a:hover::after,
+.nav-links a.active::after {
+  transform: translateX(-50%) scaleX(1);
 }
 
 /* 工具 + 账号组合簇（桌面靠右，移动端回归文档流） */
@@ -386,7 +501,7 @@ async function logoutAndClose(): Promise<void> {
   align-items: center;
   gap: 0.6rem;
   padding-left: 0.75rem;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
 }
 
 .pa-user {
@@ -432,37 +547,41 @@ async function logoutAndClose(): Promise<void> {
 }
 
 .btn {
-  padding: 0.45rem 1rem;
-  border-radius: 4px;
-  border: 1px solid var(--line);
-  background: transparent;
+  padding: 0.42rem 1rem;
+  border-radius: 999px;
+  border: 1px solid var(--glass-line);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
   color: var(--text);
   cursor: pointer;
   font-size: 0.85rem;
   transition:
     border-color var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out),
-    background-color var(--dur-fast) var(--ease-out);
+    background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
   font-family: inherit;
 }
 
 .btn:hover {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 58%, transparent);
   color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
-/* 主操作改用实色强调，不再使用双色渐变 */
+/* 主操作：极光双色渐变 + 自身发光，是胶囊里唯一的实色块 */
 .btn-register {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 120%);
+  border-color: transparent;
   color: var(--accent-ink);
   font-weight: 600;
+  box-shadow: 0 10px 26px -14px color-mix(in srgb, var(--accent) 85%, transparent);
 }
 
 .btn-register:hover {
-  background: var(--accent2);
-  border-color: var(--accent2);
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 120%);
+  filter: brightness(1.08);
   color: var(--accent-ink);
+  box-shadow: 0 12px 30px -12px color-mix(in srgb, var(--accent) 90%, transparent);
 }
 
 .btn-logout:hover {
@@ -477,8 +596,8 @@ async function logoutAndClose(): Promise<void> {
 }
 
 .nav-avatar-wrap {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: var(--surface);
   display: flex;
@@ -486,6 +605,7 @@ async function logoutAndClose(): Promise<void> {
   justify-content: center;
   overflow: hidden;
   flex: none;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .nav-avatar {
@@ -548,7 +668,12 @@ async function logoutAndClose(): Promise<void> {
 /* 中窄屏紧凑化：导航收窄字距并隐藏英文小字，避免与右侧工具簇挤压换行 */
 @media (max-width: 1100px) and (min-width: 901px) {
   .nav-links {
-    gap: 0.5rem 1rem;
+    gap: 0;
+  }
+
+  .nav-links a {
+    padding: 0.32rem 0.5rem;
+    font-size: 0.8rem;
   }
 
   .nav-links a i {
@@ -561,13 +686,25 @@ async function logoutAndClose(): Promise<void> {
    导航链接与右侧工具簇会因空间不足相互挤压换行。 */
 @media (max-width: 900px) {
   .navbar {
-    padding: 0.7rem 1rem;
+    /* backdrop-filter 会让 position: fixed 的抽屉以胶囊为包含块，必须在这里关掉；
+       改用高不透明度的底色，视觉上仍是同一块玻璃 */
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: color-mix(in srgb, var(--surface) 96%, transparent);
+    padding: 7px 8px 7px 14px;
+    border-radius: 16px;
+    top: 10px;
+    margin-top: 10px;
     flex-wrap: nowrap;
+  }
+
+  .navbar--scrolled {
+    padding-block: 6px;
   }
 
   /* 主页顶栏与首屏栅格保持同一左右留白 */
   .navbar--wide {
-    padding-inline: clamp(20px, 5vw, 84px);
+    padding-inline: 14px;
   }
 
   .nav-logo__name {
@@ -666,9 +803,11 @@ async function logoutAndClose(): Promise<void> {
     gap: 0;
     max-height: 100%;
     padding: 72px 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
-    background: var(--bg);
-    border-bottom: 1px solid var(--border);
-    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.18);
+    background:
+      radial-gradient(120% 60% at 10% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%),
+      color-mix(in srgb, var(--bg) 96%, transparent);
+    border-bottom: 1px solid var(--glass-line);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     transform: translateY(-110%);
@@ -701,9 +840,9 @@ async function logoutAndClose(): Promise<void> {
     padding-left: 0;
     order: -1;
     flex-wrap: wrap;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 14px;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-line);
+    border-radius: 16px;
     padding: 0.8rem;
     gap: 0.6rem;
   }
@@ -779,12 +918,18 @@ async function logoutAndClose(): Promise<void> {
 
   .nav-links a {
     width: 100%;
-    padding: 0.8rem 0.4rem;
-    border-bottom: 1px solid var(--border);
+    padding: 0.8rem 0.9rem;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
     font-size: 1rem;
     display: flex;
     align-items: baseline;
     justify-content: space-between;
+  }
+
+  .nav-links a:hover {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    border-radius: 12px;
   }
 
   .nav-links a i {

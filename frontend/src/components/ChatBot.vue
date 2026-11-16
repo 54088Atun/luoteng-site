@@ -1746,4 +1746,39 @@ onBeforeUnmount(() => {
     height: 70vh;
   }
 }
+
+/* ---------- 极光玻璃皮肤 ---------- */
+.chat-panel {
+  border: 1px solid var(--glass-line);
+  border-radius: 20px;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  backdrop-filter: blur(28px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 40px 80px -40px rgba(0, 0, 0, 0.95),
+    0 0 60px -30px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* 头部：从纯色块换成极光渐变条 */
+.chat-header {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  box-shadow: 0 12px 28px -20px color-mix(in srgb, var(--accent) 95%, transparent);
+}
+
+.chat-body {
+  background: transparent;
+}
+
+.jump-latest {
+  border: 1px solid var(--glass-line);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.chat-input {
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 45%, transparent);
+}
 </style>

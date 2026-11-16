@@ -406,5 +406,108 @@ function showMessage(text: string, type: string): void {
     padding: 1.25rem;
   }
 }
+
+/* ---------- 极光玻璃皮肤 ---------- */
+.contact-box,
+.feedback-form,
+.related-card {
+  border: 1px solid var(--glass-line);
+  border-radius: 20px;
+  background: var(--glass-bg-soft);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+
+.contact-box {
+  padding: 3.2rem 2rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.contact-box::before {
+  content: '';
+  position: absolute;
+  top: -60%;
+  left: 50%;
+  width: 120%;
+  height: 120%;
+  transform: translateX(-50%);
+  background: radial-gradient(
+    circle at 50% 32%,
+    color-mix(in srgb, var(--accent) 22%, transparent),
+    transparent 62%
+  );
+  pointer-events: none;
+}
+
+.contact-icon {
+  position: relative;
+  font-size: 3.2rem;
+  filter: drop-shadow(0 8px 22px color-mix(in srgb, var(--accent) 55%, transparent));
+}
+
+.contact-email {
+  position: relative;
+  border-radius: 999px;
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  font-family: var(--font-mono);
+  transition:
+    border-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-spring);
+}
+
+.contact-email:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 16px 36px -22px color-mix(in srgb, var(--accent) 95%, transparent),
+    0 0 0 4px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.feedback-form textarea,
+.feedback-form input[type='text'],
+.captcha-input {
+  border: 1px solid var(--glass-line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+
+.feedback-form textarea:focus,
+.feedback-form input[type='text']:focus,
+.captcha-input:focus {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.captcha-box {
+  border-radius: 12px;
+  border-color: var(--glass-line);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+
+.fb-submit {
+  border-radius: 999px;
+  color: var(--accent-ink);
+  box-shadow: 0 16px 34px -20px color-mix(in srgb, var(--accent) 95%, transparent);
+}
+
+.fb-submit:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.related-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 48%, transparent);
+  color: var(--text);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 22px 46px -30px color-mix(in srgb, var(--accent) 80%, transparent);
+}
+
+.feedback-section h2,
+.related-section h2 {
+  letter-spacing: -0.01em;
+}
 </style>
 

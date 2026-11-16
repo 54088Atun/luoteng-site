@@ -23,42 +23,44 @@ import { useThemeStore } from '@/stores/theme'
 
 const theme = useThemeStore()
 
-// 三套强调色（低饱和莫兰迪）：展示名 + 色点（浅色主色）
+// 三套极光双色：展示名 + 色点（取深色主题下的主色，暗底上最准）
 const OPTIONS = [
-  { key: 'gold', name: '赭金', dot: '#8f5e1e' },
-  { key: 'teal', name: '青灰', dot: '#5f7a85' },
-  { key: 'rose', name: '灰粉', dot: '#9d7a8c' }
+  { key: 'aurora', name: '紫电', dot: '#8b6bff' },
+  { key: 'nova', name: '星玫', dot: '#ff5fa2' },
+  { key: 'jade', name: '极昼', dot: '#34e0b0' }
 ]
 
-const label = computed(() => OPTIONS.find((o) => o.key === theme.accent)?.name || '赭金')
+const label = computed(() => OPTIONS.find((o) => o.key === theme.accent)?.name || '紫电')
 </script>
 
 <style scoped>
 .accent-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.35rem 0.6rem;
-  border-radius: 4px;
-  border: 1px solid var(--line);
-  background: transparent;
+  gap: 0.4rem;
+  padding: 0.4rem 0.65rem;
+  border-radius: 10px;
+  border: 1px solid var(--glass-line);
+  background: color-mix(in srgb, var(--surface) 42%, transparent);
   color: var(--text-dim);
   cursor: pointer;
   font-size: 0.8rem;
   transition:
     border-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
+    color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
   white-space: nowrap;
 }
 
 .accent-toggle:hover {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
   color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .accent-swatches {
   display: inline-flex;
-  gap: 2px;
+  gap: 3px;
   line-height: 1;
 }
 
@@ -67,12 +69,13 @@ const label = computed(() => OPTIONS.find((o) => o.key === theme.accent)?.name |
   height: 9px;
   border-radius: 50%;
   border: 1.5px solid transparent;
+  box-shadow: 0 0 6px -1px currentColor;
   transition: transform 0.2s;
 }
 
 .accent-swatches i.on {
-  border-color: var(--text);
-  transform: scale(1.25);
+  border-color: color-mix(in srgb, var(--text) 80%, transparent);
+  transform: scale(1.28);
 }
 
 .accent-label {

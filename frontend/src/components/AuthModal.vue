@@ -382,4 +382,72 @@ async function handleRegister(): Promise<void> {
 .auth-message.error {
   color: #f66;
 }
+
+/* ---------- 极光玻璃皮肤 ---------- */
+.auth-modal-overlay {
+  background: rgba(3, 5, 16, 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.auth-modal {
+  max-width: 440px;
+  padding: 1.75rem;
+  border: 1px solid var(--glass-line);
+  border-radius: 22px;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  backdrop-filter: blur(26px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 60px 100px -60px rgba(0, 0, 0, 0.95),
+    0 0 70px -36px color-mix(in srgb, var(--accent) 60%, transparent);
+  overflow: hidden;
+}
+
+.auth-modal::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 22px;
+  right: 22px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--accent) 65%, transparent) 35%,
+    color-mix(in srgb, var(--accent2) 45%, transparent) 65%,
+    transparent
+  );
+}
+
+.auth-tabs {
+  border-bottom: 1px solid var(--line);
+}
+
+.auth-tab.active {
+  font-weight: 700;
+}
+
+.auth-form input {
+  border: 1px solid var(--glass-line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  transition: border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+}
+
+.auth-form input:focus {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.auth-submit {
+  border-radius: 999px;
+  padding: 0.78rem;
+  box-shadow: 0 16px 32px -20px color-mix(in srgb, var(--accent) 95%, transparent);
+}
+
+.auth-modal-close:hover {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
 </style>

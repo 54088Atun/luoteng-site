@@ -512,4 +512,85 @@ onBeforeUnmount(() => {
     transform: translateY(24px);
   }
 }
+
+/* ---------- 极光玻璃皮肤 ---------- */
+.quick-trigger {
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: var(--glass-bg-soft);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.quick-trigger:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+.quick-trigger-kbd {
+  border-color: var(--glass-line);
+  background: transparent;
+  color: var(--text-3);
+}
+
+.qn-mask {
+  background: rgba(3, 5, 16, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* 面板：一块悬在极光之上的玻璃 */
+.qn-panel {
+  border: 1px solid var(--glass-line);
+  border-radius: 20px;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  backdrop-filter: blur(28px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 50px 100px -50px rgba(0, 0, 0, 0.95),
+    0 0 80px -40px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.qn-input-wrap {
+  border-bottom: 1px solid var(--line);
+  padding: 1rem 1.1rem;
+}
+
+.qn-input {
+  font-size: 1.05rem;
+}
+
+.qn-input-wrap:focus-within .qn-search-icon {
+  color: var(--accent);
+}
+
+.qn-esc,
+.qn-footer kbd {
+  border-color: var(--glass-line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+}
+
+.qn-item {
+  border-radius: 12px;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.qn-item.active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.qn-item-name mark {
+  color: var(--accent2);
+}
+
+.qn-footer {
+  border-top: 1px solid var(--line);
+}
 </style>

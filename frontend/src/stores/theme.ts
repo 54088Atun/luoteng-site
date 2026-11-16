@@ -13,14 +13,14 @@ import { defineStore } from 'pinia'
  * 本 store 只负责后续切换与持久化，两者必须使用同一组 key（见下方常量）。
  */
 export type ThemeMode = 'light' | 'dark' | 'system'
-export type AccentKey = 'gold' | 'teal' | 'rose'
+export type AccentKey = 'aurora' | 'nova' | 'jade'
 /** 实际生效的主题（system 解析后只会是 light / dark） */
 export type ResolvedTheme = 'light' | 'dark'
 
 const STORAGE_KEY = 'luto-theme'
 const ACCENT_KEY = 'luto-accent'
 const VALID_THEMES: readonly ThemeMode[] = ['light', 'dark', 'system']
-const VALID_ACCENTS: readonly AccentKey[] = ['gold', 'teal', 'rose']
+const VALID_ACCENTS: readonly AccentKey[] = ['aurora', 'nova', 'jade']
 /** 循环切换顺序（cycle() 用） */
 const THEME_CYCLE: readonly ThemeMode[] = ['light', 'dark', 'system']
 
@@ -40,7 +40,18 @@ function resolveTheme(value: ThemeMode): ResolvedTheme {
 
 // 站点默认暗色主题：未设置过偏好的访客直接进入深色，仍可在顶栏切换为浅色/跟随系统
 const DEFAULT_THEME: ThemeMode = 'dark'
-const DEFAULT_ACCENT: AccentKey = 'gold'
+const DEFAULT_ACCENT: AccentKey = 'aurora'
+
+/* 明暗切换时给全站挂一个短暂生效的过渡类（见 aurora.css）：
+   直接切 data-theme 会让所有颜色瞬变，硬得像断电。 */
+let switchTimer: number | undefined
+function withThemeTransition(fn: () => void): void {
+  const root = document.documentElement
+  root.classList.add('theme-switching')
+  fn()
+  window.clearTimeout(switchTimer)
+  switchTimer = window.setTimeout(() => root.classList.remove('theme-switching'), 340)
+}
 
 export const useThemeStore = defineStore('theme', () => {
   const stored = localStorage.getItem(STORAGE_KEY)
@@ -66,7 +77,7 @@ export const useThemeStore = defineStore('theme', () => {
     if (!isThemeMode(value)) return
     mode.value = value
     localStorage.setItem(STORAGE_KEY, value)
-    apply(value)
+    withThemeTransition(() => apply(value))
   }
 
   function setAccent(value: AccentKey): void {

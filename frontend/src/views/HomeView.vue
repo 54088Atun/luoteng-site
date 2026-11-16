@@ -2,11 +2,30 @@
   <div class="home-page">
     <!-- 1) Hero：左品牌字标 + 右站点元信息（底对齐） -->
     <section id="hero" class="hero">
+      <!-- 首屏实拍底：极光夜空实拍，缓慢漂移；上面压一层底色渐变保证左栏文字可读 -->
+      <div class="hero__bg" aria-hidden="true">
+        <img
+          class="hero__photo"
+          src="/images/hero-aurora.jpg"
+          alt=""
+          fetchpriority="high"
+          decoding="async"
+        />
+        <AuroraCanvas class="hero__aurora" />
+        <span class="hero__veil"></span>
+      </div>
+      <!-- 首屏背后的一枚极光弧：唯一的大面积光源，锁住视线 -->
+      <div class="hero__halo" aria-hidden="true"></div>
       <div class="wrap">
         <div class="hero__inner">
           <div class="hero__lead">
+            <p class="hero__kicker">
+              <i aria-hidden="true"></i>
+              数字自留地 · LUTO SHARE
+            </p>
             <h1 class="lockup">
-              <span class="lockup__display">陆筒</span>
+              <span class="lockup__glow" aria-hidden="true">陆筒</span>
+              <span class="lockup__display aurora-text">陆筒</span>
               <span class="lockup__sub">分享</span>
             </h1>
             <div class="hero__baseline" aria-hidden="true"></div>
@@ -67,6 +86,7 @@
 
     <!-- 3) 素材库：最近入库目录行，数据来自接口 -->
     <section id="works" ref="worksRef" class="section">
+      <div class="section__ambient section__ambient--right" aria-hidden="true"></div>
       <div class="wrap">
         <div class="head">
           <h2 class="head__title">素材库</h2>
@@ -135,6 +155,7 @@
 
     <!-- 4) 小玩意入口 -->
     <section id="mini-pages" ref="miniRef" class="section">
+      <div class="section__ambient section__ambient--left" aria-hidden="true"></div>
       <div class="wrap">
         <div class="head">
           <h2 class="head__title">小玩意</h2>
@@ -171,6 +192,7 @@ import { useScrollRevealGroup } from '@/composables/useScrollReveal'
 import { useMaintenance } from '@/composables/useMaintenance'
 import { thumbSrcset } from '@/utils/imageUrl'
 import BannerCarousel from '@/components/BannerCarousel.vue'
+import AuroraCanvas from '@/components/AuroraCanvas.vue'
 
 /** 首页目录行用到的素材字段 */
 interface HomeAsset extends AssetLike {
@@ -311,18 +333,18 @@ const miniPages: MiniPage[] = [
   --page-max: 1440px;
   --gutter: clamp(20px, 5vw, 84px);
   --grid-gap: clamp(16px, 1.4vw, 28px);
-  --space-section: clamp(88px, 12vw, 188px);
+  --space-section: clamp(76px, 9vw, 156px);
   --display: clamp(56px, 8.6vw, 128px);
   --h2: clamp(24px, 2.6vw, 34px);
   --body-l: clamp(16px, 1.15vw, 19px);
   --mono: 12px;
 
-  /* 结构线颜色：用 color-mix 从文字色派生，明暗主题自动反向，不写死色值。
-     三档层级从严到淡：区块表头线(--line-strong) > 页边竖线(7%) > 分栏线(4%)。
-     分栏线取 4% 而非更淡：叠在 #faf7f1 上约产生 9/255 的明度差，
-     低于 3.5% 时在低端屏上会直接看不见。 */
-  --rule-edge: color-mix(in srgb, var(--text) 7%, transparent);
-  --rule-col: color-mix(in srgb, var(--text) 4%, transparent);
+  /* 结构线颜色：从强调色派生，明暗主题自动反向，不写死色值。
+     三档层级从严到淡：区块表头线(--line-strong) > 页边竖线 > 分栏线。
+     极光体系下这些线不再承担「印刷网格」的质感，而是一层很淡的冷光结构，
+     因此改用 accent 混合，透明度压到 16% / 7% 两档。 */
+  --rule-edge: color-mix(in srgb, var(--accent) 12%, transparent);
+  --rule-col: color-mix(in srgb, var(--accent) 5%, transparent);
 }
 
 /* 基础重置用 :where() 包裹：:where() 不贡献特异性，重置权重降到与单类选择器同级，
@@ -352,14 +374,74 @@ const miniPages: MiniPage[] = [
 
 /* ---------- 1) Hero ---------- */
 .hero {
-  /* 不用不透明底色：否则会遮住 body 上的纸纹层，首屏成为唯一没有颗粒感的一块 */
+  /* 不用不透明底色：否则会遮住 body 上的极光层，首屏成为唯一没有光的一块 */
   background-color: transparent;
-  background-image: radial-gradient(
-    120% 80% at 12% 0%,
-    color-mix(in srgb, var(--accent) 5%, transparent),
-    transparent 62%
-  );
+  background-image:
+    radial-gradient(56% 72% at 12% 6%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%),
+    radial-gradient(42% 54% at 82% -4%, color-mix(in srgb, var(--accent2) 11%, transparent), transparent 66%);
   padding-block-end: clamp(40px, 5vw, 72px);
+}
+
+/* 极光弧：一枚缓慢自转的锥形光环，压在字标背后。
+   只在首屏出现，且 opacity 压得很低——它的作用是给大字一个"发光环境"，
+   而不是自己成为主角。 */
+.hero__halo {
+  position: absolute;
+  top: -16vmax;
+  left: -12vmax;
+  z-index: 0;
+  width: 74vmax;
+  height: 74vmax;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(
+    from 200deg at 50% 50%,
+    transparent 0deg,
+    color-mix(in srgb, var(--accent) 42%, transparent) 58deg,
+    color-mix(in srgb, var(--accent2) 30%, transparent) 132deg,
+    color-mix(in srgb, var(--aurora-c) 18%, transparent) 208deg,
+    transparent 286deg
+  );
+  filter: blur(64px) saturate(140%);
+  opacity: 0.34;
+  animation: haloSpin 46s linear infinite;
+  will-change: transform;
+}
+
+[data-theme='light'] .hero__halo {
+  opacity: 0.2;
+}
+
+@keyframes haloSpin {
+  from { transform: rotate(0deg) scale(1); }
+  to   { transform: rotate(360deg) scale(1); }
+}
+
+/* 首屏导语标签：一颗发光点 + 等宽大写，替代原先一上来就是巨字的单调 */
+.hero__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: clamp(18px, 2vw, 26px);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--accent) 62%, var(--text-3));
+}
+
+.hero__kicker i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 80%, transparent);
+  animation: kickerPulse 2.8s var(--ease-soft) infinite;
+}
+
+@keyframes kickerPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.55; transform: scale(0.82); }
 }
 
 .hero__inner {
@@ -379,40 +461,80 @@ const miniPages: MiniPage[] = [
 
 .lockup {
   display: block;
+  position: relative;
+  width: fit-content;
+}
+
+/* 字标的重影：同样的字再复制一层、模糊成大团光，垫在渐变大字背后。
+   用重影而不是 text-shadow，是因为渐变字用 background-clip 填充后，
+   text-shadow 会被透明文字一起吃掉，完全看不见。 */
+.lockup__glow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  font-size: var(--display);
+  font-weight: 700;
+  line-height: 0.96;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: var(--accent);
+  filter: blur(38px);
+  opacity: 0.55;
+  pointer-events: none;
+  user-select: none;
+}
+
+[data-theme='light'] .lockup__glow {
+  opacity: 0.32;
+  filter: blur(46px);
 }
 
 .lockup__display {
+  position: relative;
+  z-index: 1;
   display: block;
   font-size: var(--display);
   font-weight: 700;
-  line-height: .96;
-  letter-spacing: -.02em;
+  line-height: 0.96;
+  letter-spacing: -0.035em;
   color: var(--text);
   word-break: keep-all;
 }
 
 .lockup__sub {
+  position: relative;
+  z-index: 1;
   display: block;
   font-size: clamp(20px, 2vw, 28px);
   font-weight: 700;
-  letter-spacing: .18em;
-  color: var(--text-3);
-  margin-top: 6px;
+  letter-spacing: 0.26em;
+  color: color-mix(in srgb, var(--text-3) 70%, var(--accent));
+  margin-top: 10px;
   padding-left: 4px;
   word-break: keep-all;
 }
 
+/* 字标与正文之间的分界：从极光渐变到透明，右边自然消失 */
 .hero__baseline {
-  border-top: 1px solid var(--line);
+  height: 1px;
+  border-top: 0;
   margin-top: clamp(14px, 1.6vw, 22px);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 62%, transparent) 0%,
+    color-mix(in srgb, var(--accent2) 34%, transparent) 46%,
+    transparent 88%
+  );
 }
 
 .hero__lead-text {
   font-size: var(--body-l);
-  line-height: 1.75;
+  line-height: 1.78;
   color: var(--text-dim);
-  max-width: 32em;
+  max-width: 33em;
   margin-top: clamp(20px, 2.4vw, 32px);
+  letter-spacing: 0.01em;
 }
 
 .hero__cta {
@@ -422,32 +544,41 @@ const miniPages: MiniPage[] = [
   margin-top: clamp(28px, 3.2vw, 44px);
 }
 
+/* 按钮：胶囊形。主按钮是整页唯一的实色渐变块，副按钮是玻璃片 */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 48px;
-  padding: 0 26px;
+  min-height: 50px;
+  padding: 0 28px;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: 999px;
   font-size: 15px;
   font-weight: 700;
   white-space: nowrap;
   transition:
     background-color var(--dur-fast) var(--ease-out),
     border-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
+    color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-spring);
 }
 
 .btn--primary {
-  background-color: var(--text);
-  color: var(--bg);
+  background-color: var(--accent);
+  background-image: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 128%);
+  color: var(--accent-ink);
+  box-shadow:
+    0 18px 40px -18px color-mix(in srgb, var(--accent) 90%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
 .btn--ghost {
-  background-color: transparent;
-  border-color: var(--line);
+  background-color: var(--glass-bg-soft);
+  border-color: var(--glass-line);
   color: var(--text);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
 }
 
 .btn:active {
@@ -456,17 +587,32 @@ const miniPages: MiniPage[] = [
 
 .btn:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
+/* 站点元信息：一小片玻璃，右对齐压在首屏右下角 */
 .hero__meta {
   grid-column: 10 / 13;
   align-self: end;
   text-align: right;
+  padding: 18px 20px;
+  border: 1px solid var(--glass-line);
+  border-radius: 16px;
+  background: var(--glass-bg-soft);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
 }
 
 .hero__meta-rule {
-  border-top: 1px solid var(--line);
+  height: 1px;
+  border-top: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--accent2) 46%, transparent) 60%,
+    color-mix(in srgb, var(--accent) 58%, transparent) 100%
+  );
 }
 
 .hero__meta-body {
@@ -480,12 +626,28 @@ const miniPages: MiniPage[] = [
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- 通用区块头（标题与元信息同一行） ---------- */
+/* ---------- 通用区块 ---------- */
 .section {
   padding-block: var(--space-section);
-  /* 满宽细横线：把 188px 的留白重新定义为「版面的空」，
-     而非一块什么都没有的同色区域（.section 满宽，故线条自然出血到视口边缘） */
-  border-top: 1px solid var(--line);
+  /* 区块之间的分隔不再是一根灰线，而是一道从左到右衰减的极光边 */
+  border-top: 0;
+}
+
+.section::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--accent) 34%, transparent) 26%,
+    color-mix(in srgb, var(--accent2) 24%, transparent) 62%,
+    transparent 100%
+  );
 }
 
 /* ---------- 印刷品结构层：页边竖线 + 12 列分栏线 ----------
@@ -533,9 +695,25 @@ const miniPages: MiniPage[] = [
   align-items: baseline;
   justify-content: space-between;
   gap: 8px 16px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--line-strong);
+  position: relative;
+  padding-bottom: 16px;
+  border-bottom: 0;
   margin-bottom: clamp(28px, 3vw, 48px);
+}
+
+.head::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 52%, transparent) 0%,
+    color-mix(in srgb, var(--accent2) 26%, transparent) 44%,
+    transparent 92%
+  );
 }
 
 .head__title {
@@ -543,8 +721,22 @@ const miniPages: MiniPage[] = [
   font-weight: 700;
   color: var(--text);
   line-height: 1.25;
+  letter-spacing: -0.015em;
   word-break: keep-all;
   text-wrap: balance;
+}
+
+/* 区块标题前的发光点：全站统一的"章节标记"，比编号更轻 */
+.head__title::before {
+  content: '';
+  display: inline-block;
+  width: 0.34em;
+  height: 0.34em;
+  margin-right: 0.55em;
+  vertical-align: 0.14em;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 75%, transparent);
 }
 
 .head__meta {
@@ -572,27 +764,33 @@ const miniPages: MiniPage[] = [
   margin-top: clamp(40px, 6vw, 96px);
 }
 
-/* 真实轮播组件：去掉自带的居中留白与阴影，服从本页栅格与细线体系 */
+/* 真实轮播组件：去掉自带的居中留白与阴影，服从本页栅格；
+   圆角与极光描边由页面统一给，让它看起来是一块"嵌进版面里的玻璃板" */
 .plate__wide :deep(.banner-carousel) {
   margin: 0;
   max-width: none;
-  border-radius: 2px;
-  box-shadow: none;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid var(--glass-line);
+  box-shadow:
+    0 34px 80px -46px color-mix(in srgb, var(--accent) 80%, transparent),
+    inset 0 1px 0 var(--glass-highlight);
 }
 
 .tag {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 24px;
-  padding: 0 10px;
-  background-color: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  color: var(--accent);
-  border: 1px dashed var(--line-strong);
-  border-radius: 4px;
+  height: 26px;
+  padding: 0 12px;
+  background-color: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  color: color-mix(in srgb, var(--accent) 86%, var(--text));
+  border: 1px solid color-mix(in srgb, var(--accent) 48%, transparent);
+  border-radius: 999px;
   font-size: 12px;
   line-height: 1;
   white-space: nowrap;
+  box-shadow: 0 0 20px -6px color-mix(in srgb, var(--accent) 80%, transparent);
 }
 
 .plate__copy {
@@ -637,20 +835,22 @@ const miniPages: MiniPage[] = [
    排名与热度两个角标压在封面上，正文里用热度条做长度对比，
    让「谁更热」一眼可比，而不只是靠数字大小判断。 */
 .hot {
-  /* 卡片浮起时的投影；深色主题见下方覆盖 */
-  --hot-lift: 0 16px 32px -20px rgba(28, 25, 23, 0.45);
+  /* 卡片浮起：深色投影压体积 + 一层强调色冷光，玻璃才有"被点亮"的感觉 */
+  --hot-lift:
+    0 30px 60px -32px rgba(0, 0, 0, 0.72),
+    0 0 46px -14px color-mix(in srgb, var(--accent) 55%, transparent);
   margin-bottom: clamp(24px, 2.6vw, 36px);
   padding-bottom: clamp(20px, 2.2vw, 28px);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 14%, var(--line));
   /* 数据异步到达后淡入，避免整块硬插入 */
   animation: hotIn var(--dur-slow) var(--ease-soft) both;
 }
 
-/* 深色底上墨色投影几乎不可见，换成更重的黑，浮起才有体积感。
-   选择器与站内其他组件保持一致用 html[data-theme='dark'] 前缀，
-   写 :global() 会被 scoped 编译吃掉后面的 .hot。 */
-html[data-theme='dark'] .hot {
-  --hot-lift: 0 16px 32px -20px rgba(0, 0, 0, 0.8);
+/* 浅色底上墨色投影会脏，换成更轻的冷灰 + 更弱的冷光 */
+html[data-theme='light'] .hot {
+  --hot-lift:
+    0 26px 46px -30px rgba(18, 24, 60, 0.28),
+    0 0 40px -18px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 @keyframes hotIn {
@@ -714,10 +914,13 @@ html[data-theme='dark'] .hot {
   display: flex;
   flex-direction: column;
   width: 100%;
-  background-color: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 4px;
+  background-color: var(--glass-bg-soft);
+  border: 1px solid var(--glass-line);
+  border-radius: 18px;
   overflow: hidden;
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
   transition:
     transform var(--dur-base) var(--ease-spring),
     border-color var(--dur-base) var(--ease-out),
@@ -736,7 +939,7 @@ html[data-theme='dark'] .hot {
   aspect-ratio: 16 / 10;
   overflow: hidden;
   background-color: var(--surface-hover);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 16%, var(--line));
 }
 
 .hot__cover img {
@@ -754,11 +957,13 @@ html[data-theme='dark'] .hot {
   top: 10px;
   display: inline-flex;
   align-items: center;
-  height: 24px;
-  padding-inline: 8px;
-  border-radius: 4px;
-  background-color: color-mix(in srgb, var(--bg) 76%, transparent);
-  backdrop-filter: blur(6px);
+  height: 26px;
+  padding-inline: 9px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--bg) 58%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   font-family: var(--font-mono);
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -767,17 +972,20 @@ html[data-theme='dark'] .hot {
 .hot__rank {
   left: 10px;
   justify-content: center;
-  min-width: 30px;
+  min-width: 32px;
   font-size: 13px;
   font-weight: 700;
-  letter-spacing: .02em;
+  letter-spacing: 0.02em;
   color: var(--text);
 }
 
-/* 榜首角标填强调色做重音，其余保持中性，避免整块花掉 */
+/* 榜首角标：极光渐变 + 自身发光，是全组唯一的彩色块 */
 .hot__item:first-child .hot__rank {
+  background-image: linear-gradient(135deg, var(--accent), var(--accent2));
   background-color: var(--accent);
+  border-color: transparent;
   color: var(--accent-ink);
+  box-shadow: 0 8px 22px -10px color-mix(in srgb, var(--accent) 90%, transparent);
 }
 
 .hot__score {
@@ -818,16 +1026,20 @@ html[data-theme='dark'] .hot {
 
 .hot__bar {
   display: block;
-  height: 2px;
-  margin-top: 12px;
-  background-color: var(--line);
+  height: 4px;
+  margin-top: 14px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--accent) 10%, var(--line));
   overflow: hidden;
 }
 
 .hot__bar-fill {
   display: block;
   height: 100%;
+  border-radius: 999px;
+  background-image: linear-gradient(90deg, var(--accent), var(--accent2));
   background-color: var(--accent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 70%, transparent);
   transition: width var(--dur-slow) var(--ease-soft);
 }
 
@@ -857,7 +1069,7 @@ html[data-theme='dark'] .hot {
   gap: 8px;
   margin-top: auto;
   padding-top: 12px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid color-mix(in srgb, var(--accent) 14%, var(--line));
   font-family: var(--font-mono);
   font-size: var(--mono);
   letter-spacing: .08em;
@@ -879,11 +1091,11 @@ html[data-theme='dark'] .hot {
 
 @media (hover: hover) {
   .hot__link:hover {
-    transform: translateY(-3px);
-    border-color: var(--line-strong);
+    transform: translateY(-6px);
+    border-color: color-mix(in srgb, var(--accent) 48%, transparent);
     box-shadow: var(--hot-lift);
   }
-  .hot__link:hover .hot__cover img { transform: scale(1.05); }
+  .hot__link:hover .hot__cover img { transform: scale(1.06); }
   .hot__link:hover .hot__foot { color: var(--accent); }
   .hot__link:hover .hot__foot-arrow {
     color: var(--accent);
@@ -977,10 +1189,10 @@ html[data-theme='dark'] .hot {
   margin-inline: -16px;
   padding-inline: 16px;
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
   font-family: var(--font-mono);
   font-size: var(--mono);
-  letter-spacing: .06em;
+  letter-spacing: 0.08em;
   color: var(--text-3);
 }
 
@@ -990,7 +1202,7 @@ html[data-theme='dark'] .hot {
 .works__cols > span:nth-child(4) { grid-column: 5; }
 
 .works li {
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 8%, var(--line));
 }
 
 .work {
@@ -1002,10 +1214,11 @@ html[data-theme='dark'] .hot {
   padding-block: 14px;
   margin-inline: -16px;
   padding-inline: 16px;
-  border-radius: 2px;
+  border-radius: 16px;
   /* 除设计稿的底色过渡外，补上滚动显现所需的位移/透明度过渡 */
   transition:
     background-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out),
     opacity var(--dur-slow) var(--ease-soft),
     transform var(--dur-slow) var(--ease-soft);
 }
@@ -1024,8 +1237,9 @@ html[data-theme='dark'] .hot {
   grid-column: 1;
   font-family: var(--font-mono);
   font-size: 13px;
-  color: var(--text-3);
+  color: color-mix(in srgb, var(--accent) 55%, var(--text-3));
   font-variant-numeric: tabular-nums;
+  transition: color var(--dur-base) var(--ease-out);
 }
 
 .work__thumb {
@@ -1036,7 +1250,8 @@ html[data-theme='dark'] .hot {
   height: 84px;
   overflow: hidden;
   background-color: var(--surface-hover);
-  border-radius: 2px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 .work__thumb img {
@@ -1120,7 +1335,7 @@ html[data-theme='dark'] .hot {
   align-items: center;
   justify-content: center;
   background-color: transparent;
-  border: 1px dashed var(--line-strong);
+  border: 1px dashed color-mix(in srgb, var(--accent) 34%, var(--line-strong));
   color: var(--text-3);
   transition:
     border-color var(--dur-base) var(--ease-out),
@@ -1149,14 +1364,43 @@ html[data-theme='dark'] .hot {
 .mini-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: clamp(24px, 4vw, 56px);
-  row-gap: 0;
+  gap: clamp(14px, 1.6vw, 22px);
 }
 
+/* 小页面入口：从"目录行"升级成一组玻璃砖，第 3 列留白由 gap 统一负责 */
 .mini {
   display: block;
-  padding-block: clamp(24px, 2.6vw, 36px);
-  border-bottom: 1px solid var(--line);
+  position: relative;
+  padding: clamp(20px, 2vw, 28px);
+  border: 1px solid var(--glass-line);
+  border-radius: 18px;
+  background: var(--glass-bg-soft);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+  transition:
+    border-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-spring),
+    background-color var(--dur-base) var(--ease-out);
+}
+
+/* 玻璃砖上沿的一道极光：每块砖自己带一点光，成组后形成一条断续的亮带 */
+.mini::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 20px;
+  right: 20px;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--accent) 52%, transparent) 38%,
+    color-mix(in srgb, var(--accent2) 38%, transparent) 68%,
+    transparent
+  );
 }
 
 .mini:focus-visible {
@@ -1174,7 +1418,7 @@ html[data-theme='dark'] .hot {
 .mini__no {
   font-family: var(--font-mono);
   font-size: var(--mono);
-  color: var(--text-3);
+  color: color-mix(in srgb, var(--accent) 48%, var(--text-3));
   font-variant-numeric: tabular-nums;
   transition: color var(--dur-base) var(--ease-out);
 }
@@ -1205,8 +1449,9 @@ html[data-theme='dark'] .hot {
   font-weight: 700;
   color: var(--text);
   line-height: 1.35;
+  letter-spacing: -0.01em;
   word-break: keep-all;
-  background-image: linear-gradient(var(--text), var(--text));
+  background-image: linear-gradient(90deg, var(--accent), var(--accent2));
   background-repeat: no-repeat;
   background-position: 0 100%;
   background-size: 0% 1px;
@@ -1223,25 +1468,47 @@ html[data-theme='dark'] .hot {
 /* ---------- 交互态（仅指针设备） ---------- */
 @media (hover: hover) {
   .btn--primary:hover {
-    background-color: var(--accent);
-    color: var(--accent-ink);
+    filter: brightness(1.08);
+    transform: translateY(-2px);
+    box-shadow:
+      0 24px 48px -18px color-mix(in srgb, var(--accent) 95%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.28);
   }
   .btn--ghost:hover {
-    border-color: var(--text);
+    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+    color: var(--accent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 9%, transparent);
   }
+  /* 目录行悬停：整行变成一条薄玻璃，缩略图浮起 */
   .work:hover {
-    background-color: var(--surface-hover);
+    background-color: var(--glass-bg-soft);
+    box-shadow: inset 0 0 0 1px var(--glass-line);
+  }
+  .work:hover .work__no {
+    color: var(--accent);
+  }
+  .work:hover .work__thumb {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent) 42%, transparent),
+      0 12px 24px -14px color-mix(in srgb, var(--accent) 70%, transparent);
   }
   .work:hover .work__thumb img {
-    transform: scale(1.03);
+    transform: scale(1.04);
   }
   .work:hover .work__arrow {
     color: var(--accent);
     transform: translateX(4px);
   }
   .work--more:hover .work__thumb--more {
-    border-color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 60%, transparent);
     color: var(--accent);
+  }
+  .mini:hover {
+    border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+    transform: translateY(-4px);
+    box-shadow:
+      0 26px 50px -30px rgba(0, 0, 0, 0.6),
+      0 0 36px -16px color-mix(in srgb, var(--accent) 55%, transparent);
   }
   .mini:hover .mini__name {
     background-size: 100% 1px;
@@ -1428,6 +1695,157 @@ html[data-theme='dark'] .hot {
   .work:hover .work__arrow,
   .mini:hover .mini__arrow {
     transform: none;
+  }
+}
+
+/* ============================================================
+   首屏实拍底 + 区块氛围底
+   首屏用一张极光夜空实拍压住整块 hero，靠左侧遮罩压深给标题让位；
+   区块用同一族的丝绸底纹做局部晕染，避免整页只有纯渐变。
+   ============================================================ */
+
+.hero__bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.hero__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: 60% 44%;
+  filter: saturate(128%) brightness(.9) contrast(1.06);
+  transform: scale(1.06);
+  /* 只留光：screen 混合让实拍的暗部彻底消失，只剩极光本身发亮 */
+  mix-blend-mode: screen;
+  opacity: .58;
+  /* 底部提前淡出，避免图片下边缘在区块交界处露出一条硬边 */
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 52%, transparent 88%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 52%, transparent 88%);
+  animation: heroDrift 46s var(--ease-soft) infinite alternate;
+  will-change: transform;
+}
+
+/* 极慢的推轨：图片自己在呼吸，但不会晃到影响阅读 */
+@keyframes heroDrift {
+  from { transform: scale(1.06) translate3d(0, 0, 0); }
+  to   { transform: scale(1.12) translate3d(-1.8%, -1.2%, 0); }
+}
+
+/* 实时极光幕：WebGL 每帧现算，screen 叠加只加光不压暗。
+   与静态图共用一套底部淡出，两层光融在同一层里，看不出哪层是代码画的。 */
+.hero__aurora {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: screen;
+  opacity: .92;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 54%, transparent 90%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 54%, transparent 90%);
+}
+
+/* 浅色主题：screen 叠在白底上等于不可见，直接交给静态图与光池 */
+[data-theme='light'] .hero__aurora {
+  display: none;
+}
+
+/* 遮罩全部由 var(--bg) 派生，明暗主题自动跟着换，不用各写一套 */
+.hero__veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      100deg,
+      color-mix(in srgb, var(--bg) 96%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 86%, transparent) 32%,
+      color-mix(in srgb, var(--bg) 46%, transparent) 60%,
+      color-mix(in srgb, var(--bg) 12%, transparent) 88%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 46%, transparent) 0%,
+      transparent 34%
+    ),
+    /* 底部不再压死成纯底色：留一点透明，让 body 的极光从首屏底下透上来，
+       与下一个区块自然接上，不出现一条横向接缝 */
+    linear-gradient(0deg, color-mix(in srgb, var(--bg) 26%, transparent) 0%, transparent 44%);
+}
+
+/* 实拍图已经带来亮度，光环要退到辅助位 */
+.hero__halo {
+  opacity: .2;
+}
+
+/* 浅色主题：不再叠加 screen（白底上 screen 等于把图糊掉），
+   改成低透明度的普通叠加，只当作一层冷暖纹理 */
+[data-theme='light'] .hero__photo {
+  mix-blend-mode: normal;
+  opacity: .42;
+  filter: saturate(118%) brightness(.98) contrast(1.02);
+}
+
+[data-theme='light'] .hero__halo {
+  opacity: .12;
+}
+
+/* ---------- 区块氛围底 ---------- */
+.section__ambient {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: url('/images/aurora-texture.jpg');
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: 82% 52%;
+  opacity: .24;
+  -webkit-mask-image: radial-gradient(ellipse 62% 54% at 78% 48%, #000 0%, transparent 72%);
+  mask-image: radial-gradient(ellipse 62% 54% at 78% 48%, #000 0%, transparent 72%);
+}
+
+.section__ambient--left {
+  background-position: 12% 52%;
+  opacity: .22;
+  -webkit-mask-image: radial-gradient(ellipse 60% 52% at 20% 50%, #000 0%, transparent 70%);
+  mask-image: radial-gradient(ellipse 60% 52% at 20% 50%, #000 0%, transparent 70%);
+}
+
+[data-theme='light'] .section__ambient {
+  /* 浅色底上压深色实拍会变成一团脏灰，改用同位置的主色光池替代，
+     观感与暗色版一致，但不会把白底弄脏 */
+  background-image:
+    radial-gradient(52% 46% at 78% 40%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 72%),
+    radial-gradient(44% 40% at 62% 62%, color-mix(in srgb, var(--accent2) 9%, transparent), transparent 74%);
+  background-position: center;
+  opacity: 1;
+}
+
+[data-theme='light'] .section__ambient--left {
+  background-image:
+    radial-gradient(52% 46% at 20% 44%, color-mix(in srgb, var(--accent2) 11%, transparent), transparent 72%),
+    radial-gradient(44% 40% at 40% 62%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 74%);
+}
+
+@media (max-width: 900px) {
+  .hero__photo {
+    object-position: 52% 38%;
+  }
+  .section__ambient {
+    opacity: .2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero__photo {
+    animation: none;
+    transform: scale(1.02);
   }
 }
 </style>

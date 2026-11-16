@@ -6,28 +6,38 @@
 /* 继承原 style.css 的配色与关键动画，后续可逐步迁移完整样式 */
 
 :root {
-  /* === 纸面与墨色：层级靠明度差与细线建立，不靠阴影堆叠 === */
-  --bg: #faf7f1; /* 暖纸底 */
-  --surface: #ffffff; /* 卡片：纯白浮在暖纸上 */
-  --surface-hover: #f2ede4; /* hover / 选中 */
-  --text: #1c1917; /* 墨：主文字（与纸面形成出版级对比） */
-  --text-dim: #57534e; /* 次级文字 */
-  --text-3: #8a8177; /* 三级：技术注释 / 元信息 */
+  /* === 冷纸昼光（浅色主题）：底色偏冷的纸白，层级靠明度差 + 极光淡晕 === */
+  --bg: #f1f3fb; /* 冷纸底 */
+  --surface: #ffffff; /* 卡片：纯白浮在冷纸上 */
+  --surface-hover: #e8ecfa; /* hover / 选中 */
+  --text: #0c1028; /* 深墨蓝：主文字 */
+  --text-dim: #484f6e; /* 次级文字 */
+  --text-3: #7b829e; /* 三级：技术注释 / 元信息 */
 
-  /* === 结构线：1px 细线取代卡片描边与阴影 === */
-  --line: #e4ded4; /* 常规分隔线 */
-  --line-strong: #d2c9bb; /* 分组强分隔 */
+  /* === 结构线：1px 冷灰细线，带一点靛蓝倾向 === */
+  --line: #dce1f2; /* 常规分隔线 */
+  --line-strong: #bfc7e4; /* 分组强分隔 */
 
-  /* === 强调色（默认赭金，低饱和）：由 html[data-accent] 覆盖 === */
-  --accent: #8f5e1e;
-  --accent-glow: rgba(143, 94, 30, 0.22);
-  --accent2: #a8794a;
-  /* 强调色表面上的前景文字（低饱和三套均为中深色，故用纸白） */
-  --accent-ink: #fffbf3;
+  /* === 极光强调色（默认紫电）：由 html[data-accent] 覆盖 === */
+  --accent: #5b3fe6;
+  --accent-glow: rgba(91, 63, 230, 0.24);
+  --accent2: #0e9fc0;
+  --accent-ink: #ffffff;
 
-  --border: #e4ded4;
-  --radius: 8px;
-  --shadow: 0 1px 3px rgba(28, 25, 23, 0.06);
+  /* 极光三原色：装饰光斑与渐变专用，不承担语义 */
+  --aurora-a: #6f4bff;
+  --aurora-b: #21d4ff;
+  --aurora-c: #ff4d9d;
+
+  /* 玻璃层：半透明表面 + 描边 + 高光内阴影，供 .glass 类与重点组件使用 */
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-bg-soft: rgba(255, 255, 255, 0.5);
+  --glass-line: rgba(120, 137, 200, 0.26);
+  --glass-highlight: rgba(255, 255, 255, 0.85);
+
+  --border: #dce1f2;
+  --radius: 14px;
+  --shadow: 0 1px 3px rgba(12, 16, 40, 0.06);
 
   /* === 拟态（软 UI）：双光源阴影 + 球体填充，仅用于 AI 悬浮宠物球 ===
      拟态的成立前提是「底色 + 左上高光 + 右下暗影」，故这里只暴露这三个
@@ -55,20 +65,32 @@
 }
 
 [data-theme="dark"] {
-  --bg: #12100e;
-  --surface: #1a1815;
-  --surface-hover: #232019;
-  --text: #ece7df;
-  --text-dim: #b3aca1;
-  --text-3: #8a8378;
-  --line: #2a2723;
-  --line-strong: #3a3631;
-  --accent: #d0a058;
-  --accent-glow: rgba(208, 160, 88, 0.22);
-  --accent2: #b98a4a;
-  --accent-ink: #16130f;
-  --border: #2a2723;
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  /* === 深空（默认暗色主题）：近黑靛底 + 极光晕，所有表面都在这一层之上 === */
+  --bg: #05060f;
+  --surface: #0c1022;
+  --surface-hover: #141a33;
+  --text: #eef1ff;
+  --text-dim: #a7aecd;
+  --text-3: #6f7898;
+  --line: #1c2340;
+  --line-strong: #2c3560;
+
+  --accent: #8b6bff;
+  --accent-glow: rgba(139, 107, 255, 0.35);
+  --accent2: #34d8ff;
+  --accent-ink: #ffffff;
+
+  --aurora-a: #7c5cff;
+  --aurora-b: #2bd9ff;
+  --aurora-c: #ff5fa2;
+
+  --glass-bg: rgba(19, 25, 48, 0.62);
+  --glass-bg-soft: rgba(19, 25, 48, 0.38);
+  --glass-line: rgba(148, 168, 255, 0.18);
+  --glass-highlight: rgba(255, 255, 255, 0.09);
+
+  --border: #1c2340;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
   /* 拟态：暗色下高光极弱、暗影加重，否则浅色纸面上那套光影会整片消失；
      球体填充取 --surface-hover 一档，保证在 #12100e 底上仍看得见轮廓 */
   --neu-surface: #232019;
@@ -77,54 +99,72 @@
   --state-error: #d98a7a;
 }
 
-/* === F-02 强调色切换（data-accent 三个维度，叠加在明暗之上） ===
-   三套均为低饱和莫兰迪调：保留换色趣味，同时不破坏墨色纸面的克制质感 */
-/* 浅色 · 赭金（默认） */
-html[data-accent='gold'] {
-  --accent: #8f5e1e;
-  --accent-glow: rgba(143, 94, 30, 0.22);
-  --accent2: #a8794a;
-  --accent-ink: #fffbf3;
+/* === 强调色切换（data-accent 三个维度，叠加在明暗之上） ===
+   三套均为「极光双色」：主色 + 副色成对出现，渐变与光晕都取这一对 */
+/* 浅色 · 紫电（默认） */
+html[data-accent='aurora'] {
+  --accent: #5b3fe6;
+  --accent-glow: rgba(91, 63, 230, 0.24);
+  --accent2: #0e9fc0;
+  --accent-ink: #ffffff;
+  --aurora-a: #6f4bff;
+  --aurora-b: #21d4ff;
+  --aurora-c: #ff4d9d;
 }
 
-/* 深色 · 赭金 */
-html[data-theme='dark'][data-accent='gold'] {
-  --accent: #d0a058;
-  --accent-glow: rgba(208, 160, 88, 0.22);
-  --accent2: #b98a4a;
-  --accent-ink: #16130f;
+/* 深色 · 紫电 */
+html[data-theme='dark'][data-accent='aurora'] {
+  --accent: #8b6bff;
+  --accent-glow: rgba(139, 107, 255, 0.35);
+  --accent2: #34d8ff;
+  --accent-ink: #ffffff;
+  --aurora-a: #7c5cff;
+  --aurora-b: #2bd9ff;
+  --aurora-c: #ff5fa2;
 }
 
-/* 浅色 · 青灰 */
-html[data-accent='teal'] {
-  --accent: #5f7a85;
-  --accent-glow: rgba(95, 122, 133, 0.22);
-  --accent2: #7d949c;
-  --accent-ink: #f7fbfc;
+/* 浅色 · 星玫 */
+html[data-accent='nova'] {
+  --accent: #d6246e;
+  --accent-glow: rgba(214, 36, 110, 0.22);
+  --accent2: #df7a1c;
+  --accent-ink: #ffffff;
+  --aurora-a: #d6246e;
+  --aurora-b: #df7a1c;
+  --aurora-c: #9b4bd6;
 }
 
-/* 深色 · 青灰 */
-html[data-theme='dark'][data-accent='teal'] {
-  --accent: #8fa9b3;
-  --accent-glow: rgba(143, 169, 179, 0.22);
-  --accent2: #6f8b95;
-  --accent-ink: #101418;
+/* 深色 · 星玫 */
+html[data-theme='dark'][data-accent='nova'] {
+  --accent: #ff5fa2;
+  --accent-glow: rgba(255, 95, 162, 0.32);
+  --accent2: #ffb56b;
+  --accent-ink: #ffffff;
+  --aurora-a: #ff4f97;
+  --aurora-b: #ffb56b;
+  --aurora-c: #b46bff;
 }
 
-/* 浅色 · 灰粉 */
-html[data-accent='rose'] {
-  --accent: #9d7a8c;
-  --accent-glow: rgba(157, 122, 140, 0.22);
-  --accent2: #b494a3;
-  --accent-ink: #fdf8fa;
+/* 浅色 · 极昼 */
+html[data-accent='jade'] {
+  --accent: #0b8f6f;
+  --accent-glow: rgba(11, 143, 111, 0.22);
+  --accent2: #0a86a3;
+  --accent-ink: #ffffff;
+  --aurora-a: #0b8f6f;
+  --aurora-b: #0a86a3;
+  --aurora-c: #5b3fe6;
 }
 
-/* 深色 · 灰粉 */
-html[data-theme='dark'][data-accent='rose'] {
-  --accent: #c4a3b2;
-  --accent-glow: rgba(196, 163, 178, 0.22);
-  --accent2: #a8889a;
-  --accent-ink: #16121a;
+/* 深色 · 极昼 */
+html[data-theme='dark'][data-accent='jade'] {
+  --accent: #34e0b0;
+  --accent-glow: rgba(52, 224, 176, 0.28);
+  --accent2: #4bd6ff;
+  --accent-ink: #04231c;
+  --aurora-a: #34e0b0;
+  --aurora-b: #4bd6ff;
+  --aurora-c: #7c5cff;
 }
 
 * {
@@ -144,26 +184,29 @@ body {
   line-height: 1.6;
   overflow-x: hidden;
 
-  /* 纸纹需按明暗主题配两张不同的噪点，无法共用一张：
-     浅底要让纸面「变暗」→ 近白噪点 + multiply；深底要让纸面「变亮」→ 近黑噪点 + screen。
-     若深底沿用近白噪点 + screen，screen 会把 #12100e 直接提到接近纯白（实测 R 18→249），
-     深色主题会被整片毁掉。
-     另注：SVG 滤镜默认在 linearRGB 空间运算，伽马会放大小值导致参数不可控，
-     故显式声明 color-interpolation-filters='sRGB'。
-     实测合成结果（base #faf7f1 / #12100e）：
-       浅色 mean −2.69%、最强 −4.71%，落在纸纹触感层 2%–4% 区间且低于糊字阈值 6%；
-       深色 mean +2.64%、最强 +4.71%，与浅色强度对称。 */
+  /* 极光铺底：四角冷光池。固定不随内容滚动，滚动时封面图与光池的关系保持不动，
+     像展厅的墙面打光而不是一张渐变壁纸。 */
   background-color: var(--bg);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='0.05' intercept='0.95'/%3E%3CfeFuncG type='linear' slope='0.05' intercept='0.95'/%3E%3CfeFuncB type='linear' slope='0.05' intercept='0.95'/%3E%3CfeFuncA type='linear' slope='0' intercept='1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-repeat: repeat;
-  background-size: 220px 220px;
-  background-blend-mode: multiply;
+  background-image:
+    radial-gradient(92% 64% at 6% -12%, color-mix(in srgb, var(--aurora-a) 24%, transparent) 0%, transparent 62%),
+    radial-gradient(72% 54% at 96% 0%, color-mix(in srgb, var(--aurora-b) 18%, transparent) 0%, transparent 62%),
+    radial-gradient(88% 64% at 86% 106%, color-mix(in srgb, var(--aurora-c) 14%, transparent) 0%, transparent 66%),
+    radial-gradient(66% 50% at -8% 90%, color-mix(in srgb, var(--aurora-b) 11%, transparent) 0%, transparent 68%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+
+  /* 深色下给正文一点字距与抗锯齿优化，长段落不至于糊成一块 */
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* 深色底：换用近黑噪点（slope 0.06 / 无截距）配 screen，只做 0–4.7% 的轻微提亮颗粒 */
+/* 深色底：极光浓度上浮一档，否则近黑底会把 16% 的晕整个吃掉 */
 [data-theme='dark'] body {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='0.06' intercept='0'/%3E%3CfeFuncG type='linear' slope='0.06' intercept='0'/%3E%3CfeFuncB type='linear' slope='0.06' intercept='0'/%3E%3CfeFuncA type='linear' slope='0' intercept='1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-blend-mode: screen;
+  background-image:
+    radial-gradient(92% 64% at 4% -12%, color-mix(in srgb, var(--aurora-a) 26%, transparent) 0%, transparent 60%),
+    radial-gradient(70% 54% at 98% -2%, color-mix(in srgb, var(--aurora-b) 19%, transparent) 0%, transparent 60%),
+    radial-gradient(90% 66% at 88% 108%, color-mix(in srgb, var(--aurora-c) 14%, transparent) 0%, transparent 64%),
+    radial-gradient(66% 50% at -8% 92%, color-mix(in srgb, var(--aurora-b) 11%, transparent) 0%, transparent 66%);
 }
 
 /* 内容层必须高于背景装饰层（.bg-particles 为 fixed + z-index: 0）：
@@ -189,63 +232,89 @@ button {
   font-family: inherit;
 }
 
-/* 背景动画层：纸面底纹 + 极淡的同色相光池（跟随主题强调色） */
+/* 背景动画层：极光带 + 星点 + 冷光球 */
 .bg-particles {
   position: fixed;
-  top: 0;
-  left: 0;
+  inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
   z-index: 0;
   overflow: hidden;
-  /* 光池顺序：大而淡 → 小而略深 → 四角 vignette（CSS 中越靠前越在上层，
-     故 vignette 置于末位作为底层压角）。透明度全部控制在 3.5%–6%，
-     超过 8% 在暖纸上会显成"旧报纸"。 */
-  background:
-    radial-gradient(130% 90% at 10% -8%, color-mix(in srgb, var(--accent) 6%, transparent) 0%, transparent 62%),
-    radial-gradient(58% 42% at 88% 16%, color-mix(in srgb, var(--accent2) 6%, transparent) 0%, transparent 62%),
-    radial-gradient(72% 56% at 86% 88%, color-mix(in srgb, var(--accent) 5%, transparent) 0%, transparent 64%),
-    radial-gradient(62% 46% at 8% 92%, color-mix(in srgb, var(--accent2) 5%, transparent) 0%, transparent 64%),
-    radial-gradient(125% 105% at 50% 50%, transparent 58%, color-mix(in srgb, var(--text) 3.5%, transparent) 100%);
+  /* 星点只有深色底看得见：浅色下整层 opacity 归零，省掉一次大面积的合成 */
+  background-image:
+    radial-gradient(1px 1px at 22px 34px, rgba(255, 255, 255, 0.42) 0%, transparent 100%),
+    radial-gradient(1px 1px at 148px 118px, rgba(196, 214, 255, 0.34) 0%, transparent 100%),
+    radial-gradient(1.4px 1.4px at 96px 232px, rgba(255, 255, 255, 0.3) 0%, transparent 100%),
+    radial-gradient(1px 1px at 286px 186px, rgba(206, 222, 255, 0.26) 0%, transparent 100%);
+  background-size: 340px 320px, 300px 280px, 460px 420px, 400px 380px;
+  background-repeat: repeat;
+  opacity: 0;
   animation: fadeIn 1.5s ease-out;
 }
 
-/* 两大片缓漂光斑：位置/比例极缓慢变化，让纸面保留微弱呼吸感 */
-.bg-particles::before,
+[data-theme='dark'] .bg-particles {
+  opacity: 1;
+}
+
+/* 主极光带：一条横贯首屏的斜切光带，缓慢左右摆动。
+   用大半径模糊而不是 conic-gradient——后者要在一块 120vw 的图层上实时重算，
+   低端机上的合成开销明显更高。 */
+.bg-particles::before {
+  content: '';
+  position: absolute;
+  top: 2vh;
+  left: -18vw;
+  width: 136vw;
+  height: 46vh;
+  background: linear-gradient(
+    102deg,
+    transparent 0%,
+    color-mix(in srgb, var(--aurora-a) 46%, transparent) 24%,
+    color-mix(in srgb, var(--aurora-b) 40%, transparent) 50%,
+    color-mix(in srgb, var(--aurora-c) 30%, transparent) 72%,
+    transparent 100%
+  );
+  filter: blur(58px) saturate(150%);
+  opacity: 0.2;
+  transform: rotate(-9deg) scaleY(0.72);
+  transform-origin: 50% 50%;
+  animation: aurora-sway 30s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+[data-theme='dark'] .bg-particles::before {
+  opacity: 0.6;
+}
+
+/* 右下冷光球：极光的「落点」，让页面底部不至于全黑 */
 .bg-particles::after {
   content: '';
   position: absolute;
-  width: 46vmax;
-  height: 46vmax;
+  right: -18vmax;
+  bottom: -22vmax;
+  width: 64vmax;
+  height: 64vmax;
   border-radius: 50%;
+  background: radial-gradient(
+    circle at 38% 38%,
+    color-mix(in srgb, var(--aurora-b) 34%, transparent) 0%,
+    color-mix(in srgb, var(--aurora-a) 18%, transparent) 42%,
+    transparent 70%
+  );
+  filter: blur(34px);
+  animation: aurora-float 24s ease-in-out infinite alternate;
   will-change: transform;
 }
 
-.bg-particles::before {
-  top: -14vmax;
-  left: -10vmax;
-  background: radial-gradient(circle at 38% 40%, color-mix(in srgb, var(--accent) 7%, transparent) 0%, transparent 66%);
-  animation: aura-drift-a 34s var(--ease-out) infinite alternate;
+@keyframes aurora-sway {
+  from { transform: translate3d(-3vw, 0, 0) rotate(-9deg) scaleY(0.72); }
+  to   { transform: translate3d(4vw, 3vh, 0) rotate(-5deg) scaleY(0.86); }
 }
 
-.bg-particles::after {
-  right: -12vmax;
-  bottom: -16vmax;
-  width: 52vmax;
-  height: 52vmax;
-  background: radial-gradient(circle at 60% 55%, color-mix(in srgb, var(--accent2) 6%, transparent) 0%, transparent 68%);
-  animation: aura-drift-b 46s var(--ease-out) infinite alternate;
-}
-
-@keyframes aura-drift-a {
+@keyframes aurora-float {
   from { transform: translate3d(0, 0, 0) scale(1); }
-  to   { transform: translate3d(9vmax, 7vmax, 0) scale(1.18); }
-}
-
-@keyframes aura-drift-b {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to   { transform: translate3d(-8vmax, -6vmax, 0) scale(0.86); }
+  to   { transform: translate3d(-6vmax, -4vmax, 0) scale(1.12); }
 }
 
 /* === 卡片 spotlight 光晕（配合鼠标位置 --mx / --my） === */
@@ -262,9 +331,10 @@ button {
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(
-    300px circle at var(--mx, 50%) var(--my, 50%),
-    color-mix(in srgb, var(--accent) 15%, transparent) 0%,
-    transparent 68%
+    320px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--aurora-a) 22%, transparent) 0%,
+    color-mix(in srgb, var(--aurora-b) 10%, transparent) 42%,
+    transparent 70%
   );
   transition: opacity var(--dur-base) var(--ease-soft);
 }
@@ -275,21 +345,33 @@ button {
 
 /* 通用页面标题 */
 .section-title {
-  font-size: 1.8rem;
-  font-weight: 700;
+  font-size: clamp(1.8rem, 2.6vw, 2.4rem);
+  font-weight: 800;
   text-align: center;
-  margin-bottom: 2rem;
+  margin: 0 0 2rem;
   position: relative;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
 }
 
+/* 标题本身走极光渐变：白 → 紫 → 青，右侧留白端仍在文字色上，保证可读 */
+.section-title {
+  background: linear-gradient(100deg, var(--text) 24%, var(--accent) 66%, var(--accent2) 96%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* 标题下的短横：改成极光渐变 + 一点辉光，替代原来的纯色发丝线 */
 .section-title::after {
   content: '';
   display: block;
-  width: 48px;
+  width: 64px;
   height: 2px;
-  background: var(--accent);
-  border-radius: 1px;
-  margin: 0.6rem auto 0;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  border-radius: 2px;
+  margin: 0.7rem auto 0;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
 /* 入场动画 */

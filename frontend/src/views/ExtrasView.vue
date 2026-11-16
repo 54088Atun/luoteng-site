@@ -382,4 +382,101 @@ useScrollRevealGroup(gridRef, { selector: '.page-card', once: false })
     height: 26px;
   }
 }
+
+/* ---------- 极光玻璃皮肤 ---------- */
+.hero h1 {
+  font-size: clamp(2rem, 3.4vw, 2.7rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  background: linear-gradient(100deg, var(--text) 8%, var(--accent) 58%, var(--accent2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero p {
+  color: var(--text-dim);
+}
+
+.btn-home {
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  box-shadow: 0 16px 34px -20px color-mix(in srgb, var(--accent) 95%, transparent);
+  transition: transform var(--dur-base) var(--ease-spring), filter var(--dur-base) var(--ease-out);
+}
+
+.btn-home:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+}
+
+/* 入口砖：玻璃 + 顶部极光 + 悬停发光 */
+.page-card {
+  border: 1px solid var(--glass-line);
+  border-radius: 16px;
+  background: var(--glass-bg-soft);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 18px 40px -32px rgba(0, 0, 0, 0.85);
+  transition:
+    border-color var(--dur-base) var(--ease-out),
+    background-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-spring);
+}
+
+.page-card::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 16px;
+  right: 16px;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--accent) 45%, transparent) 45%,
+    color-mix(in srgb, var(--accent2) 30%, transparent) 70%,
+    transparent
+  );
+}
+
+.page-card:hover {
+  transform: translateY(-5px);
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  background: color-mix(in srgb, var(--surface) 52%, transparent);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 26px 54px -34px rgba(0, 0, 0, 0.85),
+    0 0 38px -16px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.page-card h3 {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.page-card p {
+  color: var(--text-3);
+  line-height: 1.6;
+}
+
+.page-icon {
+  filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--accent) 32%, transparent));
+}
+
+.ext-badge,
+.mini-author-chip {
+  border-color: var(--glass-line);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+@media (max-width: 768px) {
+  .page-card {
+    border-radius: 12px;
+  }
+}
 </style>

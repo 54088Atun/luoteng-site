@@ -222,4 +222,62 @@ function formatDate(value?: string | null): string {
     transition: none;
   }
 }
+
+/* ---------- 极光玻璃皮肤 ---------- */
+.cl-timeline::before {
+  width: 2px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 55%, transparent),
+    color-mix(in srgb, var(--accent2) 30%, transparent) 55%,
+    transparent
+  );
+}
+
+.cl-item {
+  border: 1px solid var(--glass-line);
+  border-radius: 18px;
+  background: var(--glass-bg-soft);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+
+@media (hover: hover) {
+  .cl-item:hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+    background: color-mix(in srgb, var(--surface) 50%, transparent);
+    box-shadow:
+      inset 0 1px 0 var(--glass-highlight),
+      0 22px 46px -32px color-mix(in srgb, var(--accent) 80%, transparent);
+  }
+}
+
+/* 版本号：从"实心墨块"换成发光渐变胶囊 */
+.cl-version {
+  color: var(--accent-ink);
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  box-shadow: 0 8px 20px -14px color-mix(in srgb, var(--accent) 95%, transparent);
+}
+
+.cl-item::before {
+  background: var(--accent);
+  border-color: var(--bg);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+.cl-date {
+  font-family: var(--font-mono);
+  color: var(--text-3);
+}
+
+.cl-content {
+  color: var(--text-dim);
+  line-height: 1.85;
+}
+
+.section-subtitle {
+  color: var(--text-3);
+}
 </style>

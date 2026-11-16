@@ -1,0 +1,161 @@
+/* ============================================================
+   陆筒分享 · 极光玻璃皮肤层（v1 · 2026-11）
+   在 main.css 的语义令牌之上提供三样东西：
+     1. 可复用原语：.glass / .glass-soft / .aurora-text / .aurora-hairline
+     2. 浏览器级细节：选区、滚动条、焦点环、图片渲染
+     3. 全站通用的微交互（只在指针设备与允许动效时生效）
+   页面私有样式仍然写在各 View 的 scoped 块里，这里只放跨页面共用件。
+   ============================================================ */
+
+/* ---------- 1. 原语 ---------- */
+
+/* 玻璃卡：半透明面 + 1px 冷光描边 + 顶部高光内阴影。
+   注意 backdrop-filter 会为 position:fixed 的子元素创建新的包含块，
+   内部若要用固定定位浮层，请改用 .glass-soft（不带 backdrop-filter）。 */
+.glass {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-line);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  backdrop-filter: blur(22px) saturate(155%);
+  box-shadow:
+    0 22px 60px -28px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 var(--glass-highlight);
+}
+
+/* 无模糊版玻璃：只靠半透明与描边成立，适合大面积容器（省一次大面积模糊） */
+.glass-soft {
+  background: var(--glass-bg-soft);
+  border: 1px solid var(--glass-line);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+
+[data-theme='light'] .glass {
+  box-shadow:
+    0 22px 48px -30px rgba(18, 24, 60, 0.28),
+    inset 0 1px 0 var(--glass-highlight);
+}
+
+/* 极光渐变字：主色 → 副色。
+   用 @supports 兜一层：不支持 background-clip:text 的浏览器保留实色文字，
+   否则会得到一片透明的字。 */
+.aurora-text {
+  color: var(--accent);
+}
+
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .aurora-text {
+    background-image: linear-gradient(104deg, var(--accent) 0%, var(--accent2) 92%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+  }
+}
+
+/* 发光细线：替代纯色 1px 分隔线，两端渐隐，中间带一点色 */
+.aurora-hairline {
+  height: 1px;
+  border: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--accent) 42%, transparent) 26%,
+    color-mix(in srgb, var(--accent2) 34%, transparent) 62%,
+    transparent 100%
+  );
+}
+
+/* ---------- 2. 浏览器级细节 ---------- */
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+  color: var(--text);
+}
+
+/* 自绘滚动条：暗色下默认滚动条会是很扎眼的浅灰块 */
+* {
+  scrollbar-color: color-mix(in srgb, var(--accent) 42%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+  background-color: color-mix(in srgb, var(--accent) 38%, transparent);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--accent) 62%, transparent);
+}
+
+/* 统一焦点环：键盘可达性必须保留，只是把浏览器默认的蓝框换成本站色 */
+:where(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 78%, transparent);
+  outline-offset: 2px;
+}
+
+/* ---------- 3. 全站微交互 ---------- */
+
+/* 主题切换时给底色/文字一个短过渡，避免明暗切换像断电一样硬切 */
+html.theme-switching,
+html.theme-switching * {
+  transition:
+    background-color 0.32s var(--ease-soft),
+    border-color 0.32s var(--ease-soft),
+    color 0.32s var(--ease-soft) !important;
+}
+
+/* 图片统一走高质量缩放；缩略图由浏览器按 sizes 选源，这里只管渲染质量 */
+img {
+  image-rendering: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass,
+  .glass-soft {
+    transition: none;
+  }
+}
+
+/* ---------- 4. 后台（Element Plus）令牌对齐 ----------
+   后台不参与前台视觉改版，但它用的是 Element Plus 的默认浅色变量；
+   前台换成深色后不与后台对齐就会得到「深色外壳 + 纯白表格」。
+   这里的覆盖只作用于 .admin-layout 内部，弹层（teleport 到 body）保持
+   Element Plus 默认浅色，仍可正常阅读。 */
+[data-theme='dark'] .admin-layout {
+  --el-color-primary: var(--accent);
+  --el-color-primary-light-3: color-mix(in srgb, var(--accent) 70%, transparent);
+  --el-color-primary-light-5: color-mix(in srgb, var(--accent) 52%, transparent);
+  --el-color-primary-light-7: color-mix(in srgb, var(--accent) 32%, transparent);
+  --el-color-primary-light-8: color-mix(in srgb, var(--accent) 20%, transparent);
+  --el-color-primary-light-9: color-mix(in srgb, var(--accent) 10%, transparent);
+  --el-bg-color: var(--surface);
+  --el-bg-color-page: var(--bg);
+  --el-bg-color-overlay: var(--surface-hover);
+  --el-text-color-primary: var(--text);
+  --el-text-color-regular: var(--text-dim);
+  --el-text-color-secondary: var(--text-3);
+  --el-text-color-placeholder: var(--text-3);
+  --el-text-color-disabled: var(--text-3);
+  --el-border-color: var(--line);
+  --el-border-color-light: var(--line);
+  --el-border-color-lighter: var(--line);
+  --el-border-color-extra-light: color-mix(in srgb, var(--line) 70%, transparent);
+  --el-fill-color: var(--surface-hover);
+  --el-fill-color-light: color-mix(in srgb, var(--surface-hover) 72%, transparent);
+  --el-fill-color-lighter: color-mix(in srgb, var(--surface-hover) 46%, transparent);
+  --el-fill-color-blank: var(--surface);
+  --el-mask-color: rgba(3, 5, 14, 0.72);
+  --el-border-radius-base: 10px;
+}
+

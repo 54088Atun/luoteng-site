@@ -84,11 +84,30 @@ function onIconError() {
 
 <style scoped>
 .footer {
-  border-top: 1px solid var(--line-strong);
+  position: relative;
+  border-top: 0;
   padding: clamp(48px, 6vw, 80px) 1rem clamp(28px, 3.5vw, 48px);
   color: var(--text-3);
   font-size: 0.8rem;
   line-height: 1.8;
+}
+
+/* 页脚的分界线不是一根灰线，而是整页极光在地面上的投影 */
+.footer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--accent) 55%, transparent) 32%,
+    color-mix(in srgb, var(--accent2) 45%, transparent) 68%,
+    transparent 100%
+  );
+  opacity: 0.65;
 }
 
 /* 主页：页脚与顶部栅格共用同一条左右基线 */
@@ -108,10 +127,24 @@ function onIconError() {
 }
 
 .footer__name {
-  font-size: 0.95rem;
+  font-size: 1.05rem;
   font-weight: 700;
   color: var(--text);
   line-height: 1.2;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 品牌字标前的一颗冷光点：页脚唯一的高光 */
+.footer__name::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent);
 }
 
 /* 与顶栏同款的等宽英文小字 */
@@ -138,7 +171,7 @@ function onIconError() {
   gap: 8px 20px;
   margin-top: clamp(36px, 4.5vw, 64px);
   padding-top: 18px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid color-mix(in srgb, var(--accent) 16%, var(--line));
   font-family: var(--font-mono);
   font-size: 0.72rem;
   color: var(--text-3);

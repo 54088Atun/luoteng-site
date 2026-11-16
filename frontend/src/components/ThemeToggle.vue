@@ -45,22 +45,24 @@ watch(() => theme.mode, () => {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.35rem 0.6rem;
-  border-radius: 4px;
-  border: 1px solid var(--line);
-  background: transparent;
+  padding: 0.4rem 0.65rem;
+  border-radius: 10px;
+  border: 1px solid var(--glass-line);
+  background: color-mix(in srgb, var(--surface) 42%, transparent);
   color: var(--text-dim);
   cursor: pointer;
   font-size: 0.8rem;
   transition:
     border-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
+    color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
   white-space: nowrap;
 }
 
 .theme-toggle:hover {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
   color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .theme-icon {

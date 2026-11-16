@@ -1067,4 +1067,144 @@ onUnmounted(() => {
     margin-top: auto;
   }
 }
+
+/* ---------- 极光玻璃皮肤 ---------- */
+/* 页面自己的氛围底改成极光：不再叠一层独立底色，交给全站背景层 */
+.game-center {
+  min-height: 100vh;
+  background: radial-gradient(
+    ellipse 70% 42% at 50% 0%,
+    color-mix(in srgb, var(--accent) 12%, transparent) 0%,
+    transparent 62%
+  );
+}
+
+.game-navbar {
+  border-bottom: 1px solid var(--glass-line);
+  background: var(--glass-bg);
+}
+
+.hero-title {
+  font-size: clamp(1.9rem, 3.2vw, 2.5rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  background: linear-gradient(100deg, var(--text) 8%, var(--accent) 58%, var(--accent2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero-subtitle {
+  color: var(--text-dim);
+}
+
+/* 统计卡：三块小玻璃，数值用渐变字 */
+.stat-card {
+  border: 1px solid var(--glass-line);
+  border-radius: 16px;
+  background: var(--glass-bg-soft);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+
+.stat-value {
+  font-size: 1.65rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  background: linear-gradient(120deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.stat-label {
+  color: var(--text-3);
+}
+
+.filter-chip {
+  border: 1px solid var(--glass-line);
+  background: var(--glass-bg-soft);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  transition:
+    color var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out),
+    background-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+
+.filter-chip.active {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: var(--accent-ink);
+  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--accent) 95%, transparent);
+}
+
+/* 游戏卡：玻璃砖 + 悬停发光抬升 */
+.game-card {
+  border: 1px solid var(--glass-line);
+  border-radius: 16px;
+  background: var(--glass-bg-soft);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+  transition:
+    border-color var(--dur-base) var(--ease-out),
+    background-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-spring);
+}
+
+.game-card:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  background: color-mix(in srgb, var(--surface) 52%, transparent);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 24px 48px -32px rgba(0, 0, 0, 0.85),
+    0 0 34px -16px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.game-card-icon {
+  filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--accent) 32%, transparent));
+}
+
+.game-card-title {
+  letter-spacing: -0.01em;
+}
+
+.game-card-description {
+  color: var(--text-3);
+}
+
+.game-card-score {
+  color: var(--accent2);
+}
+
+.control-btn {
+  border-radius: 999px;
+  border-color: var(--glass-line);
+  background: var(--glass-bg-soft);
+}
+
+.login-hint,
+.modal-content {
+  border: 1px solid var(--glass-line);
+  background: var(--glass-bg);
+  border-radius: 20px;
+  box-shadow: 0 40px 80px -50px rgba(0, 0, 0, 0.95);
+}
+
+.btn-primary {
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: var(--accent-ink);
+}
+
+.btn-danger {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--state-error) 82%, transparent);
+  color: #fff;
+}
+
+.lb-card.me {
+  border-radius: 10px;
+}
 </style>

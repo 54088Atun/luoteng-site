@@ -2458,4 +2458,126 @@ html[data-theme='dark'] .reason-manual {
     padding: 0.6rem 1rem;
   }
 }
+
+/* ---------- 极光玻璃皮肤 ---------- */
+.profile-card {
+  border: 1px solid var(--glass-line);
+  border-radius: 20px;
+  background: var(--glass-bg-soft);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 26px 60px -50px rgba(0, 0, 0, 0.9);
+}
+
+.card-heading {
+  letter-spacing: -0.01em;
+}
+
+/* 头像：外圈极光环，交代"这是谁"的视觉落点 */
+.profile-avatar {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent),
+    0 18px 40px -22px color-mix(in srgb, var(--accent) 85%, transparent);
+}
+
+.profile-avatar:hover {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 65%, transparent),
+    0 20px 44px -20px color-mix(in srgb, var(--accent) 95%, transparent);
+}
+
+/* 数据格：小玻璃块，数字走渐变 */
+.stat-card {
+  background: var(--glass-bg-soft);
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
+  transition:
+    border-color var(--dur-base) var(--ease-out),
+    background-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-spring);
+}
+
+.stat-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 48%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: 0 12px 28px -20px color-mix(in srgb, var(--accent) 90%, transparent);
+}
+
+.stat-num {
+  font-size: 1.45rem;
+  letter-spacing: -0.02em;
+  background: linear-gradient(120deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.stat-label {
+  color: var(--text-3);
+}
+
+/* Tab 条：整条做成玻璃胶囊，选中项用渐变 */
+.profile-tabs {
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: var(--glass-bg-soft);
+  padding: 0.3rem;
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+
+.profile-tab {
+  border-radius: 999px;
+  transition:
+    background-color var(--dur-base) var(--ease-out),
+    color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+
+.profile-tab.active {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: var(--accent-ink);
+  box-shadow: 0 12px 26px -18px color-mix(in srgb, var(--accent) 95%, transparent);
+}
+
+.profile-row {
+  border-bottom: 1px solid var(--line);
+}
+
+.profile-label {
+  color: var(--text-3);
+}
+
+.profile-value input,
+.profile-value textarea {
+  border: 1px solid var(--glass-line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  transition: border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+}
+
+.profile-value input:focus,
+.profile-value textarea:focus {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* 彻底删除弹层：跟着玻璃体系走，但保留危险语义的红色 */
+.purge-modal {
+  border-radius: 20px;
+  border: 1px solid var(--glass-line);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: 0 50px 90px -50px rgba(0, 0, 0, 0.95);
+}
+
+.purge-input {
+  border: 1px solid var(--glass-line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+}
 </style>

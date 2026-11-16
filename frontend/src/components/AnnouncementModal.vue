@@ -252,4 +252,73 @@ onMounted(() => {
     padding-right: 1rem;
   }
 }
+
+/* ---------- 极光玻璃皮肤 ---------- */
+.announcement-overlay {
+  background: rgba(3, 5, 16, 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.announcement-modal {
+  max-width: 540px;
+  border: 1px solid var(--glass-line);
+  border-radius: 22px;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  backdrop-filter: blur(26px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 60px 100px -60px rgba(0, 0, 0, 0.95),
+    0 0 70px -34px color-mix(in srgb, var(--accent) 60%, transparent);
+  overflow: hidden;
+}
+
+/* 顶部一条极光，替代旧的一像素灰线 */
+.announcement-modal::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 20px;
+  right: 20px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--accent) 65%, transparent) 35%,
+    color-mix(in srgb, var(--accent2) 45%, transparent) 65%,
+    transparent
+  );
+}
+
+.announcement-header {
+  border-bottom: 1px solid var(--line);
+  padding: 1.4rem 1.6rem 0.9rem;
+}
+
+.announcement-icon {
+  filter: drop-shadow(0 4px 12px color-mix(in srgb, var(--accent) 45%, transparent));
+}
+
+.announcement-title {
+  font-size: 1.2rem;
+  letter-spacing: -0.01em;
+  line-height: 1.45;
+  padding-right: 1.5rem;
+}
+
+.announcement-content {
+  color: var(--text-dim);
+  line-height: 1.85;
+}
+
+.announcement-btn {
+  border-radius: 999px;
+  padding: 0.65rem 1.6rem;
+  box-shadow: 0 14px 30px -18px color-mix(in srgb, var(--accent) 95%, transparent);
+}
+
+.announcement-close:hover {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
 </style>
