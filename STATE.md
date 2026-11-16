@@ -3,20 +3,23 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-17　基线：`cfc459e`（master + prod；前端产物仍为 `2f4025c` 构建）_
+_最后更新：2026-11-17　基线：`82080bd`（master + prod，已发布生产，主域为 www）_
 
 ## 当前目标
 
-站点已上线并完成省赛材料递交，W1–W11 已发布到生产（`df52490` / 文档 `84d3bba`），生产素材库已从测试库同步 3232 条；公网 HTTPS 已恢复（www 单跳收敛到 apex）。邮箱验证链路 7.8–7.19 已全部验收（含 SPF / DKIM / DMARC / MX）；剩余可选项是「www 作为主域」。2026-11-16 已把极光视觉、全字段 AI 翻译、KB 扩容、素材题材标签、双库聚合搜索、首页「今日可商用推荐 / 知识库与许可」、素材库「比例筛选 + 无限滚动」、后台「采集源管理 / 采集任务 / 许可字典」与「我的收藏」极光布局发布到生产（`24bb15e`）。
+站点已上线并完成省赛材料递交，W1–W11 已发布到生产（`df52490` / 文档 `84d3bba`），生产素材库已从测试库同步 3232 条；主域已于 2026-11-17 切换为 `www.luoteng.top`（apex 301 到 www）。邮箱验证链路 7.8–7.19 已全部验收（含 SPF / DKIM / DMARC / MX）。2026-11-16 已把极光视觉、全字段 AI 翻译、KB 扩容、素材题材标签、双库聚合搜索、首页「今日可商用推荐 / 知识库与许可」、素材库「比例筛选 + 无限滚动」、后台「采集源管理 / 采集任务 / 许可字典」与「我的收藏」极光布局发布到生产（`24bb15e`）。
 
 ## 已完成
 
-- [ ] **主域名切到 www.luoteng.top（2026-11-17，进行中）**
-  - 已完成（服务端）：CDN `www` 源站改为 `8.137.12.37:443`；Nginx 80 块改为 `https://$host`，并把裸 IP 拆为独立 server 跳 apex，`nginx -t` 通过并 reload（备份 `luoteng.top.conf.bak.20261117003942`）。实测 `https://www.luoteng.top/` 200、`http://www.luoteng.top/` 301→www。
-  - 已完成（站点配置）：`site_settings.json` 的 `domain` 由 `luoteng.top` 改为 `www.luoteng.top`（17 个键保留）；`config/site_config.php` 默认值同步。
-  - 已完成（代码，`cfc459e`）：`scripts/gen_sitemap.php` 默认 base 改 www 并重建，`sitemap.xml` 共 3483 条 URL 全部 `https://www.luoteng.top`；`api/kb.php` 与 `api/admin/kb.php` 的引用链接改 www；麻将 `api/mj/config.php` 两处 CORS 白名单加入 www，兜底 origin 也改 www；`api/mailer.php` CLI 兜底域名改 www。前端 canonical 走 `window.location.origin`，无需改。
-  - 待办：① CDN 控制台刷新 `https://luoteng.top/` 旧 301 自环缓存（现在访客访问 apex 会被自己跳自己）；② 缓存清掉后，在 443 块内加「apex → www」301；③ 复验 canonical、sitemap、两域名最终落点。
-  - 443 块 `server_name` 里的裸 IP 决定保留不删：删掉后 IP:443 会按加载顺序落到第一个 443 站点（很可能是 itea-agent.xyz），比证书告警更糟。
+- [x] **主域名切到 www.luoteng.top（2026-11-17，已完成）**
+  - 服务端：CDN `www` 源站改为 `8.137.12.37:443`；Nginx 80 块按域名跳 `https://$host`，裸 IP 拆独立 server 跳 apex；443 把 apex 拆成独立 server 并 `return 301 https://www.luoteng.top$request_uri`（主站 443 的 `server_name` 收敛为 `www.luoteng.top 8.137.12.37`）。备份：`luoteng.top.conf.bak.20261117003942`（80 拆分）与 `luoteng.top.conf.bak.20261117004631`（443 拆分），两次均 `nginx -t` 通过后 reload。
+  - 站点配置：`site_settings.json` 的 `domain` 改为 `www.luoteng.top`（17 键完整）；`config/site_config.php` 默认值同步。
+  - 代码（`cfc459e`）：`gen_sitemap.php` 默认 base 改 www，重建后 **3483 条 URL 全部 www**；`api/kb.php` / `api/admin/kb.php` 引用链接、麻将 `api/mj/config.php` 两处 CORS 白名单与兜底 origin、`api/mailer.php` CLI 兜底域名均改 www。
+  - 代码（`f23ff04`）：`frontend/public/robots.txt` 的 Sitemap 指向 www。
+  - 代码（`82080bd`）：首页补 `useSeo({ path: '/' })`，canonical 运行时跟随当前 origin；dist 部署 1002 → 1087 个文件、旧文件缺失 0、入口 `index-CdKxCfV6.js`，`.build-info = 82080bd`；部署后重建 `sitemap.xml`（3483 条）。
+  - 验收（公网）：`https://luoteng.top/` 301 → `https://www.luoteng.top/`；`/assets?x=1` 跳转保留路径与查询；`https://www.luoteng.top/` 200；`sitemap.xml` 200 且全为 www；`robots.txt` 的 Sitemap 为 www；浏览器打开 apex 最终落到 www，标题正常、17 张图 0 破图、canonical = `https://www.luoteng.top/`、控制台 0 报错。
+  - 已决定：443 的 `server_name` 保留裸 IP（删掉会让 IP:443 落到同机第一个 443 站点，可能暴露其它站点；现状只是证书告警）。
+  - 遗留：CDN 可能仍缓存个别旧路径 301（如 `robots.txt` 曾命中 www→apex 的反向 301），建议对 `www` 与 `apex` 各做一次全目录刷新。
 
 - [x] **导出物口径确认：压缩包 = 说明文件 + 纯图片（2026-11-17）**
   - 用户明确：导出交付物是**压缩包**，解压后为「开源/许可说明文件 + 纯图片」，不是单独一份 PDF。
