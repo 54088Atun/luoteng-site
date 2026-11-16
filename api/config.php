@@ -28,6 +28,7 @@ const ADMIN_MODULES = [
     'complaints'    => '投诉工单',
     'sources'       => '采集源管理',
     'ingest'        => '采集任务',
+    'licenses'      => '许可字典',
 ];
 
 /**
@@ -64,6 +65,7 @@ function current_admin_module(): ?string {
         'complaints.php'     => 'complaints',
         'sources.php'        => 'sources',
         'ingest.php'         => 'ingest',
+        'licenses.php'       => 'licenses',
     ];
     return $map[$script] ?? null;
 }
