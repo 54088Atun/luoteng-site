@@ -21,11 +21,11 @@
             @click="toggleTranslate"
           >
             <span v-if="translating">翻译中…</span>
-            <span v-else-if="translated">{{ showTranslated ? '收起译文' : '查看译文' }}</span>
-            <span v-else>译文（AI）</span>
+            <span v-else-if="hasTranslation">{{ showTranslated ? '收起译文' : '查看译文' }}</span>
+            <span v-else>翻译全部（AI）</span>
           </button>
         </div>
-        <p v-if="translated && showTranslated" class="detail__title-trans">{{ translated }}</p>
+        <p v-if="translatedTitle && showTranslated" class="detail__title-trans">{{ translatedTitle }}</p>
         <p v-if="transError" class="detail__trans-err">{{ transError }}</p>
         <p class="detail__author">{{ asset.author || '未知作者' }}</p>
 
@@ -67,6 +67,9 @@
             <button class="license__copy" @click="copyText">复制</button>
           </p>
           <p v-else class="license__text license__text--muted">该许可无需署名。</p>
+          <p v-if="translatedAttribution && showTranslated" class="license__text license__text--trans">
+            {{ translatedAttribution }}
+          </p>
 
           <a
             v-if="license.license_url"
@@ -81,8 +84,17 @@
           发现版权或隐私问题？<router-link :to="`/complaint?asset_id=${route.params.id}`">提交投诉</router-link>，我们会在 48 小时内首次响应。
         </p>
 
+        <div v-if="topic" class="detail__tags detail__tags--topic">
+          <span class="tag tag--topic" :title="topic.name">{{ topic.name }}</span>
+        </div>
+
         <div v-if="tags.length" class="detail__tags">
-          <span v-for="t in tags" :key="t.slug" class="tag">{{ t.name }}</span>
+          <span
+            v-for="(t, i) in tags"
+            :key="t.slug"
+            class="tag"
+            :title="t.name"
+          >{{ showTranslated && translatedTags[i] ? translatedTags[i] : t.name }}</span>
         </div>
 
         <a
@@ -219,6 +231,8 @@ const auth = useAuthStore()
 const asset = ref<AssetDetail | null>(null)
 const license = ref<LicenseInfo>({})
 const tags = ref<AssetTag[]>([])
+/** 受控题材独立于普通标签，避免影响标签翻译的下标对应 */
+const topic = ref<{ code: string; name: string } | null>(null)
 const sourceName = ref('')
 const loading = ref(true)
 const error = ref('')
@@ -237,14 +251,38 @@ const commentText = ref('')
 const commentBusy = ref(false)
 const commentMsg = ref('')
 
-// 标题 AI 翻译（英→中 / 中→英 自动判断方向）
-const translated = ref('')
+// 素材信息 AI 翻译（标题 + 标签 + 署名，英→中 / 中→英 自动判断方向）
+const translatedTitle = ref('')
+const translatedTags = ref<string[]>([])
+const translatedAttribution = ref('')
 const showTranslated = ref(false)
 const translating = ref(false)
 const transError = ref('')
 
+const hasTranslation = computed(
+  () => !!(translatedTitle.value || translatedTags.value.length || translatedAttribution.value)
+)
 const canAiTranslate = computed(() => auth.isLoggedIn)
 const titleHasCjk = computed(() => /[\u4e00-\u9fa5]/.test(asset.value?.title || ''))
+
+/** AI 返回 JSON；解析失败时退回「整段文本当标题」，避免按钮直接报错 */
+function parseAssetTranslation(raw: string): {
+  title: string
+  tags: string[]
+  attribution: string
+} {
+  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim()
+  try {
+    const obj = JSON.parse(cleaned) as Record<string, unknown>
+    return {
+      title: typeof obj.title === 'string' ? obj.title.trim() : '',
+      tags: Array.isArray(obj.tags) ? obj.tags.map((x) => String(x).trim()).filter(Boolean) : [],
+      attribution: typeof obj.attribution === 'string' ? obj.attribution.trim() : ''
+    }
+  } catch {
+    return { title: cleaned, tags: [], attribution: '' }
+  }
+}
 
 const preview = computed(() => assetPreview(asset.value))
 const canDownload = computed(() => !!license.value.download)
@@ -277,7 +315,16 @@ useSeo(() => {
 })
 
 function kindLabel(k: string): string {
-  const map: Record<string, string> = { photo: '图片', icon: '图标', texture: '纹理', model: '模型', audio: '音频', video: '视频' }
+  const map: Record<string, string> = {
+    photo: '图片',
+    illustration: '插画',
+    icon: '图标',
+    texture: '纹理',
+    model: '模型',
+    audio: '音频',
+    video: '视频',
+    other: '其他'
+  }
   return map[k] || '素材'
 }
 
@@ -323,6 +370,7 @@ async function load() {
     asset.value = data.asset || null
     license.value = data.license || {}
     tags.value = data.tags || []
+    topic.value = data.topic || null
     sourceName.value = data.source?.name || data.asset?.source_name || '来源'
     loadInteractions()
   } catch {
@@ -405,21 +453,33 @@ async function copyText() {
   }
 }
 
-/** 已翻译 → 切换显示；未翻译 → 流式生成 */
+/** 已翻译 → 切换显示；未翻译 → 一次性翻译标题 / 标签 / 署名 */
 async function toggleTranslate() {
-  if (translated.value && !translating.value) {
+  if (hasTranslation.value && !translating.value) {
     showTranslated.value = !showTranslated.value
     return
   }
   if (!canAiTranslate.value || !asset.value || translating.value) return
 
   translating.value = true
-  translated.value = ''
+  translatedTitle.value = ''
+  translatedTags.value = []
+  translatedAttribution.value = ''
   transError.value = ''
 
-  const target = titleHasCjk.value ? 'English' : '简体中文'
-  const prompt = `把下面这个素材标题翻译成${target}，只输出译文本身，不要引号、不要解释：\n\n${asset.value.title}`
+  const target = titleHasCjk.value ? '英文' : '简体中文'
+  const payload = {
+    title: asset.value.title || '',
+    tags: tags.value.map((t) => t.name),
+    attribution: license.value.attribution_text || ''
+  }
+  const prompt =
+    `你是翻译助手。把下面素材信息里所有需要展示给读者的文字翻译成${target}；` +
+    '已经是目标语言的保持原样。只输出一个 JSON 对象，不要代码块、不要解释，格式为 ' +
+    '{"title":"标题译文","tags":["标签1","标签2"],"attribution":"署名文本译文"}。\n\n' +
+    JSON.stringify(payload)
 
+  let raw = ''
   try {
     const result = await streamAiRequest(
       '/ai-proxy.php',
@@ -427,28 +487,32 @@ async function toggleTranslate() {
       {
         timeoutMs: 60_000,
         onDelta({ text }: { text: string }) {
-          // 逐帧增量：直接赋值会被下一帧覆盖，只剩最后一两个字
-          translated.value += text
+          // JSON 要完整才能解析，流式阶段只累积不渲染
+          raw += text
         }
       }
     )
 
     if (result.needLogin) {
       transError.value = '登录已过期，请重新登录后再试'
-      translated.value = ''
       return
     }
     if (!result.ok) {
       transError.value = result.message || '翻译失败，请稍后再试'
-      translated.value = ''
       return
     }
-    // 以累积正文收口：即使某一帧回调被跳过，也保证展示完整译文
-    if (result.text) translated.value = result.text
+
+    const parsed = parseAssetTranslation(result.text || raw)
+    translatedTitle.value = parsed.title
+    translatedTags.value = parsed.tags
+    translatedAttribution.value = parsed.attribution
+    if (!hasTranslation.value) {
+      transError.value = '翻译结果为空，请稍后再试'
+      return
+    }
     showTranslated.value = true
   } catch (e) {
     transError.value = '翻译失败：' + ((e as { message?: string } | null)?.message || '未知错误')
-    translated.value = ''
   } finally {
     translating.value = false
   }
@@ -620,6 +684,11 @@ onMounted(async () => {
 .license__text--muted {
   color: var(--text-3);
 }
+.license__text--trans {
+  color: var(--text-dim);
+  padding-left: 10px;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
 .license__copy {
   margin-left: 8px;
   padding: 1px 8px;
@@ -640,12 +709,20 @@ onMounted(async () => {
   gap: 8px;
   margin: 18px 0;
 }
+.detail__tags--topic {
+  margin-bottom: 0;
+}
 .tag {
   padding: 3px 10px;
   border-radius: 999px;
   background: var(--surface-hover);
   color: var(--text-dim);
   font-size: 0.76rem;
+}
+.tag--topic {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text);
 }
 .detail__download {
   display: inline-block;

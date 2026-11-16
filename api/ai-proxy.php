@@ -139,10 +139,10 @@ function ai_proxy_max_tokens(string $scene): int {
         'countdown' => 120,   // 开牌前祝福
         'rain'      => 120,   // 听雨氛围短句
         'secret'    => 120,   // 隐藏页留言
-        // W3：知识库条目整篇 Markdown 译成英文，含表格/代码块，需放宽上限防截断
-        'kb_translate' => 1600,
-        // W3：素材标题翻译，一句话即可
-        'asset_translate' => 200,
+        // W3：知识库条目的标题 + 标签 + 整篇 Markdown，双向翻译，需放宽上限防截断
+        'kb_translate' => 2400,
+        // W3：素材标题 + 标签 + 署名文本，输出结构化 JSON
+        'asset_translate' => 700,
     ];
     // 白名单外的场景已在入口归一为 generic，此处再兜一层，确保永不返回 0
     return $map[$scene] ?? 500;

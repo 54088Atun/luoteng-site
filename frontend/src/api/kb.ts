@@ -30,11 +30,18 @@ export function useKbApi() {
     /**
      * 保存 AI 翻译（写接口，需登录）
      * POST /api/kb.php?action=save_translation
-     * body: { id, language, text }
-     * → 后端写入 ai_translation JSON 列 + 置 ai_assisted=1
+     * body: { id, language, text, data? }
+     * data 为 { title, tags, content } 时按对象落库，text 兼容旧版纯字符串
      */
-    saveTranslation(id: number | string, language: string, text: string) {
-      return post(`/kb.php?action=save_translation`, { id, language, text })
+    saveTranslation(
+      id: number | string,
+      language: string,
+      text: string,
+      data?: { title?: string; tags?: string[]; content?: string }
+    ) {
+      const payload: Record<string, unknown> = { id, language, text }
+      if (data) payload.data = data
+      return post(`/kb.php?action=save_translation`, payload)
     }
   }
 }

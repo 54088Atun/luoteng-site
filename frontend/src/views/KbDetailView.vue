@@ -12,7 +12,7 @@
         <span v-if="entry.published_at" class="kdetail__date">· {{ formatDate(entry.published_at) }}</span>
       </div>
 
-      <h1 class="kdetail__title">{{ entry.title }}</h1>
+      <h1 class="kdetail__title">{{ !showOriginal && translatedTitle ? translatedTitle : entry.title }}</h1>
 
       <div class="kdetail__lic">
         <span class="kdetail__lic-name">{{ license.name || license.code }}</span>
@@ -43,17 +43,22 @@
           @click="toggleTranslation"
         >
           <span v-if="translating">翻译中…</span>
-          <span v-else-if="currentTranslation">
-            {{ showOriginal ? '查看英文翻译' : '查看原文' }}
+          <span v-else-if="hasTranslation">
+            {{ showOriginal ? `查看${targetLabel}翻译` : '查看原文' }}
           </span>
-          <span v-else>翻译成英文（AI）</span>
+          <span v-else>翻译成{{ targetLabel }}（AI）</span>
         </button>
         <span v-if="!canAiTranslate" class="kdetail__hint">需登录才能使用 AI 翻译</span>
         <span v-if="entry.ai_assisted" class="pill">曾用 AI 辅助</span>
       </div>
 
       <div v-if="entry.tags && entry.tags.length" class="kdetail__tags">
-        <span v-for="t in entry.tags" :key="t" class="tag">{{ t }}</span>
+        <span
+          v-for="(t, i) in entry.tags"
+          :key="t"
+          class="tag"
+          :title="t"
+        >{{ !showOriginal && translatedTags[i] ? translatedTags[i] : t }}</span>
       </div>
 
       <!-- 引用格式：一次给两种常用格式，便于论文/公众号直接取用 -->
@@ -155,10 +160,39 @@ const error = ref('')
 // ---- 翻译状态 ----
 const showOriginal = ref(true)
 const translating = ref(false)
-/** 当前在屏幕上显示的翻译：优先用缓存的 ai_translation.en，其次是流式生成中的 */
+/** 正文译文：优先用缓存的 ai_translation，其次是流式生成中的 */
 const currentTranslation = ref('')
+/** 标题与标签译文：AI 返回结构化结果后回填 */
+const translatedTitle = ref('')
+const translatedTags = ref<string[]>([])
 
 const canAiTranslate = computed(() => auth.isLoggedIn)
+/** 中文条目译成英文，英文条目译成中文 */
+const targetLang = computed<'en' | 'zh'>(() =>
+  /[\u4e00-\u9fa5]/.test(entry.value?.title || '') ? 'en' : 'zh'
+)
+const targetLabel = computed(() => (targetLang.value === 'en' ? '英文' : '中文'))
+const hasTranslation = computed(
+  () => !!(currentTranslation.value || translatedTitle.value || translatedTags.value.length)
+)
+
+/** 解析 AI 的分段输出；缺段时退回「整段当正文」，保证不丢内容 */
+function parseKbTranslation(raw: string): { title: string; tags: string[]; content: string } {
+  const body = raw.trim()
+  const grab = (name: string): string => {
+    const re = new RegExp(`###${name}###\\s*([\\s\\S]*?)(?=###[A-Z]+###|$)`)
+    return (re.exec(body)?.[1] || '').trim()
+  }
+  const hasMarkers = body.includes('###CONTENT###')
+  return {
+    title: grab('TITLE'),
+    tags: grab('TAGS')
+      .split(/[,，\n]/)
+      .map((x) => x.trim())
+      .filter(Boolean),
+    content: hasMarkers ? grab('CONTENT') : body
+  }
+}
 
 // SEO：标题 / 描述 / canonical / Article 结构化数据（SPA 运行时注入）
 useSeo(() => {
@@ -268,10 +302,16 @@ async function load() {
     entry.value = data.entry || null
     license.value = data.license || {}
     related.value = Array.isArray(data.related) ? data.related : []
-    // 预取已缓存的翻译
-    const cached = entry.value?.ai_translation
-    if (cached && typeof cached === 'object' && cached.en) {
-      currentTranslation.value = cached.en
+    // 预取已缓存的翻译：新版是 {title,tags,content} 对象，旧版是纯字符串
+    const cached = entry.value?.ai_translation as Record<string, unknown> | null | undefined
+    const cachedOne = cached && typeof cached === 'object' ? cached[targetLang.value] : null
+    if (typeof cachedOne === 'string') {
+      currentTranslation.value = cachedOne
+    } else if (cachedOne && typeof cachedOne === 'object') {
+      const obj = cachedOne as { title?: unknown; tags?: unknown; content?: unknown }
+      translatedTitle.value = typeof obj.title === 'string' ? obj.title : ''
+      translatedTags.value = Array.isArray(obj.tags) ? obj.tags.map((x) => String(x)) : []
+      currentTranslation.value = typeof obj.content === 'string' ? obj.content : ''
     }
   } catch {
     error.value = '加载失败，请稍后重试'
@@ -296,23 +336,37 @@ async function doTranslate() {
   if (!entry.value || translating.value) return
   translating.value = true
   currentTranslation.value = ''
+  translatedTitle.value = ''
+  translatedTags.value = []
 
+  const target = targetLang.value === 'en' ? '英文' : '简体中文'
   const prompt =
-    '把下面这段 Markdown 知识条目翻译成英文。' +
-    '要求：保留所有 Markdown 结构（标题、表格、代码块、列表等），' +
-    '自然流畅，专业术语准确。' +
-    '\n\n---\n\n' +
-    entry.value.content
+    `把下面知识条目的标题、标签和正文翻译成${target}。` +
+    '正文保留 Markdown 结构（标题、表格、代码块、列表等），专业术语准确。' +
+    '严格按下面格式输出，不要输出任何额外解释：\n' +
+    '###TITLE###\n（标题译文）\n' +
+    '###TAGS###\n（用英文逗号分隔的标签译文，没有标签就留空）\n' +
+    '###CONTENT###\n（正文译文）\n\n' +
+    '原文：\n' +
+    `###TITLE###\n${entry.value.title}\n` +
+    `###TAGS###\n${(entry.value.tags || []).join(', ')}\n` +
+    `###CONTENT###\n${entry.value.content}`
 
+  let raw = ''
   try {
     const result = await streamAiRequest(
       '/ai-proxy.php',
       { scene: 'kb_translate', prompt },
       {
-        timeoutMs: 120_000,
+        timeoutMs: 180_000,
         onDelta({ text }: { text: string }) {
-          // 逐帧增量必须累加：赋值会被下一帧覆盖，仅剩最后一两个字（且会被存进库）
-          currentTranslation.value += text
+          // 只把 ###CONTENT### 之后的正文实时显示出来，标题/标签等结束后一次性回填
+          raw += text
+          const marker = '###CONTENT###'
+          const idx = raw.indexOf(marker)
+          if (idx >= 0) {
+            currentTranslation.value = raw.slice(idx + marker.length).replace(/^\s+/, '')
+          }
         }
       }
     )
@@ -326,12 +380,24 @@ async function doTranslate() {
       error.value = result.message || '翻译失败，请稍后再试'
       return
     }
-    // 以累积正文收口，避免个别帧丢失导致存库内容不完整
-    if (result.text) currentTranslation.value = result.text
 
-    // 保存到后端（幂等：JSON_SET 覆盖 en 键，重复保存不产生新行）
+    const parsed = parseKbTranslation(result.text || raw)
+    if (parsed.title) translatedTitle.value = parsed.title
+    if (parsed.tags.length) translatedTags.value = parsed.tags
+    if (parsed.content) currentTranslation.value = parsed.content
+
+    if (!hasTranslation.value) {
+      error.value = '翻译结果为空，请稍后再试'
+      return
+    }
+
+    // 保存到后端：标题/标签/正文一起存对象，旧缓存字符串仍可读
     if (entry.value && currentTranslation.value) {
-      await saveTranslation(entry.value.id, 'en', currentTranslation.value)
+      await saveTranslation(entry.value.id, targetLang.value, currentTranslation.value, {
+        title: translatedTitle.value,
+        tags: translatedTags.value,
+        content: currentTranslation.value
+      })
       // 回填 ai_assisted（后端 SET 过，但前端没重新拉，手动置 true 避免界面上 "曾用 AI 辅助" 不显示）
       entry.value.ai_assisted = true
     }

@@ -47,26 +47,48 @@ if ($action === 'save_translation') {
     $entryId  = (int)($body['id'] ?? 0);
     $language = strtolower(trim((string)($body['language'] ?? '')));
     $text     = trim((string)($body['text'] ?? ''));
+    // 新版前端会把标题 / 标签 / 正文一起存成对象，旧客户端仍只传 text 字符串
+    $data     = $body['data'] ?? null;
 
     if ($entryId <= 0)               { json_error('缺少 id'); }
     if ($language === '')            { json_error('缺少 language'); }
-    if ($text === '')                { json_error('缺少 text'); }
+    if ($text === '' && !is_array($data)) { json_error('缺少 text'); }
     // 白名单：language 必须是 "xx" 或 "xx-yyy" 格式（最多 8 字符，ISO 639 + 可选脚本扩展）
     if (!preg_match('/^[a-z]{2}(-[a-z]{2,8})?$/', $language)) {
         json_error('language 格式不合法');
     }
 
-    // MySQL JSON_SET 合并到既有字典；COALESCE 把 NULL 变成 {} 再写
-    $stmt = $pdo->prepare(
-        "UPDATE kb_entries
-         SET ai_translation = JSON_SET(COALESCE(ai_translation, JSON_OBJECT()), CONCAT('$.', ?), ?),
-             ai_assisted = 1
-         WHERE id = ?"
-    );
-    $stmt->execute([$language, $text, $entryId]);
+    if (is_array($data)) {
+        $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($json === false || strlen($json) > 200000) {
+            json_error('翻译内容过大或格式不合法');
+        }
+        // CAST(? AS JSON) 让对象按 JSON 存储，而不是被当成普通字符串
+        $stmt = $pdo->prepare(
+            "UPDATE kb_entries
+             SET ai_translation = JSON_SET(COALESCE(ai_translation, JSON_OBJECT()), CONCAT('$.', ?), CAST(? AS JSON)),
+                 ai_assisted = 1
+             WHERE id = ?"
+        );
+        $stmt->execute([$language, $json, $entryId]);
+    } else {
+        // MySQL JSON_SET 合并到既有字典；COALESCE 把 NULL 变成 {} 再写
+        $stmt = $pdo->prepare(
+            "UPDATE kb_entries
+             SET ai_translation = JSON_SET(COALESCE(ai_translation, JSON_OBJECT()), CONCAT('$.', ?), ?),
+                 ai_assisted = 1
+             WHERE id = ?"
+        );
+        $stmt->execute([$language, $text, $entryId]);
+    }
 
     if ($stmt->rowCount() === 0) {
-        json_error('条目不存在', null, 404);
+        // 译文与原值相同时 MySQL 也返回 0 行，不能直接判成「条目不存在」
+        $exists = $pdo->prepare('SELECT 1 FROM kb_entries WHERE id = ? LIMIT 1');
+        $exists->execute([$entryId]);
+        if (!$exists->fetchColumn()) {
+            json_error('条目不存在', null, 404);
+        }
     }
 
     json_success(['id' => $entryId, 'language' => $language]);
