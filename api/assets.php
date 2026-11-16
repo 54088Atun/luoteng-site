@@ -3,21 +3,33 @@
  * api/assets.php —— 素材库公开只读接口
  *
  * GET ?id=123                                 取单条（含许可卡、文件、标签）
- * GET ?page=1&limit=24&q=&kind=&license=&commercial=1&source=&sort=
+ * GET ?page=1&limit=24&q=&kind=&license=&commercial=1&source=&topic=&sort=
  *      sort ∈ latest（默认）| quality | relevance
  *      relevance 需 q 至少 2 字（ngram 最小分词为 2），否则回落 quality
- * GET ?action=filters                         取筛选项（许可 / 来源 / 类型及各自计数）
+ *      topic ∈ 受控题材 code（landscape / people / ... / other）
+ * GET ?action=filters                         取筛选项（许可 / 来源 / 类型 / 题材及各自计数）
  *
  * 只暴露 status ∈ (license_checked, published) 的素材；
  * 许可卡统一走 api/license_lib.php，不在前端重写规则。
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/license_lib.php';
+require_once __DIR__ . '/../crawler/lib/asset_topics.php';
 
 $pdo = db();
 
 /** 可对外的状态：已过许可闸或已上架 */
 const ASSET_PUBLIC_STATUS = "('license_checked','published')";
+
+/** 形式固定顺序：即使当前计数为 0 也完整展示 */
+const ASSET_KINDS = ['photo', 'illustration', 'icon', 'texture', 'model', 'audio', 'video', 'other'];
+
+/** topic-<code> → <code>；非受控题材返回 null */
+function asset_topic_code(string $slug): ?string {
+    if (strncmp($slug, 'topic-', 6) !== 0) return null;
+    $code = substr($slug, 6);
+    return asset_topic_is_valid($code) ? $code : null;
+}
 
 /* ---------------- 详情 ---------------- */
 $id = (int)($_GET['id'] ?? 0);
@@ -37,9 +49,21 @@ if ($id > 0) {
     $stmt->execute([$id]);
     $files = $stmt->fetchAll();
 
+    // 受控题材与普通标签分开返回：普通标签的数组下标要与 AI 翻译结果一一对应
     $stmt = $pdo->prepare('SELECT t.name, t.slug, at.confidence FROM asset_tags at JOIN tags t ON t.id = at.tag_id WHERE at.asset_id = ? ORDER BY t.name');
     $stmt->execute([$id]);
-    $tags = $stmt->fetchAll();
+    $tagRows = $stmt->fetchAll();
+    $tags = [];
+    $topic = null;
+    $definitions = asset_topic_definitions();
+    foreach ($tagRows as $tagRow) {
+        $code = asset_topic_code((string)$tagRow['slug']);
+        if ($code !== null) {
+            if ($topic === null) $topic = $code;
+            continue;
+        }
+        $tags[] = $tagRow;
+    }
 
     json_success([
         'asset'   => [
@@ -59,6 +83,7 @@ if ($id > 0) {
         'license' => license_view($row),
         'files'   => $files,
         'tags'    => $tags,
+        'topic'   => $topic === null ? null : ['code' => $topic, 'name' => $definitions[$topic]],
         'source'  => [
             'code'     => $row['source_code'],
             'name'     => $row['source_name'],
@@ -103,17 +128,45 @@ if (($_GET['action'] ?? '') === 'filters') {
         $sources[] = ['code' => (string)$r['code'], 'name' => (string)$r['name'], 'count' => (int)$r['cnt']];
     }
 
-    $kinds = [];
+    $kindCounts = [];
     $stmt = $pdo->query(
         'SELECT a.kind, COUNT(*) AS cnt FROM assets a
          WHERE a.status IN ' . ASSET_PUBLIC_STATUS . '
-         GROUP BY a.kind ORDER BY cnt DESC'
+         GROUP BY a.kind'
     );
     foreach ($stmt->fetchAll() as $r) {
-        $kinds[] = ['code' => (string)$r['kind'], 'count' => (int)$r['cnt']];
+        $kindCounts[(string)$r['kind']] = (int)$r['cnt'];
+    }
+    $kinds = [];
+    foreach (ASSET_KINDS as $code) {
+        $kinds[] = ['code' => $code, 'count' => $kindCounts[$code] ?? 0];
     }
 
-    json_success(['licenses' => $licenses, 'sources' => $sources, 'kinds' => $kinds]);
+    // 题材计数按公开状态统计；20 个受控题材始终完整返回，计数为 0 也保留
+    $topicCounts = [];
+    $stmt = $pdo->query(
+        "SELECT t.slug, COUNT(DISTINCT at.asset_id) AS cnt
+         FROM tags t
+         JOIN asset_tags at ON at.tag_id = t.id
+         JOIN assets a ON a.id = at.asset_id
+         WHERE t.slug LIKE 'topic-%' AND a.status IN " . ASSET_PUBLIC_STATUS . '
+         GROUP BY t.slug'
+    );
+    foreach ($stmt->fetchAll() as $r) {
+        $code = asset_topic_code((string)$r['slug']);
+        if ($code !== null) $topicCounts[$code] = (int)$r['cnt'];
+    }
+    $topics = [];
+    foreach (asset_topic_definitions() as $code => $name) {
+        $topics[] = ['code' => $code, 'name' => $name, 'count' => $topicCounts[$code] ?? 0];
+    }
+
+    json_success([
+        'licenses' => $licenses,
+        'sources'  => $sources,
+        'kinds'    => $kinds,
+        'topics'   => $topics,
+    ]);
 }
 
 /* ---------------- 列表 ---------------- */
@@ -123,6 +176,7 @@ $q          = trim((string)($_GET['q'] ?? ''));
 $kind       = trim((string)($_GET['kind'] ?? ''));
 $license    = trim((string)($_GET['license'] ?? ''));
 $sourceCode = trim((string)($_GET['source'] ?? ''));
+$topic      = trim((string)($_GET['topic'] ?? ''));
 $commercial = (int)($_GET['commercial'] ?? 0);
 $sort       = trim((string)($_GET['sort'] ?? ''));
 if (!in_array($sort, ['latest', 'quality', 'relevance'], true)) {
@@ -147,6 +201,11 @@ if ($license !== '') {
 if ($sourceCode !== '') {
     $where[]  = 's.code = ?';
     $params[] = $sourceCode;
+}
+if ($topic !== '' && asset_topic_is_valid($topic)) {
+    // 每条素材只有一个受控题材，用 EXISTS 避免 JOIN 造成重复行
+    $where[]  = 'EXISTS (SELECT 1 FROM asset_tags at2 JOIN tags t2 ON t2.id = at2.tag_id WHERE at2.asset_id = a.id AND t2.slug = ?)';
+    $params[] = asset_topic_db_slug($topic);
 }
 if ($commercial === 1) {
     $where[] = 'l.commercial_ok = 1 AND l.tier <= 1';
@@ -199,6 +258,32 @@ foreach ($rows as &$r) {
     $r['attribution_required'] = (int)$r['attribution_required'] === 1;
     $r['tier']         = (int)$r['tier'];
     $r['download']     = (int)$r['tier'] <= 1;
+}
+unset($r);
+
+// 当前页题材一次性批量取回，避免逐条查询（N+1）
+$topicMap = [];
+if ($rows !== []) {
+    $ids = array_map(static fn(array $r): int => (int)$r['id'], $rows);
+    $in  = implode(',', array_fill(0, count($ids), '?'));
+    $stmt = $pdo->prepare(
+        "SELECT at.asset_id, t.slug FROM asset_tags at
+          JOIN tags t ON t.id = at.tag_id
+          WHERE at.asset_id IN ({$in}) AND t.slug LIKE 'topic-%'"
+    );
+    $stmt->execute($ids);
+    $definitions = asset_topic_definitions();
+    foreach ($stmt->fetchAll() as $tr) {
+        $code = asset_topic_code((string)$tr['slug']);
+        if ($code !== null) {
+            $topicMap[(int)$tr['asset_id']] = ['code' => $code, 'name' => $definitions[$code]];
+        }
+    }
+}
+foreach ($rows as &$r) {
+    $topicRow = $topicMap[$r['id']] ?? null;
+    $r['topic']      = $topicRow['code'] ?? null;
+    $r['topic_name'] = $topicRow['name'] ?? null;
 }
 unset($r);
 

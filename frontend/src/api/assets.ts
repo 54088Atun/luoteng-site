@@ -6,6 +6,8 @@ export interface AssetListParams {
   limit?: number | string
   q?: string
   kind?: string
+  /** 受控题材 code（landscape / people / ... / other） */
+  topic?: string
   license?: string
   source?: string
   commercial?: number | string
@@ -13,7 +15,7 @@ export interface AssetListParams {
   sort?: string
 }
 
-/** 筛选项（许可 / 来源 / 类型）及按公开状态统计的计数 */
+/** 筛选项（许可 / 来源 / 类型 / 题材）及按公开状态统计的计数 */
 export interface AssetFilterOption {
   code: string
   name?: string
@@ -26,6 +28,7 @@ export interface AssetFilterSets {
   licenses: AssetFilterOption[]
   sources: AssetFilterOption[]
   kinds: AssetFilterOption[]
+  topics: AssetFilterOption[]
 }
 
 /** 卡片/详情渲染所需的素材字段（接口返回的子集） */
@@ -35,6 +38,9 @@ export interface AssetLike {
   mime?: string | null
   license_name?: string | null
   license_code?: string | null
+  /** 受控题材 code 与展示名 */
+  topic?: string | null
+  topic_name?: string | null
 }
 
 /** 素材互动状态（点赞/收藏/评论计数 + 当前用户状态） */
@@ -82,7 +88,7 @@ export function useAssetApi() {
   const { get, post } = useApi()
 
   return {
-    // params: page / limit / q / kind / license / source / commercial
+    // params: page / limit / q / kind / topic / license / source / commercial
     getAssets(params: AssetListParams = {}) {
       return get(`/assets.php?${qs(params)}`)
     },

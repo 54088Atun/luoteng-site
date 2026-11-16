@@ -409,6 +409,15 @@ function agent_tool_get_asset(array $args, PDO $pdo): array
     $stmt = $pdo->prepare('SELECT t.name, t.slug FROM asset_tags at JOIN tags t ON t.id = at.tag_id WHERE at.asset_id = ? ORDER BY t.name');
     $stmt->execute([$id]);
     $tags = $stmt->fetchAll();
+    // 受控题材单独给出，普通标签里不再重复出现「风景/人物」这类题材名
+    $topicName = null;
+    $tags = array_values(array_filter($tags, static function (array $t) use (&$topicName): bool {
+        if (strncmp((string)$t['slug'], 'topic-', 6) === 0) {
+            if ($topicName === null) $topicName = (string)$t['name'];
+            return false;
+        }
+        return true;
+    }));
 
     $license = license_view($row);
 
@@ -433,6 +442,7 @@ function agent_tool_get_asset(array $args, PDO $pdo): array
         'source_url'       => (string)$row['source_url'],
         'href'             => '/assets/' . (int)$row['id'],
         'tags'             => array_map(static fn(array $t): string => (string)$t['name'], $tags),
+        'topic'            => $topicName,
         'files'            => array_map(static fn(array $f): array => [
             'variant' => (string)$f['variant'],
             'format'  => (string)$f['format'],

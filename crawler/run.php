@@ -25,6 +25,7 @@ require_once $ROOT . '/api/license_lib.php';   // 内含 api/config.php → db()
 require_once __DIR__ . '/lib/http.php';
 require_once __DIR__ . '/lib/normalize.php';
 require_once __DIR__ . '/quality.php';
+require_once __DIR__ . '/lib/asset_topics.php';
 
 // config.php 会把 error_reporting 关掉（Web 端兜底口径），CLI 采集需要看到真实报错
 error_reporting(E_ALL);
@@ -346,6 +347,18 @@ try {
             $assetId = crawler_insert_asset($row);
             if ($assetId > 0 && !empty($row['tags']) && is_array($row['tags'])) {
                 crawler_attach_tags($assetId, $row['tags']);
+            }
+            if ($assetId > 0) {
+                // 题材归类与普通标签独立：即使没有普通标签，也要写入唯一题材（兜底 other）
+                try {
+                    $topic = asset_topic_infer(
+                        ['title' => (string)($row['title'] ?? '')],
+                        is_array($row['tags'] ?? null) ? $row['tags'] : []
+                    );
+                    asset_topic_assign(db(), $assetId, $topic);
+                } catch (Throwable $e) {
+                    error_log('[crawler] 写题材失败（asset ' . $assetId . '）：' . $e->getMessage());
+                }
             }
             if ($assetId > 0 && !empty($row['files']) && is_array($row['files'])) {
                 crawler_attach_files($assetId, $row['files']);

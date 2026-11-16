@@ -10,6 +10,7 @@
  * 权限：GET require_backend()（观察者只读）；写操作 require_admin() + verify_csrf()
  */
 require __DIR__ . '/../config.php';
+require __DIR__ . '/../../crawler/lib/asset_topics.php';
 
 $pdo    = db();
 $method = $_SERVER['REQUEST_METHOD'];
@@ -193,6 +194,13 @@ if ($method === 'PATCH') {
                 $sub['bytes'],
                 $sub['file_path'],
             ]);
+
+            // 投稿按标题 + 补充说明推断唯一题材；证据不足归 other
+            $topic = asset_topic_infer([
+                'title'       => (string)$sub['title'],
+                'description' => (string)($sub['description'] ?? ''),
+            ]);
+            asset_topic_assign($pdo, $assetId, $topic);
 
             $pdo->prepare(
                 "UPDATE asset_submissions

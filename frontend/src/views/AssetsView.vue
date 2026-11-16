@@ -22,6 +22,12 @@
           {{ kindLabel(k.code) }}<template v-if="k.count">（{{ k.count }}）</template>
         </option>
       </select>
+      <select v-model="topic" class="assets__select" aria-label="题材" @change="search">
+        <option value="">全部题材</option>
+        <option v-for="t in topicOptions" :key="t.code" :value="t.code">
+          {{ t.name || t.code }}<template v-if="t.count">（{{ t.count }}）</template>
+        </option>
+      </select>
       <select v-model="license" class="assets__select" aria-label="许可" @change="search">
         <option value="">全部许可</option>
         <option v-for="l in filters.licenses" :key="l.code" :value="l.code">
@@ -68,6 +74,8 @@
           <h2 class="card__title">{{ item.title }}</h2>
           <p class="card__meta">{{ item.author || '未知作者' }} · {{ item.source_name }}</p>
           <div class="card__tags">
+            <span class="badge badge--topic">{{ kindLabel(item.kind) }}</span>
+            <span v-if="item.topic_name" class="badge badge--topic">{{ item.topic_name }}</span>
             <span class="badge" :class="item.commercial_ok ? 'badge--ok' : 'badge--no'">
               {{ item.commercial_ok ? '可商用' : '非商用' }}
             </span>
@@ -116,10 +124,11 @@ const totalPages = ref(1)
 const loading = ref(false)
 const error = ref('')
 
-const filters = ref<AssetFilterSets>({ licenses: [], sources: [], kinds: [] })
+const filters = ref<AssetFilterSets>({ licenses: [], sources: [], kinds: [], topics: [] })
 
 const q = ref('')
 const kind = ref('')
+const topic = ref('')
 const license = ref('')
 const source = ref('')
 const sort = ref('latest')
@@ -136,11 +145,14 @@ const KIND_LABELS: Record<string, string> = {
   other: '其他'
 }
 
-/** 类型下拉以接口计数为准；接口未返回时退回静态三类，保证首屏可用 */
+/** 类型下拉以接口计数为准；接口未返回时按八种形式补齐，保证首屏可用 */
 const kindOptions = computed<AssetFilterOption[]>(() => {
   if (filters.value.kinds.length) return filters.value.kinds
-  return ['photo', 'icon', 'texture'].map((code) => ({ code, count: 0 }))
+  return Object.keys(KIND_LABELS).map((code) => ({ code, count: 0 }))
 })
+
+/** 题材下拉固定展示接口返回的受控题材；未加载时为空 */
+const topicOptions = computed<AssetFilterOption[]>(() => filters.value.topics)
 
 const LIMIT = 24
 
@@ -153,6 +165,7 @@ async function load() {
       limit: LIMIT,
       q: q.value,
       kind: kind.value,
+      topic: topic.value,
       license: license.value,
       source: source.value,
       sort: sort.value,
@@ -184,6 +197,7 @@ async function loadFilters() {
     if (Array.isArray(data.licenses)) filters.value.licenses = data.licenses
     if (Array.isArray(data.sources)) filters.value.sources = data.sources
     if (Array.isArray(data.kinds)) filters.value.kinds = data.kinds
+    if (Array.isArray(data.topics)) filters.value.topics = data.topics
   } catch (e) {
     console.error('[AssetsView] 筛选项加载失败', e)
   }
@@ -387,6 +401,11 @@ onMounted(() => {
 .badge--ok {
   background: #ecfdf5;
   color: #047857;
+}
+.badge--topic {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text);
 }
 .badge--no {
   background: #fef2f2;
