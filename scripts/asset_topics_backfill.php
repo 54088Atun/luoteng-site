@@ -5,10 +5,11 @@
  * 用法（测试站站点根目录）：
  *   php scripts/asset_topics_backfill.php            # dry-run，只统计不写库
  *   php scripts/asset_topics_backfill.php --apply    # 写入题材标签
+ *   生产库（luoteng）必须额外加 --allow-prod
  *
  * 规则：每条素材有且仅有一个 topic-* 题材；无法可靠判断时归入 other。
  * 普通标签不删除、不覆盖；重复执行只会刷新题材关联。
- * 仅允许连接 luoteng_test。
+ * 允许库：luoteng_test（默认）、luoteng（需 --allow-prod）。
  */
 
 require_once __DIR__ . '/../config.php';
@@ -22,16 +23,19 @@ if (PHP_SAPI !== 'cli') {
     exit("本脚本仅允许 CLI 执行\n");
 }
 
-if (!defined('DB_NAME') || DB_NAME !== 'luoteng_test') {
-    fwrite(STDERR, "拒绝执行：当前数据库不是 luoteng_test\n");
+if (!defined('DB_NAME') || !in_array(DB_NAME, ['luoteng_test', 'luoteng'], true)) {
+    fwrite(STDERR, "拒绝执行：当前数据库不在允许列表（luoteng_test / luoteng）\n");
     exit(1);
 }
 
 $apply = false;
+$allowProd = false;
 $batchSize = 500;
 foreach (array_slice($argv, 1) as $arg) {
     if ($arg === '--apply') {
         $apply = true;
+    } elseif ($arg === '--allow-prod') {
+        $allowProd = true;
     } elseif (preg_match('/^--batch=(\d+)$/', $arg, $m)) {
         $batchSize = max(1, min(2000, (int)$m[1]));
     } else {
@@ -40,10 +44,19 @@ foreach (array_slice($argv, 1) as $arg) {
     }
 }
 
+if (DB_NAME === 'luoteng' && !$allowProd) {
+    fwrite(STDERR, "拒绝执行：生产库需显式加 --allow-prod\n");
+    exit(1);
+}
+
 $pdo = db();
 $actualDatabase = $pdo->query('SELECT DATABASE()')->fetchColumn();
-if ($actualDatabase !== 'luoteng_test') {
-    fwrite(STDERR, "拒绝执行：实际连接数据库不是 luoteng_test\n");
+if (!in_array($actualDatabase, ['luoteng_test', 'luoteng'], true)) {
+    fwrite(STDERR, "拒绝执行：实际连接数据库不在允许列表\n");
+    exit(1);
+}
+if ($actualDatabase === 'luoteng' && !$allowProd) {
+    fwrite(STDERR, "拒绝执行：实际连接生产库需显式加 --allow-prod\n");
     exit(1);
 }
 
