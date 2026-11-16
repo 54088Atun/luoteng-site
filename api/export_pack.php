@@ -12,8 +12,8 @@
  * - 超体积 413 pack_too_large；当日超额 429 quota_exceeded（带 retry_after）
  * - 距上次导出不足 min_interval 秒 429 too_frequent
  *
- * 清单同时给 HTML（浏览器可直接打印成 PDF）与 TXT 两份，
- * 原因见 api/export_lib.php 的 export_manifest_html() 注释。
+ * 清单给三份：licenses.pdf（GD 渲染，可直接交付）、licenses.html（浏览器可打印）、
+ * licenses.txt（可复制检索）；PDF 生成失败时自动降级为后两份，不阻断导出。
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/export_lib.php';
@@ -261,6 +261,13 @@ unset($row);
 
 $zip->addFromString('licenses.html', export_manifest_html($rows, $generatedAt, $plan));
 $zip->addFromString('licenses.txt', export_manifest_text($rows, $generatedAt, $plan));
+
+// PDF 版清单：GD 或中文字体缺失时返回 null，此时保留 HTML/TXT 两份不阻断导出
+$pdfManifest = export_manifest_pdf($rows, $generatedAt, $plan);
+if ($pdfManifest !== null) {
+    $zip->addFromString('licenses.pdf', $pdfManifest);
+}
+
 $zip->close();
 
 $zipBytes = (int)@filesize($tmp);
