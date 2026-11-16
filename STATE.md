@@ -3,13 +3,22 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-16　基线：`dfbdf38`（master + prod，已推送双远端并发布生产）_
+_最后更新：2026-11-16　基线：`69d09f2`（master + prod，已推送双远端并发布生产）_
 
 ## 当前目标
 
-站点已上线并完成省赛材料递交，W1–W11 已发布到生产（`df52490` / 文档 `84d3bba`），生产素材库已从测试库同步 3232 条；公网 HTTPS 已恢复（www 单跳收敛到 apex）。邮箱验证链路 7.8–7.19 已全部验收（含 SPF / DKIM / DMARC / MX）；剩余可选项是「www 作为主域」。2026-11-16 已把极光视觉、全字段 AI 翻译、KB 扩容、素材题材标签、双库聚合搜索、首页「今日可商用推荐 / 知识库与许可」、素材库「比例筛选 + 无限滚动」与后台「采集源管理」发布到生产（`dfbdf38`）。
+站点已上线并完成省赛材料递交，W1–W11 已发布到生产（`df52490` / 文档 `84d3bba`），生产素材库已从测试库同步 3232 条；公网 HTTPS 已恢复（www 单跳收敛到 apex）。邮箱验证链路 7.8–7.19 已全部验收（含 SPF / DKIM / DMARC / MX）；剩余可选项是「www 作为主域」。2026-11-16 已把极光视觉、全字段 AI 翻译、KB 扩容、素材题材标签、双库聚合搜索、首页「今日可商用推荐 / 知识库与许可」、素材库「比例筛选 + 无限滚动」与后台「采集源管理 / 采集任务」发布到生产（`69d09f2`）。
 
 ## 已完成
+
+- [x] **后台采集任务（2026-11-16，已发布生产）**
+  - 新增 `api/admin/ingest.php`：`GET` 任务列表（状态/源筛选、分页、状态计数）与 `?action=logs&job_id=` 日志（最多 200 行）；`POST action=enqueue` 只写 `ingest_jobs`（校验源存在且 `enabled=1`、模式白名单、目标 1–500）；`POST action=cancel` 仅允许取消 `queued`，置 `stopped` 并写备注。写入均 `require_admin` + `verify_csrf` + `admin_log`。
+  - 新增 `/admin/ingest` 页（`AdminIngestView.vue`）：五项状态计数、状态/来源筛选、进度列、日志抽屉、新建任务弹窗（仅列已启用源）、取消排队；观察者只读。`api/admin.ts`、`ADMIN_MODULES`、`adminPathPerm`、`AdminLayout` 菜单同步。
+  - 设计取舍：页面**不直接执行 crawler**，只入队；实际抓取仍由 `crawler/run.php --queued` 消费，避免 Web 进程等长任务。
+  - 验证：`php -l` 双文件通过；`type-check` / `lint` / `build` 全绿（16.1s）；测试库实测 `ingest_jobs=23 / ingest_logs=350`，列表 SQL 取到 #25–#21 且源信息正常；未登录接口 401。
+  - 生产发布（`69d09f2`）：上传 `api/admin/ingest.php` + `api/config.php` + dist（694 → 771 个文件，旧文件缺失 0，`.build-info = 2026-11-16 23:12:10 / 69d09f2`），入口 `index-52fi70nP.js`。
+  - 生产浏览器验收（管理员登录，只读）：计数「排队 0 · 运行中 0 · 完成 2」；表格 2 行（The Met Open Access / 种子 / 5/5/0/0/0 / 完成）；新建任务弹窗列出 4 个已启用源（met / iconpark / nasa / cleveland），关闭未提交；控制台 0 报错。
+  - 偏差：本次单次提交 585 行，超过「约 300 行先拆」门禁；后续同类后台页按「后端 → 前端」分两次提交。
 
 - [x] **后台采集源管理（2026-11-16，已发布生产）**
   - 新增 `api/admin/sources.php`：`GET` 列表（源/许可分层/限速/UA/条款快照/素材总数与已公开数/最近采集/连续失败），`PATCH { id, enabled }` 启停；重新启用时清零 `fail_streak`；写操作 `require_admin` + `verify_csrf` + `admin_log`，读操作 `require_backend`（观察者只读）。
