@@ -228,6 +228,23 @@ export function useAdminApi() {
       return request('/admin/sources.php', { method: 'PATCH', body: { id, enabled } })
     },
 
+    // 采集任务（列表 / 日志 / 入队 / 取消排队）
+    getIngestJobs(params: QueryParams = {}) {
+      return get('/admin/ingest.php?' + qs(params))
+    },
+
+    getIngestLogs(jobId: number | string) {
+      return get('/admin/ingest.php?action=logs&job_id=' + jobId)
+    },
+
+    enqueueIngest(payload: { source_id: number | string; mode: string; target_limit: number }) {
+      return post('/admin/ingest.php', { action: 'enqueue', ...payload })
+    },
+
+    cancelIngestJob(id: number | string) {
+      return post('/admin/ingest.php', { action: 'cancel', id })
+    },
+
     // 操作日志
     getLogs(params: QueryParams = {}) {
       return get('/admin/logs.php?' + qs(params))

@@ -354,6 +354,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '采集源管理 - 管理后台' }
       },
       {
+        path: 'ingest',
+        name: 'AdminIngest',
+        component: () => import('@/views/admin/AdminIngestView.vue'),
+        meta: { title: '采集任务 - 管理后台' }
+      },
+      {
         path: 'categories',
         name: 'AdminCategories',
         component: AdminCategoriesView,
@@ -576,6 +582,7 @@ function adminPathPerm(path: string): string | null {
     ['/admin/visit-logs', 'visits'],
     ['/admin/artworks', 'artworks'],
     ['/admin/sources', 'sources'],
+    ['/admin/ingest', 'ingest'],
     ['/admin/categories', 'categories'],
     ['/admin/comments', 'comments'],
     ['/admin/feedback', 'feedback'],

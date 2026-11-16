@@ -27,6 +27,7 @@ const ADMIN_MODULES = [
     'billing'       => '会员与订单',
     'complaints'    => '投诉工单',
     'sources'       => '采集源管理',
+    'ingest'        => '采集任务',
 ];
 
 /**
@@ -62,6 +63,7 @@ function current_admin_module(): ?string {
         'billing.php'        => 'billing',
         'complaints.php'     => 'complaints',
         'sources.php'        => 'sources',
+        'ingest.php'         => 'ingest',
     ];
     return $map[$script] ?? null;
 }
