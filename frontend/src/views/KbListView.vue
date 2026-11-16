@@ -50,7 +50,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useKbApi, kbTypeLabel } from '@/api/kb'
 import { useSeo } from '@/composables/useSeo'
 
@@ -65,6 +66,7 @@ interface KbEntry {
 }
 
 const { getEntries } = useKbApi()
+const route = useRoute()
 
 useSeo(() => ({
   description: '知识库：词条、古籍与公版书、开放教材与教程，每条都标来源、许可与引用格式，可直接复制引用。',
@@ -122,7 +124,25 @@ function go(p: number) {
   window.scrollTo({ top: 0 })
 }
 
-onMounted(load)
+/** 从路由读关键词，供首页/快捷搜索「查看全部」直接落到列表 */
+function routeQueryQ(): string {
+  return typeof route.query.q === 'string' ? route.query.q : ''
+}
+
+onMounted(() => {
+  q.value = routeQueryQ()
+  load()
+})
+
+watch(
+  () => route.query.q,
+  () => {
+    const next = routeQueryQ()
+    if (next === q.value) return
+    q.value = next
+    search()
+  }
+)
 </script>
 
 <style scoped>

@@ -88,6 +88,7 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '素材库 - 陆筒分享' }
   },
   // 旧路径兼容（改版方案 §2.3）：画廊 / 作品详情 / 投稿已并入素材库与投稿页
+  { path: '/index.html', redirect: '/' },
   { path: '/gallery', redirect: '/assets' },
   { path: '/upload', redirect: '/assets/submit' },
   { path: '/artwork/:id', redirect: (to) => `/assets/${String(to.params.id)}` },

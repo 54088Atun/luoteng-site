@@ -30,7 +30,7 @@
               v-model="query"
               class="qn-input"
               type="text"
-              placeholder="输入页面名称，如「游戏」「联系」…"
+              placeholder="搜索页面、素材或知识…"
               aria-label="搜索页面"
               autocomplete="off"
               spellcheck="false"
@@ -41,10 +41,13 @@
           </div>
 
           <ul class="qn-list" role="listbox" aria-label="搜索结果">
-            <li v-if="!filtered.length" class="qn-empty">没有匹配的页面，试试「作品」「游戏」「日志」</li>
+            <li v-if="searchLoading" class="qn-loading">正在搜索内容…</li>
+            <li v-if="!entries.length && !searchLoading" class="qn-empty">
+              {{ query.trim() ? '没有匹配的页面或内容' : '试试「作品」「游戏」「日志」' }}
+            </li>
             <li
-              v-for="(item, i) in filtered"
-              :key="item.path"
+              v-for="(item, i) in entries"
+              :key="item.key"
               role="option"
               :aria-selected="i === activeIndex"
               :class="['qn-item', { active: i === activeIndex }]"
@@ -53,12 +56,13 @@
             >
               <span class="qn-item-icon" aria-hidden="true">{{ item.icon }}</span>
               <span class="qn-item-text">
-                <!-- 只渲染本组件内静态 NAV_ITEMS 的 name；highlight() 除插入固定 <mark> 标签外不引入任何外部输入 -->
+                <!-- 只对本组件内静态 NAV_ITEMS 的 name 做高亮；highlight() 除插入固定 <mark> 标签外不引入任何外部输入 -->
                 <!-- eslint-disable-next-line vue/no-v-html -->
-                <span class="qn-item-name" v-html="highlight(item.name)"></span>
-                <span class="qn-item-en">{{ item.en }}</span>
+                <span v-if="item.kind === 'nav'" class="qn-item-name" v-html="highlight(item.title)"></span>
+                <span v-else class="qn-item-name">{{ item.title }}</span>
+                <span class="qn-item-en">{{ item.subtitle }}</span>
               </span>
-              <span class="qn-item-key">↵</span>
+              <span class="qn-item-key">{{ item.kind === 'nav' ? '↵' : item.kind === 'asset' ? '素材' : '知识' }}</span>
             </li>
           </ul>
 
@@ -78,6 +82,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useGlobalSearch } from '@/composables/useGlobalSearch'
 
 /** 快捷导航项 */
 interface NavItem {
@@ -95,7 +100,7 @@ const router = useRouter()
 const auth = useAuthStore()
 
 const open = ref(false)
-const query = ref('')
+const { query, loading: searchLoading, result: searchResult, clear: clearSearch } = useGlobalSearch()
 const activeIndex = ref(0)
 const inputEl = ref<HTMLInputElement | null>(null)
 const isTouch = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches
@@ -134,6 +139,50 @@ const filtered = computed(() => {
   )
 })
 
+/** 面板条目：页面导航 + 素材命中 + 知识命中，统一键盘选择 */
+interface PaletteEntry {
+  key: string
+  kind: 'nav' | 'asset' | 'kb'
+  title: string
+  subtitle: string
+  icon: string
+  to: string
+}
+
+const entries = computed<PaletteEntry[]>(() => {
+  const navs: PaletteEntry[] = filtered.value.map((item) => ({
+    key: 'nav:' + item.path,
+    kind: 'nav',
+    title: item.name,
+    subtitle: item.en,
+    icon: item.icon,
+    to: item.path
+  }))
+  if (!query.value.trim()) return navs
+
+  const assets: PaletteEntry[] = searchResult.value.assets.map((a) => ({
+    key: 'asset:' + a.id,
+    kind: 'asset',
+    title: a.title,
+    subtitle: `${a.topic?.name || '素材'} · ${a.source_name}`,
+    icon: '🖼️',
+    to: '/assets/' + a.id
+  }))
+  const kbs: PaletteEntry[] = searchResult.value.kb.map((k) => ({
+    key: 'kb:' + k.id,
+    kind: 'kb',
+    title: k.title,
+    subtitle: k.summary || '知识条目',
+    icon: '📚',
+    to: '/kb/' + k.id
+  }))
+  return [...navs, ...assets, ...kbs]
+})
+
+watch(entries, () => {
+  activeIndex.value = 0
+})
+
 /* 高亮命中的中文/英文片段 */
 function highlight(text: string): string {
   const q = query.value.trim()
@@ -159,16 +208,16 @@ function openPanel(): void {
 
 function close(): void {
   open.value = false
-  query.value = ''
+  clearSearch()
 }
 
-function go(item: NavItem): void {
+function go(item: PaletteEntry): void {
   close()
-  router.push(item.path)
+  router.push(item.to)
 }
 
 function onInputKeydown(e: KeyboardEvent): void {
-  const list = filtered.value
+  const list = entries.value
   if (e.key === 'ArrowDown') {
     e.preventDefault()
     activeIndex.value = list.length ? (activeIndex.value + 1) % list.length : 0
@@ -426,6 +475,12 @@ onBeforeUnmount(() => {
   text-align: center;
   color: var(--text-dim);
   font-size: 0.88rem;
+}
+
+.qn-loading {
+  padding: 0.4rem 0.75rem;
+  color: var(--text-3);
+  font-size: 0.76rem;
 }
 
 /* 底部提示 */

@@ -11,6 +11,13 @@ _最后更新：2026-11-16　基线：`db5cc35`（master + prod，已推送双�
 
 ## 已完成
 
+- [x] **双库聚合搜索（2026-11-16，测试站已验收，未提交）**
+  - 新增 `api/search_lib.php`（关键词归一化 / 长度校验 / LIKE 通配符转义）与 `scripts/search_selftest.php`（13 条断言全绿）；新增 `api/search.php`，一次请求同时返回素材（标题/作者，公开状态、质量分排序）与知识条目（标题/摘要，published）。
+  - 前端新增 `api/search.ts`、`composables/useGlobalSearch.ts`（260ms 防抖 + 丢弃过期响应）与 `GlobalSearchBox.vue`；首页新增「双库搜索」区块，快捷导航面板（Ctrl/⌘+K）可直接命中素材与知识并跳转详情。
+  - 素材库与知识库列表支持从 `?q=` 回填关键词；补齐 `/index.html → /` 路由兼容。
+  - 验证：`type-check` / `lint` / `build` 全绿；测试站实测搜索「风景」命中素材、搜索「许可」命中 5 条知识、点结果进详情、查看全部落到 `/assets?q=风景` 且列表已过滤，控制台 0 错误。
+  - 未做：代码未提交、未推远端、未发布生产；测试站根路径 `/` 仍受 CDN 旧 HTML 缓存影响（用 `/index.html` 验证新构建）。
+
 - [x] **素材形式 + 题材标签全覆盖（2026-11-16，已发布生产）**
   - 形式复用 `assets.kind` 八种枚举；题材采用 20 个受控词表（`landscape`…`other`），落库为 `tags.slug = topic-<code>`，普通标签全部保留。
   - 新增 `crawler/lib/asset_topics.php`（规则 + `asset_topic_infer()` + 幂等 `asset_topic_assign()`）与 `scripts/asset_topics_selftest.php`（32 条断言全绿）；补标脚本 `scripts/asset_topics_backfill.php` 默认 dry-run、`--apply` 写库、分批幂等。

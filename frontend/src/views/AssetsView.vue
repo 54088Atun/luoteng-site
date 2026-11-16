@@ -94,7 +94,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAssetApi, assetPreview } from '@/api/assets'
 import { useSeo } from '@/composables/useSeo'
 import type { AssetLike, AssetFilterOption, AssetFilterSets } from '@/api/assets'
@@ -111,6 +112,7 @@ interface AssetRow extends AssetLike {
 }
 
 const { getAssets, getAssetFilters } = useAssetApi()
+const route = useRoute()
 
 useSeo(() => ({
   description: '开放许可的图片、图标与纹理素材库：可按类型、许可、来源筛选，许可与署名写在明处，CC0/公有领域可直接打包导出。',
@@ -219,10 +221,26 @@ function kindLabel(k: string): string {
   return KIND_LABELS[k] || '素材'
 }
 
+/** 从路由读关键词，供首页/快捷搜索「查看全部」直接落到列表 */
+function routeQueryQ(): string {
+  return typeof route.query.q === 'string' ? route.query.q : ''
+}
+
 onMounted(() => {
+  q.value = routeQueryQ()
   loadFilters()
   load()
 })
+
+watch(
+  () => route.query.q,
+  () => {
+    const next = routeQueryQ()
+    if (next === q.value) return
+    q.value = next
+    search()
+  }
+)
 </script>
 
 <style scoped>

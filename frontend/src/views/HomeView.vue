@@ -59,7 +59,18 @@
       </div>
     </section>
 
-    <!-- 2) 图版区：左宽幅轮播 + 右错位简介（简介随当前图片切换） -->
+    <!-- 2) 双库搜索：素材与知识同框，输入即出候选 -->
+    <section id="search" class="section">
+      <div class="wrap">
+        <div class="head">
+          <h2 class="head__title">双库搜索</h2>
+          <span class="head__meta">素材 · 知识</span>
+        </div>
+        <GlobalSearchBox />
+      </div>
+    </section>
+
+    <!-- 3) 图版区：左宽幅轮播 + 右错位简介（简介随当前图片切换） -->
     <section id="plate" class="section">
       <div class="wrap">
         <div class="head">
@@ -84,7 +95,7 @@
       </div>
     </section>
 
-    <!-- 3) 素材库：最近入库目录行，数据来自接口 -->
+    <!-- 4) 素材库：最近入库目录行，数据来自接口 -->
     <section id="works" ref="worksRef" class="section">
       <div class="section__ambient section__ambient--right" aria-hidden="true"></div>
       <div class="wrap">
@@ -153,7 +164,7 @@
       </div>
     </section>
 
-    <!-- 4) 小玩意入口 -->
+    <!-- 5) 小玩意入口 -->
     <section id="mini-pages" ref="miniRef" class="section">
       <div class="section__ambient section__ambient--left" aria-hidden="true"></div>
       <div class="wrap">
@@ -193,6 +204,7 @@ import { useMaintenance } from '@/composables/useMaintenance'
 import { thumbSrcset } from '@/utils/imageUrl'
 import BannerCarousel from '@/components/BannerCarousel.vue'
 import AuroraCanvas from '@/components/AuroraCanvas.vue'
+import GlobalSearchBox from '@/components/GlobalSearchBox.vue'
 
 /** 首页目录行用到的素材字段 */
 interface HomeAsset extends AssetLike {
