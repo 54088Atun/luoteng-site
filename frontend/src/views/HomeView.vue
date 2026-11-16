@@ -322,6 +322,7 @@ import { useAssetApi, assetPreview, licenseBadge } from '@/api/assets'
 import type { AssetLike } from '@/api/assets'
 import { useKbApi, kbTypeLabel } from '@/api/kb'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal'
+import { useSeo } from '@/composables/useSeo'
 import { useMaintenance } from '@/composables/useMaintenance'
 import { thumbSrcset } from '@/utils/imageUrl'
 import BannerCarousel from '@/components/BannerCarousel.vue'
@@ -508,6 +509,13 @@ onBeforeUnmount(() => {
   if (timeTimer) window.clearInterval(timeTimer)
   timeTimer = 0
 })
+
+/* ---------------- 首页 SEO：补 canonical（主域已切到 www，这里跟随当前 origin） ---------------- */
+useSeo(() => ({
+  description:
+    '陆筒分享（Luto Share）——开放许可的素材库与知识库：每日可商用推荐、按许可与比例筛选、查许可说明与引用格式，另含 AI 导览助手「小筒」与小玩意休闲区。',
+  path: '/'
+}))
 
 /* ---------------- 滚动显现：作品目录行 / 小页面入口 ---------------- */
 const worksRef = ref<HTMLElement | null>(null)
