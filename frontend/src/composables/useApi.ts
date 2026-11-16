@@ -181,6 +181,12 @@ export function useApi() {
       headers['Content-Type'] = 'application/json'
     }
 
+    // 阿里云 CDN 会直接以 400 拒绝 PATCH（X-Swift-Error: request parse msg error），
+    // 因此改发 POST + X-HTTP-Method-Override，由后端 config.php 还原真实方法。
+    const declaredMethod = (options.method || 'GET').toUpperCase()
+    const useMethodOverride = declaredMethod === 'PATCH'
+    if (useMethodOverride) headers['X-HTTP-Method-Override'] = 'PATCH'
+
     // 不用 RequestInit 注解：ESLint 的 no-undef 不识别该 DOM 类型名
     const fetchOptions: {
       method: string
@@ -188,7 +194,7 @@ export function useApi() {
       headers: Record<string, string>
       body?: FormData | string
     } = {
-      method: options.method || 'GET',
+      method: useMethodOverride ? 'POST' : declaredMethod,
       credentials: 'same-origin',
       headers
     }

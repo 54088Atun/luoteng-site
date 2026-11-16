@@ -1,6 +1,17 @@
 <?php
 require_once __DIR__ . '/../config.php';
 
+// ---- 阿里云 CDN 不接受 PATCH ----
+// 线上 PATCH 会被 CDN 直接以 400 拒绝（X-Swift-Error: request parse msg error），
+// 请求根本到不了 PHP。前端 useApi 改发 POST + X-HTTP-Method-Override: PATCH，
+// 这里在入口处还原真实方法，各接口仍按 PATCH 分支处理，无需逐个改写。
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    $methodOverride = strtoupper(trim((string)($_SERVER['HTTP_X_HTTP_METHOD_OVERRIDE'] ?? '')));
+    if (in_array($methodOverride, ['PATCH', 'PUT', 'DELETE'], true)) {
+        $_SERVER['REQUEST_METHOD'] = $methodOverride;
+    }
+}
+
 // ---- A-09 后台可写模块集合（key → 展示名） ----
 const ADMIN_MODULES = [
     'users'         => '用户管理',
