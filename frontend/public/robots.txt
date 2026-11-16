@@ -14,4 +14,4 @@ Disallow: /messages
 Disallow: /assets/submit
 
 # ---- 站点地图 ----
-Sitemap: https://luoteng.top/sitemap.xml
+Sitemap: https://www.luoteng.top/sitemap.xml
