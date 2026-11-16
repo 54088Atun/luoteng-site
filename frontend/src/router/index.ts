@@ -348,6 +348,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '素材管理 - 管理后台' }
       },
       {
+        path: 'sources',
+        name: 'AdminSources',
+        component: () => import('@/views/admin/AdminSourcesView.vue'),
+        meta: { title: '采集源管理 - 管理后台' }
+      },
+      {
         path: 'categories',
         name: 'AdminCategories',
         component: AdminCategoriesView,
@@ -569,6 +575,7 @@ function adminPathPerm(path: string): string | null {
     ['/admin/mail-logs', 'mail'],
     ['/admin/visit-logs', 'visits'],
     ['/admin/artworks', 'artworks'],
+    ['/admin/sources', 'sources'],
     ['/admin/categories', 'categories'],
     ['/admin/comments', 'comments'],
     ['/admin/feedback', 'feedback'],

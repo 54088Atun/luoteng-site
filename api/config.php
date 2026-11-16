@@ -26,6 +26,7 @@ const ADMIN_MODULES = [
     'agent'         => '筒长 Agent',
     'billing'       => '会员与订单',
     'complaints'    => '投诉工单',
+    'sources'       => '采集源管理',
 ];
 
 /**
@@ -60,6 +61,7 @@ function current_admin_module(): ?string {
         'admin_run.php'      => 'agent',
         'billing.php'        => 'billing',
         'complaints.php'     => 'complaints',
+        'sources.php'        => 'sources',
     ];
     return $map[$script] ?? null;
 }

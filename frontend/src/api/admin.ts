@@ -219,6 +219,15 @@ export function useAdminApi() {
       return request('/admin/assets.php', { method: 'PATCH', body: { id, status } })
     },
 
+    // 采集源管理（列表 / 启停）
+    getSources(params: QueryParams = {}) {
+      return get('/admin/sources.php?' + qs(params))
+    },
+
+    patchSourceEnabled(id: number | string, enabled: 0 | 1) {
+      return request('/admin/sources.php', { method: 'PATCH', body: { id, enabled } })
+    },
+
     // 操作日志
     getLogs(params: QueryParams = {}) {
       return get('/admin/logs.php?' + qs(params))
