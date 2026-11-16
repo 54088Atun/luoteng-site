@@ -28,6 +28,8 @@ export function thumbUrl(url?: string | null, width = 640): string {
  */
 export function thumbSrcset(url?: string | null): string {
   if (!url || typeof url !== 'string') return ''
+  // SVG 是矢量图，后端不会生成 640x / 1280x 光栅变体，派生出来只会 404
+  if (/\.svg$/i.test(url)) return ''
   const parts: string[] = []
   for (const w of THUMB_WIDTHS) {
     const t = thumbUrl(url, w)
