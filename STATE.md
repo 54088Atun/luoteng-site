@@ -11,6 +11,17 @@ _最后更新：2026-11-16　基线：`24bb15e`（master + prod，已推送双�
 
 ## 已完成
 
+- [x] **采集队列定时消费（2026-11-16，生产已生效）**
+  - 服务器原本没有任何 crawler 定时任务，后台入队的任务永远不会被消费。已在 root crontab 追加（追加前备份 `/tmp/cron.bak.w12`，现共 29 行）：
+    ```
+    # W12 采集队列消费（每 10 分钟，www 身份，避免 root 落盘）
+    */10 * * * * runuser -u www -- /www/server/php/82/bin/php /www/wwwroot/luoteng.top/crawler/run.php --queued >> /www/wwwroot/luoteng.top/logs/ingest_queue.log 2>&1
+    ```
+  - 必须用 `runuser -u www`：root 身份跑会让新落盘的缩略图变 `root:root`，Nginx 读不到（与既有 IconPark 坑同源）。
+  - 验证：`runuser -u www -- .../run.php --queued` 输出 `{"queued":0,"hint":"没有排队中的任务"}`；日志 `/www/wwwroot/luoteng.top/logs/ingest_queue.log`（root:root 644）可写。
+  - 后台写路径补验（luoteng 账号）：新建任务 met / 种子 / 目标 1 → 列表出现 #3「排队中」、计数排队 1；取消并确认后变「已停止」、备注「后台手动取消」、结束时间 2026-11-16 23:32:49；抓取计数为 0，未产生内容；控制台 0 报错。
+  - 生产性能抽样（源站 `--resolve 127.0.0.1`，排除 CDN 往返）：`/api/assets.php` ≈ 19–24ms、`/api/search.php?q=风景` ≈ 19–21ms，远低于 300ms 目标；经 CDN 实测 assets 83–118ms、search 244–317ms、kb 233ms，差值来自回源与 TLS。
+
 - [x] **我的收藏页极光布局（2026-11-16，已发布生产）**
   - `MyCollectionsView.vue` 只改模板头部与样式，数据流与两个 tab 逻辑未动：新增 kicker「数字自留地 · 我的素材」、渐变大标题（`.aurora-text`）、右侧「N 件」计数、`.aurora-hairline` 渐变细线；tabs 改为 `var(--line)` 描边 + 极光选中态；卡片统一 `var(--surface)/var(--line)`、悬浮上移 3px + 描边转极光色、图片 1.04 倍缩放、右下箭头淡入；补齐 `prefers-reduced-motion` 与 640px 单列降级。
   - 验证：`css-animation-lint` 通过；`type-check` / `lint` / `build` 全绿（19.8s）。
