@@ -3,13 +3,22 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-16　基线：`24bb15e`（master + prod，已推送双远端并发布生产）_
+_最后更新：2026-11-16　基线：`2f4025c`（master + prod，已推送双远端并发布生产）_
 
 ## 当前目标
 
 站点已上线并完成省赛材料递交，W1–W11 已发布到生产（`df52490` / 文档 `84d3bba`），生产素材库已从测试库同步 3232 条；公网 HTTPS 已恢复（www 单跳收敛到 apex）。邮箱验证链路 7.8–7.19 已全部验收（含 SPF / DKIM / DMARC / MX）；剩余可选项是「www 作为主域」。2026-11-16 已把极光视觉、全字段 AI 翻译、KB 扩容、素材题材标签、双库聚合搜索、首页「今日可商用推荐 / 知识库与许可」、素材库「比例筛选 + 无限滚动」、后台「采集源管理 / 采集任务 / 许可字典」与「我的收藏」极光布局发布到生产（`24bb15e`）。
 
 ## 已完成
+
+- [x] **PATCH 请求被 CDN 拒绝的修复（2026-11-16，已发布生产）**
+  - 起因：验收采集源启停时，停用请求返回 400 且非 JSON。直连复现得到 `HTTP/1.1 400`、`Server: Tengine`、`X-Swift-Error: request parse msg error`，说明阿里云 CDN 直接把 PATCH 拒在边缘，请求根本没到 PHP。同一时刻 DELETE（无 body）与 PUT 都能正常回 401，只有 PATCH 被拦。
+  - 影响面：后端 9 个接口按 PATCH 分支处理（素材上下架、素材评论审核、素材投稿、作品、更新日志开关、小玩意开关、留言评论、采集源启停等），线上按钮此前都会 400。
+  - 修法（中心化，不改各接口分支）：`useApi` 把 PATCH 改发 `POST` 并带 `X-HTTP-Method-Override: PATCH`；`api/config.php` 在入口处读该头还原 `$_SERVER['REQUEST_METHOD']`，各接口的 `=== 'PATCH'` 分支保持不变。
+  - 验证：`php -l` 通过；`type-check` / `lint` / `build` 全绿（19.1s）；线上 `POST + 覆盖头` 未登录返回 401（证明已进入 PHP，不再是 CDN 400）。
+  - 生产发布（`2f4025c`）：上传 `api/config.php` 与 dist（926 → 1002 个文件，旧文件缺失 0，`.build-info = 2026-11-16 23:41:59 / 2f4025c`），入口 `index-DvtcZGI-.js`。
+  - 浏览器复验（luoteng 账号）：Cleveland 停用 → 启用数与行状态同步变化（4→3），再次启用 → 恢复 4/4；两次请求均为 `POST /api/admin/sources.php` 200；控制台 0 报错。
+  - 注意：部署过程中有一次 `tar -C frontend` 在 `frontend` 目录内执行导致失败，已改为在该目录内直接 `tar -czf ... dist` 重新部署，未产生半截上传。
 
 - [x] **采集队列定时消费（2026-11-16，生产已生效）**
   - 服务器原本没有任何 crawler 定时任务，后台入队的任务永远不会被消费。已在 root crontab 追加（追加前备份 `/tmp/cron.bak.w12`，现共 29 行）：
@@ -274,6 +283,7 @@ _最后更新：2026-11-16　基线：`24bb15e`（master + prod，已推送双�
 | 现象 | 原因 | 绕过方式 |
 |---|---|---|
 | 生产首页 `/` 301 跳回自身，`/assets`、`/kb` 正常 | 阿里云 CDN 缓存了早期回源 80 时产生的 301；源站现在 https 直出 200、回源端口 443 | 在 CDN 控制台刷新根 URL `/`，不要删源站配置；判断依据看 `x-cache: HIT` 与 `location: https://luoteng.top/` |
+| 后台按钮报「服务器响应异常（非 JSON）」，接口 400 | 阿里云 CDN 不接受 PATCH，直接回 `400` + `X-Swift-Error: request parse msg error`，请求未到 PHP | 前端统一走 `POST + X-HTTP-Method-Override`（`useApi` 已封装），后端 `api/config.php` 入口还原方法；新增写接口不要用 PATCH + 自定义 fetch 绕开该封装 |
 | 素材卡片缩略图全破，请求 `xxx.640x.svg` 返回 404 | `thumbSrcset()` 给 SVG 也派生 640x/1280x 光栅变体，后端 `image_generate_thumb` 只对位图生成 | `thumbSrcset` 对 `.svg` 直接返回空串、回退单 `src`（`d2b78c9`）；新页面统一走该工具，不要自己拼 srcset |
 | 生产库有 2642 条 IconPark 素材，缩略图整批 404 | 素材同步只灌了数据库，`/uploads/share/iconpark/` 目录没跟着同步，服务器上目录根本不存在 | 同步素材必须同时同步 `uploads/share/<source>/`；生产已补齐 2642 个 SVG（`www:www`、644/755）；排查先 `ls` 目录再怀疑接口 |
 | 题材补标写了 3339 条，复查却显示 0 覆盖 | 题材 slug 用连字符 `topic-<code>`，SQL 里却写 `LIKE 'topic\_%'`（下划线转义），永不匹配 | 受控题材一律用 `LIKE 'topic-%'` 匹配；`_` 是单字符通配，不是 slug 分隔符 |
