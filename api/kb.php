@@ -125,7 +125,7 @@ if ($id > 0) {
         'license_url'  => '',
         'title'        => $row['title'],
         'author'       => $row['author'],
-        'source_url'   => 'https://luoteng.top/kb/' . (int)$row['id'],
+        'source_url'   => 'https://www.luoteng.top/kb/' . (int)$row['id'],
     ]);
     // 从 licenses 表补齐 tier / commercial_ok（license_view 内部只算 template，不做 JOIN）
     if ($row['license_name'] !== null) {

@@ -70,7 +70,7 @@ function mail_site_url(): string {
         $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
         return ($https ? 'https' : 'http') . '://' . $host;
     }
-    return 'https://luoteng.top';
+    return 'https://www.luoteng.top';
 }
 
 /** 邮箱验证链接 */

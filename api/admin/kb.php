@@ -270,7 +270,7 @@ function kb_docs_sync_entry(PDO $pdo, int $entryId, array $data): void
     if ($entryId <= 0) return;
 
     try {
-        $sourceUrl = 'https://luoteng.top/kb/' . $entryId;
+        $sourceUrl = 'https://www.luoteng.top/kb/' . $entryId;
         $content   = (string)$data['content'];
 
         $upsert = $pdo->prepare(

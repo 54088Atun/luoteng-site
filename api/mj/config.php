@@ -9,9 +9,9 @@
 
 // OPTIONS 预检：必须在 require 全局 config 前处理，因为全局会直接 exit
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
-    $allowed_origins = ['https://luoteng.top', 'http://luoteng.top'];
+    $allowed_origins = ['https://www.luoteng.top', 'https://luoteng.top', 'http://luoteng.top'];
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-    header('Access-Control-Allow-Origin: ' . (in_array($origin, $allowed_origins, true) ? $origin : 'https://luoteng.top'));
+    header('Access-Control-Allow-Origin: ' . (in_array($origin, $allowed_origins, true) ? $origin : 'https://www.luoteng.top'));
     header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
     header('Access-Control-Allow-Headers: Content-Type, Authorization');
     header('Access-Control-Allow-Credentials: true');
@@ -24,9 +24,9 @@ require_once __DIR__ . '/../../config.php';
 
 // 覆盖全局 CORS * 为麻将子系统专用 origin（带 credentials）
 if (php_sapi_name() !== 'cli') {
-    $allowed_origins = ['https://luoteng.top', 'http://luoteng.top'];
+    $allowed_origins = ['https://www.luoteng.top', 'https://luoteng.top', 'http://luoteng.top'];
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-    header('Access-Control-Allow-Origin: ' . (in_array($origin, $allowed_origins, true) ? $origin : 'https://luoteng.top'));
+    header('Access-Control-Allow-Origin: ' . (in_array($origin, $allowed_origins, true) ? $origin : 'https://www.luoteng.top'));
     header('Access-Control-Allow-Credentials: true');
 }
 

@@ -5,7 +5,7 @@
  * 用法（站点根目录）：
  *   php scripts/gen_sitemap.php                      # 写入 frontend/dist/sitemap.xml
  *   php scripts/gen_sitemap.php --out=/path/sitemap.xml
- *   php scripts/gen_sitemap.php --base=https://luoteng.top
+ *   php scripts/gen_sitemap.php --base=https://www.luoteng.top
  *   php scripts/gen_sitemap.php --stdout             # 只输出到终端，不写文件
  *   php scripts/gen_sitemap.php --limit=1000         # 只取前 N 条素材（调试）
  *
@@ -24,7 +24,7 @@ if (PHP_SAPI !== 'cli') {
 
 $root = dirname(__DIR__);
 $out  = $root . '/frontend/dist/sitemap.xml';
-$base = 'https://luoteng.top';
+$base = 'https://www.luoteng.top';
 $toStdout = false;
 $limit = 30000;
 
