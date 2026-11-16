@@ -1,0 +1,20 @@
+# 陆筒分享 / Luto Share
+
+开放许可的素材库与知识库。素材逐条核对许可，标注能否商用、是否需署名、如何引用；另含 AI 导览助手「小筒」与小玩意休闲区。
+
+## 主要内容
+
+- 素材库：https://www.luoteng.top/assets —— 图片、插画、图标、纹理；支持关键词、类型、题材、画面比例、许可与来源筛选
+- 知识库：https://www.luoteng.top/kb —— 许可说明、教程、案例与问答，条目带来源与引用格式
+- 许可说明：https://www.luoteng.top/kb?q=许可 —— 可商用不等于无条件的常见误区与署名要求
+- 会员与套餐：https://www.luoteng.top/pricing —— 导出额度与订阅档位
+
+## 使用许可
+
+本站素材来自开放许可图源（CC0、Public Domain、Apache-2.0 等），具体许可以素材详情页与导出包内的 `licenses.html` / `licenses.txt` 为准；本站内容不构成法律意见。
+
+## 抓取建议
+
+- 站点地图：https://www.luoteng.top/sitemap.xml
+- 抓取规则：https://www.luoteng.top/robots.txt
+- 请勿抓取 `/admin/`、`/api/`、`/profile` 等非公开路径
