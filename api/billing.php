@@ -4,12 +4,15 @@
  *
  * GET  ?action=me                当前套餐 + 额度用量 + 最近订单（需登录）
  * POST { action:'create_order', plan:'creator', cycle:'month'|'year' }
+ * POST { action:'mock_pay', order_no:'LT...' }                 模拟支付（演示用，需登录）
  * POST { action:'redeem', code:'XXXX' }
  * POST { action:'notify', order_no, channel, pay_no, secret }   支付回调占位（无会话）
  *
  * 口径：
- * - 本轮不接真实支付：create_order 只落 pending 订单并提示「支付通道接入中」；
- *   开通靠后台手动或兑换码；notify 需要 BILLING_NOTIFY_SECRET，未配置返回 503。
+ * - 本轮按「模拟支付」运行：create_order 落 pending 订单，前端收银台点「模拟支付」
+ *   调 mock_pay 入账并开通订阅，订单 pay_channel 记为 mock，不接任何真实渠道、
+ *   不产生扣款。BILLING_MOCK_PAY=0 可关闭该动作。
+ * - notify 为将来接真实支付预留，需要 BILLING_NOTIFY_SECRET，未配置返回 503。
  * - 写操作与全站一致：登录 + 邮箱已验证 + CSRF + 限流。
  */
 require_once __DIR__ . '/config.php';
@@ -165,8 +168,68 @@ if ($action === 'create_order') {
         'plan'     => $planCode,
         'cycle'    => $cycle,
         'status'   => 'pending',
-        'pay_mode' => 'manual',
-        'msg'      => '订单已创建（订单号 ' . $order['order_no'] . '）。在线支付通道接入中，可先用兑换码开通或联系我们。',
+        'pay_mode' => 'mock',
+        'msg'      => '订单已创建（订单号 ' . $order['order_no'] . '），请在收银台完成模拟支付。',
+    ]);
+}
+
+/* ---------------- 模拟支付（演示用，不产生真实扣款） ---------------- */
+if ($action === 'mock_pay') {
+    if (!billing_mock_pay_enabled()) {
+        json_out(['ok' => false, 'code' => 'mock_disabled', 'msg' => '模拟支付已关闭'], 403);
+    }
+    require_verified_email();
+    ratelimit('billing_mock_pay', 10, 60, 'u' . $uid);
+
+    $orderNo = trim((string)($body['order_no'] ?? ''));
+    if ($orderNo === '') {
+        json_out(['ok' => false, 'code' => 'bad_order', 'msg' => '缺少订单号'], 422);
+    }
+
+    $stmt = $pdo->prepare(
+        'SELECT order_no, user_id, plan_code, cycle, amount, status FROM orders WHERE order_no = ? LIMIT 1'
+    );
+    $stmt->execute([$orderNo]);
+    $order = $stmt->fetch();
+    if (!$order) {
+        json_out(['ok' => false, 'code' => 'not_found', 'msg' => '订单不存在'], 404);
+    }
+    // 只允许本人订单；跨用户连状态都不透露
+    if ((int)$order['user_id'] !== $uid) {
+        json_out(['ok' => false, 'code' => 'not_found', 'msg' => '订单不存在'], 404);
+    }
+    if ($order['status'] !== 'pending') {
+        json_out(['ok' => false, 'code' => 'bad_status', 'msg' => '订单状态不可支付'], 422);
+    }
+
+    $payNo  = 'MOCK' . date('ymdHis') . strtoupper(bin2hex(random_bytes(2)));
+    $result = billing_mark_paid($pdo, $orderNo, 'mock', $payNo);
+    if (!$result['ok']) {
+        json_out($result, 422);
+    }
+
+    $sub = billing_active_subscription($pdo, $uid);
+    admin_log('billing_mock_pay', json_encode([
+        'user_id'  => $uid,
+        'order_no' => $orderNo,
+        'plan'     => (string)$order['plan_code'],
+        'cycle'    => (string)$order['cycle'],
+        'amount'   => (float)$order['amount'],
+        'already'  => !empty($result['already']),
+    ], JSON_UNESCAPED_UNICODE));
+
+    json_out([
+        'ok'          => true,
+        'order_no'    => $orderNo,
+        'plan_code'   => (string)$order['plan_code'],
+        'cycle'       => (string)$order['cycle'],
+        'amount'      => (float)$order['amount'],
+        'pay_channel' => 'mock',
+        'pay_no'      => $payNo,
+        'expires_at'  => $sub ? (string)$sub['expires_at'] : null,
+        'msg'         => $sub
+            ? '模拟支付成功，已开通，有效期至 ' . $sub['expires_at']
+            : '模拟支付成功，订阅已入账',
     ]);
 }
 

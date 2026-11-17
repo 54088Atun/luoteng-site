@@ -18,6 +18,19 @@ const BILLING_ADMIN_AGENT_RUNS = 1000;
 /** 免费档助手额度：与 budget_lib 的 AGENT_FREE_DAILY_RUNS 保持一致 */
 const BILLING_FREE_AGENT_RUNS = 20;
 
+/**
+ * 模拟支付开关（演示用）。
+ * 默认开启：前台可以把本人 pending 订单用「模拟支付」直接入账，开通订阅，
+ * 不接任何支付渠道、不产生真实扣款，订单 pay_channel 记为 mock。
+ * 接真实支付前把环境变量 BILLING_MOCK_PAY 设为 0 关闭，避免公开站点被免费开通。
+ */
+function billing_mock_pay_enabled(): bool
+{
+    $v = getenv('BILLING_MOCK_PAY');
+    if ($v === false || trim($v) === '') return true;
+    return !in_array(strtolower(trim($v)), ['0', 'false', 'off', 'no'], true);
+}
+
 /** 当前时间（Asia/Shanghai，MySQL DATETIME 格式） */
 function billing_now(): string
 {

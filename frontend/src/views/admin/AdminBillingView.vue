@@ -2,7 +2,7 @@
   <div class="admin-billing">
     <h1 class="page-title">会员与订单</h1>
     <p class="page-sub">
-      套餐额度同时决定「打包导出」与「小筒助手」的每日上限；本轮未接在线支付，开通走手动或兑换码，订单只做记录与退款标记。
+      套餐额度同时决定「打包导出」与「小筒助手」的每日上限；当前使用模拟支付，也支持手动开通或兑换码，不发生真实扣款。
     </p>
 
     <div class="kpis">
@@ -55,6 +55,9 @@
             </el-table-column>
             <el-table-column label="来源" width="90">
               <template #default="{ row }">{{ sourceText(row.source) }}</template>
+            </el-table-column>
+            <el-table-column label="支付渠道" width="100">
+              <template #default="{ row }">{{ channelText(row.pay_channel) }}</template>
             </el-table-column>
             <el-table-column label="创建时间" width="165" prop="created_at" />
             <el-table-column label="操作" width="90" fixed="right">
@@ -394,6 +397,11 @@ function subStatus(s: string): string {
 
 function sourceText(s: string): string {
   return { manual: '后台开通', redeem: '兑换码', payment: '在线支付' }[s] || s
+}
+
+function channelText(c: string): string {
+  if (!c) return '—'
+  return { mock: '模拟支付', alipay: '支付宝', wechat: '微信支付' }[c] || c
 }
 
 async function loadOverview(): Promise<void> {

@@ -142,5 +142,15 @@ if ($sqliteOk) {
     check('过期后回落 free', billing_plan_code_for_user($db, 1) === 'free');
 }
 
+/* 8. 模拟支付开关（默认开启，环境变量可关） */
+check('模拟支付默认开启', billing_mock_pay_enabled() === true);
+putenv('BILLING_MOCK_PAY=0');
+check('BILLING_MOCK_PAY=0 关闭', billing_mock_pay_enabled() === false);
+putenv('BILLING_MOCK_PAY=off');
+check('BILLING_MOCK_PAY=off 关闭', billing_mock_pay_enabled() === false);
+putenv('BILLING_MOCK_PAY=1');
+check('BILLING_MOCK_PAY=1 开启', billing_mock_pay_enabled() === true);
+putenv('BILLING_MOCK_PAY');
+
 echo "\n结果：{$pass} 通过 / {$fail} 失败\n";
 exit($fail === 0 ? 0 : 1);

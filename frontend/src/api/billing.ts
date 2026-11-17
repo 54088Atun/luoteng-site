@@ -73,6 +73,11 @@ export function useBillingApi() {
       return post('/billing.php', { action: 'create_order', plan, cycle })
     },
 
+    /** 模拟支付（演示用）：把本人 pending 订单入账并开通订阅 */
+    mockPay(orderNo: string) {
+      return post('/billing.php', { action: 'mock_pay', order_no: orderNo })
+    },
+
     redeem(code: string) {
       return post('/billing.php', { action: 'redeem', code })
     }

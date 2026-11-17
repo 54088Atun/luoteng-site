@@ -3,7 +3,7 @@
 > 会话间的记忆。只写"现在是什么样"，不写流水账（历史看 `git log`）。
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 
-_最后更新：2026-11-17　基线：`82080bd`（master + prod，已发布生产，主域为 www）_
+_最后更新：2026-11-17　基线：`9bd1bff`（master + prod；模拟支付已发布生产，主域为 www）_
 
 ## 当前目标
 
@@ -273,6 +273,14 @@ _最后更新：2026-11-17　基线：`82080bd`（master + prod，已发布生�
   - [x] 前端：`/pricing`（月/年切换、三档对比、兑换码、当前套餐与今日用量、team 转「联系我们」）、后台 `/admin/billing`（4 项 KPI + 订单/套餐/订阅/兑换码四个 tab、手动开通、退款、退订、生成码）、`NavBar` 固定「会员」入口（进主菜单、不依赖 `nav_items.json`）、`ProfileView` 头部一行「我的套餐 + 今日用量」。`api/billing.ts` 含前台与后台两套方法。
   - [x] 验证：`php -l` 10 文件全绿；`billing_selftest.php` **64/64**（含「兜底套餐与 `export_quota()` 数值防漂移」、SQLite 读路径验证套餐驱动额度、月末顺延边界、兑换码字符集与订单号格式）；`export_quota_selftest.php` **40/40**；`type-check` / `lint` 全绿（仅 KbDetailView 2 条预期 v-html 警告）；构建 53.3s。本机 HTTP：`/api/pricing.php` 200 且 4 档数据与种子一致、未登录 `billing?me` 与 `admin/billing` 均 401。本地冒烟（临时脚本已删）：兑换 → 订阅 creator → 同码二次被拒 → 顺延 +2 月 → 支付回调两次（`paid` / `already_paid`）→ 清理归零，全过。浏览器（临时 5174，代理指本机 8080）：`/pricing` 三张卡、按年 168/468、导航「会员」可点、console 0。`output/API接口文档.md` 追加 W10 契约段。
   - [x] 测试站上线（2026-11-14）：推 `origin/master`（`ccd9132`）后 webhook 已拉到同一提交；测试库执行 `billing_migrate.php --yes`（四表 + 4 条套餐，`--check` 通过）；`npm run build` 后 tar+scp 替换 `frontend/dist`，`.build-info` = `2026-11-14 21:54:26 / 12c7e77`，旧产物备份 `frontend/dist_bak_20261114_2056`。实测：`/api/pricing.php` 200（三档价格与额度同种子）、未登录 `billing?me` 与 `admin/billing` 均 401、`/pricing` 三张卡 + 导航「会员」+ console 0；后台 `overview` / `orders` / `codes` 用超管 CLI 探针在服务器上均 200；随后用 `test3` 做了浏览器回归（为登录临时重置密码，**跑完已还原原 hash**）：`/admin/billing` KPI 4 项、四个 tab、套餐四行（免费/创作者/专业/团队的价格与额度）全部正确，183 条请求无 4xx/5xx、console 0，未触发任何写操作；`/assets`、`/assistant`、`/api/assets.php` 均 200（无回归）。生产未发布。
+
+- [x] **模拟支付收银台（2026-11-17）**
+  - 后端：`api/billing_lib.php` 新增 `billing_mock_pay_enabled()`（读环境变量 `BILLING_MOCK_PAY`，默认开启，`0/false/off/no` 关闭）；`api/billing.php` 新增 `mock_pay`：登录 + 邮箱已验证 + CSRF + 10 次/分限流，只认本人 `pending` 订单，复用既有 `billing_mark_paid()` 幂等入账，`pay_channel=mock`，并记 `admin_log('billing_mock_pay')`；`create_order` 的 `pay_mode` 改为 `mock`；`api/pricing.php` 的 `payment.mode=mock` 并提示「演示环境不产生真实扣款」。
+  - 前端：`/pricing` 下单后弹「收银台 · 模拟支付」浮层（套餐 / 周期 / 金额 / 订单号 + 取消 / 模拟支付成功），成功即刷新当前套餐与今日额度；后台订单表新增「支付渠道」列（`mock` 显示「模拟支付」）。
+  - 验证：`php -l` 3 文件通过；`scripts/billing_selftest.php` **68/68**（新增模拟支付开关 4 条断言）；`type-check` / `lint` / `build` 全绿。
+  - 生产部署：**已部署生产站，测试站未部署**；上传 `api/billing.php` / `api/billing_lib.php` / `api/pricing.php` 与最新 dist（入口 `index-1CRfWZiH.js`），三个 PHP 文件与本地 SHA256 一致。生产 `/api/pricing.php` 已返回 `payment.mode=mock`，旧「支付通道接入中」提示不再出现；部署后重建 sitemap，共 **3483 条 URL**。
+  - 生产验收：浏览器完成「下单 → 取消 → 再下单 → 模拟支付成功」，收银台正常关闭，套餐立即刷新至 2026-12-17；数据库确认订单 `paid`、渠道 `mock`，后台新文案与「支付渠道」列正常。独立 API 验证：跨用户订单 404、重复支付 422 且不再次顺延、无效 CSRF 403、未登录 401。验收订单与新建订阅均已清理并恢复未订阅状态，部署前已有的两笔 pending 订单保留。
+  - 口径：模拟支付是演示能力，不接任何渠道、不产生扣款；公开站点若不想被免费开通，设 `BILLING_MOCK_PAY=0` 关闭。真实支付仍走 `notify`（需 `BILLING_NOTIFY_SECRET`）。
 
 - [x] **W11 投诉与许可合规闭环（2026-11-14，`d2d88cf`）**
   - [x] 库与后端：`sql/2026_11_14_complaints.sql` + `scripts/complaints_migrate.php`（本机与测试库均已执行）；`api/complaint_lib.php`（回执编号、48h SLA、联系方式与证据校验）；`api/complaints.php`（公开 `meta` + 提交，5 次/小时限流，表缺失返回 503 并给备用渠道）；`api/admin/complaints.php`（`summary` / `list` / `handle`，`require_admin` + CSRF + `admin_log`，权限键 `complaints`）。下架把原状态记入 `asset_prev_status`，恢复时按原状态回滚，不直接强推 `published`。

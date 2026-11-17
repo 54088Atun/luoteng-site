@@ -82,6 +82,36 @@
 
     <p v-if="notice" class="notice" :class="{ 'notice--err': noticeErr }">{{ notice }}</p>
 
+    <div v-if="payOrder" class="cashier" role="dialog" aria-modal="true" aria-labelledby="cashier-title">
+      <div class="cashier__mask" @click="closeCashier"></div>
+      <div class="cashier__panel">
+        <header class="cashier__head">
+          <h2 id="cashier-title">收银台 <span class="cashier__badge">模拟支付</span></h2>
+          <p class="cashier__tip">演示环境：点击「模拟支付成功」即开通，不会跳转支付渠道，也不会产生真实扣款。</p>
+        </header>
+        <dl class="cashier__rows">
+          <div class="cashier__row">
+            <dt>套餐</dt>
+            <dd>{{ payOrder.plan_name }}（{{ payOrder.cycle === 'year' ? '按年' : '按月' }}）</dd>
+          </div>
+          <div class="cashier__row">
+            <dt>应付金额</dt>
+            <dd class="cashier__amount">¥{{ payOrder.amount }}</dd>
+          </div>
+          <div class="cashier__row">
+            <dt>订单号</dt>
+            <dd class="cashier__no">{{ payOrder.order_no }}</dd>
+          </div>
+        </dl>
+        <div class="cashier__actions">
+          <button class="cashier__cancel" :disabled="paying" @click="closeCashier">取消</button>
+          <button class="cashier__pay" :disabled="paying" @click="mockPayNow">
+            {{ paying ? '处理中…' : '模拟支付成功' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
     <footer class="pricing__foot">
       <p>{{ paymentHint }}</p>
       <p>署名与许可：CC0 / 公有领域可打包导出；CC BY 及以上仅提供外链与署名展示，不进付费包。</p>
@@ -97,9 +127,17 @@ import type { PlanItem, MyBilling } from '@/api/billing'
 import { useAuthStore } from '@/stores/auth'
 import { useSeo } from '@/composables/useSeo'
 
-const { getPlans, getMyBilling, createOrder, redeem: redeemCode } = useBillingApi()
+const { getPlans, getMyBilling, createOrder, mockPay, redeem: redeemCode } = useBillingApi()
 const auth = useAuthStore()
 const router = useRouter()
+
+/** 收银台订单：下单成功后展示，模拟支付完成即关闭 */
+interface CashierOrder {
+  order_no: string
+  plan_name: string
+  cycle: 'month' | 'year'
+  amount: number
+}
 
 const plans = ref<PlanItem[]>([])
 const mine = ref<MyBilling | null>(null)
@@ -111,7 +149,9 @@ const redeeming = ref(false)
 const code = ref('')
 const notice = ref('')
 const noticeErr = ref(false)
-const paymentHint = ref('在线支付通道接入中：可先用兑换码开通，或通过「联系我们」开通团队版。')
+const payOrder = ref<CashierOrder | null>(null)
+const paying = ref(false)
+const paymentHint = ref('演示环境：下单后在收银台完成「模拟支付」即可开通，不会产生真实扣款。')
 
 useSeo(() => ({
   description: '陆筒分享会员：更大的导出包、更低的操作间隔、更多的助手次数。查看免费版、创作者版与专业版的额度与价格。',
@@ -172,12 +212,17 @@ async function choose(plan: PlanItem) {
   }
 
   submitting.value = plan.code
+  const orderCycle = cycle.value
   try {
-    const res = await createOrder(plan.code, cycle.value)
-    const payload = res.data as { order_no?: string; msg?: string } | null
-    if (res.success) {
-      flash(payload?.msg || '订单已创建')
-      await loadMine()
+    const res = await createOrder(plan.code, orderCycle)
+    const payload = res.data as { order_no?: string; amount?: number; msg?: string } | null
+    if (res.success && payload?.order_no) {
+      payOrder.value = {
+        order_no: payload.order_no,
+        plan_name: plan.name,
+        cycle: orderCycle,
+        amount: Number(payload.amount ?? priceOf(plan))
+      }
     } else {
       flash(res.message || (payload?.msg ?? '下单失败'), true)
     }
@@ -185,6 +230,32 @@ async function choose(plan: PlanItem) {
     flash('下单失败，请稍后重试', true)
   } finally {
     submitting.value = ''
+  }
+}
+
+function closeCashier() {
+  if (paying.value) return
+  payOrder.value = null
+}
+
+/** 模拟支付：把本人 pending 订单入账并开通订阅（演示用，无真实扣款） */
+async function mockPayNow() {
+  if (!payOrder.value) return
+  paying.value = true
+  try {
+    const res = await mockPay(payOrder.value.order_no)
+    const payload = res.data as { msg?: string } | null
+    if (res.success) {
+      payOrder.value = null
+      flash(payload?.msg || '模拟支付成功，已开通')
+      await loadMine()
+    } else {
+      flash(payload?.msg || res.message || '模拟支付失败', true)
+    }
+  } catch {
+    flash('模拟支付失败，请稍后重试', true)
+  } finally {
+    paying.value = false
   }
 }
 
@@ -447,6 +518,105 @@ onMounted(async () => {
 }
 .pricing__foot p {
   margin: 0;
+}
+.cashier {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.cashier__mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 14, 24, 0.55);
+}
+.cashier__panel {
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  padding: 22px 22px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+}
+.cashier__head h2 {
+  margin: 0 0 6px;
+  font-size: 1.1rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cashier__badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 400;
+}
+.cashier__tip {
+  margin: 0 0 16px;
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+.cashier__rows {
+  margin: 0 0 18px;
+  display: grid;
+  gap: 10px;
+}
+.cashier__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.88rem;
+}
+.cashier__row dt {
+  color: var(--text-dim);
+}
+.cashier__row dd {
+  margin: 0;
+  text-align: right;
+}
+.cashier__amount {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.cashier__no {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  word-break: break-all;
+}
+.cashier__actions {
+  display: flex;
+  gap: 10px;
+}
+.cashier__actions button {
+  flex: 1;
+  height: 40px;
+  border-radius: 9px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.cashier__cancel {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+}
+.cashier__pay {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+.cashier__actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 @media (max-width: 640px) {
   .redeem__form input {
