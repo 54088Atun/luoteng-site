@@ -46,15 +46,6 @@
               >看看小玩意</router-link>
             </div>
           </div>
-
-          <aside class="hero__meta" aria-label="站点状态">
-            <div class="hero__meta-rule" aria-hidden="true"></div>
-            <div class="hero__meta-body">
-              <span>永久在建 · v0.3</span>
-              <span>最后更新 2026.09.15</span>
-              <span>本地时间 {{ localTime }}</span>
-            </div>
-          </aside>
         </div>
       </div>
     </section>
@@ -316,7 +307,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { ArrowRight, ArrowUpRight, Plus } from 'lucide-vue-next'
 import { useAssetApi, assetPreview, licenseBadge } from '@/api/assets'
 import type { AssetLike } from '@/api/assets'
@@ -489,25 +480,10 @@ function formatMonth(value?: string | null): string {
   return m ? `${m[1]}.${m[2]}` : ''
 }
 
-/* ---------------- hero 元信息：本地时间每秒刷新 ---------------- */
-const localTime = ref(new Date().toLocaleTimeString('zh-CN', { hour12: false }))
-let timeTimer = 0
-
-function tickTime(): void {
-  localTime.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
-}
-
 onMounted(() => {
-  tickTime()
-  timeTimer = window.setInterval(tickTime, 1000)
   void loadAssets()
   void loadDailyAssets()
   void loadKbEntries()
-})
-
-onBeforeUnmount(() => {
-  if (timeTimer) window.clearInterval(timeTimer)
-  timeTimer = 0
 })
 
 /* ---------------- 首页 SEO：补 canonical（主域已切到 www，这里跟随当前 origin） ---------------- */
@@ -837,42 +813,6 @@ const miniPages: MiniPage[] = [
 .btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
-}
-
-/* 站点元信息：一小片玻璃，右对齐压在首屏右下角 */
-.hero__meta {
-  grid-column: 10 / 13;
-  align-self: end;
-  text-align: right;
-  padding: 18px 20px;
-  border: 1px solid var(--glass-line);
-  border-radius: 16px;
-  background: var(--glass-bg-soft);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  backdrop-filter: blur(18px) saturate(150%);
-  box-shadow: inset 0 1px 0 var(--glass-highlight);
-}
-
-.hero__meta-rule {
-  height: 1px;
-  border-top: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    color-mix(in srgb, var(--accent2) 46%, transparent) 60%,
-    color-mix(in srgb, var(--accent) 58%, transparent) 100%
-  );
-}
-
-.hero__meta-body {
-  display: grid;
-  gap: 2px;
-  margin-top: 12px;
-  font-family: var(--font-mono);
-  font-size: var(--mono);
-  line-height: 1.9;
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- 通用区块 ---------- */
@@ -1800,16 +1740,8 @@ html[data-theme='light'] .hot {
   .hero__inner {
     grid-template-columns: minmax(0, 1fr);
   }
-  .hero__lead,
-  .hero__meta {
+  .hero__lead {
     grid-column: 1 / -1;
-  }
-  .hero__meta {
-    text-align: left;
-    margin-top: clamp(32px, 5vw, 56px);
-  }
-  .hero__meta-body {
-    justify-items: start;
   }
 
   .plate__grid {
