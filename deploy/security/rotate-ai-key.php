@@ -6,16 +6,16 @@ declare(strict_types=1);
  *
  * 用途：为站点换上新的 DeepSeek API Key，或应对密钥泄露后的轮换。
  *
- * 两站密钥的关系（2026-09-19 起已隔离）：
- *   两站曾共用一把密钥，现已各自独立（生产与测试指纹不同）。因此**单站轮换是常规做法**：
+ * 多实例密钥的关系（2026-09-19 起已隔离）：
+ *   各站点曾共用一把密钥，现已各自独立（指纹不同）。因此**单站轮换是常规做法**：
  *   php deploy/security/rotate-ai-key.php /www/wwwroot/<站点>/api/ai-keys.local.php --apply
  *
- *   但仍保留 --both 成套模式，用于两种情形：
- *     a) 两站确实共用同一把密钥（若日后又改回共用）；
- *     b) 想让两站同时换用同一把新密钥。
+ *   仍保留 --both 成套模式，用于两种情形：
+ *     a) 多个站点确实共用同一把密钥（若日后又改回共用）；
+ *     b) 想让多个站点同时换用同一把新密钥。
  *   共用时只换一站不会立刻报错，却会埋下隐患 —— 脚本随后会提示作废旧密钥，
- *   而未轮换的那一站会静默降级到 FAQ 兜底（configured 仍为 true），
- *   表现为「客服还能答但答得不准」。故脚本在单站轮换时会**实际读取另一站配置**
+ *   而未轮换的站点会静默降级到 FAQ 兜底（configured 仍为 true），
+ *   表现为「客服还能答但答得不准」。故脚本在单站轮换时会**实际读取其他站点配置**
  *   判断是否共用，共用则主动警告并建议改用 --both（判定基于真实读取，不靠推测）。
  *
  * 设计要点（为什么不用手改文件）：
@@ -24,13 +24,13 @@ declare(strict_types=1);
  *      不落在任何临时文件、不出现在进程参数（ps）里。
  *   3. 轮换最怕「以为换了其实没换」；本脚本比对新旧密钥指纹，相同则直接报错退出。
  *   4. 成套轮换采用「先全部备份 → 再逐个写盘 → 全部回读校验」，任一步失败即回滚已改文件，
- *      避免出现「生产已换、测试还是旧密钥」的半完成状态。
+ *      避免出现「部分站点已换、部分仍是旧密钥」的半完成状态。
  *
  * 用法：
  *   # 交互式（推荐）：运行后粘贴新密钥，输入不回显
  *   php deploy/security/rotate-ai-key.php /www/wwwroot/<站点>/api/ai-keys.local.php --apply
  *
- *   # 成套（两站共用一把密钥时使用，或想让两站同时换新）
+ *   # 成套（多个站点共用一把密钥时使用，或想让多个站点同时换新）
  *   php deploy/security/rotate-ai-key.php --both --apply
  *
  *   # 非交互：从文件读取（读取后请立即删除该文件）
@@ -77,7 +77,7 @@ foreach (array_slice($argv, 1) as $arg) {
         $expectedPrefix = substr($arg, strlen('--expect-prefix='));
     } elseif ($arg === '-h' || $arg === '--help') {
         echo "用法：php rotate-ai-key.php [ai-keys.local.php 路径 | --both] [选项]\n";
-        echo "  --both               成套轮换两站（两站共用一把密钥时使用，或想让两站同时换新）\n";
+        echo "  --both               成套轮换多个站点（共用一把密钥时使用，或想让多个站点同时换新）\n";
         echo "  --from-file=<文件>   从文件读取新密钥（默认交互式隐藏输入）\n";
         echo "  --expect-prefix=<p>  新密钥必须以该前缀开头（可选，用于防呆）\n";
         echo "  --skip-preflight     跳过写盘前的密钥有效性预检（默认执行预检）\n";
@@ -92,17 +92,16 @@ foreach (array_slice($argv, 1) as $arg) {
 }
 
 // ---------- 目标解析 ----------
-// 两站曾共用同一把密钥，现已隔离，故单站轮换是常规做法；--both 保留给「确实共用」
-// 或「想让两站同时换新」两种情形。
-// 共用时只换一站不会立刻报错，却会埋下隐患：此后若按提示作废旧密钥，未轮换的那一站
+// 各站点已使用独立密钥，故单站轮换是常规做法；--both 保留给「确实共用」
+// 或「想让多个站点同时换新」两种情形。
+// 共用时只换一站不会立刻报错，却会埋下隐患：此后若按提示作废旧密钥，未轮换的站点
 // 会静默降级到 FAQ 兜底（configured 仍为 true），难以察觉。
-// 可用环境变量 AI_KEYS_SITE_PAIR 覆盖（冒号分隔），便于其他部署或测试使用。
+// 可用环境变量 AI_KEYS_SITE_PAIR 覆盖（冒号分隔），指定需要成套轮换的多个站点配置。
 $pairEnv = (string) (getenv('AI_KEYS_SITE_PAIR') ?: '');
 $sitePair = $pairEnv !== ''
     ? array_values(array_filter(array_map('trim', explode(':', $pairEnv))))
     : [
         '/www/wwwroot/luoteng.top/api/ai-keys.local.php',
-        '/www/wwwroot/luoteng.top.test/api/ai-keys.local.php',
     ];
 
 $targets = [];
@@ -115,7 +114,7 @@ if ($both) {
         }
     }
     if ($targets === []) {
-        fwrite(STDERR, "错误：两站配置文件均不存在，无法轮换\n");
+        fwrite(STDERR, "错误：指定的站点配置均不存在，无法轮换\n");
         exit(1);
     }
     echo '模式：成套轮换（' . count($targets) . " 个文件）\n";
@@ -372,7 +371,7 @@ echo "\n✅ 已轮换 " . count($written) . " 个文件，回读校验全部通�
 $hosts = [];
 foreach ($written as $t) {
     if (preg_match('#/www/wwwroot/([^/]+)/#', $t, $m)) {
-        $hosts[] = $m[1] === 'luoteng.top' ? 'luoteng.top' : 'test.luoteng.top';
+        $hosts[] = 'luoteng.top';
     }
 }
 
@@ -409,7 +408,7 @@ if ($oldStillUsedBy !== []) {
     echo "     作废它会让这些站点静默降级到 FAQ 兜底（configured 仍为 true，几乎看不出异常）。\n";
     echo "     若确实想让各站都换用新密钥，请改用成套模式：\n";
     echo "       php {$argv[0]} --both --apply\n";
-    echo "     届时两站一起换新，旧密钥才可安全作废。\n";
+    echo "     届时所有相关站点一起换新，旧密钥才可安全作废。\n";
 } else {
     echo "  2) 确认各站都正常后，再去服务商控制台作废旧密钥（指纹 {$oldFp}）。\n";
 }

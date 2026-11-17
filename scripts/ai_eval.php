@@ -7,7 +7,7 @@
  *
  * 用法（在能访问目标站点的机器执行，建议服务器）：
  *   php scripts/ai_eval.php                       # 干跑：只列用例与校验规则，不发请求
- *   php scripts/ai_eval.php --base=https://test.luoteng.top --user=<账号> --pass=<密码>
+ *   php scripts/ai_eval.php --base=https://www.luoteng.top --user=<账号> --pass=<密码>
  *   php scripts/ai_eval.php ... --only=c1,w5      # 只跑指定用例
  *   php scripts/ai_eval.php ... --submission=7    # Agent 用例使用的投稿 id
  *   php scripts/ai_eval.php ... --out=/tmp/ai-eval-report.md   # 报告输出路径
@@ -25,7 +25,7 @@ foreach ($argv as $i => $a) {
     if (preg_match('/^--([a-z_]+)(?:=(.*))?$/', $a, $m)) $args[$m[1]] = $m[2] ?? '1';
 }
 
-$BASE = rtrim($args['base'] ?? 'https://test.luoteng.top', '/');
+$BASE = rtrim($args['base'] ?? 'https://www.luoteng.top', '/');
 $USER = (string)($args['user'] ?? '');
 $PASS = (string)($args['pass'] ?? '');
 $OUT  = (string)($args['out'] ?? 'docs/ai-eval-report.md');

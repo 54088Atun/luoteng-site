@@ -17,7 +17,7 @@
 --
 -- 幂等性：使用 CREATE TABLE IF NOT EXISTS，**可安全重复执行**（不会报错）。
 --
--- 执行范围：在目标数据库（测试库 luoteng_test / 生产库）中分别执行，无需指定库名。
+-- 执行范围：在目标数据库（生产库）中执行，无需指定库名。
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS ai_usage (
@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS ai_usage (
 
 
 -- ---------- 增量升级：为已存在的旧表补列 ----------
--- 场景：表在 P2-3/P2-4 之前就已建好（本项目两站均属此情况）。
+-- 场景：表在 P2-3/P2-4 之前就已建好（本项目历史环境属此情况）。
 -- CREATE TABLE IF NOT EXISTS 对已存在的表不做任何改动，因此必须显式补列。
 -- 下面两条**重复执行会报 #1060 Duplicate column name，属正常**（列已存在）；
 -- 代码侧 ai_usage_ensure_schema() 会先查 information_schema 再决定是否 ALTER，故通常无需手工执行。

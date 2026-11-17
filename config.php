@@ -20,11 +20,10 @@ ini_set('display_errors', '0');
 header('Content-Type: application/json; charset=utf-8');
 
 // === CORS 动态 Origin + Credentials（阶段 B） ===
-// 生产/测试域名 + 本地 Vite 开发服务器
+// 生产域名 + 本地 Vite 开发服务器
 $allowed_origins = [
     'https://luoteng.top',
     'https://www.luoteng.top',
-    'https://test.luoteng.top',
     'http://localhost:5173',
     'http://127.0.0.1:5173',
 ];

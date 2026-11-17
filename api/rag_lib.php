@@ -68,7 +68,7 @@ define('RAG_DOC_BODY_MAX', 1500);
 
 /**
  * 缓存目录。
- * 命名空间带 DB_NAME：测试站与生产站可能同机部署，共用临时目录会互相读到对方索引。
+ * 命名空间带 DB_NAME：多个实例可能同机部署，共用临时目录会互相读到对方索引。
  *
  * LUOTENG_RAG_CACHE_DIR 可覆盖目录，仅供自测/压测把缓存隔离到临时路径使用
  * （由运维在 CLI/环境变量中设置，不来自任何用户输入）。
@@ -1003,7 +1003,7 @@ function rag_embedding_config(): array {
             $cfg['note']    = '由 config/rag_embedding.json 配置';
         }
     }
-    // 环境变量优先级更高，便于测试站临时验证
+    // 环境变量优先级更高，便于临时验证
     $envBase = getenv('LUOTENG_RAG_EMBED_BASE');
     if ($envBase !== false && $envBase !== '') {
         $cfg['base']    = (string)$envBase;

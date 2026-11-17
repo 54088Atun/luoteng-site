@@ -13,7 +13,7 @@
  *   若后续需要完整能力，替换为官方 SDK 即可，工具定义无需改动。
  *
  * 环境变量：
- *   LT_SITE_BASE  站点根地址（默认 https://test.luoteng.top）
+ *   LT_SITE_BASE  站点根地址（默认 https://www.luoteng.top）
  *
  * 接入示例（MCP 客户端配置）：
  *   { "mcpServers": { "luoteng-site": { "command": "node",
@@ -25,7 +25,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-const SITE_BASE = (process.env.LT_SITE_BASE || 'https://test.luoteng.top').replace(/\/+$/, '')
+const SITE_BASE = (process.env.LT_SITE_BASE || 'https://www.luoteng.top').replace(/\/+$/, '')
 const PROTOCOL_VERSION = '2024-11-05'
 
 /** 工具定义：来自 PHP 侧导出的快照（单一来源，见 scripts/export_tool_defs.php） */

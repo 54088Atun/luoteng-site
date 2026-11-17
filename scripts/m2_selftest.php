@@ -32,7 +32,7 @@
  * 用法（⚠️ 必须用与站点同版本、且带 curl 的 PHP，见下方「PHP 版本」）：
  *   php scripts/m2_selftest.php                        # 预览（不发请求、不建账号）
  *   php scripts/m2_selftest.php --run                  # 执行
- *   php scripts/m2_selftest.php --run --url=https://test.luoteng.top
+ *   php scripts/m2_selftest.php --run --url=https://www.luoteng.top
  *   php scripts/m2_selftest.php --run --keep           # 保留临时账号，便于排查
  *
  * ⚠️ PHP 版本（宝塔环境实测，务必注意）

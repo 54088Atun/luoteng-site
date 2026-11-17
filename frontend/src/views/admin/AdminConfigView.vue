@@ -27,14 +27,9 @@
           </el-col>
         </el-row>
         <el-row :gutter="20">
-          <el-col :span="12" :xs="24">
+          <el-col :span="24">
             <el-form-item label="主域名" prop="domain">
               <el-input v-model="form.domain" placeholder="luoteng.top" :disabled="isObserver" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12" :xs="24">
-            <el-form-item label="测试域名" prop="test_domain">
-              <el-input v-model="form.test_domain" placeholder="test.luoteng.top" :disabled="isObserver" />
             </el-form-item>
           </el-col>
         </el-row>
@@ -166,7 +161,6 @@ const form = reactive({
   site_name: '',
   sub_title: '',
   domain: '',
-  test_domain: '',
   favicon: '',
   logo_2d: '',
   logo_3d: '',
@@ -219,7 +213,6 @@ async function load() {
         site_name: cfg.site_name ?? '',
         sub_title: cfg.sub_title ?? '',
         domain: cfg.domain ?? '',
-        test_domain: cfg.test_domain ?? '',
         favicon: cfg.favicon ?? '',
         logo_2d: cfg.logo_2d ?? '',
         logo_3d: cfg.logo_3d ?? '',

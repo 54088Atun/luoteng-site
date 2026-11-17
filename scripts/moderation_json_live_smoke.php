@@ -259,7 +259,7 @@ if (!$LIVE) {
     hr();
     l('检测到 --live，但未设置环境变量 LUOTENG_SMOKE_ALLOW_LIVE=1。');
     l('这是刻意设置的闸门：避免在未确认目标库的情况下误发真实请求。');
-    l('确认上方「目标数据库」是测试站后，再执行：');
+    l('确认上方「目标数据库」与目标站点一致后，再执行：');
     l('  LUOTENG_SMOKE_ALLOW_LIVE=1 php scripts/moderation_json_live_smoke.php --live');
 } else {
     /* ---------- [2] 真实外呼 ---------- */
@@ -407,7 +407,7 @@ if (!$LIVE) {
 
     l();
     l('本次冒烟新增用量行 id：' . ($rows ? implode(', ', array_column($rows, 'id')) : '（无）'));
-    l('如需清理，可在测试库执行：DELETE FROM ai_usage WHERE scene=\'moderation\' AND id IN (...)');
+    l('如需清理，可在非生产库执行：DELETE FROM ai_usage WHERE scene=\'moderation\' AND id IN (...)');
     l('注意：ai_usage 是纯指标表，不含投稿正文，保留它不会带来隐私风险。');
     l('样本累计耗时：' . (int)$elapsedAll . 'ms');
 }

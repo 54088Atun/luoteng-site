@@ -1,7 +1,7 @@
 -- ==== 陆筒分享 · 新增 NASA 源 ====
 -- 执行日期：2026-11-12
 -- 幂等：ON DUPLICATE KEY UPDATE，可重复执行不报错
--- 请在测试库验证通过后再到生产库执行
+-- 执行前请备份；生产库执行需显式确认
 -- 背景：Smithsonian 的 Open Access API 不返回图片地址（实测 2026-11-12），
 --       改用 NASA Image and Library 作为有图公有领域源。
 

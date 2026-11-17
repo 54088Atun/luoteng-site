@@ -7,7 +7,7 @@
  *
  * 用法：
  *   /www/server/php/82/bin/php /www/wwwroot/luoteng.top/scripts/site_scan.php
- *   SITE_URL=https://test.luoteng.top /www/server/php/82/bin/php scripts/site_scan.php   # 扫测试环境
+ *   SITE_URL=https://www.luoteng.top /www/server/php/82/bin/php scripts/site_scan.php   # 扫生产环境
  *
  * 检查范围：
  *   1. sitemap.xml 中全部前台 URL（32 个）

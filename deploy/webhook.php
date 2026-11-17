@@ -11,9 +11,8 @@
  *     勾选：  Push
  *
  * 环境说明（同一份代码，靠 deploy.config.php 区分）：
- *   - 测试环境：safe_pull=false → 强同步（reset --hard + git clean）
- *   - 生产环境：safe_pull=true  → 安全 pull（ff-only 合并，不 reset / 不 clean）
- *     测试与生产各自独立部署本文件，域名不同、secret 不同，天然隔离。
+ *   - 安全 pull（推荐，生产环境）：safe_pull=true → ff-only 合并，不 reset / 不 clean
+ *   - 强同步（非生产环境）：safe_pull=false → reset --hard + git clean
  *
  * 安全说明：
  *   1. 本文件必须配合强 Token 使用（hash_equals 恒定时间比较，防时序攻击）；
@@ -85,7 +84,7 @@ if (!flock($lockHandle, LOCK_EX | LOCK_NB)) {
 // ==== 5. 写入部署队列标记（由计划任务 worker 消费） ====
 // 说明：宝塔 php-fpm 默认禁用 proc_open/shell_exec 等，无法在此直接执行 deploy.sh，
 //       故改为写标记文件，由 deploy-worker.sh（计划任务，CLI 环境）每 30 秒检查并执行。
-$targetDir   = $config['target_dir'] ?? '/www/wwwroot/luoteng.top.test';
+$targetDir   = $config['target_dir'] ?? '/www/wwwroot/luoteng.top';
 $branch      = $config['branch'] ?? 'master';
 $logFile     = $config['log_file'] ?? sys_get_temp_dir() . '/webhook.log';
 $phpBin      = $config['php_bin'] ?? 'php';

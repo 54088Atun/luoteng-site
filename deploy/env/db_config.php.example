@@ -1,0 +1,16 @@
+<?php
+/**
+ * 数据库配置 —— 模板
+ *
+ * 使用方法：
+ *   cp deploy/env/db_config.php.example config/db_config.php
+ *   然后填入数据库凭据（本文件为模板，不含真实密码，可随仓库分发）
+ *
+ * 注意：config/db_config.php 已被 .gitignore 忽略，不会提交到仓库。
+ */
+
+define('DB_HOST', '127.0.0.1');
+define('DB_NAME', 'luoteng');
+define('DB_USER', 'luoteng_app');
+define('DB_PASS', '请填写数据库密码');
+define('DB_CHARSET', 'utf8mb4');

@@ -4,7 +4,7 @@
 --       形成「发出 → 点击」闭环，供后台「邮件管理」排查与统计。
 --
 -- ⭐ 推荐改用 PHP 脚本执行（无选库歧义，幂等，带核验报告）：
---      cd /www/wwwroot/luoteng.top.test
+--      cd /www/wwwroot/luoteng.top
 --      php scripts/mail_logs_migrate.php            # 先预览将执行的变更
 --      php scripts/mail_logs_migrate.php --yes      # 确认后执行
 --      php scripts/mail_logs_migrate.php --check    # 只做核验
@@ -14,7 +14,7 @@
 -- ⚠️ 若报 #1109 Unknown table 'USERS' in information_schema
 --    说明 phpMyAdmin 的当前库不是业务库（可能停留在 information_schema）。
 --    解决：取消下面这行的注释并改成实际库名后整体执行
---  USE luoteng_test;
+--  USE luoteng;
 --
 -- 执行前提：已备份数据库（宝塔 → 数据库 → 备份）
 -- 安全性：CREATE TABLE IF NOT EXISTS，幂等，可重复执行不报错。

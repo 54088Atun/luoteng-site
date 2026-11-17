@@ -5,7 +5,7 @@
  * 输出 JSON，供 scripts/dev-check.ps1 渲染成体检报告，也可单独运行：
  *   php scripts/dev_env_probe.php
  *
- * 覆盖：PHP 版本与必需扩展、本地测试库连通性、关键配置文件/依赖是否就位。
+ * 覆盖：PHP 版本与必需扩展、本地数据库连通性、关键配置文件/依赖是否就位。
  * 不修改任何文件，不写入数据库。
  */
 declare(strict_types=1);
@@ -47,7 +47,7 @@ foreach ($required as $ext) {
 
 // --- 关键文件/依赖 --------------------------------------------------------
 $files = [
-    'config/db_config.php'      => '本地测试库配置（不入库）',
+    'config/db_config.php'      => '本地数据库配置（不入库）',
     'config/site_config.php'    => '站点配置（不入库）',
     'api/ai-keys.local.php'     => 'DeepSeek 等密钥覆盖（不入库）',
     'api/deepseek.key'          => '密钥文件（不入库）',
@@ -60,7 +60,7 @@ foreach ($files as $rel => $desc) {
     $result['files'][$rel] = ['exists' => file_exists($root . '/' . $rel), 'desc' => $desc];
 }
 
-// --- 本地测试库连通性 -----------------------------------------------------
+// --- 本地数据库连通性 -----------------------------------------------------
 $cfgFile = $root . '/config/db_config.php';
 if (is_file($cfgFile)) {
     require_once $cfgFile;

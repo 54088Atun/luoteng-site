@@ -431,7 +431,7 @@
 <script setup lang="ts">
 // 只描述实际做法；变更时同步改这里与「更新日志」
 const UPDATED = '2026-10-15'
-const SITE = 'luoteng.top（含测试站 test.luoteng.top）'
+const SITE = 'www.luoteng.top'
 const OPERATOR = '陆筒工作室 / Luto Share'
 const ICP = '黔ICP备2025046386号-2'
 

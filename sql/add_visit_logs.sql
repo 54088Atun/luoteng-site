@@ -11,7 +11,7 @@
 --   3) 本表定位是审计日志，不做外键约束 —— 用户注销后历史访问记录仍需保留。
 --
 -- ⭐ 推荐改用 PHP 脚本执行（无选库歧义，幂等，带核验报告）：
---      cd /www/wwwroot/luoteng.top.test
+--      cd /www/wwwroot/luoteng.top
 --      php scripts/visit_logs_migrate.php            # 先预览将执行的变更
 --      php scripts/visit_logs_migrate.php --yes      # 确认后执行
 --      php scripts/visit_logs_migrate.php --check    # 只做核验
@@ -20,7 +20,7 @@
 --
 -- ⚠️ 若报 #1109 Unknown table 'USERS' in information_schema
 --    说明 phpMyAdmin 的当前库不是业务库。解决：取消下面这行注释并改成实际库名后整体执行
---  USE luoteng_test;
+--  USE luoteng;
 --
 -- 执行前提：已备份数据库（宝塔 → 数据库 → 备份）
 -- 安全性：CREATE TABLE IF NOT EXISTS，幂等，可重复执行不报错。

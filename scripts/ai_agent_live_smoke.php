@@ -241,7 +241,7 @@ if (!$LIVE) {
     hr();
     l('检测到 --live，但未设置环境变量 LUOTENG_SMOKE_ALLOW_LIVE=1。');
     l('这是刻意设置的闸门：避免在未确认目标库的情况下误发真实请求。');
-    l('确认上方「目标数据库」是测试站后，再执行：');
+    l('确认上方「目标数据库」与目标站点一致后，再执行：');
     l('  LUOTENG_SMOKE_ALLOW_LIVE=1 php scripts/ai_agent_live_smoke.php --live');
 } elseif ($pdo === null || $candidates === []) {
     l();

@@ -16,7 +16,7 @@
 #   3. flock 防并发（避免 30 秒间隔与长任务重叠）
 #   4. 执行 deploy.sh 并把输出追加到 webhook 日志
 #      - safe_pull=true 时透传 --no-reset（生产安全 pull，不 reset / 不 clean）
-#      - safe_pull=false 时默认强同步（测试环境）
+#      - safe_pull=false 时默认强同步（非生产环境）
 #   5. 若配置了 serverchan_key（Server酱），部署结果推送到微信
 #   6. 完成后删除标记文件
 # ============================================================

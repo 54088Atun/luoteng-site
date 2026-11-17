@@ -24,11 +24,11 @@ function hr(): void { line(str_repeat('-', 68)); }
 if (!in_array('--run', array_slice($argv, 1), true)) {
     line('用法: php scripts/ratelimit_forgot_selftest.php --run [--base=https://luoteng.top]');
     line('说明: 仅从本机出站请求，会消耗「本机来源 IP」的限流配额，不影响真实用户。');
-    line('      --base 可指向其他环境（默认测试站），用于上线后验证生产站。');
+    line('      --base 可指向其他环境（默认生产站），用于上线后验证。');
     exit(0);
 }
 
-$base = 'https://test.luoteng.top';
+$base = 'https://www.luoteng.top';
 foreach (array_slice($argv, 1) as $a) {
     if (str_starts_with($a, '--base=')) $base = rtrim(substr($a, 7), '/');
 }

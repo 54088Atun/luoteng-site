@@ -15,13 +15,13 @@
  *
  * 2) 为什么用文件缓存而不是 Redis
  *    本项目 Redis 属可选组件（lib/RedisCache.php），而当前服务器 Redis 服务
- *    并未运行（6379 未监听），且测试站根本没有 redis_config.php ——
- *    若走 Redis 优先，本功能在两站都会静默失效（cache_get/cache_set 会直接空转）。
+ *    并未运行（6379 未监听），且部分环境没有 redis_config.php ——
+ *    若走 Redis 优先，本功能会静默失效（cache_get/cache_set 会直接空转）。
  *    故采用与 api/site_digest_lib.php 相同的文件缓存方案，保证功能真实生效。
  *    文件位于 sys_get_temp_dir()，不在 web 目录内，不可被公网访问。
  *
  * 3) 命名空间隔离
- *    缓存目录带 md5(DB_NAME)：测试站与生产站常部署在同一台机器、共用 /tmp，
+ *    缓存目录带 md5(DB_NAME)：多个实例常部署在同一台机器、共用 /tmp，
  *    若不分命名空间会互相读到对方的缓存（与 site_digest 同一问题的同一解法）。
  *
  * 4) 缓存键的构成

@@ -2,8 +2,8 @@
 /**
  * M1 · 素材许可与疑似重复只读审计
  *
- * 用法（测试站站点根目录）：php scripts/asset_audit.php
- * 仅允许连接 luoteng_test；只执行 SELECT，不回写状态或 duplicate_of。
+ * 用法（站点根目录）：php scripts/asset_audit.php
+ * 仅允许连接由 LUOTENG_AUDIT_DB 指定的库；只执行 SELECT，不回写状态或 duplicate_of。
  * pHash 与标题作者结果均为人工复核候选，不代表确认重复。
  */
 
@@ -18,15 +18,16 @@ if (PHP_SAPI !== 'cli') {
     exit("本脚本仅允许 CLI 执行\n");
 }
 
-if (!defined('DB_NAME') || DB_NAME !== 'luoteng_test') {
-    fwrite(STDERR, "拒绝执行：当前数据库不是 luoteng_test\n");
+$auditDb = (string)(getenv('LUOTENG_AUDIT_DB') ?: '');
+if (!defined('DB_NAME') || $auditDb === '' || DB_NAME !== $auditDb) {
+    fwrite(STDERR, "拒绝执行：请通过 LUOTENG_AUDIT_DB 指定要审计的库名\n");
     exit(1);
 }
 
 $pdo = db();
 $actualDatabase = $pdo->query('SELECT DATABASE()')->fetchColumn();
-if ($actualDatabase !== 'luoteng_test') {
-    fwrite(STDERR, "拒绝执行：实际连接数据库不是 luoteng_test\n");
+if ($actualDatabase !== $auditDb) {
+    fwrite(STDERR, "拒绝执行：实际连接数据库与 LUOTENG_AUDIT_DB 不一致\n");
     exit(1);
 }
 

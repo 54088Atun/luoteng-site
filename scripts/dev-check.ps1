@@ -3,7 +3,7 @@
     本地开发环境体检（只读，不启动任何服务）。
 
 .DESCRIPTION
-    一次性检查：PHP 版本与必需扩展、Node/npm/git、MySQL 服务与本地测试库连通性、
+    一次性检查：PHP 版本与必需扩展、Node/npm/git、MySQL 服务与本地数据库连通性、
     开发端口占用、关键配置与依赖是否就位，最后给出可执行的修复建议。
 
 .EXAMPLE
@@ -143,7 +143,7 @@ foreach ($tool in @('node', 'npm', 'git')) {
 }
 
 # ---------------------------------------------------------------------------
-Write-Section '③ MySQL 与本地测试库'
+Write-Section '③ MySQL 与本地数据库'
 # ---------------------------------------------------------------------------
 $svc = Get-Service -Name 'MySQL80' -ErrorAction SilentlyContinue
 if (-not $svc) {
@@ -166,13 +166,13 @@ else {
 if ($phpProbe -and $phpProbe.db) {
     $db = $phpProbe.db
     if (-not $db.configured) {
-        Write-Item WARN '本地测试库配置' '缺少 config/db_config.php'
+        Write-Item WARN '本地数据库配置' '缺少 config/db_config.php'
     }
     elseif ($db.ok) {
-        Write-Item OK "测试库连通 $($db.target)" "MySQL $($db.server)，已建表 $($db.tables) 张"
+        Write-Item OK "数据库连通 $($db.target)" "MySQL $($db.server)，已建表 $($db.tables) 张"
     }
     else {
-        Write-Item FAIL "测试库连接失败 $($db.target)" $db.error
+        Write-Item FAIL "数据库连接失败 $($db.target)" $db.error
     }
 }
 

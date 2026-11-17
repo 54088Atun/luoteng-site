@@ -9,9 +9,8 @@
  *
  * 注意：deploy.config.php 已被 .gitignore 忽略，不会提交到仓库。
  *
- * 测试 / 生产两套配置参考：
- *   测试环境：target_dir=/www/wwwroot/luoteng.top.test，safe_pull=false（强同步）
- *   生产环境：target_dir=/www/wwwroot/luoteng.top，   safe_pull=true （安全 pull，禁止 reset/clean）
+ * 生产环境配置参考：
+ *   target_dir=/www/wwwroot/luoteng.top，safe_pull=true（安全 pull，禁止 reset/clean）
  */
 
 return [
@@ -19,16 +18,16 @@ return [
     // 建议用以下命令生成：php -r "echo bin2hex(random_bytes(32));"
     'secret' => '请修改为强随机字符串',
 
-    // 目标站点目录（测试环境），webhook 触发后在此目录执行 git pull
-    'target_dir' => '/www/wwwroot/luoteng.top.test',
+    // 目标站点目录（生产环境），webhook 触发后在此目录执行 git pull
+    'target_dir' => '/www/wwwroot/luoteng.top',
 
     // 监听的分支
     'branch' => 'master',
 
-    // 部署日志文件（确保目录可写，如 /www/wwwroot/luoteng.top.test/logs/）
+    // 部署日志文件（确保目录可写，如 /www/wwwroot/luoteng.top/logs/）
     // 注意：宝塔站点默认有 open_basedir 限制（仅允许站点目录与 /tmp/），
     //       日志与队列标记请放在站点目录内（如 logs/），否则 webhook 无法写入。
-    'log_file' => '/www/wwwroot/luoteng.top.test/logs/webhook.log',
+    'log_file' => '/www/wwwroot/luoteng.top/logs/webhook.log',
 
     // PHP 二进制路径（用于 composer / 可选脚本）
     // 宝塔 PHP 8.2 完整路径；找不到时回退到 PATH 中的 php
@@ -54,10 +53,10 @@ return [
     'restart_ws' => false,
 
     // 部署模式（重要）：
-    //   false = 强同步（测试环境）：git reset --hard + git clean，丢弃本地改动，仅限测试！
-    //   true  = 安全 pull（生产环境）：git merge --ff-only，不 reset / 不 clean，
+    //   true  = 安全 pull（生产环境，推荐）：git merge --ff-only，不 reset / 不 clean，
     //           本地有未提交改动或分支分叉时自动失败中止，绝不覆盖线上文件。
-    'safe_pull' => false,
+    //   false = 强同步（仅限非生产）：git reset --hard + git clean，会丢弃本地改动。
+    'safe_pull' => true,
 
     // Server酱 SendKey（可选）：填了之后部署成功/失败会推送到微信。
     // 申请：https://sct.ftqq.com/ 扫码登录后复制 SendKey；留空则不发通知。

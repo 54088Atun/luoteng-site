@@ -2,14 +2,14 @@
 /**
  * 素材受控题材存量补标（幂等、可重跑）
  *
- * 用法（测试站站点根目录）：
+ * 用法（站点根目录）：
  *   php scripts/asset_topics_backfill.php            # dry-run，只统计不写库
  *   php scripts/asset_topics_backfill.php --apply    # 写入题材标签
  *   生产库（luoteng）必须额外加 --allow-prod
  *
  * 规则：每条素材有且仅有一个 topic-* 题材；无法可靠判断时归入 other。
  * 普通标签不删除、不覆盖；重复执行只会刷新题材关联。
- * 允许库：luoteng_test（默认）、luoteng（需 --allow-prod）。
+ * 允许库：luoteng（需 --allow-prod）。
  */
 
 require_once __DIR__ . '/../config.php';
@@ -23,8 +23,8 @@ if (PHP_SAPI !== 'cli') {
     exit("本脚本仅允许 CLI 执行\n");
 }
 
-if (!defined('DB_NAME') || !in_array(DB_NAME, ['luoteng_test', 'luoteng'], true)) {
-    fwrite(STDERR, "拒绝执行：当前数据库不在允许列表（luoteng_test / luoteng）\n");
+if (!defined('DB_NAME') || DB_NAME !== 'luoteng') {
+    fwrite(STDERR, "拒绝执行：当前数据库不是生产库 luoteng\n");
     exit(1);
 }
 
@@ -51,7 +51,7 @@ if (DB_NAME === 'luoteng' && !$allowProd) {
 
 $pdo = db();
 $actualDatabase = $pdo->query('SELECT DATABASE()')->fetchColumn();
-if (!in_array($actualDatabase, ['luoteng_test', 'luoteng'], true)) {
+if (!in_array($actualDatabase, ['luoteng'], true)) {
     fwrite(STDERR, "拒绝执行：实际连接数据库不在允许列表\n");
     exit(1);
 }

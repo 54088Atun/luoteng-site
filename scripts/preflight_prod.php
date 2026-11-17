@@ -197,7 +197,7 @@ if (!is_file($dbCfgFile)) {
             $warnings[] = "实际库名({$curDb}) 与配置 DB_NAME({DB_NAME}) 不一致";
         }
 
-        // 这是生产站吗？（与测试站区分）
+        // 这是生产站吗？（库名不含 test 视为生产）
         $isProdLike = (stripos($curDb, 'test') === false);
         printf("  库名特征        : %s\n", $isProdLike ? '看起来是【生产库】' : '⚠️ 库名含 test，请确认连的是生产库');
         if (!$isProdLike) {
@@ -306,11 +306,10 @@ printf("  mail_config.local.php : %s\n", is_file($mailFile) ? '✅ 存在' : '�
 
 if (!is_file($mailFile)) {
     line();
-    line('     处置（同机可从测试站拷贝，务必改站点地址）：');
-    line('       cp /www/wwwroot/luoteng.top.test/api/mail_config.local.php \\');
+    line('     处置（从已有部署拷贝时务必改站点地址）：');
+    line('       cp <已有部署>/api/mail_config.local.php \\');
     line('          ' . $siteDir . '/api/mail_config.local.php');
-    line('       sed -i \'s|https://test.luoteng.top|https://luoteng.top|\' \\');
-    line('          ' . $siteDir . '/api/mail_config.local.php');
+    line('       # 再把其中的 MAIL_SITE_URL 改为正式站点地址');
     line('       chown www:www ' . $siteDir . '/api/mail_config.local.php');
     $blockers[] = 'api/mail_config.local.php 不存在，注册/找回密码将无法发信';
 } else {
@@ -330,14 +329,12 @@ if (!is_file($mailFile)) {
     $siteUrl = $cfg['site_url'];
     if ($siteUrl === '') {
         $warnings[] = 'MAIL_SITE_URL 未设置，邮件链接将按请求域名推断（CLI 发信时会回退生产域名，但建议显式设置）';
-    } elseif (stripos($siteUrl, 'test.') !== false) {
+    } elseif (stripos($siteUrl, 'test.') !== false || stripos($siteUrl, '.test') !== false) {
         line();
-        line('  ❌ MAIL_SITE_URL 指向【测试站】：' . $siteUrl);
-        line('     后果：生产发出的验证/重置邮件，链接会跳到测试站，用户无法完成验证。');
-        line('     修复：');
-        line('       sed -i \'s|https://test.luoteng.top|https://luoteng.top|\' \\');
-        line('          ' . $mailFile);
-        $blockers[] = "MAIL_SITE_URL 仍指向测试站({$siteUrl})，必须改为生产域名";
+        line('  ❌ MAIL_SITE_URL 指向非生产域名：' . $siteUrl);
+        line('     后果：生产发出的验证/重置邮件，链接会跳到非生产地址，用户无法完成验证。');
+        line('     修复：把 MAIL_SITE_URL 改为正式站点地址（如 https://www.luoteng.top）。');
+        $blockers[] = "MAIL_SITE_URL 仍指向非生产域名({$siteUrl})，必须改为生产域名";
     } elseif (stripos($siteUrl, 'luoteng.top') === false) {
         $warnings[] = "MAIL_SITE_URL({$siteUrl}) 不含 luoteng.top，请确认是否为预期域名";
     } else {

@@ -7,12 +7,12 @@ import { reportError } from '@/utils/errorMonitor'
 // 不支持 WebSocket。因此生产必须走旁路子域 ws.luoteng.top：该子域以 A 记录
 // 直连源站（不经 ESA），与主站同一台服务器、同一个 Workerman(8282) 与数据库。
 //
-// 其余来源（测试站 test.luoteng.top、本机 dev、预发节点 IP + 本地 Host）仍按
+// 其余来源（本机 dev、预发节点 IP + 本地 Host）仍按
 // location.host 自适应，保证 WS 与 HTTP API 落在同一服务器/数据库，
 // 避免「房间不存在 / 开局不了」。
 //
-// 注意：不要改用 VITE_WS_URL 硬写死。同一份 dist 产物同时服务 luoteng.top 与
-// test.luoteng.top，硬写会把测试站也指向生产旁路。
+// 注意：不要改用 VITE_WS_URL 硬写死。同一份 dist 产物可能服务多个域名，
+// 硬写会把其他入口也指向生产旁路。
 const WS_BYPASS_DOMAINS = ['luoteng.top', 'www.luoteng.top']
 const WS_BYPASS_URL = 'wss://ws.luoteng.top/ws'
 

@@ -45,7 +45,6 @@ function key_audit_site_configs(): array {
     }
     return [
         '/www/wwwroot/luoteng.top/api/ai-keys.local.php',
-        '/www/wwwroot/luoteng.top.test/api/ai-keys.local.php',
     ];
 }
 

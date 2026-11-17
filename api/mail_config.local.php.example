@@ -32,7 +32,7 @@ define('MAIL_FROM_NAME', '陆筒分享');
 define('MAIL_REPLY_TO', '3232762850@qq.com');
 
 // ---- 邮件内链接的站点地址（必须显式设置，避免测试/生产串环境）----
-// 测试环境填 https://test.luoteng.top，生产环境填 https://luoteng.top
+// 填站点正式地址，如 https://www.luoteng.top
 define('MAIL_SITE_URL', 'https://你的域名');
 
 // ---- 调试开关：仅 CLI 下生效，Web 请求下强制关闭（避免污染 JSON 响应）----

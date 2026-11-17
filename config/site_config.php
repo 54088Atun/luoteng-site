@@ -7,7 +7,6 @@ return [
     'site_name'     => '落滕',
     'sub_title'     => '陆筒分享',
     'domain'        => 'www.luoteng.top',
-    'test_domain'   => 'test.luoteng.top',
     'icp'           => '黔ICP备2025046386号-2',
     'beian_text'    => '贵公网安备52012102005239号',
     'beian_icon'    => '/images/beian.png',

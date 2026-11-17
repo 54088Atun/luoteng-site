@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # ============================================================
-# 陆筒分享 · Nginx 安全加固（测试站 + 生产站）
+# 陆筒分享 · Nginx 安全加固（生产站）
 #
 # 解决两个已实测确认的问题（2026-09-19）：
-#   1. 测试站 /api/deepseek.key 可被公网下载（HTTP 200 + 明文）。
+#   1. /api/deepseek.key 可被公网下载（HTTP 200 + 明文）。
 #      成因：location /api/ 的 try_files 会把该目录下的「非 .php 文件」当静态文件
 #      原样输出，因此落在 web 目录里的纯文本密钥天然可下载。
-#   2. 测试站 /.well-known/acme-challenge/ 被 SPA fallback 吃掉（返回 200 HTML），
+#   2. /.well-known/acme-challenge/ 被 SPA fallback 吃掉（返回 200 HTML），
 #      ACME 服务端取不到校验串，证书 HTTP-01 自动续期会失败。
 #
 # 做法：
-#   - 在两站宝塔 extension 目录写入「敏感文件后缀拦截」规则
+#   - 在站点宝塔 extension 目录写入「敏感文件后缀拦截」规则
 #   - 为缺少 ACME 放行的站点补 /.well-known/acme-challenge/ 放行段
 #   - 改动前备份 → nginx -t 通过才 reload；失败自动撤销本次新增文件
 #
@@ -23,10 +23,10 @@
 #                                                            #   放置临时探针文件并立即删除）
 #
 # 前置条件：站点主配置必须 include 自己那份 extension 目录，例如
-#   include /www/server/panel/vhost/nginx/extension/test.luoteng.top/*.conf;
+#   include /www/server/panel/vhost/nginx/extension/luoteng.top/*.conf;
 #   缺这一行时本脚本写入的规则不生效，且 HTTP 状态码会与「规则已生效」无法区分。
-#   注意必须按域名分别 include；写成 extension/*/*.conf 会把另一站点的规则
-#   （其中 ACME location 的 root 指向另一站点）拉进本 server 块，导致 duplicate location。
+#   注意必须按域名分别 include；写成 extension/*/*.conf 会把其他站点的规则
+#   （其中 ACME location 的 root 指向对应站点）拉进本 server 块，导致 duplicate location。
 #
 # 设计约束：
 #   - 本脚本不修改任何站点主配置（include 那一行需手工补，脚本会检测并给出确切内容），
@@ -44,7 +44,6 @@ BACKUP_DIR="${BACKUP_DIR:-/root/nginx-hardening-backup-$(date +%Y%m%d-%H%M%S)}"
 # 站点清单：域名|站点根目录|主配置文件名
 SITES=(
     "luoteng.top|/www/wwwroot/luoteng.top|luoteng.top.conf"
-    "test.luoteng.top|/www/wwwroot/luoteng.top.test|test.luoteng.top.conf"
 )
 
 DENY_FILE="zz-deny-secret.conf"
@@ -72,7 +71,7 @@ deny_body() {
 #
 # 为什么需要：location /api/ 的 try_files 会把该目录下的「非 .php 文件」当静态文件
 #   原样输出，所以落在 web 目录里的纯文本密钥（*.key）会被直接下载。
-#   2026-09-19 测试站 /api/deepseek.key 曾返回 HTTP 200 + 35 字节明文。
+#   2026-09-19 /api/deepseek.key 曾返回 HTTP 200 + 35 字节明文。
 # 为什么放 extension 目录：宝塔重存站点主配置会覆盖手改内容，extension 目录不受影响。
 # 匹配优先级：regex location 优先于 location /api/ 这类前缀匹配，故 /api/xxx.key 同样被拦。
 location ~ \.(local\.php|key|pem|crt|cer|p12|pfx|env|sql|md|log|bak|old|swp)$ {
@@ -145,7 +144,7 @@ verify_all() {
                 fail=1
             fi
         done
-        # 对照：不存在的路径应 404。两站返回 200 说明命中了 SPA 回退，
+        # 对照：不存在的路径应 404。返回 200 说明命中了 SPA 回退，
         # 此时「403」才可信（不能只看状态码是不是「拒绝」，要能和回退页区分开）。
         code="$(http_code "https://$domain/api/definitely-not-here-xyz.php")"
         if [ "$code" = "404" ]; then

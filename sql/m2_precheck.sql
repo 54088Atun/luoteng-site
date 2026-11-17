@@ -7,11 +7,11 @@
 --    两种解决办法（推荐第一种）：
 --
 --    ① 改用 PHP 脚本直连业务库（无选库歧义，推荐）：
---         cd /www/wwwroot/luoteng.top.test
+--         cd /www/wwwroot/luoteng.top
 --         php scripts/m2_precheck.php
 --
 --    ② 继续用 phpMyAdmin：取消下面这行的注释并改成实际库名后整体执行
---  USE luoteng_test;
+--  USE luoteng;
 -- ============================================================
 
 -- ---------- 0. 执行环境自检（务必先看这一行结果） ----------

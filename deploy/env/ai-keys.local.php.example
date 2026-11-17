@@ -3,7 +3,7 @@
  * AI 密钥配置模板 —— 仅保留 DeepSeek
  *
  * 使用方法：
- *   cp deploy/test-env/ai-keys.local.php.example api/ai-keys.local.php
+ *   cp deploy/env/ai-keys.local.php.example api/ai-keys.local.php
  *   填入真实 apiKey 后即可启用 AI 智能客服与 AI 文案助手。
  *   留空时 AI 接口会提示未配置，客服窗口自动使用 FAQ 兜底。
  *
@@ -18,7 +18,7 @@
  *    可被直接下载（2026-09-19 已实际发生过一次）。
  * 3. endpoint 的域名必须指向官方 api.deepseek.com，路径带不带 /v1/ 均可；
  *    一旦被改成第三方中转地址，等于把密钥与全部对话内容交给中间人。
- * 4. 测试站与生产站应各用一把独立密钥，避免一方失守波及另一方的用量与配额。
+ * 4. 每套部署使用独立密钥，避免一处失守波及全部实例的用量与配额。
  */
 
 return [

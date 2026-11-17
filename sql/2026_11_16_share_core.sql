@@ -5,7 +5,7 @@
 -- 说明：
 --   1) 全部 CREATE TABLE IF NOT EXISTS，可重复执行
 --   2) 种子用 INSERT ... ON DUPLICATE KEY UPDATE，重复执行行数不变
---   3) 执行前请确保已切换到站点对应的数据库；请在测试库验证后再到生产库执行
+--   3) 执行前请确保已切换到站点对应的数据库；执行前请备份
 --   4) 字符集 utf8mb4 / utf8mb4_0900_ai_ci（服务端 8.0.13 已实测支持）
 --   5) 表顺序按依赖关系排列：licenses → sources → assets → asset_files
 --      → tags/asset_tags → ingest_jobs/ingest_logs

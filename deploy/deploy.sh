@@ -17,7 +17,7 @@
 #   --no-reset   安全模式（生产环境）：仅快进合并，不 reset / 不 clean
 #
 # 行为：
-#   【默认：强同步模式（测试环境）】
+#   【默认：强同步模式（非生产）】
 #     1. git fetch + reset --hard 强制对齐远端（允许丢弃本地改动）
 #     2. git clean 清理多余文件，但保留敏感配置、上传目录与前端 dist（本地构建上传的产物）
 #     3. 可选：composer install --no-dev
@@ -31,7 +31,7 @@
 #     4. 可选：composer install --no-dev / npm install + npm run build / 重启 WebSocket 服务
 #
 # 注意：
-#   - 强同步模式会丢弃目录内所有未提交改动，仅限测试环境！
+#   - 强同步模式会丢弃目录内所有未提交改动，仅限非生产环境；生产部署必须加 --no-reset。
 #   - 敏感文件（config/db_config.php、api/ai-keys.local.php、uploads/ 等）
 #     不在仓库中，--keep 列表保证它们不被 git clean 删除。
 # ============================================================
@@ -111,7 +111,7 @@ if [ "$NO_RESET" = true ]; then
         exit 1
     fi
 else
-    # ========== 强同步模式（测试环境）：允许丢弃本地改动 ==========
+    # ========== 强同步模式（非生产环境）：允许丢弃本地改动 ==========
     echo "==> [3/6] 强制对齐远端（丢弃本地未提交改动）"
     git reset --hard "origin/$BRANCH"
 

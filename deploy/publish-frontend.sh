@@ -11,11 +11,10 @@
 #       或长时间无响应，会把同机的 PHP / MySQL / WebSocket 一起拖垮。
 #
 # 用法（在仓库根目录执行）：
-#   bash deploy/publish-frontend.sh --site=test              # 构建 + 预览将上传什么（不传）
-#   bash deploy/publish-frontend.sh --site=test --apply      # 构建 + 实际上传
-#   bash deploy/publish-frontend.sh --site=prod --apply
+#   bash deploy/publish-frontend.sh --site=prod              # 构建 + 预览将上传什么（不传）
+#   bash deploy/publish-frontend.sh --site=prod --apply      # 构建 + 实际上传
 #
-#   --site=test|prod   目标站点（必填）；也可用环境变量 SITE_HOST / SITE_USER / SITE_DIR 覆盖
+#   --site=prod        目标站点（必填）；也可用环境变量 SITE_HOST / SITE_USER / SITE_DIR 覆盖
 #   --apply            实际执行上传（不加则只构建 + 干跑 rsync）
 #   --skip-build       跳过 npm 构建，只上传现有 dist/（dist 缺失时报错退出）
 #   --delete           上传后删除服务器 dist 中本地不存在的文件（保持完全一致）
@@ -58,20 +57,16 @@ done
 
 # ---- 站点解析 ----
 case "$SITE" in
-    test)
-        SITE_HOST="${SITE_HOST:-test.luoteng.top}"
-        SITE_DIR="${SITE_DIR_OVERRIDE:-/www/wwwroot/luoteng.top.test}"
-        ;;
     prod)
-        SITE_HOST="${SITE_HOST:-luoteng.top}"
+        SITE_HOST="${SITE_HOST:-www.luoteng.top}"
         SITE_DIR="${SITE_DIR_OVERRIDE:-/www/wwwroot/luoteng.top}"
         ;;
     "")
-        echo "错误：缺少 --site=test|prod（或用 SITE_HOST / SITE_DIR 环境变量指定目标）"
+        echo "错误：缺少 --site=prod（或用 SITE_HOST / SITE_DIR 环境变量指定目标）"
         exit 1
         ;;
     *)
-        echo "错误：未知站点 '$SITE'（仅支持 test / prod）"
+        echo "错误：未知站点 '$SITE'（仅支持 prod）"
         exit 1
         ;;
 esac

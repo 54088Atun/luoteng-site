@@ -68,7 +68,7 @@ define('SITE_DIGEST_MAX_ARTWORKS', 40);
 /**
  * 摘要缓存文件路径。
  *
- * 命名空间带上 DB_NAME：测试站与生产站可能部署在同一台服务器，
+ * 命名空间带上 DB_NAME：多个实例可能部署在同一台服务器，
  * 若共用同一个临时目录，会互相读到对方的内容摘要。
  */
 function site_digest_cache_file(): string {
