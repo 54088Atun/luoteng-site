@@ -10,6 +10,7 @@
  */
 
 require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/../agent/budget_lib.php';
 
 require_backend();
 $pdo = db();
@@ -35,7 +36,7 @@ if (($_GET['action'] ?? '') === 'run') {
 
     $stmt = $pdo->prepare(
         'SELECT r.id, r.user_id, r.agent, r.goal, r.plan_json, r.step_count, r.tool_calls,
-                r.status, r.cost_yuan, r.duration_ms, r.created_at,
+                r.status, r.fallback_reason, r.plan_cache_hit, r.cost_yuan, r.duration_ms, r.created_at,
                 COALESCE(u.nickname, u.username, "") AS user_name
          FROM agent_runs r
          LEFT JOIN users u ON u.id = r.user_id
@@ -79,6 +80,8 @@ if (($_GET['action'] ?? '') === 'run') {
             'tool_calls'   => (int)$run['tool_calls'],
             'status'       => (string)$run['status'],
             'status_label' => agent_console_status_label((string)$run['status']),
+            'fallback_reason' => (string)($run['fallback_reason'] ?? ''),
+            'plan_cache_hit'  => (int)($run['plan_cache_hit'] ?? 0) === 1,
             'cost_yuan'    => (float)$run['cost_yuan'],
             'duration_ms'  => (int)$run['duration_ms'],
             'created_at'   => (string)$run['created_at'],
@@ -99,6 +102,7 @@ $stmt = $pdo->prepare(
             COALESCE(AVG(step_count), 0) avg_steps,
             COALESCE(AVG(cost_yuan), 0) avg_cost,
             COALESCE(SUM(cost_yuan), 0) total_cost,
+            COALESCE(SUM(plan_cache_hit), 0) plan_cache_hits,
             COALESCE(SUM(tool_calls), 0) tool_calls
      FROM agent_runs
      WHERE created_at >= DATE_SUB(NOW(), INTERVAL ' . $days . ' DAY)'
@@ -172,6 +176,51 @@ foreach ($stmt->fetchAll() as $r) {
 }
 
 $stmt = $pdo->prepare(
+    "SELECT ip_hash, COUNT(*) runs, COALESCE(SUM(cost_yuan), 0) cost
+     FROM agent_runs
+     WHERE agent = 'front' AND ip_hash <> '' AND created_at >= CURDATE()
+     GROUP BY ip_hash
+     ORDER BY runs DESC, cost DESC, ip_hash
+     LIMIT 20"
+);
+$stmt->execute();
+$ipDaily = [];
+foreach ($stmt->fetchAll() as $r) {
+    $ipDaily[] = [
+        'ip_hash'     => substr((string)$r['ip_hash'], 0, 14),
+        'runs'        => (int)$r['runs'],
+        'cost'        => round((float)$r['cost'], 4),
+        'run_limit'   => AGENT_IP_DAILY_RUNS,
+        'cost_limit'  => AGENT_IP_DAILY_COST_YUAN,
+    ];
+}
+
+$stmt = $pdo->prepare(
+    "SELECT fallback_reason, COUNT(*) runs
+     FROM agent_runs
+     WHERE created_at >= DATE_SUB(NOW(), INTERVAL ' . $days . ' DAY) AND fallback_reason <> ''
+     GROUP BY fallback_reason
+     ORDER BY runs DESC, fallback_reason"
+);
+$stmt->execute();
+$reasonLabels = [
+    'no_keys'        => '未配置密钥',
+    'plan_parse_fail' => '规划解析失败',
+    'timeout'        => '耗时到上限',
+    'cost_cap'       => '成本到上限',
+    'answer_fail'    => '回答生成失败',
+];
+$fallbackReasons = [];
+foreach ($stmt->fetchAll() as $r) {
+    $reason = (string)$r['fallback_reason'];
+    $fallbackReasons[] = [
+        'reason' => $reason,
+        'label'  => $reasonLabels[$reason] ?? $reason,
+        'runs'   => (int)$r['runs'],
+    ];
+}
+
+$stmt = $pdo->prepare(
     'SELECT r.id, r.user_id, r.agent, r.goal, r.status, r.step_count, r.tool_calls,
             r.cost_yuan, r.duration_ms, r.created_at,
             COALESCE(u.nickname, u.username, "") AS user_name
@@ -209,6 +258,7 @@ json_success([
         'avg_steps'    => round((float)($t['avg_steps'] ?? 0), 2),
         'avg_cost'     => round((float)($t['avg_cost'] ?? 0), 4),
         'total_cost'   => round((float)($t['total_cost'] ?? 0), 4),
+        'plan_cache_hits' => (int)($t['plan_cache_hits'] ?? 0),
         'tool_calls'   => (int)($t['tool_calls'] ?? 0),
         'front'        => $byAgent['front'] ?? 0,
         'admin'        => $byAgent['admin'] ?? 0,
@@ -216,5 +266,7 @@ json_success([
     'today'     => ['runs' => (int)$today['runs'], 'cost' => round((float)$today['cost'], 4)],
     'top_tools' => $topTools,
     'trend'     => $trend,
+    'ip_daily'  => $ipDaily,
+    'fallback_reasons' => $fallbackReasons,
     'recent'    => $recent,
 ]);

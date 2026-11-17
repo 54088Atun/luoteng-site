@@ -14,9 +14,15 @@
 import { computed } from 'vue'
 import type { AiSource } from '@/types/ai'
 
-const props = withDefaults(defineProps<{ sources?: AiSource[] }>(), {
-  sources: () => []
+const props = withDefaults(defineProps<{ sources?: AiSource[]; idPrefix?: string }>(), {
+  sources: () => [],
+  idPrefix: ''
 })
+
+/** 每条来源的锚点 id：正文【n】点击后滚动到这里 */
+function anchorId(i: number): string | undefined {
+  return props.idPrefix ? `${props.idPrefix}-src-${i + 1}` : undefined
+}
 
 const items = computed(() =>
   (props.sources || [])
@@ -50,7 +56,7 @@ const isInternal = (href: string): boolean => href.startsWith('/') && !href.star
   <nav v-if="items.length" class="ai-source" aria-label="回答依据来源">
     <span class="ai-source__head">依据：</span>
     <ul class="ai-source__list">
-      <li v-for="(s, i) in items" :key="i" class="ai-source__item">
+      <li v-for="(s, i) in items" :id="anchorId(i)" :key="i" class="ai-source__item">
         <router-link
           v-if="s.href && isInternal(s.href)"
           :to="s.href"
@@ -90,6 +96,16 @@ const isInternal = (href: string): boolean => href.startsWith('/') && !href.star
   font-size: 0.78rem;
   line-height: 1.6;
   color: var(--text-dim);
+}
+
+.ai-source__item {
+  border-radius: 999px;
+  transition: background 0.2s ease;
+}
+
+/* 正文【n】点击后短暂高亮对应来源 */
+.ai-source__item.is-cite-target {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 .ai-source__head {

@@ -16,6 +16,9 @@
 require_once __DIR__ . '/../billing_lib.php';
 
 const AGENT_FREE_DAILY_RUNS   = 20;
+/** 前台每 IP 每日硬上限：叠加在用户 / IP+UA 额度之外，防止轮换 UA 绕过 */
+const AGENT_IP_DAILY_RUNS      = 60;
+const AGENT_IP_DAILY_COST_YUAN = 0.3;
 /** 后台「筒长」每日上限：运营用途，高于前台，但仍有刹车防止脚本刷 */
 const AGENT_ADMIN_DAILY_RUNS  = 100;
 const AGENT_MAX_STEPS         = 4;
@@ -41,13 +44,21 @@ function agent_anon_key(): string
     return 'a:' . substr(hash('sha256', $ip . '|' . $ua), 0, 40);
 }
 
-/** 当前调用者身份：登录则按 uid，匿名则按 IP+UA 键 */
+/** 每 IP 日额度键：只保留截断哈希，不保存原始 IP。 */
+function agent_ip_hash(): string
+{
+    $ip = function_exists('client_ip') ? client_ip() : (string)($_SERVER['REMOTE_ADDR'] ?? '');
+    return 'i:' . substr(hash('sha256', $ip), 0, 40);
+}
+
+/** 当前调用者身份：登录则按 uid，匿名则按 IP+UA 键；IP 哈希用于第二道日额度 */
 function agent_identity(): array
 {
     $uid = isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
     return [
         'user_id'  => $uid > 0 ? $uid : null,
         'anon_key' => $uid > 0 ? '' : agent_anon_key(),
+        'ip_hash'  => agent_ip_hash(),
     ];
 }
 
@@ -68,11 +79,27 @@ function agent_runs_today(PDO $pdo, array $identity, string $agent = 'front'): i
     return (int)$stmt->fetchColumn();
 }
 
+/** 前台每 IP 当日累计次数与成本；空哈希不聚合，避免旧数据互相干扰。 */
+function agent_ip_usage_today(PDO $pdo, string $ipHash): array
+{
+    if ($ipHash === '') {
+        return ['runs' => 0, 'cost' => 0.0];
+    }
+    $stmt = $pdo->prepare(
+        "SELECT COUNT(*) runs, COALESCE(SUM(cost_yuan), 0) cost
+         FROM agent_runs WHERE ip_hash = ? AND agent = 'front' AND created_at >= CURDATE()"
+    );
+    $stmt->execute([$ipHash]);
+    $row = $stmt->fetch() ?: [];
+    return ['runs' => (int)($row['runs'] ?? 0), 'cost' => (float)($row['cost'] ?? 0)];
+}
+
 /**
  * 额度刹车。登录用户按订阅套餐（plans.limits_json 的 agent_runs_per_day），
  * 匿名仍按 AGENT_FREE_DAILY_RUNS；表未迁移时 billing_agent_daily() 回落免费档。
+ * 前台另叠加每 IP 每日 60 次 / ¥0.3，后台筒长不使用此函数。
  *
- * @return array{ok:bool,used:int,limit:int,retry_after:int}
+ * @return array{ok:bool,used:int,limit:int,retry_after:int,reason:string,ip_used:int,ip_limit:int,ip_cost:float,ip_cost_limit:float}
  */
 function agent_budget_check(PDO $pdo, array $identity): array
 {
@@ -85,12 +112,28 @@ function agent_budget_check(PDO $pdo, array $identity): array
             error_log('[AGENT_LIMIT] ' . $e->getMessage());
         }
     }
+
+    $ipUsage = agent_ip_usage_today($pdo, (string)($identity['ip_hash'] ?? ''));
+    $reason = '';
+    if ($used >= $limit) {
+        $reason = 'identity';
+    } elseif ($ipUsage['runs'] >= AGENT_IP_DAILY_RUNS) {
+        $reason = 'ip_runs';
+    } elseif ($ipUsage['cost'] >= AGENT_IP_DAILY_COST_YUAN) {
+        $reason = 'ip_cost';
+    }
+
     $next = strtotime('tomorrow 00:00:00') - time();
     return [
-        'ok'          => $used < $limit,
-        'used'        => $used,
-        'limit'       => $limit,
-        'retry_after' => max(0, $next),
+        'ok'             => $reason === '',
+        'used'           => $used,
+        'limit'          => $limit,
+        'retry_after'    => max(0, $next),
+        'reason'         => $reason,
+        'ip_used'        => $ipUsage['runs'],
+        'ip_limit'       => AGENT_IP_DAILY_RUNS,
+        'ip_cost'        => round($ipUsage['cost'], 4),
+        'ip_cost_limit'  => AGENT_IP_DAILY_COST_YUAN,
     ];
 }
 
@@ -134,17 +177,19 @@ function agent_time_exceeded(float $startedAt): bool
 }
 
 /** 写运行记录，返回 run_id */
-function agent_trace_start(PDO $pdo, array $identity, string $agent, string $goal, array $plan): int
+function agent_trace_start(PDO $pdo, array $identity, string $agent, string $goal, array $plan, bool $planCacheHit = false): int
 {
     $stmt = $pdo->prepare(
-        'INSERT INTO agent_runs (user_id, anon_key, agent, goal, plan_json) VALUES (?, ?, ?, ?, ?)'
+        'INSERT INTO agent_runs (user_id, anon_key, ip_hash, agent, goal, plan_json, plan_cache_hit) VALUES (?, ?, ?, ?, ?, ?, ?)'
     );
     $stmt->execute([
         $identity['user_id'],
         (string)($identity['anon_key'] ?? ''),
+        (string)($identity['ip_hash'] ?? ''),
         $agent,
         mb_substr($goal, 0, 500, 'UTF-8'),
         json_encode($plan, JSON_UNESCAPED_UNICODE),
+        $planCacheHit ? 1 : 0,
     ]);
     return (int)$pdo->lastInsertId();
 }
@@ -164,11 +209,23 @@ function agent_trace_step(PDO $pdo, int $runId, int $stepNo, string $tool, array
     ]);
 }
 
-/** 收尾：补齐运行记录的汇总字段 */
-function agent_trace_finish(PDO $pdo, int $runId, int $steps, int $toolCalls, string $status, float $cost, int $durationMs): void
-{
+/**
+ * 收尾：补齐运行记录的汇总字段。
+ *
+ * @param string $fallbackReason 降级归因（no_keys/plan_parse_fail/timeout/cost_cap/answer_fail），空串表示未降级
+ */
+function agent_trace_finish(
+    PDO $pdo,
+    int $runId,
+    int $steps,
+    int $toolCalls,
+    string $status,
+    float $cost,
+    int $durationMs,
+    string $fallbackReason = ''
+): void {
     $stmt = $pdo->prepare(
-        'UPDATE agent_runs SET step_count = ?, tool_calls = ?, status = ?, cost_yuan = ?, duration_ms = ? WHERE id = ?'
+        'UPDATE agent_runs SET step_count = ?, tool_calls = ?, status = ?, cost_yuan = ?, duration_ms = ?, fallback_reason = ? WHERE id = ?'
     );
-    $stmt->execute([$steps, $toolCalls, $status, round($cost, 4), $durationMs, $runId]);
+    $stmt->execute([$steps, $toolCalls, $status, round($cost, 4), $durationMs, $fallbackReason, $runId]);
 }

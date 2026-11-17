@@ -11,6 +11,17 @@ _最后更新：2026-11-17　基线：`dad376b`（master + prod；模拟支付�
 
 ## 已完成
 
+- [x] **小筒 Agent 体检表 Q1–Q8（2026-11-17，仅本地/test 库，未部署生产）**
+  - Q1 停止即止损：工具循环、回答调用前后与 delta 循环都检查 `connection_aborted()`，命中记 `status=limited` 并跳过第二次付费调用。
+  - Q2 每 IP 日额度：`agent_runs.ip_hash`（新迁移）+ 前台每 IP 60 次 / ¥0.3 双层刹车；控制台新增「IP 今日用量」；换 UA 不能重置，后台筒长仍按 100 次独立口径。
+  - Q3 留痕生命周期：新增 `scripts/purge_agent_runs.php`（默认 dry-run，`--apply` 事务内先删 step 再删 run，保留 90 天）；`PROJECT.md` 口径改为「`ai_usage` 只记指标；小筒只存截断目标与步骤摘要，保留 90 天」。
+  - Q4 多轮规划：`api/agent/context_lib.php` 只取最近 2 轮、每条 150 字、忽略非法角色；追问继承主题且当前条件覆盖历史，历史不进入回答事实来源。
+  - Q5 规划缓存：`ai_cache` 新增 `agent_plan` 场景（TTL 1800s），命中后 `done.plan_cache_hit=true` 并落 `agent_runs.plan_cache_hit`。
+  - Q6 降级归因：`fallback_reason`（no_keys / plan_parse_fail / timeout / cost_cap / answer_fail）写 `done` 与运行记录，控制台可按原因切片并显示规划缓存命中数。
+  - Q7 引用编号：回答模型收到按 `sources` 顺序编号的清单，越界【n】返回前清理；助手页把【n】渲染为可点击编号，滚动并高亮对应来源。
+  - Q8 契约回归：新增 `scripts/agent_run_smoke.php`（子进程捕获 SSE，`LUOTENG_AI_AGENT_DISABLE_KEYS=1` 零付费），断言帧序、`done` 字段与 `quota_exceeded` 分支；另加临时素材夹具，严格校验 `ui` 帧。
+  - 验证：`agent_tools_selftest` 94 通过 / 6 项为测试库缺表基线；`ai_contract_selftest` 85 项全过；`client_ip_selftest --run` 50 项全过；`agent_run_smoke` 13 项全过；前端 `type-check` / `lint` / `build` 通过；`purge_agent_runs --dry-run` 当前待删 0/0。
+
 - [x] **验收债清理：写路径 / Lighthouse / P95 / 备份 / 路由口径（2026-11-17）**
   - 写路径点验（`luto_ops`，全部 PASS）：小玩意「每日一筒」隐藏→展示往返；素材评论「提交→待审核→后台通过→前台可见→后台删除」全链路；素材投稿「上传 PNG→`/admin/review` 通过→素材入库（asset_id 3234）」；反馈/留言页仅有「已读 / 已处理」，没有审核语义。测试数据已清理：评论按内容删除、投稿行与文件删除、测试素材置 `taken_down`（`GET /api/assets.php?id=3234` 404，素材 3233 评论数 0）。
   - 后台真实路由：素材投稿是 `/admin/review`（不是 `/admin/submissions`），素材评论审核在 `/admin/comments`。
@@ -366,6 +377,9 @@ _最后更新：2026-11-17　基线：`dad376b`（master + prod；模拟支付�
 | 调 `json_error()` 报参数过多 / 文案错位 | 该函数签名是 `json_error($message, $data, $code)`，不是 `($code, $message, ...)` | 只传 3 个参数，第一个就是给人看的文案 |
 | AI 长文翻译被截断在半句话 | `ai-proxy.php` 的 `ai_proxy_max_tokens()` 未登记新场景 → 落 `generic` 默认 500 tokens | 新增长文本场景必须同时改 `ai_usage_scenes()` 白名单与 `ai_proxy_max_tokens()` 额度 |
 | `sql/` 脚本用 mysql CLI 执行报 errno 1064 | seed 的 content 正文里有未转义 ASCII 单引号（如 `str_replace(' ', ...)`），提前闭合字符串；参数绑定写入不触发，所以测试库看不出问题 | 正文里的单引号一律写 `\'`；执行前可用"去转义后引号数是否为偶数"快速自检 |
+| `scripts/agent_tools_selftest.php` 固定有 6 项 FAIL | 本地 `luoteng_test` 缺 `kb_entries` 与 `asset_submissions` 表，`search_kb` / `asset_stats` / `weekly_report` 必然报 1146 | 先补表再谈全绿；不要把与本轮无关的缺表失败当成回归 |
+| `scripts/sse_stream_selftest.php` 直接退出「缺少源文件 useAi.js」 | 脚本仍按旧 JS 路径找 `frontend/src/composables/useAi.js`，仓库早已改为 `.ts` | 跑 SSE 契约时以 `agent_run_smoke.php` + 页面实测为准；后续可把该脚本路径改成 `.ts` |
+| 本地跑小筒端到端会真的付费 | `api/ai-keys.local.php` 存在时 `ai_agent_load_keys()` 会加载真实密钥 | 契约回归加 `LUOTENG_AI_AGENT_DISABLE_KEYS=1`（`agent_run_smoke.php` 已内置探针，未生效直接中止） |
 | 重跑 seed 脚本把列表顺序打乱 | `ON DUPLICATE KEY UPDATE` 里带 `published_at=VALUES(...)` + `NOW()`，行数不变但发布时间被推后 | seed 的更新列不要包含 `published_at`（`status=VALUES(...)` 同理会覆盖人工下架，按需保留） |
 | 生产 404 时 JSON 被换成 nginx 的 404 页 | 站点级 `error_page 404 /404.html` + 全局 `fastcgi_intercept_errors on`，PHP 的 404 响应体被拦截替换，而 dist 无 404.html | 已注释该行并 reload（`nginx -t` 通过）。**属面板管理的配置，面板重写站点配置可能覆盖，改完要复查** |
 | 写接口把 `action` 放进 body 后静默失效 | `api/kb.php` 读 `$_GET['action']`（与 feedback/changelog 等既有接口一致），body 里的 action 会被忽略，请求退化成普通列表 GET 语义 | 调用时 action 必须挂在 URL query：`POST /api/kb.php?action=save_translation` |

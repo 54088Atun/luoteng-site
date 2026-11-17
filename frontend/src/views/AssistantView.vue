@@ -127,6 +127,37 @@ function asSources(v: unknown): AiSource[] {
   return out
 }
 
+/** 正文片段：普通文本或【n】引用编号 */
+interface TextSegment {
+  text?: string
+  cite?: number
+}
+
+/** 把正文按【n】拆成片段，渲染时引用可点击、其余文本原样插值（零 XSS） */
+function textSegments(text: string): TextSegment[] {
+  const out: TextSegment[] = []
+  const re = /【(\d{1,2})】/g
+  let last = 0
+  for (const m of text.matchAll(re)) {
+    const at = m.index ?? 0
+    if (at > last) out.push({ text: text.slice(last, at) })
+    out.push({ cite: Number(m[1]) })
+    last = at + m[0].length
+  }
+  if (last < text.length) out.push({ text: text.slice(last) })
+  return out
+}
+
+/** 正文【n】→ 对应来源锚点 */
+function jumpToSource(msg: AssistantMessage, n: number): void {
+  if (n < 1 || n > msg.sources.length) return
+  const el = document.getElementById(`msg-${msg.id}-src-${n}`)
+  if (!el) return
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  el.classList.add('is-cite-target')
+  window.setTimeout(() => el.classList.remove('is-cite-target'), 1200)
+}
+
 /** 支持 `{ blocks: [...] }` 形状（助手端点） */
 function asBlocks(v: unknown): AssistantUiBlock[] {
   const r = asRecord(v)
@@ -220,6 +251,8 @@ async function send(goal?: string): Promise<void> {
   draft.value = ''
   following.value = true
 
+  // 先取历史再插入本轮用户消息：历史只用于规划，不进入回答事实
+  const history = buildHistory(messages.value)
   const userMsg: AssistantMessage = {
     ...newAssistantMessage(),
     role: 'user',
@@ -229,17 +262,30 @@ async function send(goal?: string): Promise<void> {
   messages.value.push(userMsg)
   const reply = newAssistantMessage()
   messages.value.push(reply)
-  await runAgent(text, reply)
+  await runAgent(text, reply, history)
+}
+
+/** 最近 1–2 轮（最多 4 条）文本消息，逐条截断 150 字 */
+function buildHistory(before: AssistantMessage[]): Array<{ role: 'user' | 'assistant'; content: string }> {
+  return before
+    .filter((m) => !m.streaming && m.text.trim() !== '')
+    .slice(-4)
+    .map((m) => ({ role: m.role, content: m.text.trim().slice(0, 150) }))
 }
 
 /** 真正发起一轮 Agent（重试也走这里，避免重复插入用户消息） */
-async function runAgent(goal: string, reply: AssistantMessage): Promise<void> {
+async function runAgent(
+  goal: string,
+  reply: AssistantMessage,
+  history: Array<{ role: 'user' | 'assistant'; content: string }> = []
+): Promise<void> {
   busy.value = true
   following.value = true
   await scrollToBottom()
 
   try {
     cancelRun = streamAgent(goal, {
+      history,
       onMeta: (data: unknown) => {
         const r = asRecord(data)
         if (typeof r.used === 'number') quotaUsed.value = r.used
@@ -324,8 +370,9 @@ function retry(msg: AssistantMessage): void {
   const prev = messages.value[idx - 1]
   if (prev.role !== 'user') return
   const reply = newAssistantMessage()
+  const history = buildHistory(messages.value.slice(0, idx - 1))
   messages.value.splice(idx, 1, reply)
-  void runAgent(prev.text, reply)
+  void runAgent(prev.text, reply, history)
 }
 
 function onComposerKeydown(e: KeyboardEvent): void {
@@ -399,7 +446,19 @@ if (initial) void send(initial)
               <span v-if="m.streaming && !m.text" class="typing" aria-label="正在生成">
                 <span></span><span></span><span></span>
               </span>
-              <p v-else-if="m.text" class="bubble__text">{{ m.text }}</p>
+              <p v-else-if="m.text" class="bubble__text">
+                <template v-for="(seg, i) in textSegments(m.text)" :key="i">
+                  <button
+                    v-if="seg.cite"
+                    type="button"
+                    class="bubble__cite"
+                    :disabled="seg.cite > m.sources.length"
+                    :title="seg.cite <= m.sources.length ? m.sources[seg.cite - 1]?.title : '该编号没有对应来源'"
+                    @click="jumpToSource(m, seg.cite)"
+                  >【{{ seg.cite }}】</button>
+                  <span v-else>{{ seg.text }}</span>
+                </template>
+              </p>
               <p v-if="m.stopped && !m.error" class="bubble__flag">已停止生成</p>
               <p v-if="m.error" class="bubble__error">
                 {{ m.error }}
@@ -409,7 +468,7 @@ if (initial) void send(initial)
             </div>
 
             <AssistantUiBlocks v-if="m.blocks.length" :blocks="m.blocks" />
-            <AiSourceList v-if="m.sources.length" :sources="m.sources" />
+            <AiSourceList v-if="m.sources.length" :sources="m.sources" :id-prefix="'msg-' + m.id" />
 
             <p v-if="!m.streaming && m.steps > 0" class="msg__meta">
               执行 {{ m.steps }} 步<span v-if="m.cost > 0"> · 本次消耗约 ¥{{ m.cost.toFixed(4) }}</span>
@@ -708,6 +767,25 @@ if (initial) void send(initial)
   color: var(--text);
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.bubble__cite {
+  margin: 0 1px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.bubble__cite:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.bubble__cite:disabled {
+  color: var(--text-dim);
+  cursor: default;
 }
 
 .bubble__flag {

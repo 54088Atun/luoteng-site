@@ -2,7 +2,10 @@
 /**
  * api/agent/agent_run.php —— 前台「小筒」Agent 运行时（W8）
  *
- * POST JSON: { "goal": "帮我找 8 张国风背景图，要能商用，16:9" }
+ * POST JSON: { "goal": "帮我找 8 张国风背景图，要能商用，16:9",
+ *              "history": [{"role":"user","content":"..."},{"role":"assistant","content":"..."}] }
+ * history 可选：只取最近 2 轮、每条截断 150 字，仅用于规划阶段理解追问，
+ * 不进入回答的事实来源（见 context_lib.php）。
  * 响应：SSE（text/event-stream）
  *
  * ---- 帧序列（W8 扩展，向后兼容） ----
@@ -15,8 +18,9 @@
  *   artifact    {"type":string,"id":int,"title":string}   —— v1 只读工具不产出，预留
  *   delta       {"text":string}
  *   error       {"code":string,"msg":string,...}
- *   done        {"ok":bool,"fallback":bool,"run_id":int,"cost":float,"steps":int,
- *                "tool_calls":int,"sources":[...],"ui":{...},"ai_generated":bool}
+ *   done        {"ok":bool,"fallback":bool,"fallback_reason":string,"plan_cache_hit":bool,
+ *                "run_id":int,"cost":float,"steps":int,"tool_calls":int,
+ *                "sources":[...],"ui":{...},"ai_generated":bool}
  *
  * ---- 四道刹车（阈值见 budget_lib.php） ----
  *   步数 ≤ 4、免费 20 次/日、单步 ≤ 30s / 整轮 ≤ 90s、单轮成本 ≤ ¥0.05。
@@ -35,9 +39,11 @@ require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../ai_usage_lib.php';
 require_once __DIR__ . '/../ai_guard_lib.php';
 require_once __DIR__ . '/../ai_agent_lib.php';   // ai_agent_load_keys / ai_agent_upstream_round
+require_once __DIR__ . '/../ai_cache_lib.php';   // 规划结果短缓存（Q5）
 require_once __DIR__ . '/../sse_stream_lib.php';
 require_once __DIR__ . '/budget_lib.php';
 require_once __DIR__ . '/tool_registry.php';
+require_once __DIR__ . '/context_lib.php';
 
 sse_boot();
 
@@ -67,6 +73,8 @@ function agent_planner_prompt(): string
 5. 用户问某张图/某个 id，先 get_asset 再 check_license。
 6. 用户问许可/规则/做法但没给素材时，用 search_kb；q 只放核心名词（如「许可」「署名」「图标」「采集」），不要放整句或「有什么区别」这类问法。
 7. 不得输出额外解释，不得建议调用列表外的工具。
+8. 若提供了「历史对话」，它只用于理解指代与追问（例如「换成 4:3」「再来几张」）；
+   当前目标里的条件优先于历史，历史中出现过的素材编号/许可结论不得当作事实。
 TXT;
 }
 
@@ -83,7 +91,9 @@ function agent_answer_prompt(): string
 4. 工具结果里没有的内容，直接说「当前素材库/知识库没有覆盖」，并建议下一步。
 5. 只能使用工具结果里出现过的数字与分类，不得自行推算或补充未出现的数字。
 6. 工具结果已经给出「素材 #编号 + 标题」时，按同一条素材回答；不要声称编号不一致、找不到记录或把标题当成另一条素材。
-7. 不要输出 Markdown 表格，不要输出链接以外的 HTML。
+7. 若提供了「候选来源清单」，正文引用某条素材/公告时在句末用【1】【2】标注它在该清单中的编号；
+   编号只能取自清单，不得编造，也不要给清单外的内容编号。
+8. 不要输出 Markdown 表格，不要输出链接以外的 HTML。
 TXT;
 }
 
@@ -107,6 +117,7 @@ if (!sse_ratelimit_guard('agent_run', AGENT_RATE_PER_MIN, 60, '助手请求')) {
 
 $body = get_post();
 $goal = trim((string)($body['goal'] ?? ''));
+$history = agent_history_sanitize($body['history'] ?? null);
 if (mb_strlen($goal, 'UTF-8') < 2) {
     sse_fail('bad_request', '请说说你想找什么');
     exit;
@@ -129,11 +140,17 @@ try {
     exit;
 }
 if (!$budget['ok']) {
-    sse_fail('quota_exceeded', '今天的免费助手次数用完啦，明天再来或升级订阅', [
-        'used'        => $budget['used'],
-        'limit'       => $budget['limit'],
-        'retry_after' => $budget['retry_after'],
-        'upgrade'     => true,
+    $ipLimited = in_array($budget['reason'], ['ip_runs', 'ip_cost'], true);
+    sse_fail('quota_exceeded', $ipLimited ? '今天当前网络的助手用量已到上限，明天再来' : '今天的免费助手次数用完啦，明天再来或升级订阅', [
+        'used'          => $budget['used'],
+        'limit'         => $budget['limit'],
+        'retry_after'   => $budget['retry_after'],
+        'reason'        => $budget['reason'],
+        'ip_used'       => $budget['ip_used'],
+        'ip_limit'      => $budget['ip_limit'],
+        'ip_cost'       => $budget['ip_cost'],
+        'ip_cost_limit' => $budget['ip_cost_limit'],
+        'upgrade'       => !$ipLimited,
     ]);
     exit;
 }
@@ -156,6 +173,11 @@ $summaries = [];
 $plan     = [];
 $answerText = '';
 $fallback = false;
+$stopped = false;
+/** 降级归因（Q6）：no_keys / plan_parse_fail / timeout / cost_cap / answer_fail */
+$fallbackReason = '';
+/** 本轮规划是否命中缓存（Q5） */
+$planCacheHit = false;
 
 try {
     /* -------------------------------------------------------------- */
@@ -164,19 +186,35 @@ try {
     sse_send('thinking', ['phase' => 'analyze', 'text' => '正在拆解目标…']);
 
     $keys = ai_agent_load_keys();
+    $planningGoal = agent_goal_with_history($goal, $history);
     if ($keys === null) {
-        $plan = agent_plan_fallback($goal, $pdo);
+        $plan = agent_plan_fallback($planningGoal, $pdo);
         $fallback = true;
+        $fallbackReason = 'no_keys';
         sse_send('thinking', ['phase' => 'analyze', 'text' => 'AI 暂未配置，按关键词规则检索']);
     } else {
-        $planRes = agent_plan_llm($goal, $keys);
-        if ($planRes['plan'] === null) {
-            $plan = agent_plan_fallback($goal, $pdo);
-            $fallback = true;
-        } else {
-            $plan = $planRes['plan'];
+        $planCacheKey = agent_plan_cache_key($planningGoal, $history);
+        $cachedPlan = $planCacheKey !== null ? ai_cache_get($planCacheKey) : null;
+        if ($cachedPlan !== null) {
+            $cachedSteps = agent_json_decode($cachedPlan);
+            $plan = agent_plan_normalize($cachedSteps['steps'] ?? null) ?? [];
+            $planCacheHit = $plan !== [];
         }
-        $cost += $planRes['cost'];
+        if (!$planCacheHit) {
+            $planRes = agent_plan_llm($planningGoal, $keys, $history);
+            $cost += $planRes['cost'];
+            if ($planRes['plan'] === null) {
+                $plan = agent_plan_fallback($planningGoal, $pdo);
+                $fallback = true;
+                $fallbackReason = 'plan_parse_fail';
+            } else {
+                $plan = $planRes['plan'];
+                // 只缓存通过工具白名单校验的成功规划
+                if ($planCacheKey !== null) {
+                    ai_cache_set($planCacheKey, json_encode(['steps' => $plan], JSON_UNESCAPED_UNICODE));
+                }
+            }
+        }
     }
 
     if ($plan === []) {
@@ -190,7 +228,7 @@ try {
 
     // 运行记录：即使后面失败/降级也要留痕
     try {
-        $runId = agent_trace_start($pdo, $identity, 'front', $goal, $plan);
+        $runId = agent_trace_start($pdo, $identity, 'front', $goal, $plan, $planCacheHit);
     } catch (Throwable $e) {
         error_log('[AGENT_TRACE] start 失败：' . $e->getMessage());
     }
@@ -199,13 +237,23 @@ try {
     /* 2. 逐步执行（步数 / 超时 / 成本三道刹车在循环内生效）             */
     /* -------------------------------------------------------------- */
     foreach ($plan as $i => $step) {
+        if (agent_client_disconnected()) {
+            $status = 'limited';
+            $fallback = true;
+            $stopped = true;
+            break;
+        }
         if (agent_time_exceeded($startedAt)) {
             $status = 'limited';
+            $fallback = true;
+            if ($fallbackReason === '') $fallbackReason = 'timeout';
             sse_send('thinking', ['phase' => 'tool', 'text' => '本次耗时到上限，先用已有结果回答']);
             break;
         }
         if (agent_cost_exceeded($cost)) {
             $status = 'limited';
+            $fallback = true;
+            if ($fallbackReason === '') $fallbackReason = 'cost_cap';
             sse_send('thinking', ['phase' => 'tool', 'text' => '本次成本到上限，先用已有结果回答']);
             break;
         }
@@ -263,35 +311,61 @@ try {
     }
 
     /* -------------------------------------------------------------- */
-    /* 3. 生成回答（成本/时间不足时降级为工具结果摘要）                  */
+    /* 3. 生成回答（停止后直接收尾，成本/时间不足时降级为工具结果摘要）    */
     /* -------------------------------------------------------------- */
-    sse_send('thinking', ['phase' => 'answer', 'text' => '正在整理结果…']);
-
-    $answerText = '';
-    if ($keys !== null && !agent_cost_exceeded($cost) && !agent_time_exceeded($startedAt) && $summaries !== []) {
-        $ans = agent_answer_llm($goal, $summaries, $keys);
-        $cost += $ans['cost'];
-        $answerText = $ans['text'];
-    }
-    if ($answerText === '') {
+    if (!$stopped && agent_client_disconnected()) {
+        $status = 'limited';
         $fallback = true;
-        $answerText = $summaries !== []
-            ? ("本次结果如下：\n" . implode("\n", $summaries) . "\n\n如需更完整的建议，请稍后再试。")
-            : '暂时没有查到相关内容，可以换个关键词试试。';
+        $stopped = true;
     }
 
-    // 分片推 delta，前端按序累加即可获得流式观感
-    $chunks = preg_split('//u', $answerText, -1, PREG_SPLIT_NO_EMPTY) ?: [];
-    $buf = '';
-    foreach ($chunks as $ch) {
-        $buf .= $ch;
-        if (mb_strlen($buf, 'UTF-8') >= 60) {
-            sse_send('delta', ['text' => $buf]);
-            $buf = '';
+    if (!$stopped) {
+        sse_send('thinking', ['phase' => 'answer', 'text' => '正在整理结果…']);
+
+        $answerText = '';
+        $answerTried = false;
+        $sourceList = array_values($refs);
+        if ($keys !== null && !agent_cost_exceeded($cost) && !agent_time_exceeded($startedAt) && !agent_client_disconnected() && $summaries !== []) {
+            $answerTried = true;
+            $ans = agent_answer_llm($goal, $summaries, $keys, $sourceList);
+            $cost += $ans['cost'];
+            $answerText = $ans['text'];
         }
-    }
-    if ($buf !== '') {
-        sse_send('delta', ['text' => $buf]);
+        if ($answerText === '') {
+            $fallback = true;
+            if ($answerTried) {
+                $fallbackReason = 'answer_fail';
+            } elseif ($fallbackReason === '') {
+                if (agent_time_exceeded($startedAt)) {
+                    $fallbackReason = 'timeout';
+                } elseif (agent_cost_exceeded($cost)) {
+                    $fallbackReason = 'cost_cap';
+                }
+            }
+            $answerText = $summaries !== []
+                ? ("本次结果如下：\n" . implode("\n", $summaries) . "\n\n如需更完整的建议，请稍后再试。")
+                : '暂时没有查到相关内容，可以换个关键词试试。';
+        }
+
+        // 分片推 delta，前端按序累加即可获得流式观感
+        $chunks = preg_split('//u', $answerText, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $buf = '';
+        foreach ($chunks as $ch) {
+            if (agent_client_disconnected()) {
+                $status = 'limited';
+                $fallback = true;
+                $stopped = true;
+                break;
+            }
+            $buf .= $ch;
+            if (mb_strlen($buf, 'UTF-8') >= 60) {
+                sse_send('delta', ['text' => $buf]);
+                $buf = '';
+            }
+        }
+        if (!$stopped && $buf !== '') {
+            sse_send('delta', ['text' => $buf]);
+        }
     }
 
     /* -------------------------------------------------------------- */
@@ -300,21 +374,23 @@ try {
     $durationMs = (int)round(ai_usage_now_ms() - $startedMs);
 
     try {
-        agent_trace_finish($pdo, $runId, $stepNo, $toolCalls, $status, $cost, $durationMs);
+        agent_trace_finish($pdo, $runId, $stepNo, $toolCalls, $status, $cost, $durationMs, $fallbackReason);
     } catch (Throwable $e) {
         error_log('[AGENT_TRACE] finish 失败：' . $e->getMessage());
     }
 
     sse_send('done', [
-        'ok'           => true,
-        'fallback'     => $fallback,
-        'run_id'       => $runId,
-        'cost'         => round($cost, 4),
-        'steps'        => $stepNo,
-        'tool_calls'   => $toolCalls,
-        'sources'      => array_values($refs),
-        'ui'           => ['blocks' => $blocks],
-        'ai_generated' => !$fallback,
+        'ok'              => true,
+        'fallback'        => $fallback,
+        'fallback_reason' => $fallbackReason,
+        'plan_cache_hit'  => $planCacheHit,
+        'run_id'          => $runId,
+        'cost'            => round($cost, 4),
+        'steps'           => $stepNo,
+        'tool_calls'      => $toolCalls,
+        'sources'         => array_values($refs),
+        'ui'              => ['blocks' => $blocks],
+        'ai_generated'    => !$fallback,
     ]);
     sse_mark_closed();
 } catch (Throwable $e) {
@@ -333,17 +409,27 @@ try {
 /* 规划与回答（纯函数，放在入口之后，避免影响前置校验的可读性）          */
 /* ================================================================== */
 
+/** ignore_user_abort(true) 不会自动终止业务代码，必须主动读取连接状态。 */
+function agent_client_disconnected(): bool
+{
+    return connection_aborted() !== 0;
+}
+
 /**
  * LLM 规划：返回 plan=null 表示不可用/不可解析，由调用方回退规则。
  *
  * @return array{plan:?array,cost:float}
  */
-function agent_plan_llm(string $goal, array $keys): array
+function agent_plan_llm(string $goal, array $keys, array $history = []): array
 {
-    $messages = [
-        ['role' => 'system', 'content' => agent_planner_prompt()],
-        ['role' => 'user', 'content' => ai_guard_wrap($goal, '用户目标')],
-    ];
+    $messages = [['role' => 'system', 'content' => agent_planner_prompt()]];
+    foreach ($history as $item) {
+        $messages[] = [
+            'role'    => (string)$item['role'],
+            'content' => ai_guard_wrap((string)$item['content'], '历史对话（仅用于理解追问）'),
+        ];
+    }
+    $messages[] = ['role' => 'user', 'content' => ai_guard_wrap($goal, '用户目标')];
 
     try {
         $res = ai_agent_upstream_round($messages, [], true, $keys, AGENT_STEP_MAX_SECONDS - 5);
@@ -384,13 +470,25 @@ function agent_plan_llm(string $goal, array $keys): array
     ]);
 
     $data = agent_json_decode($res['text']);
-    if (!is_array($data) || !isset($data['steps']) || !is_array($data['steps'])) {
-        return ['plan' => null, 'cost' => $cost];
+    return ['plan' => agent_plan_normalize($data['steps'] ?? null), 'cost' => $cost];
+}
+
+/**
+ * 校验并收敛规划步骤：只保留工具白名单内的步骤，最多 AGENT_MAX_STEPS 步。
+ * 模型输出与缓存回放共用同一套校验，避免缓存绕过白名单。
+ *
+ * @param mixed $steps
+ * @return array<int,array{tool:string,args:array,label:string}>|null
+ */
+function agent_plan_normalize($steps): ?array
+{
+    if (!is_array($steps)) {
+        return null;
     }
 
     $allowed = ['search_assets', 'get_asset', 'check_license', 'search_kb'];
     $plan = [];
-    foreach ($data['steps'] as $s) {
+    foreach ($steps as $s) {
         if (!is_array($s)) continue;
         $tool = isset($s['tool']) && is_string($s['tool']) ? $s['tool'] : '';
         if (!in_array($tool, $allowed, true)) continue;
@@ -400,7 +498,23 @@ function agent_plan_llm(string $goal, array $keys): array
         if (count($plan) >= AGENT_MAX_STEPS) break;
     }
 
-    return ['plan' => $plan !== [] ? $plan : null, 'cost' => $cost];
+    return $plan !== [] ? $plan : null;
+}
+
+/**
+ * 规划缓存键：同一目标 + 同一历史上下文复用同一份计划。
+ * 归一化掉空白与大小写差异，避免同一问题两种写法各存一份。
+ */
+function agent_plan_cache_key(string $goal, array $history): ?string
+{
+    $ctx = $goal;
+    foreach ($history as $item) {
+        $ctx .= "\n" . (string)($item['role'] ?? '') . ':' . (string)($item['content'] ?? '');
+    }
+    $norm = preg_replace('/\s+/u', '', $ctx) ?? $ctx;
+    $norm = mb_strtolower($norm, 'UTF-8');
+
+    return ai_cache_make_key('agent_plan', 'deepseek', 0.0, $norm);
 }
 
 /**
@@ -469,25 +583,11 @@ function agent_plan_fallback(string $goal, ?PDO $pdo = null): array
 }
 
 /**
- * 从目标里抽取检索关键词：去掉数量、比例、可商用等修饰词。
- */
-function agent_goal_keywords(string $goal): string
-{
-    $s = preg_replace('/\d+\s*张/u', ' ', $goal) ?? $goal;
-    $s = preg_replace('/\d+\s*[:：]\s*\d+/u', ' ', $s) ?? $s;
-    $s = preg_replace('/(帮我|请|想要|我要|需要|找|搜索|搜|一些|几张|能商用|可商用|商用|免费|的)/u', ' ', $s) ?? $s;
-    // 用途词不构成检索条件：库里标题不会写「背景图」「配图」
-    $s = preg_replace('/(背景图|配图|图片|素材|壁纸|海报|背景)/u', ' ', $s) ?? $s;
-    $s = trim(preg_replace('/\s+/u', ' ', $s) ?? $s);
-    return mb_substr($s, 0, 40, 'UTF-8');
-}
-
-/**
  * LLM 回答：只依据工具摘要，返回纯文本（解析失败时原样使用）。
  *
  * @return array{text:string,cost:float}
  */
-function agent_answer_llm(string $goal, array $summaries, array $keys): array
+function agent_answer_llm(string $goal, array $summaries, array $keys, array $sources = []): array
 {
     $facts = implode("\n", $summaries);
     $messages = [
@@ -495,6 +595,10 @@ function agent_answer_llm(string $goal, array $summaries, array $keys): array
         ['role' => 'user', 'content' => ai_guard_wrap($goal, '用户目标')],
         ['role' => 'user', 'content' => ai_guard_wrap($facts, '工具检索结果')],
     ];
+    $numbered = agent_sources_numbered($sources);
+    if ($numbered !== '') {
+        $messages[] = ['role' => 'user', 'content' => ai_guard_wrap($numbered, '候选来源清单（引用编号以此为准）')];
+    }
 
     try {
         $res = ai_agent_upstream_round($messages, [], true, $keys, AGENT_ANSWER_TIMEOUT);
@@ -533,6 +637,8 @@ function agent_answer_llm(string $goal, array $summaries, array $keys): array
     if (is_array($data) && isset($data['answer']) && is_string($data['answer'])) {
         $text = trim($data['answer']);
     }
+    // 越界引用编号会让前端点到空处，返回前按 sources 实际条数清掉
+    $text = agent_answer_cite_cleanup($text, count($sources));
     if ($text !== '' && !str_contains($text, '由 AI 生成')) {
         $text .= "\n\n（以上内容由 AI 生成，许可条款以官方原文为准）";
     }

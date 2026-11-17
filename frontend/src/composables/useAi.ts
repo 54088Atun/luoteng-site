@@ -44,6 +44,11 @@ export interface StreamAiOptions {
   timeoutMs?: number
 }
 
+/** 小筒多轮规划上下文：只用于理解追问，不进入回答事实来源 */
+export interface StreamAgentOptions extends StreamAiOptions {
+  history?: Array<{ role: 'user' | 'assistant'; content: string }>
+}
+
 /**
  * 流式结果：字段随端点与中断时机而不同，全部可选；
  * 索引签名保留端点自定义字段（如 done 的 fallback / 用量）。
@@ -686,12 +691,13 @@ export function streamAiRequest(
  * 本函数只是把端点与默认超时固定下来，并透传 plan / observation / ui 回调。
  * 后端 `done.ui` 是 `{ blocks: [...] }`（与客服端点的数组不同），消费方自行取 blocks。
  */
-export function streamAgent(goal: string, opts: StreamAiOptions = {}): Cancellable<StreamResult> {
+export function streamAgent(goal: string, opts: StreamAgentOptions = {}): Cancellable<StreamResult> {
+  const { history, ...rest } = opts
   return streamAiRequest(
     '/agent/agent_run.php',
-    { goal },
+    { goal, history: history ?? [] },
     {
-      ...opts,
+      ...rest,
       timeoutMs: Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : AGENT_STREAM_TIMEOUT_MS
     }
   )

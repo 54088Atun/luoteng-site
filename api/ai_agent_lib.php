@@ -37,6 +37,11 @@ const AI_AGENT_TOOL_MAX_CHARS = 2400;
 /* ------------------------------------------------------------------ */
 
 function ai_agent_load_keys(): ?array {
+    // 运维开关 / 契约测试：显式关闭后走规则回退，避免产生真实上游调用
+    $off = strtolower(trim((string)getenv('LUOTENG_AI_AGENT_DISABLE_KEYS')));
+    if (in_array($off, ['1', 'true', 'on', 'yes'], true)) {
+        return null;
+    }
     $keysFile = __DIR__ . '/ai-keys.local.php';
     if (!is_file($keysFile)) {
         return null;

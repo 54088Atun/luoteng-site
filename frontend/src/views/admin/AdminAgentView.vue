@@ -72,7 +72,8 @@ const kpis = computed(() => {
     { label: `${days.value} 日成功率`, value: t.success_rate.toFixed(1) + '%', hint: `${t.ok} / ${t.runs} 次` },
     { label: '平均步数', value: t.avg_steps.toFixed(2), hint: '目标 ≤ 2.6' },
     { label: '平均单轮成本', value: '¥' + t.avg_cost.toFixed(4), hint: '目标 ≤ ¥0.02' },
-    { label: `${days.value} 日总消耗`, value: '¥' + t.total_cost.toFixed(4), hint: `${t.tool_calls} 次工具调用` }
+    { label: `${days.value} 日总消耗`, value: '¥' + t.total_cost.toFixed(4), hint: `${t.tool_calls} 次工具调用` },
+    { label: '规划缓存命中', value: String(t.plan_cache_hits), hint: '同一目标 30 分钟内复用' }
   ]
 })
 
@@ -318,6 +319,19 @@ function costText(v: number): string {
   return '¥' + Number(v || 0).toFixed(4)
 }
 
+const FALLBACK_LABEL: Record<string, string> = {
+  no_keys: '未配置密钥',
+  plan_parse_fail: '规划解析失败',
+  timeout: '耗时到上限',
+  cost_cap: '成本到上限',
+  answer_fail: '回答生成失败'
+}
+
+function fallbackLabel(reason?: string): string {
+  if (!reason) return '未降级'
+  return FALLBACK_LABEL[reason] || reason
+}
+
 function msText(v: number): string {
   return v >= 1000 ? (v / 1000).toFixed(1) + 's' : String(v) + 'ms'
 }
@@ -442,6 +456,35 @@ onBeforeUnmount(() => {
 
         <section class="card">
           <header class="side__head">
+            <b>IP 今日用量</b>
+            <span class="side__sub">前台 · 脱敏哈希</span>
+          </header>
+          <el-table v-loading="loadingSummary" :data="summary?.ip_daily || []" size="small" style="width: 100%">
+            <el-table-column prop="ip_hash" label="IP 哈希" min-width="110" show-overflow-tooltip />
+            <el-table-column label="次数" width="82" align="right">
+              <template #default="{ row }">{{ row.runs }} / {{ row.run_limit }}</template>
+            </el-table-column>
+            <el-table-column label="成本" min-width="132" align="right">
+              <template #default="{ row }">¥{{ row.cost.toFixed(4) }} / ¥{{ row.cost_limit.toFixed(2) }}</template>
+            </el-table-column>
+          </el-table>
+          <p v-if="summary && !summary.ip_daily.length" class="side__empty">今天还没有前台运行记录</p>
+        </section>
+
+        <section class="card">
+          <header class="side__head">
+            <b>降级原因</b>
+            <span class="side__sub">近 {{ days }} 天</span>
+          </header>
+          <el-table v-loading="loadingSummary" :data="summary?.fallback_reasons || []" size="small" style="width: 100%">
+            <el-table-column prop="label" label="原因" min-width="120" show-overflow-tooltip />
+            <el-table-column prop="runs" label="次数" width="70" align="right" />
+          </el-table>
+          <p v-if="summary && !summary.fallback_reasons.length" class="side__empty">没有降级记录</p>
+        </section>
+
+        <section class="card">
+          <header class="side__head">
             <b>最近运行</b>
             <span class="side__sub">点击回放</span>
           </header>
@@ -486,6 +529,8 @@ onBeforeUnmount(() => {
               <el-tag size="small" :type="statusType(detail.run.status)">{{ detail.run.status_label }}</el-tag>
             </el-descriptions-item>
             <el-descriptions-item label="步数 / 工具">{{ detail.run.step_count }} / {{ detail.run.tool_calls }}</el-descriptions-item>
+            <el-descriptions-item label="降级原因">{{ fallbackLabel(detail.run.fallback_reason) }}</el-descriptions-item>
+            <el-descriptions-item label="规划缓存">{{ detail.run.plan_cache_hit ? '命中' : '未命中' }}</el-descriptions-item>
             <el-descriptions-item label="成本">{{ costText(detail.run.cost_yuan) }}</el-descriptions-item>
             <el-descriptions-item label="耗时">{{ msText(detail.run.duration_ms) }}</el-descriptions-item>
             <el-descriptions-item label="时间" :span="2">{{ detail.run.created_at }}</el-descriptions-item>

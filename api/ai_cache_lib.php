@@ -46,6 +46,14 @@ require_once __DIR__ . '/config.php';
  */
 const AI_CACHE_TTL_DEFAULT = 300;
 
+/**
+ * 小筒「规划结果」的缓存有效期：30 分钟。
+ *
+ * 规划只决定调哪些只读工具，不产出面向用户的文案；同一目标在半小时内复用
+ * 同一份计划不会失真，还能省下一次规划调用（约 ¥0.002 + 2–5s）。
+ */
+const AI_CACHE_TTL_AGENT_PLAN = 1800;
+
 /** 目录内文件数超过该值时，顺带清理过期文件（键空间很小，正常远达不到） */
 const AI_CACHE_PURGE_THRESHOLD = 300;
 
@@ -64,13 +72,19 @@ const AI_CACHE_PURGE_THRESHOLD = 300;
  *     缓存键几乎不可能重复，缓存无收益。
  *   - chatbot / moderation / 后台文案助手：多轮对话或含用户内容，一律不缓存。
  *   - generic：未识别场景属「不确定」，按安全默认不缓存。
+ *
+ * 【唯一例外：agent_plan】
+ *   小筒的「规划」输入是用户目标（自由文本），但它只输出工具调用计划，不含
+ *   用户身份，也不作为回答事实；缓存内容里没有原文，只保存步骤 JSON，键里是
+ *   目标文本的哈希。因此允许进入白名单，TTL 单独收紧到 30 分钟。
  */
 function ai_cache_scenes(): array {
     return [
-        'rain',      // 听雨氛围句：输入仅含场景名（5 种）
-        'luck',      // 牌运点评：输入为分数/15 与档位名（约 16 种组合）
-        'countdown', // 麻将开牌祝福：输入含剩余分钟数（同一分钟内可命中）
-        'secret',    // 隐藏页留言：输入为固定文本（1 种）
+        'rain',       // 听雨氛围句：输入仅含场景名（5 种）
+        'luck',       // 牌运点评：输入为分数/15 与档位名（约 16 种组合）
+        'countdown',  // 麻将开牌祝福：输入含剩余分钟数（同一分钟内可命中）
+        'secret',     // 隐藏页留言：输入为固定文本（1 种）
+        'agent_plan', // 小筒规划：同一目标复用同一份只读工具计划
     ];
 }
 
@@ -80,7 +94,7 @@ function ai_cache_ttl(string $scene): int {
     if ($env !== false && ctype_digit((string)$env) && (int)$env > 0) {
         return (int)$env;
     }
-    return AI_CACHE_TTL_DEFAULT;
+    return $scene === 'agent_plan' ? AI_CACHE_TTL_AGENT_PLAN : AI_CACHE_TTL_DEFAULT;
 }
 
 /**

@@ -330,6 +330,10 @@ export interface AgentDone extends Omit<SseDone, 'ui'> {
   /** 实际执行步数 */
   steps?: number
   ai_generated?: boolean
+  /** 降级归因：no_keys / plan_parse_fail / timeout / cost_cap / answer_fail；空串=未降级 */
+  fallback_reason?: string
+  /** 本轮规划是否命中缓存（30 分钟内同一目标复用） */
+  plan_cache_hit?: boolean
   /** 助手端点的 ui 是对象而不是数组 */
   ui?: { blocks?: AssistantUiBlock[] }
 }
@@ -389,6 +393,8 @@ export interface AgentConsoleTotals {
   avg_steps: number
   avg_cost: number
   total_cost: number
+  /** 窗口内命中规划缓存的运行数 */
+  plan_cache_hits: number
   tool_calls: number
   front: number
   admin: number
@@ -403,6 +409,20 @@ export interface AgentConsoleTool {
   avg_ms: number
 }
 
+export interface AgentConsoleIpDaily {
+  ip_hash: string
+  runs: number
+  cost: number
+  run_limit: number
+  cost_limit: number
+}
+
+export interface AgentConsoleFallbackReason {
+  reason: string
+  label: string
+  runs: number
+}
+
 export interface AgentConsoleRun {
   id: number
   user_id: number | null
@@ -411,6 +431,9 @@ export interface AgentConsoleRun {
   goal: string
   status: string
   status_label: string
+  /** 降级归因；空串表示未降级 */
+  fallback_reason?: string
+  plan_cache_hit?: boolean
   step_count: number
   tool_calls: number
   cost_yuan: number
@@ -424,6 +447,8 @@ export interface AgentConsoleSummary {
   today: { runs: number; cost: number }
   top_tools: AgentConsoleTool[]
   trend: Array<{ date: string; runs: number; cost: number }>
+  ip_daily: AgentConsoleIpDaily[]
+  fallback_reasons: AgentConsoleFallbackReason[]
   recent: AgentConsoleRun[]
 }
 
