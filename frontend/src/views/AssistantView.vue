@@ -692,9 +692,14 @@ if (initial) void send(initial)
 
 .assistant__cols {
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   align-items: start;
+}
+
+/* 仅登录用户（有历史侧栏）才切成两列；未登录时保持单列满宽，避免正文被挤成 232px */
+.assistant--with-history .assistant__cols {
+  grid-template-columns: 232px minmax(0, 1fr);
 }
 
 .assistant__main {
@@ -817,7 +822,8 @@ if (initial) void send(initial)
 }
 
 @media (max-width: 860px) {
-  .assistant__cols {
+  .assistant__cols,
+  .assistant--with-history .assistant__cols {
     grid-template-columns: minmax(0, 1fr);
   }
 
