@@ -1,5 +1,9 @@
 <template>
-  <div class="chatbot" :style="fabStyle">
+  <div
+    class="chatbot"
+    :class="{ 'chatbot--above-composer': isAssistantPage && !open }"
+    :style="fabStyle"
+  >
     <transition name="chat-panel">
       <div v-if="open" class="chat-panel" role="dialog" aria-label="AI 导览智能体 小筒">
         <div class="chat-header">
@@ -251,6 +255,7 @@
  */
 import { ref, reactive, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue'
 import type { Ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useApi } from '@/composables/useApi'
 import { chatSessionId } from '@/composables/useAi'
@@ -431,6 +436,10 @@ let fabPointerId: number | null = null
 let fabStart = { px: 0, py: 0, x: 0, y: 0 }
 
 const fabStyle = computed(() => `transform: translate(${fabOffset.x}px, ${fabOffset.y}px)`)
+
+// 小筒助手页有底部输入区：窄屏时把宠物抬到输入区上方，避免遮住发送按钮
+const route = useRoute()
+const isAssistantPage = computed(() => route.path.startsWith('/assistant'))
 
 /** 夹取位移，保证悬浮球始终完整留在视口内 */
 function clampFab(): void {
@@ -1078,6 +1087,15 @@ onBeforeUnmount(() => {
   bottom: 20px;
   z-index: 1000;
   font-family: inherit;
+}
+
+/* 小筒助手页窄屏：输入区会一直铺到右下角，宠物上移让出「发送」按钮；
+ * 面板展开时不抬（面板以宠物为锚点向上展开，抬高会顶出视口）。 */
+@media (max-width: 1100px) {
+  .chatbot--above-composer {
+    right: 16px;
+    bottom: 168px;
+  }
 }
 
 /* ---- P0-32 拟态宠物球（悬浮球本体）----
