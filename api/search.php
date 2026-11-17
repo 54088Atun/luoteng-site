@@ -16,6 +16,8 @@ require_once __DIR__ . '/../crawler/lib/asset_topics.php';
 
 $pdo = db();
 
+api_cache_enable('search');
+
 const SEARCH_ASSET_PUBLIC_STATUS = "('license_checked','published')";
 
 $raw   = (string)($_GET['q'] ?? '');

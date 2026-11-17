@@ -12,6 +12,51 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     }
 }
 
+// ---- 匿名 GET 响应缓存（只在显式调用的只读列表端点生效） ----
+// 背景：2C2G 上 20 并发时 P95 约 350–450ms，主因是重复 SQL + JSON 序列化把 CPU 打满。
+// 这里做一层进程内文件缓存，只缓存「无 Cookie 的 GET」，TTL 很短（默认 20s），
+// 命中直接回放 JSON，不连数据库。带 Cookie（已登录）的请求一律不走缓存，
+// 避免把个性化字段或权限差异写进公共缓存。
+// 写操作不入缓存；管理端改动最多 20s 后自然过期，不做主动失效。
+function api_cache_enable(string $ns, int $ttl = 20): void {
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') return;
+    if (!empty($_COOKIE)) return;
+    if (($_SERVER['HTTP_X_HTTP_METHOD_OVERRIDE'] ?? '') !== '') return;
+    if ($ttl <= 0) return;
+
+    $dir  = rtrim(sys_get_temp_dir(), '/\\') . '/luto-api-cache';
+    $key  = sha1($ns . '|' . ($_SERVER['QUERY_STRING'] ?? ''));
+    $file = $dir . '/' . $key . '.json';
+
+    if (is_file($file) && (time() - (int)@filemtime($file)) < $ttl) {
+        header('Content-Type: application/json; charset=utf-8');
+        header('X-Api-Cache: HIT');
+        @readfile($file);
+        exit;
+    }
+
+    header('X-Api-Cache: MISS');
+    ob_start();
+    register_shutdown_function(static function () use ($dir, $file): void {
+        $body = ob_get_contents();
+        if (!is_string($body) || $body === '') return;
+        if (http_response_code() !== 200) return;
+        if (strpos($body, '"success":false') !== false) return;
+        if (!is_array(json_decode($body, true))) return;
+        if (!is_dir($dir)) @mkdir($dir, 0775, true);
+        $tmp = $file . '.' . getmypid();
+        if (@file_put_contents($tmp, $body) !== false) @rename($tmp, $file);
+
+        // 低概率清理：缓存文件按 query 维度增长，过期文件不会再被命中，
+        // 每 100 次写入顺手删掉 1 小时前的旧文件，避免 /tmp 里无限堆积。
+        if (random_int(1, 100) === 1) {
+            foreach ((array)@glob($dir . '/*.json') as $old) {
+                if (time() - (int)@filemtime($old) > 3600) @unlink($old);
+            }
+        }
+    });
+}
+
 // ---- A-09 后台可写模块集合（key → 展示名） ----
 const ADMIN_MODULES = [
     'users'         => '用户管理',

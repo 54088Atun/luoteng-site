@@ -170,6 +170,7 @@ if (($_GET['action'] ?? '') === 'filters') {
 }
 
 /* ---------------- 列表 ---------------- */
+api_cache_enable('assets-list');
 $page       = max(1, (int)($_GET['page'] ?? 1));
 $limit      = min(48, max(1, (int)($_GET['limit'] ?? 24)));
 $q          = trim((string)($_GET['q'] ?? ''));

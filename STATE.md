@@ -18,7 +18,9 @@ _最后更新：2026-11-17　基线：`82080bd`（master + prod，已发布生�
   - 性能 trace（未节流）：LCP 596ms（TTFB 196 / 资源加载延迟 341 / 渲染 57）、CLS 0。
   - P95 压测（源站直连 `--resolve 127.0.0.1`，每档 100 次）：调优前 c=5 → assets 77ms / search 79ms / kb 48ms；c=10 → 178 / 196 / 104ms；c=20 → 432 / 651 / 299ms。全部 200。
   - FPM 调优（2026-11-17，已生效）：`/www/server/php/82/etc/php-fpm.conf` 从 `pm = ondemand`（start 5 / max 30）改为 `pm = dynamic`（start 8 / min 4 / max 12 / max_children 24），备份 `php-fpm.conf.bak.*`，`php-fpm -t` 通过后 reload。调优后 c=20 冷启动：assets 360 / search 454 / kb 264ms；预热后：349 / 429 / 248ms；c=30：502 / 636 / 339ms。
-  - 另测 `pm = static`（20 子进程）：c=20 时 assets 335–391ms、search 403–447ms，与 dynamic 差异在噪声内，但内存 444MB / 21 进程，对 1.6G 机器不划算，已回退到 dynamic。结论：c=20 的 P95 约 350–450ms 属 **2 核 CPU 饱和**，不是进程池问题；`assets`/`search` 的 300ms 目标在 c=10 内可达（178–196ms），c=20 需升配或加读缓存。
+  - 另测 `pm = static`（20 子进程）：c=20 时 assets 335–391ms、search 403–447ms，与 dynamic 差异在噪声内，但内存 444MB / 21 进程，对 1.6G 机器不划算，已回退到 dynamic。结论：c=20 的 P95 约 350–450ms 属 **2 核 CPU 饱和**，不是进程池问题。
+  - 读缓存（2026-11-17，已上线）：`api/config.php` 新增 `api_cache_enable($ns, $ttl=20)`，只对**无 Cookie 的 GET** 生效，命中直接回放 JSON（`X-Api-Cache: HIT`），未命中则 `ob_start` + `register_shutdown_function` 落盘到 `/tmp/luto-api-cache`；带 Cookie、带 `X-HTTP-Method-Override`、非 GET 一律旁路；每 100 次写入以 1% 概率清理 1 小时前的旧文件。已接入 `assets.php` 列表、`search.php`、`kb.php` 列表；`assets.php?id=` 详情、`action=filters`、后台写接口不接缓存。TTL 20s，管理端改动最迟 20s 生效，不做主动失效。
+  - 读缓存效果（源站直连，每档 100–200 次）：热缓存 c=20 → assets 132 / search 161 / kb 179ms（P95），**三接口全部进入 300ms 内**；c=40 → 265 / 316 / 335ms；c=100 → 805 / 1125 / 961ms（仍受 2 核限制）。全 miss（每条 URL 唯一）c=20 → 336 / 421 / 239ms，与加缓存前持平，**无回归**。命中校验：两次请求字节一致（18667B），Cookie 请求不返回 `X-Api-Cache`。
   - 备份演练：`scripts/backup_db.php` 产出 `db_20261117_010902.sql.gz`（675KB）；`gzip -t` 通过、dump 内 56 个 `CREATE TABLE` 与线上 56 张表一致、结尾 `Dump completed`。**完整恢复演练受限**：`luoteng_app` 无 CREATE/DROP 权限，无法建临时库导入，需 DBA 或临时授权后再做。
   - 路由口径：`/community`、`/play` 从未实现。设计文档已对齐现实——投稿并入 `/assets/submit`、游戏与麻将保留 `/games`、画廊/作品/上传路由删除，相关 6 处表述全部改写。
 
