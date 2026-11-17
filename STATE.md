@@ -12,10 +12,13 @@ _最后更新：2026-11-17　基线：`82080bd`（master + prod，已发布生�
 ## 已完成
 
 - [x] **验收债清理：写路径 / Lighthouse / P95 / 备份 / 路由口径（2026-11-17）**
-  - 写路径点验（`luto_ops`，PASS）：小玩意「每日一筒」隐藏→展示往返；素材评论「提交→待审核→后台通过→前台可见→后台删除」全链路；两页控制台 0 报错，数据已还原。未覆盖：留言评论（库里只有 13 条 approved，无待审样本）、素材投稿（无投稿记录，需上传文件）。
+  - 写路径点验（`luto_ops`，全部 PASS）：小玩意「每日一筒」隐藏→展示往返；素材评论「提交→待审核→后台通过→前台可见→后台删除」全链路；素材投稿「上传 PNG→`/admin/review` 通过→素材入库（asset_id 3234）」；反馈/留言页仅有「已读 / 已处理」，没有审核语义。测试数据已清理：评论按内容删除、投稿行与文件删除、测试素材置 `taken_down`（`GET /api/assets.php?id=3234` 404，素材 3233 评论数 0）。
+  - 后台真实路由：素材投稿是 `/admin/review`（不是 `/admin/submissions`），素材评论审核在 `/admin/comments`。
   - Lighthouse 移动端（首页）：Accessibility 100 / Best Practices 100 / SEO 100 / Agentic Browsing 67；唯一失败项 `llms-txt`。已新增 `frontend/public/llms.txt`（H1 + 简介 + 主要入口 + 抓取建议）并部署，线上 200、`text/plain`、内容含 H1，但复跑审计该项仍未通过（疑审计规则更严），不影响页面功能。
   - 性能 trace（未节流）：LCP 596ms（TTFB 196 / 资源加载延迟 341 / 渲染 57）、CLS 0。
-  - P95 压测（源站直连 `--resolve 127.0.0.1`，每档 100 次）：c=5 → assets 77ms / search 79ms / kb 48ms；c=10 → 178 / 196 / 104ms；c=20 → 432 / 651 / 299ms，全部 200。结论：查询本身很快，瓶颈是并发下的 PHP-FPM（`pm=ondemand`、`max_children=30`）与 1.6G 内存；设计文档「100 并发 P95≤300ms」在本机不可达，建议按 c=10 作为容量基准，或把 FPM 调成 dynamic 后再测。
+  - P95 压测（源站直连 `--resolve 127.0.0.1`，每档 100 次）：调优前 c=5 → assets 77ms / search 79ms / kb 48ms；c=10 → 178 / 196 / 104ms；c=20 → 432 / 651 / 299ms。全部 200。
+  - FPM 调优（2026-11-17，已生效）：`/www/server/php/82/etc/php-fpm.conf` 从 `pm = ondemand`（start 5 / max 30）改为 `pm = dynamic`（start 8 / min 4 / max 12 / max_children 24），备份 `php-fpm.conf.bak.*`，`php-fpm -t` 通过后 reload。调优后 c=20 冷启动：assets 360 / search 454 / kb 264ms；预热后：349 / 429 / 248ms；c=30：502 / 636 / 339ms。
+  - 另测 `pm = static`（20 子进程）：c=20 时 assets 335–391ms、search 403–447ms，与 dynamic 差异在噪声内，但内存 444MB / 21 进程，对 1.6G 机器不划算，已回退到 dynamic。结论：c=20 的 P95 约 350–450ms 属 **2 核 CPU 饱和**，不是进程池问题；`assets`/`search` 的 300ms 目标在 c=10 内可达（178–196ms），c=20 需升配或加读缓存。
   - 备份演练：`scripts/backup_db.php` 产出 `db_20261117_010902.sql.gz`（675KB）；`gzip -t` 通过、dump 内 56 个 `CREATE TABLE` 与线上 56 张表一致、结尾 `Dump completed`。**完整恢复演练受限**：`luoteng_app` 无 CREATE/DROP 权限，无法建临时库导入，需 DBA 或临时授权后再做。
   - 路由口径：`/community`、`/play` 从未实现。设计文档已对齐现实——投稿并入 `/assets/submit`、游戏与麻将保留 `/games`、画廊/作品/上传路由删除，相关 6 处表述全部改写。
 
