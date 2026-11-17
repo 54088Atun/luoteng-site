@@ -118,3 +118,20 @@ frontend/dist_bak_*/
 /output/luoteng_*.sql
 # AI 评测报告（过程留证；本地留存，不入库）
 /docs/ai-eval-*.md
+
+# === 文档与交付物不随代码入库（本地保留，远端只放代码与数据库架构）===
+# 根目录文档（PROJECT / STATE / RULES / README 等）
+/*.md
+# 协作规则、设计文档、任务与提示词、示例、交付物
+/.trae/
+/docs/
+/prompts/
+/tasks/
+/examples/
+/output/
+# 子目录 README（站点运行时不读取）
+/crawler/README.md
+/deploy/README.md
+/frontend/README.md
+/mcp/README.md
+# 注意：frontend/public/**/*.md 是站点静态内容（游戏许可页等），必须继续入库
