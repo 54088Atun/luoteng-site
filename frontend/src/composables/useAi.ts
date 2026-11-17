@@ -47,6 +47,8 @@ export interface StreamAiOptions {
 /** 小筒多轮规划上下文：只用于理解追问，不进入回答事实来源 */
 export interface StreamAgentOptions extends StreamAiOptions {
   history?: Array<{ role: 'user' | 'assistant'; content: string }>
+  /** 会话 id：登录用户的续写目标；匿名传 0/不传即新会话且不落库 */
+  conversationId?: number
 }
 
 /**
@@ -692,10 +694,10 @@ export function streamAiRequest(
  * 后端 `done.ui` 是 `{ blocks: [...] }`（与客服端点的数组不同），消费方自行取 blocks。
  */
 export function streamAgent(goal: string, opts: StreamAgentOptions = {}): Cancellable<StreamResult> {
-  const { history, ...rest } = opts
+  const { history, conversationId, ...rest } = opts
   return streamAiRequest(
     '/agent/agent_run.php',
-    { goal, history: history ?? [] },
+    { goal, history: history ?? [], conversation_id: Number(conversationId) > 0 ? Number(conversationId) : 0 },
     {
       ...rest,
       timeoutMs: Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : AGENT_STREAM_TIMEOUT_MS

@@ -16,6 +16,11 @@
           <el-icon><DataLine /></el-icon>
           <span>数据概览</span>
         </el-menu-item>
+        <!-- 筒长 Agent 紧跟在数据概览下方：运营最常用的两个入口放在一起 -->
+        <el-menu-item v-if="visibleMenu('agent')" index="/admin/agent">
+          <el-icon><ChatDotRound /></el-icon>
+          <span>筒长 Agent</span>
+        </el-menu-item>
         <!-- 内容管理 -->
         <el-sub-menu v-if="menuVisible(['artworks', 'sources', 'ingest', 'licenses', 'categories', 'banners', 'media', 'comments', 'changelog', 'extras', 'review', 'kb'])" index="grp-content">
           <template #title>
@@ -61,7 +66,7 @@
         </el-sub-menu>
 
         <!-- 运营互动 -->
-        <el-sub-menu v-if="menuVisible(['announcements', 'feedback', 'mahjong', 'export', 'billing', 'complaints', 'agent'])" index="grp-ops">
+        <el-sub-menu v-if="menuVisible(['announcements', 'feedback', 'mahjong', 'export', 'billing', 'complaints'])" index="grp-ops">
           <template #title>
             <el-icon><Bell /></el-icon>
             <span>运营互动</span>
@@ -83,9 +88,6 @@
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('complaints')" index="/admin/complaints">
             <span>投诉工单</span>
-          </el-menu-item>
-          <el-menu-item v-if="visibleMenu('agent')" index="/admin/agent">
-            <span>筒长 Agent</span>
           </el-menu-item>
         </el-sub-menu>
 
@@ -158,7 +160,7 @@ import { useAuthStore } from '@/stores/auth'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import AccentToggle from '@/components/AccentToggle.vue'
 import {
-  DataLine, Picture, Bell, Setting
+  DataLine, Picture, Bell, Setting, ChatDotRound
 } from '@element-plus/icons-vue'
 
 const route = useRoute()

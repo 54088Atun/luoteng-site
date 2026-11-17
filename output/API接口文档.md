@@ -1,6 +1,6 @@
 # luoteng.top API 接口文档
 
-> 自动生成于 2026/11/17 14:36:18，共 123 个接口、29 个内部工具库。
+> 自动生成于 2026/11/17 16:26:43，共 124 个接口、30 个内部工具库。
 > 基础路径：`/api`，响应格式逐步统一为 `{ success, data, message }`，旧格式保留 `ok/msg`。
 
 ## 目录
@@ -80,6 +80,7 @@
 | --- | --- | --- | --- | --- |
 | `/api/admin/artwork_images` | GET, POST, DELETE | CSRF | `id`, `artwork_id`, `image_url` | admin/artwork_images.php |
 | `/api/agent/agent_run` | GET | CSRF / RateLimit | `steps`, `answer` | api/agent/agent_run.php —— 前台「小筒」Agent 运行时（W8） |
+| `/api/agent/conversations` | GET | CSRF | `action`, `id` | api/agent/conversations.php —— 小筒会话历史（仅登录用户） |
 | `/api/ai-proxy` | GET | login / RateLimit | - | AI 代理接口（SSE 流式） 前端不再直接调用上游模型（DeepSeek），统一由后端代理 |
 | `/api/asset_interactions` | GET, POST | CSRF / RateLimit | `action`, `asset_id`, `type`, `content` | api/asset_interactions.php —— 素材互动（点赞 / 收藏 / 评论） |
 | `/api/asset_submissions` | GET, POST | CSRF / RateLimit | `page`, `title`, `description`, `kind`, `license_code`, `author`, `source_url`, `declaration` | api/asset_submissions.php —— 素材投稿（用户侧） |
@@ -179,6 +180,7 @@
 | --- | --- |
 | `/api/agent/budget_lib.php` | api/agent/budget_lib.php - Agent 四道刹车（W8） |
 | `/api/agent/context_lib.php` | api/agent/context_lib.php —— 小筒多轮规划的上下文处理（Q4） |
+| `/api/agent/conversation_lib.php` | api/agent/conversation_lib.php —— 小筒会话历史（仅登录用户） |
 | `/api/ai_agent_lib.php` | api/ai_agent_lib.php - Agent 循环公共库（P0-3 / P0-4 / P1-2 / P0-11） |
 | `/api/ai_cache_lib.php` | api/ai_cache_lib.php - L1 短文案的精确匹配响应缓存（P2-4） |
 | `/api/ai_guard_lib.php` | api/ai_guard_lib.php - AI 提示注入防护公共库（对应 OWASP LLM01: Prompt Injection） |

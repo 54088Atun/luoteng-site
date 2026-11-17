@@ -11,6 +11,7 @@
  *   0 4 * * * /usr/bin/php /www/wwwroot/<站点目录>/scripts/purge_agent_runs.php --apply >/dev/null 2>&1
  */
 require_once __DIR__ . '/../api/config.php';
+require_once __DIR__ . '/../api/agent/conversation_lib.php';
 
 /**
  * 返回待删（或已删）的运行与步骤数量。
@@ -62,7 +63,10 @@ if ($direct) {
     }
 
     $apply = in_array('--apply', $args, true);
-    $result = agent_runs_purge(db(), $apply);
+    $pdo = db();
+    $result = agent_runs_purge($pdo, $apply);
+    $conv = agent_conversations_purge($pdo, $apply);
     echo $apply ? "模式：apply（删除 90 天前记录）\n" : "模式：dry-run（不写库，加 --apply 才删除）\n";
     echo ($apply ? '已删除：' : '待删除：') . "{$result['runs']} 条运行记录，{$result['steps']} 条步骤记录（保留 90 天）\n";
+    echo ($apply ? '已删除：' : '待删除：') . "{$conv['conversations']} 个会话，{$conv['messages']} 条会话消息（保留 90 天）\n";
 }

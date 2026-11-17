@@ -11,6 +11,7 @@ $sqlFiles = [
     __DIR__ . '/../sql/2026_11_15_agent_runs.sql',
     __DIR__ . '/../sql/2026_11_17_agent_ip_hash.sql',
     __DIR__ . '/../sql/2026_11_17_agent_fallback_reason.sql',
+    __DIR__ . '/../sql/2026_11_18_agent_conversations.sql',
 ];
 
 /** 迁移文件 → 目标列：MySQL 8 的 ADD COLUMN 没有 IF NOT EXISTS，按列存在性跳过 */

@@ -2,7 +2,7 @@
 /**
  * 后台「筒长」生成式 UI（W8）
  *
- * 数据来源：`/api/admin/agent_run.php` 的 `ui` 帧与 `done.ui.blocks`。
+ * 数据来源：`/api/agent/admin_run.php` 的 `ui` 帧与 `done.ui.blocks`。
  * 只渲染白名单：stat_cards / audit_list / asset_rows / report_card；
  * 未知类型静默忽略，字段全部走文本插值。
  */

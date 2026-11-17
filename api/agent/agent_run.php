@@ -3,9 +3,11 @@
  * api/agent/agent_run.php —— 前台「小筒」Agent 运行时（W8）
  *
  * POST JSON: { "goal": "帮我找 8 张国风背景图，要能商用，16:9",
- *              "history": [{"role":"user","content":"..."},{"role":"assistant","content":"..."}] }
+ *              "history": [{"role":"user","content":"..."},{"role":"assistant","content":"..."}],
+ *              "conversation_id": 123 }
  * history 可选：只取最近 2 轮、每条截断 150 字，仅用于规划阶段理解追问，
  * 不进入回答的事实来源（见 context_lib.php）。
+ * conversation_id 可选：仅登录用户生效；传入则续写自己的会话，不传则新建。
  * 响应：SSE（text/event-stream）
  *
  * ---- 帧序列（W8 扩展，向后兼容） ----
@@ -19,7 +21,7 @@
  *   delta       {"text":string}
  *   error       {"code":string,"msg":string,...}
  *   done        {"ok":bool,"fallback":bool,"fallback_reason":string,"plan_cache_hit":bool,
- *                "run_id":int,"cost":float,"steps":int,"tool_calls":int,
+ *                "run_id":int,"conversation_id":int,"cost":float,"steps":int,"tool_calls":int,
  *                "sources":[...],"ui":{...},"ai_generated":bool}
  *
  * ---- 四道刹车（阈值见 budget_lib.php） ----
@@ -44,6 +46,7 @@ require_once __DIR__ . '/../sse_stream_lib.php';
 require_once __DIR__ . '/budget_lib.php';
 require_once __DIR__ . '/tool_registry.php';
 require_once __DIR__ . '/context_lib.php';
+require_once __DIR__ . '/conversation_lib.php';
 
 sse_boot();
 
@@ -130,6 +133,13 @@ $pdo = db();
 $identity = agent_identity();
 $startedAt = microtime(true);
 $startedMs = ai_usage_now_ms();
+
+// 会话历史仅登录用户可用：越权或已删除的 id 一律当作新会话，不向调用方泄露存在性
+$conversationId = (int)($body['conversation_id'] ?? 0);
+if ($conversationId > 0
+    && (empty($identity['user_id']) || !agent_conversation_owned($pdo, (int)$identity['user_id'], $conversationId))) {
+    $conversationId = 0;
+}
 
 try {
     $budget = agent_budget_check($pdo, $identity);
@@ -319,12 +329,14 @@ try {
         $stopped = true;
     }
 
+    // 来源列表按首次出现顺序去重后编号，回答与历史会话共用同一顺序
+    $sourceList = array_values($refs);
+
     if (!$stopped) {
         sse_send('thinking', ['phase' => 'answer', 'text' => '正在整理结果…']);
 
         $answerText = '';
         $answerTried = false;
-        $sourceList = array_values($refs);
         if ($keys !== null && !agent_cost_exceeded($cost) && !agent_time_exceeded($startedAt) && !agent_client_disconnected() && $summaries !== []) {
             $answerTried = true;
             $ans = agent_answer_llm($goal, $summaries, $keys, $sourceList);
@@ -379,16 +391,36 @@ try {
         error_log('[AGENT_TRACE] finish 失败：' . $e->getMessage());
     }
 
+    // 登录用户才保存会话历史；匿名与「中途停止」不落库，避免误导性的半轮记录
+    if (!$stopped && $answerText !== '' && !empty($identity['user_id'])) {
+        try {
+            if ($conversationId <= 0) {
+                $conversationId = agent_conversation_create($pdo, (int)$identity['user_id'], $goal);
+            }
+            agent_conversation_append_turn(
+                $pdo,
+                $conversationId,
+                $goal,
+                $answerText,
+                $runId,
+                $sourceList
+            );
+        } catch (Throwable $e) {
+            error_log('[AGENT_CONVERSATION] ' . $e->getMessage());
+        }
+    }
+
     sse_send('done', [
         'ok'              => true,
         'fallback'        => $fallback,
         'fallback_reason' => $fallbackReason,
         'plan_cache_hit'  => $planCacheHit,
         'run_id'          => $runId,
+        'conversation_id' => $conversationId,
         'cost'            => round($cost, 4),
         'steps'           => $stepNo,
         'tool_calls'      => $toolCalls,
-        'sources'         => array_values($refs),
+        'sources'         => $sourceList,
         'ui'              => ['blocks' => $blocks],
         'ai_generated'    => !$fallback,
     ]);

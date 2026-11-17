@@ -334,6 +334,8 @@ export interface AgentDone extends Omit<SseDone, 'ui'> {
   fallback_reason?: string
   /** 本轮规划是否命中缓存（30 分钟内同一目标复用） */
   plan_cache_hit?: boolean
+  /** 会话 id：仅登录用户有值；匿名恒为 0 */
+  conversation_id?: number
   /** 助手端点的 ui 是对象而不是数组 */
   ui?: { blocks?: AssistantUiBlock[] }
 }
@@ -450,6 +452,29 @@ export interface AgentConsoleSummary {
   ip_daily: AgentConsoleIpDaily[]
   fallback_reasons: AgentConsoleFallbackReason[]
   recent: AgentConsoleRun[]
+}
+
+/** 小筒会话历史（服务端，仅登录用户） */
+export interface AgentConversation {
+  id: number
+  title: string
+  message_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface AgentConversationMessage {
+  id: number
+  role: 'user' | 'assistant'
+  content: string
+  run_id: number | null
+  sources: AiSource[]
+  created_at: string
+}
+
+export interface AgentConversationDetail {
+  conversation: AgentConversation
+  messages: AgentConversationMessage[]
 }
 
 export interface AgentConsoleStep {

@@ -14,15 +14,25 @@
  *   - 额度超限（quota_exceeded）单独提示，不当作普通错误；
  *   - 用户可随时「停止」，已生成内容保留。
  */
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { streamAgent } from '@/composables/useAi'
 import type { Cancellable, StreamResult } from '@/composables/useAi'
+import { useAgentApi } from '@/api/agent'
+import { useAuthStore } from '@/stores/auth'
 import AssistantUiBlocks from '@/components/AssistantUiBlocks.vue'
 import AiSourceList from '@/components/AiSourceList.vue'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
 import { ASSISTANT_UI_BLOCK_TYPES } from '@/types/ai'
-import type { AgentObservation, AgentPlanStep, AiSource, AssistantUiBlock } from '@/types/ai'
+import type {
+  AgentConversation,
+  AgentConversationDetail,
+  AgentConversationMessage,
+  AgentObservation,
+  AgentPlanStep,
+  AiSource,
+  AssistantUiBlock
+} from '@/types/ai'
 
 interface AssistantMessage {
   id: number
@@ -42,6 +52,8 @@ interface AssistantMessage {
 }
 
 const route = useRoute()
+const auth = useAuthStore()
+const agentApi = useAgentApi()
 
 const messages = ref<AssistantMessage[]>([])
 const draft = ref('')
@@ -50,6 +62,14 @@ const quotaUsed = ref<number | null>(null)
 const quotaLimit = ref<number | null>(null)
 const bodyRef = ref<HTMLElement | null>(null)
 const following = ref(true)
+
+/** 会话历史（服务端，仅登录用户） */
+const isLoggedIn = computed(() => auth.isLoggedIn)
+const conversations = ref<AgentConversation[]>([])
+const historyLoading = ref(false)
+const historyError = ref('')
+const activeConversationId = ref(0)
+const historyOpen = ref(false)
 
 let seq = 0
 let cancelRun: Cancellable<StreamResult> | null = null
@@ -241,6 +261,103 @@ function finalize(msg: AssistantMessage, patch: Partial<AssistantMessage> = {}):
   Object.assign(msg, patch, { streaming: false })
 }
 
+/* ------------------------------------------------------------------ */
+/* 会话历史（仅登录用户）                                              */
+/* ------------------------------------------------------------------ */
+
+async function loadConversations(): Promise<void> {
+  if (!isLoggedIn.value) {
+    conversations.value = []
+    return
+  }
+  historyLoading.value = true
+  historyError.value = ''
+  try {
+    const res = await agentApi.listConversations()
+    if (res.success) {
+      const items = (res.data?.items ?? []) as AgentConversation[]
+      conversations.value = Array.isArray(items) ? items : []
+    } else {
+      historyError.value = res.message || '历史对话加载失败'
+    }
+  } catch {
+    historyError.value = '历史对话加载失败'
+  } finally {
+    historyLoading.value = false
+  }
+}
+
+/** 降级回答没有 ai_generated 标记，按固定前缀识别，避免历史里误挂「AI 生成」 */
+function isFallbackAnswer(text: string): boolean {
+  return text.includes('本次结果如下：') || text.includes('暂时没有查到相关内容')
+}
+
+/** 服务端消息 → 页面消息（不保存 plan / 执行轨迹，恢复后只展示正文与来源） */
+function toStoredMessage(m: AgentConversationMessage): AssistantMessage {
+  const isUser = m.role === 'user'
+  return {
+    ...newAssistantMessage(),
+    role: m.role,
+    text: m.content,
+    streaming: false,
+    ai: !isUser && !isFallbackAnswer(m.content),
+    fallback: !isUser && isFallbackAnswer(m.content),
+    sources: isUser ? [] : asSources(m.sources)
+  }
+}
+
+async function openConversation(c: AgentConversation): Promise<void> {
+  if (busy.value) return
+  historyError.value = ''
+  try {
+    const res = await agentApi.getConversation(c.id)
+    if (!res.success) {
+      historyError.value = res.message || '会话加载失败'
+      return
+    }
+    const detail = res.data as AgentConversationDetail
+    messages.value = (detail.messages ?? []).map(toStoredMessage)
+    activeConversationId.value = detail.conversation?.id ?? c.id
+    historyOpen.value = false
+    following.value = true
+    await scrollToBottom()
+  } catch {
+    historyError.value = '会话加载失败'
+  }
+}
+
+function newConversation(): void {
+  if (busy.value) return
+  messages.value = []
+  activeConversationId.value = 0
+  historyOpen.value = false
+}
+
+async function removeConversation(c: AgentConversation): Promise<void> {
+  if (busy.value) return
+  if (!window.confirm(`删除会话「${c.title || '未命名'}」？删除后不可恢复。`)) return
+  try {
+    const res = await agentApi.deleteConversation(c.id)
+    if (!res.success) {
+      historyError.value = res.message || '删除失败'
+      return
+    }
+    if (activeConversationId.value === c.id) newConversation()
+    await loadConversations()
+  } catch {
+    historyError.value = '删除失败'
+  }
+}
+
+onMounted(() => {
+  if (isLoggedIn.value) void loadConversations()
+})
+
+// 登录态可能晚于首屏到达：从匿名切到登录时补拉一次历史
+watch(isLoggedIn, (v) => {
+  if (v) void loadConversations()
+})
+
 async function send(goal?: string): Promise<void> {
   const text = (goal ?? draft.value).trim()
   if (!text || busy.value) return
@@ -286,6 +403,8 @@ async function runAgent(
   try {
     cancelRun = streamAgent(goal, {
       history,
+      // 登录用户续写当前会话；0 表示新会话（匿名始终为 0，不落库）
+      conversationId: activeConversationId.value,
       onMeta: (data: unknown) => {
         const r = asRecord(data)
         if (typeof r.used === 'number') quotaUsed.value = r.used
@@ -338,6 +457,12 @@ async function runAgent(
           if (quotaUsed.value !== null) {
             const next = quotaUsed.value + 1
             quotaUsed.value = quotaLimit.value !== null ? Math.min(quotaLimit.value, next) : next
+          }
+          // 服务端已落库时回传会话 id：新会话拿到 id 后刷新列表，后续追问自动续写
+          const cid = typeof r.conversation_id === 'number' ? r.conversation_id : 0
+          if (cid > 0 && isLoggedIn.value) {
+            activeConversationId.value = cid
+            void loadConversations()
           }
         }
         finalize(reply)
@@ -392,7 +517,7 @@ if (initial) void send(initial)
 </script>
 
 <template>
-  <section class="assistant">
+  <section class="assistant" :class="{ 'assistant--with-history': isLoggedIn }">
     <header class="assistant__head">
       <div class="assistant__id">
         <span class="assistant__avatar" aria-hidden="true">筒</span>
@@ -401,10 +526,43 @@ if (initial) void send(initial)
           <p>会先规划、再查素材库与知识库，给出可点开的依据；查不到会直接说。</p>
         </div>
       </div>
-      <p v-if="quotaText" class="assistant__quota">{{ quotaText }}</p>
+      <div class="assistant__head-side">
+        <p v-if="quotaText" class="assistant__quota">{{ quotaText }}</p>
+        <div v-if="isLoggedIn" class="assistant__head-actions">
+          <button type="button" class="btn btn--ghost" :disabled="busy" @click="newConversation">新对话</button>
+          <button type="button" class="btn btn--ghost history-toggle" @click="historyOpen = !historyOpen">历史</button>
+        </div>
+      </div>
     </header>
 
-    <div class="assistant__body-wrap">
+    <div class="assistant__cols">
+      <!-- 历史对话：仅登录用户可见，匿名不保存也不请求 -->
+      <aside v-if="isLoggedIn" class="history" :class="{ 'is-open': historyOpen }">
+        <header class="history__head">
+          <b>历史对话</b>
+          <button type="button" class="history__close" aria-label="关闭历史" @click="historyOpen = false">✕</button>
+        </header>
+        <p v-if="historyError" class="history__error">{{ historyError }}</p>
+        <p v-if="historyLoading" class="history__empty">加载中…</p>
+        <p v-else-if="!conversations.length" class="history__empty">还没有历史对话</p>
+        <ul v-else class="history__list">
+          <li
+            v-for="c in conversations"
+            :key="c.id"
+            class="history__item"
+            :class="{ 'is-active': c.id === activeConversationId }"
+          >
+            <button type="button" class="history__open" :disabled="busy" @click="openConversation(c)">
+              <span class="history__title">{{ c.title || '未命名会话' }}</span>
+              <span class="history__meta">{{ c.message_count }} 条 · {{ c.updated_at.slice(5, 16) }}</span>
+            </button>
+            <button type="button" class="history__del" :disabled="busy" aria-label="删除会话" @click="removeConversation(c)">×</button>
+          </li>
+        </ul>
+      </aside>
+
+      <div class="assistant__main">
+        <div class="assistant__body-wrap">
       <div ref="bodyRef" class="assistant__body" @scroll="onBodyScroll">
         <div v-if="!messages.length" class="assistant__empty">
           <p class="assistant__empty-title">可以这样问</p>
@@ -498,7 +656,9 @@ if (initial) void send(initial)
         <button v-if="busy" type="button" class="btn btn--ghost" @click="stop">停止</button>
         <button v-else type="submit" class="btn" :disabled="!draft.trim()">发送</button>
       </div>
-    </form>
+        </form>
+      </div>
+    </div>
   </section>
 </template>
 
@@ -510,6 +670,176 @@ if (initial) void send(initial)
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+/* 登录用户展示历史侧栏时加宽版心 */
+.assistant--with-history {
+  max-width: 1160px;
+}
+
+.assistant__head-side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.assistant__head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.assistant__cols {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.assistant__main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ---------------- 历史对话侧栏 ---------------- */
+.history {
+  position: sticky;
+  top: 84px;
+  max-height: 70vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.history__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.history__close {
+  display: none;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  cursor: pointer;
+}
+
+.history__empty,
+.history__error {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+
+.history__error {
+  color: #c0392b;
+}
+
+.history__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.history__item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 8px;
+}
+
+.history__item.is-active {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.history__open {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.history__title {
+  font-size: 12.5px;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history__meta {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.history__del {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.history__del:hover {
+  color: #c0392b;
+}
+
+.history-toggle {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .assistant__cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .history {
+    display: none;
+    position: fixed;
+    top: 64px;
+    left: 12px;
+    right: 12px;
+    z-index: 40;
+    max-height: 62vh;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  }
+
+  .history.is-open {
+    display: flex;
+  }
+
+  .history__close,
+  .history-toggle {
+    display: inline-flex;
+  }
 }
 
 .assistant__head {

@@ -11,6 +11,15 @@ _最后更新：2026-11-17　基线：`dad376b`（master + prod；模拟支付�
 
 ## 已完成
 
+- [x] **小筒历史对话 / 导航入口 / 接口对账（2026-11-18，已上线两站）**
+  - 会话历史仅登录用户：新增 `agent_conversations` + `agent_messages`（`sql/2026_11_18_agent_conversations.sql`），`api/agent/conversations.php` 提供 `list / get / delete / rename`（未登录 401、写操作 CSRF、读写都带 `user_id`）。
+  - `api/agent/agent_run.php` 接收 `conversation_id`：越权/已删一律当新会话；成功后同事务落「用户问题 + 助手回答 + 来源」，`done.conversation_id` 回传；匿名与中途停止不落库。
+  - 前端助手页：登录后左侧「历史对话」侧栏（标题/条数/更新时间、打开恢复、删除、新对话），匿名不显示也不请求；`useAi.streamAgent` 透传 `conversation_id`，首轮拿到 id 后自动续写并刷新列表。
+  - 隐私口径：`PROJECT.md` 与 `/privacy` 已写明「登录用户对话保存为历史、可删除、保留 90 天；匿名不入库」，`purge_agent_runs.php` 同步清理 90 天前会话与消息。
+  - 导航：后台「筒长 Agent」移到「数据概览」正下方；两站 `nav_items.json` 已把「小筒助手」插到素材库与知识库之间（备份 `nav_items.json.bak.20261117161151`）。
+  - 接口对账：新增 `scripts/api_routes_selftest.php`，扫描前端 84 个接口路径，全部存在；顺带修正 `AdminAgentBlocks.vue` 注释里的错误端点。
+  - 验证：`agent_conversations_selftest` 18/18、`agent_run_smoke` 13/13、`agent_tools_selftest` 94/6（缺表基线）、`api_routes_selftest` PASS；前端 `type-check / lint / build` 通过；两站迁移、后端文件、`frontend/dist` 均已部署并 reload php-fpm。
+
 - [x] **小筒 Agent 体检表 Q1–Q8（2026-11-17，仅本地/test 库，未部署生产）**
   - Q1 停止即止损：工具循环、回答调用前后与 delta 循环都检查 `connection_aborted()`，命中记 `status=limited` 并跳过第二次付费调用。
   - Q2 每 IP 日额度：`agent_runs.ip_hash`（新迁移）+ 前台每 IP 60 次 / ¥0.3 双层刹车；控制台新增「IP 今日用量」；换 UA 不能重置，后台筒长仍按 100 次独立口径。
