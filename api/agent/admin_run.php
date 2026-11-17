@@ -7,8 +7,8 @@
  *   meta / thinking / plan / tool_call / observation / ui / delta / error / done
  *
  * 与前台 agent_run 的差别：
- *   1. 仅 admin / super_admin（观察者也不放行：AI 调用有成本）；
- *   2. 走后台模块权限 `agent`（config.php 的 ADMIN_MODULES / current_admin_module）；
+ *   1. admin / super_admin / 观察者（观察者只读放行：工具全只读，成本按个人日额度计）；
+ *   2. admin / backend 走后台模块权限 `agent`；观察者只读放行、不校验模块；
  *   3. 额度按 agent='admin' 统计，100 次/日；
  *   4. 工具来自 api/agent/admin_tools.php，全部只读（不含采集 / 批量打标）。
  *
@@ -74,8 +74,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     exit;
 }
 
-// 观察者不进入 Agent 运行时（有成本）；模块权限由 current_admin_module 的 agent 映射把关
-if (!sse_require_admin(false)) {
+// 观察者也可运行（后台只读体验）；工具全部只读，AI 成本按个人日额度刹车
+if (!sse_require_admin(true)) {
     exit;
 }
 if (!sse_verify_csrf()) {

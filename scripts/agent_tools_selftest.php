@@ -432,5 +432,12 @@ try {
     check('后台额度刹车', false, $e->getMessage());
 }
 
+/* 12. 筒长运行时：观察者只读放行，但 CSRF 与额度刹车不放松 */
+$adminRunCode = (string)file_get_contents(__DIR__ . '/../api/agent/admin_run.php');
+check('筒长运行时显式放行观察者（sse_require_admin(true)）',
+    str_contains($adminRunCode, 'sse_require_admin(true)'));
+check('筒长运行时仍校验 CSRF', str_contains($adminRunCode, 'sse_verify_csrf()'));
+check('筒长运行时仍走个人日额度刹车', str_contains($adminRunCode, 'agent_admin_budget_check('));
+
 echo "\n通过 {$pass} 项，失败 {$fail} 项\n";
 exit($fail === 0 ? 0 : 1);

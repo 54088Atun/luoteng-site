@@ -138,8 +138,8 @@ function agent_budget_check(PDO $pdo, array $identity): array
 }
 
 /**
- * 后台「筒长」额度刹车：按管理员个人统计 agent='admin'，每日 100 次。
- * 观察者不会走到这里（agent_run 只允许 admin/super_admin）。
+ * 后台「筒长」额度刹车：按个人统计 agent='admin'，每日 100 次。
+ * 观察者也走同一口径（只读运行时，按个人计数）。
  *
  * @return array{ok:bool,used:int,limit:int,retry_after:int}
  */
