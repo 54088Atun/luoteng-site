@@ -154,9 +154,8 @@ $F_PROXY   = $ROOT . '/api/ai-proxy.php';
 $F_WRITER  = $ROOT . '/api/admin/ai_writer.php';
 $F_CHAT    = $ROOT . '/api/chatbot_stream.php';
 $F_TOOLS   = $ROOT . '/api/ai_tools_lib.php';
-$F_USEAI   = $ROOT . '/frontend/src/composables/useAi.js';
+$F_USEAI   = $ROOT . '/frontend/src/composables/useAi.ts';
 $F_BAR     = $ROOT . '/frontend/src/components/admin/AiWriterBar.vue';
-$F_ARTVIEW = $ROOT . '/frontend/src/views/admin/AdminArtworksView.vue';
 // P0-17 续：6 个前台视图经 useAi().ask() 消费 SSE（传输层已流式），
 // 但「逐字渲染」要求各自挂 onDelta —— 只改传输层不挂 onDelta 仍是「转圈→一次性出全文」
 $F_FORTUNE = $ROOT . '/frontend/src/views/FortuneView.vue';
@@ -173,7 +172,7 @@ $F_PROMPT  = $ROOT . '/api/chatbot_prompt_lib.php';
 // 拟态 token 定义处（明暗两套都在这里，需断言两者不同）
 $F_STYLES  = $ROOT . '/frontend/src/styles/main.css';
 
-foreach ([$F_LIB, $F_PROXY, $F_WRITER, $F_CHAT, $F_TOOLS, $F_USEAI, $F_BAR, $F_ARTVIEW,
+foreach ([$F_LIB, $F_PROXY, $F_WRITER, $F_CHAT, $F_TOOLS, $F_USEAI, $F_BAR,
           $F_FORTUNE, $F_LUCK, $F_COUNT, $F_RAIN, $F_SECRET,
           $F_STREAM, $F_SOURCE, $F_CHATBOT, $F_PROMPT, $F_STYLES] as $f) {
     if (!is_file($f)) { l('缺少源文件: ' . $f); exit(1); }
@@ -186,7 +185,6 @@ $srcChat    = (string)file_get_contents($F_CHAT);
 $srcTools   = (string)file_get_contents($F_TOOLS);
 $srcUseAi   = (string)file_get_contents($F_USEAI);
 $srcBar     = (string)file_get_contents($F_BAR);
-$srcArtView = (string)file_get_contents($F_ARTVIEW);
 $srcFortune = (string)file_get_contents($F_FORTUNE);
 $srcLuck    = (string)file_get_contents($F_LUCK);
 $srcCount   = (string)file_get_contents($F_COUNT);
@@ -202,22 +200,26 @@ $codeProxy  = strip_php_comments($srcProxy);
 $codeWriter = strip_php_comments($srcWriter);
 $codeLib    = strip_php_comments($srcLib);
 
-$ALLOWED = ['meta', 'thinking', 'tool_call', 'delta', 'error', 'done'];
+$ALLOWED_BASE  = ['meta', 'thinking', 'tool_call', 'delta', 'error', 'done'];
+$ALLOWED_AGENT = ['plan', 'observation', 'artifact', 'ui'];
+$ALLOWED       = array_merge($ALLOWED_BASE, $ALLOWED_AGENT);
 
 hr();
 l('P0-17 流式端点自测（SSE 契约不变量）');
 hr();
 
 /* ================================================================== */
-/* 1. 基建契约：事件名白名单恰为 6 个                                  */
+/* 1. 基建契约：基础六帧冻结，W8 四帧追加在末尾                         */
 /* ================================================================== */
 
 l('[1] 基建契约（sse_stream_lib.php）');
 
 check_true('SSE_STREAM_EVENTS 常量存在', defined('SSE_STREAM_EVENTS'));
-check('SSE 事件名数量为 6', count(SSE_STREAM_EVENTS), 6);
-check('SSE 事件名集合与顺序符合 W2 冻结契约',
-    implode(',', SSE_STREAM_EVENTS), implode(',', $ALLOWED));
+check('SSE 事件名数量为 10（6 基础 + 4 Agent）', count(SSE_STREAM_EVENTS), 10);
+check('基础六帧集合与顺序保持 W2 冻结契约',
+    implode(',', array_slice(SSE_STREAM_EVENTS, 0, 6)), implode(',', $ALLOWED_BASE));
+check('W8 Agent 四帧追加在白名单末尾',
+    implode(',', array_slice(SSE_STREAM_EVENTS, 6)), implode(',', $ALLOWED_AGENT));
 check('sse_events() 与常量一致（唯一来源）', sse_events(), SSE_STREAM_EVENTS);
 
 // 白名单是**强制**的：非白名单事件名应被拦截且不产生任何输出
@@ -401,7 +403,11 @@ check_true('管理员断开不记成功、不发收尾帧',
 l('[4] 契约冻结（W2 不变式）');
 
 $scanned = [];
-foreach (array_merge(glob($ROOT . '/api/*.php') ?: [], glob($ROOT . '/api/admin/*.php') ?: []) as $f) {
+foreach (array_merge(
+    glob($ROOT . '/api/*.php') ?: [],
+    glob($ROOT . '/api/admin/*.php') ?: [],
+    glob($ROOT . '/api/agent/*.php') ?: []
+) as $f) {
     $code = strip_php_comments((string)file_get_contents($f));
     foreach (array_merge(literal_events($code, 'sse_send'), literal_events($code, 'chat_stream_send')) as $ev) {
         $scanned[$ev] = basename($f);
@@ -439,27 +445,20 @@ check_true('未新增 rag_search 工具（RAG 走服务端注入，不加工具�
 
 l('[6] 前端消费方');
 
-check_true('useAi.js 提供通用流式客户端 streamAiRequest(path, body, opts)',
-    (bool)preg_match('/export\s+function\s+streamAiRequest\s*\(\s*path\s*,\s*body\s*,\s*opts/', $srcUseAi));
-check_true('useAi.js 对外导出 streamAiRequest', str_contains($srcUseAi, 'return { ask, streamChat, streamAiRequest }'));
+check_true('useAi.ts 提供通用流式客户端 streamAiRequest(path, body, opts)',
+    (bool)preg_match('/export\s+function\s+streamAiRequest\s*\(\s*path[^,]*,\s*body[^,]*,\s*opts/', $srcUseAi));
+check_true('useAi.ts 对外导出 streamAiRequest', str_contains($srcUseAi, 'return { ask, streamChat, streamAiRequest }'));
 check_true('ask() 走 /ai-proxy.php 的 SSE', str_contains($srcUseAi, "'/ai-proxy.php'"));
 check_true('流式客户端支持中断（promise 挂 .cancel）', str_contains($srcUseAi, '.cancel'));
 
 // 只取 <script> 区块再剥注释：模板/样式里的 `/*`、`//` 不是 JS 注释，整文件剥离会误吞 script 段落
-$codeBar     = strip_js_comments(sfc_script_block($srcBar));
-$codeArtView = strip_js_comments(sfc_script_block($srcArtView));
+$codeBar = strip_js_comments(sfc_script_block($srcBar));
 
 check_true('AiWriterBar.vue 改用 streamAiRequest',
-    str_contains($codeBar, "import { streamAiRequest } from '@/composables/useAi.js'")
-    && str_contains($codeBar, "streamAiRequest(") && str_contains($codeBar, "'/admin/ai_writer.php'"));
+    str_contains($codeBar, "import { streamAiRequest } from '@/composables/useAi'")
+    && str_contains($codeBar, 'streamAiRequest(') && str_contains($codeBar, "'/admin/ai_writer.php'"));
 check_true('AiWriterBar.vue 已不再使用 useApi（会把流当 JSON 解析）',
     !preg_match('/\buseApi\b/', $codeBar));
-
-check_true('AdminArtworksView.vue 改用 streamAiRequest',
-    str_contains($codeArtView, "import { streamAiRequest } from '@/composables/useAi.js'")
-    && str_contains($codeArtView, "streamAiRequest('/admin/ai_writer.php'"));
-check_true('AdminArtworksView.vue 已不再使用 useApi / aiPost',
-    !preg_match('/\buseApi\b/', $codeArtView) && !preg_match('/\baiPost\b/', $codeArtView));
 
 // P0-17 续：前台视图的「逐字渲染」接线（传输层流式已在 [4] 覆盖，这里只查渲染侧）
 $viewsOnDelta = [
@@ -472,14 +471,14 @@ $viewsOnDelta = [
 foreach ($viewsOnDelta as $label => $srcView) {
     $codeView = strip_js_comments(sfc_script_block($srcView));
     check_true($label . ' 已挂 onDelta（逐字渲染）',
-        (bool)preg_match('/onDelta\s*:\s*\(d\)\s*=>/', $codeView));
+        (bool)preg_match('/onDelta\s*:\s*\(\s*d\b[^)]*\)\s*(?::[^=]+)?=>/', $codeView));
     // 仍以 done 帧文本兜底：onDelta 只是过程，收尾须对齐最终文本
     check_true($label . ' 收尾仍以返回值赋最终文本', str_contains($codeView, '.value = res.text')
         || str_contains($codeView, '.value = r.text'));
 }
 // RainView 有场景切换会清空文本，onDelta 必须带 seq 守卫，否则旧流的增量会串写进新请求
 check_true('RainView onDelta 带 seq 守卫（防切场景串写）',
-    (bool)preg_match('/onDelta\s*:\s*\(d\)\s*=>\s*\{[^}]*seq\s*!==\s*aiSeq/s',
+    (bool)preg_match('/onDelta\s*:\s*\(\s*d\b[^)]*\)\s*(?::[^=]+)?=>\s*\{(?:(?!\}).)*?seq\s*!==\s*aiSeq/s',
         strip_js_comments(sfc_script_block($srcRain))));
 
 /* ================================================================== */

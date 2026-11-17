@@ -387,7 +387,6 @@ _最后更新：2026-11-17　基线：`dad376b`（master + prod；模拟支付�
 | AI 长文翻译被截断在半句话 | `ai-proxy.php` 的 `ai_proxy_max_tokens()` 未登记新场景 → 落 `generic` 默认 500 tokens | 新增长文本场景必须同时改 `ai_usage_scenes()` 白名单与 `ai_proxy_max_tokens()` 额度 |
 | `sql/` 脚本用 mysql CLI 执行报 errno 1064 | seed 的 content 正文里有未转义 ASCII 单引号（如 `str_replace(' ', ...)`），提前闭合字符串；参数绑定写入不触发，所以测试库看不出问题 | 正文里的单引号一律写 `\'`；执行前可用"去转义后引号数是否为偶数"快速自检 |
 | `scripts/agent_tools_selftest.php` 固定有 6 项 FAIL | 本地 `luoteng_test` 缺 `kb_entries` 与 `asset_submissions` 表，`search_kb` / `asset_stats` / `weekly_report` 必然报 1146 | 先补表再谈全绿；不要把与本轮无关的缺表失败当成回归 |
-| `scripts/sse_stream_selftest.php` 直接退出「缺少源文件 useAi.js」 | 脚本仍按旧 JS 路径找 `frontend/src/composables/useAi.js`，仓库早已改为 `.ts` | 跑 SSE 契约时以 `agent_run_smoke.php` + 页面实测为准；后续可把该脚本路径改成 `.ts` |
 | 本地跑小筒端到端会真的付费 | `api/ai-keys.local.php` 存在时 `ai_agent_load_keys()` 会加载真实密钥 | 契约回归加 `LUOTENG_AI_AGENT_DISABLE_KEYS=1`（`agent_run_smoke.php` 已内置探针，未生效直接中止） |
 | 重跑 seed 脚本把列表顺序打乱 | `ON DUPLICATE KEY UPDATE` 里带 `published_at=VALUES(...)` + `NOW()`，行数不变但发布时间被推后 | seed 的更新列不要包含 `published_at`（`status=VALUES(...)` 同理会覆盖人工下架，按需保留） |
 | 生产 404 时 JSON 被换成 nginx 的 404 页 | 站点级 `error_page 404 /404.html` + 全局 `fastcgi_intercept_errors on`，PHP 的 404 响应体被拦截替换，而 dist 无 404.html | 已注释该行并 reload（`nginx -t` 通过）。**属面板管理的配置，面板重写站点配置可能覆盖，改完要复查** |
