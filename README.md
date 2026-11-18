@@ -1,13 +1,9 @@
 # 陆筒分享 —— 开放许可的素材库、知识库与双端 AI Agent
 
-> 第十七届全国大学生计算机应用能力与数字素养大赛暨第九届传智杯全国大学生数智创新与 AI 应用大赛 · AI WEB 网页开发挑战赛参赛作品
-
 **线上地址**：<https://www.luoteng.top>（apex 域名 301 到 www）  
 **代码仓库**：<https://gitee.com/Atun54088/luoteng-site>（已公开，可直接克隆）
 
 陆筒分享是一个面向创作者与小团队的**开放素材库 + 知识库 + 双端 AI Agent** 平台。站内收录公开许可的图片、插画、图标、3D、纹理与可引用的知识条目，逐条核对**许可四要素**（可商用 / 可再分发 / 需署名 / 署名模板）；访客侧由导览智能体**「小筒」**找素材、查许可、问知识，每条回答带可点击的检索溯源；管理员侧由运营智能体**「筒长」**看采集、看成本、看运行轨迹，工具层只读、不直接改库。平台同时覆盖采集、审核、打包导出（附授权清单）、订阅额度、投诉闭环与后台治理，并通过多节点路由熔断、两级缓存与预算刹车实现低成本、可观测、可回退的智能服务。
-
-> 术语口径与实测数据来源见 [`output/技术文档-源.html`](output/技术文档-源.html)（同目录 `技术文档.pdf` 为其 A4 打印版）；面向评审的完整介绍见 [`output/作品介绍文档-源.html`](output/作品介绍文档-源.html)。
 
 ## 功能亮点
 
@@ -64,8 +60,6 @@ luoteng.top/
 ├── ws/                       # Workerman WebSocket 服务（麻将实时对战）
 ├── scripts/                  # 运维脚本（采集、备份、健康检查、sitemap、自测）
 ├── lib/  sql/  uploads/  vendor/
-├── output/                   # 交付文档（技术文档、作品介绍、API 接口文档）
-├── docs/                     # 环境配置、许可快照与审计说明
 ├── deploy/                   # Gitee Webhook 自动部署
 ├── *.nginx.conf              # Nginx 配置参考（生产）
 └── robots.txt / sitemap.xml  # SEO
@@ -97,7 +91,7 @@ cp deploy/*/ai-keys.local.php.example  api/ai-keys.local.php
 cp frontend/.env.example frontend/.env.development
 cp frontend/.env.example frontend/.env.production
 
-# 编辑以下文件填入真实值（详见 docs/环境配置说明.md）
+# 编辑以下文件填入真实值
 # config/db_config.php
 # api/ai-keys.local.php
 # api/mail_config.local.php        # 如启用邮件功能
@@ -131,7 +125,7 @@ cd frontend
 npm run build        # 产物输出到 frontend/dist/
 ```
 
-将 `frontend/dist/` 上传到服务器站点目录；后端代码通过 `git pull` 或 Webhook 自动同步。服务器 **2C2G 不参与构建**，详见 `deploy/README.md`。
+将 `frontend/dist/` 上传到服务器站点目录；后端代码通过 `git pull` 或 Webhook 自动同步。服务器 **2C2G 不参与构建**。
 
 ### 6. 启动 WebSocket 麻将服务
 
@@ -196,26 +190,8 @@ node scripts/gen_api_doc.js
 > 访问日志 / 后台操作日志 / 邮件发送日志的清理是**后台手动触发**（默认保留 90 天），
 > 目前**没有**计划任务——`/privacy` 里就是这么写的。若日后加了自动任务，请同步改那句话。
 
-## 文档索引
-
-| 文档 | 内容 |
-|------|------|
-| [README.md](README.md) | 项目总览、技术栈、部署与常用命令 |
-| [docs/环境配置说明.md](docs/环境配置说明.md) | 环境变量、配置文件模板、安全红线 |
-| [output/API接口文档.md](output/API接口文档.md) | 全量 API 接口清单 |
-| [deploy/README.md](deploy/README.md) | Webhook 自动部署链路 |
-| [PRODUCTION_SETUP.md](PRODUCTION_SETUP.md) | 生产环境上线落位清单 |
-| [EMAIL_AUTH_CHECKLIST.md](EMAIL_AUTH_CHECKLIST.md) | 邮箱验证 + 忘记密码实施清单 |
-| [output/技术文档.pdf](output/技术文档.pdf)（[HTML 源文件](output/技术文档-源.html)） | 省赛技术文档：架构、AI 方案、实测数据 |
-| [output/作品介绍文档.pdf](output/作品介绍文档.pdf)（[HTML 源文件](output/作品介绍文档-源.html)） | 评审导向的作品介绍：亮点、功能、动线、证据索引 |
-| [output/陆筒分享-作品介绍.pptx](output/陆筒分享-作品介绍.pptx) | 作品介绍演示文稿（22 页） |
-
 ## 团队信息
 
-- **作品名称**：陆筒分享 —— 开放许可的素材库、知识库与双端 AI Agent
-- **参赛赛道**：第十七届全国大学生计算机应用能力与数字素养大赛暨第九届传智杯全国大学生数智创新与 AI 应用大赛 · AI WEB 网页开发挑战赛（赛道 ID：10037）
-- **团队名称 / 编号**：LUTO / 39941（团队赛，2 人）
-- **所属院校 / 参赛组别**：重庆城市科技学院 · B 组
 - **团队成员与分工**（2 人，按前后端切分，接口契约先行）：
   - **罗藤 —— 前端设计、数据库设计**
     - 前端工程与页面：Vue 3 + Vite + Pinia + Vue Router 工程搭建与路由组织，`frontend/src/views/` 下首页、素材库、素材详情、知识库、小筒助手、订阅、个人中心与后台等页面。
@@ -230,7 +206,6 @@ node scripts/gen_api_doc.js
     - 实时对战：Workerman WebSocket 服务（`ws/server.php`、`RoomManager.php`、`MessageHandler.php`）与 `api/mj/` 下的房间 / 对局接口及 `GameEngine`。
     - 部署与运维：宝塔面板 + Nginx + PHP-FPM、Gitee Webhook 自动部署（`deploy/`）、备份与恢复演练、CDN 与证书；并维护 `scripts/` 自测脚本（许可 20、搜索 13、切片 27、导出额度 31、Agent 工具 103、契约 85 等）。
 - **协作机制**：契约先行（SSE 六个事件名与 `done` 帧字段先冻结，任一端改动须双端同步）、库表变更只走 `sql/` 迁移脚本、生产环境通过 Gitee Webhook 自动部署、前端本地构建后上传（服务器不构建）。
-- **指导教师**：左亚玲
 - **联系方式**：3232762850@qq.com
 
 ## License
