@@ -122,6 +122,8 @@ frontend/dist_bak_*/
 # === 文档与交付物不随代码入库（本地保留，远端只放代码与数据库架构）===
 # 根目录文档（PROJECT / STATE / RULES / README 等）
 /*.md
+# 例外：仓库首页介绍保持可读
+!/README.md
 # 协作规则、设计文档、任务与提示词、示例、交付物
 /.trae/
 /docs/
