@@ -1,4 +1,5 @@
 // A-09：后台可写模块常量（与后端 api/config.php ADMIN_MODULES 保持一致）
+// 例外：麻将管理已下线，前端不再提供该权限勾选；后端键保留以解析历史权限数据
 export const ADMIN_MODULES: Record<string, string> = {
   users: '用户管理',
   mail: '邮件管理',
@@ -9,7 +10,6 @@ export const ADMIN_MODULES: Record<string, string> = {
   feedback: '反馈管理',
   announcements: '公告管理',
   changelog: '日志管理',
-  mahjong: '麻将管理',
   maintenance: '维护管理',
   config: '站点配置',
   nav: '导航管理',
