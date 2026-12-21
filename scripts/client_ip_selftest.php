@@ -65,7 +65,7 @@ function check(string $name, $expected, $actual): void {
 }
 
 /** 模拟一次请求（只提供与 IP 相关的 $_SERVER 子集） */
-function req(array $headers = [], string $remote = '8.137.12.37'): array {
+function req(array $headers = [], string $remote = '203.0.113.10'): array {
     $server = ['REMOTE_ADDR' => $remote];
     foreach ($headers as $k => $v) {
         $server['HTTP_' . strtoupper(str_replace('-', '_', $k))] = $v;
@@ -82,17 +82,17 @@ line('1) off 模式：行为必须与接入 CDN 前完全一致');
 // ---------------------------------------------------------------------------
 set_mode('off');
 check('off + 无任何头 → REMOTE_ADDR',
-    '8.137.12.37', client_ip(req()));
+    '203.0.113.10', client_ip(req()));
 check('off + 伪造 ali-cdn-real-ip → 仍返回 REMOTE_ADDR（不采信）',
-    '8.137.12.37', client_ip(req(['ali-cdn-real-ip' => '203.0.113.7'])));
+    '203.0.113.10', client_ip(req(['ali-cdn-real-ip' => '203.0.113.7'])));
 check('off + 伪造 ali-real-client-ip（ESA 头）→ 仍返回 REMOTE_ADDR（不采信）',
-    '8.137.12.37', client_ip(req(['ali-real-client-ip' => '203.0.113.7'])));
+    '203.0.113.10', client_ip(req(['ali-real-client-ip' => '203.0.113.7'])));
 check('off + 伪造 X-Forwarded-For → 仍返回 REMOTE_ADDR（不采信）',
-    '8.137.12.37', client_ip(req(['x-forwarded-for' => '203.0.113.7'])));
+    '203.0.113.10', client_ip(req(['x-forwarded-for' => '203.0.113.7'])));
 check('off + 无 REMOTE_ADDR（CLI）→ 回退 127.0.0.1',
     '127.0.0.1', client_ip([]));
 check('off → source = remote_addr、trusted = false',
-    ['ip' => '8.137.12.37', 'source' => 'remote_addr', 'mode' => 'off', 'trusted' => false],
+    ['ip' => '203.0.113.10', 'source' => 'remote_addr', 'mode' => 'off', 'trusted' => false],
     client_ip_resolve(req(['ali-cdn-real-ip' => '203.0.113.7'])));
 
 // ---------------------------------------------------------------------------
@@ -103,19 +103,19 @@ check('secret + 密钥正确 + 有 CDN 头 → 采信 CDN 头',
     '203.0.113.7',
     client_ip(req(['x-origin-token' => 'S3CRET', 'ali-cdn-real-ip' => '203.0.113.7'])));
 check('secret + 有 CDN 头但无密钥头 → 不采信（直连伪造无效）',
-    '8.137.12.37',
+    '203.0.113.10',
     client_ip(req(['ali-cdn-real-ip' => '203.0.113.7'])));
 check('secret + 密钥值错误 → 不采信',
-    '8.137.12.37',
+    '203.0.113.10',
     client_ip(req(['x-origin-token' => 'WRONG', 'ali-cdn-real-ip' => '203.0.113.7'])));
 check('secret + 密钥为空串 → 不采信',
-    '8.137.12.37',
+    '203.0.113.10',
     client_ip(req(['x-origin-token' => '', 'ali-cdn-real-ip' => '203.0.113.7'])));
 check('secret + 密钥正确但 CDN 头缺失 → 回落 REMOTE_ADDR（不返回空）',
-    '8.137.12.37',
+    '203.0.113.10',
     client_ip(req(['x-origin-token' => 'S3CRET'])));
 check('secret + 密钥正确但 CDN 头是脏值 → 回落 REMOTE_ADDR',
-    '8.137.12.37',
+    '203.0.113.10',
     client_ip(req(['x-origin-token' => 'S3CRET', 'ali-cdn-real-ip' => 'not-an-ip'])));
 check('secret → source = ali-cdn-real-ip、trusted = true',
     ['ip' => '203.0.113.7', 'source' => 'ali-cdn-real-ip', 'mode' => 'secret', 'trusted' => true],
@@ -135,7 +135,7 @@ check('secret + ESA 头为 IPv6 → 原样采信（客户端走 IPv6 节点时�
     '2408:8207::1',
     client_ip(req(['x-origin-token' => 'S3CRET', 'ali-real-client-ip' => '2408:8207::1'])));
 check('secret + 伪造 ESA 头但无密钥头 → 不采信（直连伪造无效）',
-    '8.137.12.37',
+    '203.0.113.10',
     client_ip(req(['ali-real-client-ip' => '203.0.113.7'])));
 
 // 密钥只配一半 → 必须降级 off，而不是静默「看起来开了」
@@ -168,11 +168,11 @@ check('trust + 有 CDN 头 → 采信',
 check('trust + 有 ESA 头 → 采信',
     '203.0.113.7', client_ip(req(['ali-real-client-ip' => '203.0.113.7'])));
 check('trust + CDN 头脏值 → 回落 REMOTE_ADDR',
-    '8.137.12.37', client_ip(req(['ali-cdn-real-ip' => 'evil'])));
+    '203.0.113.10', client_ip(req(['ali-cdn-real-ip' => 'evil'])));
 check('trust + 默认不采信 XFF（allow_xff_fallback=false）',
-    '8.137.12.37', client_ip(req(['x-forwarded-for' => '203.0.113.7'])));
+    '203.0.113.10', client_ip(req(['x-forwarded-for' => '203.0.113.7'])));
 check('trust + CDN 头残缺但 XFF 合法 → 仍走 CDN 头失败后的回落',
-    '8.137.12.37',
+    '203.0.113.10',
     client_ip(req(['ali-cdn-real-ip' => 'evil', 'x-forwarded-for' => '203.0.113.7'])));
 
 // ---------------------------------------------------------------------------
@@ -190,7 +190,7 @@ check('trust + allow_xff_fallback → ESA 头优先于 XFF',
     client_ip(req(['ali-real-client-ip' => '203.0.113.7', 'x-forwarded-for' => '203.0.113.9'])));
 set_mode('trust', '', '', false);
 check('trust + 关闭 XFF 兜底 → XFF 被忽略',
-    '8.137.12.37',
+    '203.0.113.10',
     client_ip(req(['x-forwarded-for' => '203.0.113.9'])));
 
 // ---------------------------------------------------------------------------
