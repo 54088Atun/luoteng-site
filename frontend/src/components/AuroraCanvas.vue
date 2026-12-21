@@ -31,6 +31,7 @@ let intersection = null
 let ro = null
 let visible = true
 let running = false
+let prefersReduced = false
 let startTime = 0
 let lastDraw = 0
 let colors = { a: [0.486, 0.361, 1], b: [0.204, 0.847, 1], c: [1, 0.373, 0.635] }
@@ -98,8 +99,8 @@ void main() {
   float waveB = (fbm(vec2(p.x * 1.15 - t * 0.22, 7.4)) - 0.5) * 0.42;
 
   // 帘身：到中线的距离决定亮度，形成一条有厚度的横向光带
-  float bandA = smoothstep(0.44, 0.0, abs(p.y - (0.62 + waveA)));
-  float bandB = smoothstep(0.22, 0.0, abs(p.y - (0.30 + waveB)));
+  float bandA = 1.0 - smoothstep(0.0, 0.44, abs(p.y - (0.62 + waveA)));
+  float bandB = 1.0 - smoothstep(0.0, 0.22, abs(p.y - (0.30 + waveB)));
 
   // 竖直光丝：smoothstep 卡出两端明确的光线，这是"极光"而不是"发光云"的关键
   float rayA = smoothstep(0.42, 0.86, noise(vec2(p.x * 13.0 + waveA * 4.0 + t * 0.60, p.y * 0.85)));
@@ -114,7 +115,7 @@ void main() {
 
   float glow = (bandA * (0.06 + 1.15 * rayA) + bandB * (0.04 + 0.85 * rayB)) * (0.08 + 1.0 * side);
   // 帘幕上下都要收边，否则光丝会一路顶到导航栏
-  glow *= smoothstep(0.0, 0.22, uv.y) * smoothstep(1.0, 0.76, uv.y);
+  glow *= smoothstep(0.0, 0.22, uv.y) * (1.0 - smoothstep(0.76, 1.0, uv.y));
   // 缓慢呼吸，避免"一张静止图被平移"的假动感
   glow *= 0.85 + 0.25 * sin(uTime * 0.25 + waveA * 5.0);
 
@@ -246,7 +247,7 @@ function tick(now) {
 }
 
 function start() {
-  if (running || !gl) return
+  if (running || !gl || prefersReduced) return
   running = true
   startTime = performance.now() - 6000
   rafId = requestAnimationFrame(tick)
@@ -284,15 +285,22 @@ onMounted(() => {
   intersection = new IntersectionObserver(
     (entries) => {
       visible = entries[0]?.isIntersecting ?? true
-      if (visible && !document.hidden) start()
-      else stop()
+      if (!visible || document.hidden) {
+        stop()
+        return
+      }
+      if (prefersReduced) {
+        draw(startTime)
+        return
+      }
+      start()
     },
     { threshold: 0.01 }
   )
   intersection.observe(canvas)
 
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (reduce) {
+  prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (prefersReduced) {
     // 不动，但保留一帧静态极光，视觉上仍是"有内容的背景"
     startTime = performance.now() - 6000
     draw(startTime)
