@@ -13,7 +13,7 @@
  *
  * 数据边界（与 site_digest_lib.php 同口径，硬约束）：
  *   只读「访客未登录即可见」的内容——站点配置/导航/已发布作品/启用的小页面/
- *   轮播/启用公告/启用更新日志/小游戏清单/FAQ。
+ *   轮播/启用公告/启用更新日志/FAQ。
  *   禁止读取 users 隐私字段、submissions、comments 正文、confessions、moods、
  *   notifications、密钥与任何后台配置中的敏感项。
  *
@@ -209,7 +209,7 @@ function rag_stopwords(): array {
  *      例：「作品集」→ 作品 / 品集。查询「作品在哪」→ 作品 / 品在 / 在哪，
  *      与文档的「作品」命中，无需词典即可获得可用的中文召回。
  *   2) 拉丁字母 / 数字连续段 → 整词（长度 ≥ 2），小写化。
- *      例：「2048」「mahjong」「gallery」。
+ *      例：「cc-by」「commercial」「gallery」。
  *
  * 全角字母数字先转半角，保证「ＱＱ」与「qq」等价。
  *
@@ -411,21 +411,7 @@ function rag_corpus(): array {
         $errors[] = 'faq: ' . $e->getMessage();
     }
 
-    // 4) 小游戏清单
-    try {
-        foreach (($digest['games'] ?? []) as $g) {
-            $name = (string)($g['name'] ?? '');
-            if ($name === '') continue;
-            $docs[] = rag_doc(
-                'game:' . $name, 'game', '小游戏：' . $name, (string)($g['path'] ?? '/games'), '', [], '', 'active',
-                "小游戏「{$name}」：" . (string)($g['desc'] ?? '') . '，入口在 ' . (string)($g['path'] ?? '/games') . '。'
-            );
-        }
-    } catch (Throwable $e) {
-        $errors[] = 'game: ' . $e->getMessage();
-    }
-
-    // 5) 小页面卡片
+    // 4) 小页面卡片
     try {
         foreach (($digest['extras'] ?? []) as $x) {
             $name = (string)($x['name'] ?? '');
@@ -443,7 +429,7 @@ function rag_corpus(): array {
         $errors[] = 'extra: ' . $e->getMessage();
     }
 
-    // 6) 作品（标题/分类/标签/作者 + 正文；正文需额外查询）
+    // 5) 作品（标题/分类/标签/作者 + 正文；正文需额外查询）
     try {
         $bodies = rag_artwork_bodies($pdo);
         foreach (($digest['artworks'] ?? []) as $a) {
@@ -472,7 +458,7 @@ function rag_corpus(): array {
         $errors[] = 'artwork: ' . $e->getMessage();
     }
 
-    // 7) 轮播主题
+    // 6) 轮播主题
     try {
         $i = 0;
         foreach (($digest['banners'] ?? []) as $b) {
@@ -488,7 +474,7 @@ function rag_corpus(): array {
         $errors[] = 'banner: ' . $e->getMessage();
     }
 
-    // 8) 更新日志（标题 + 正文）
+    // 7) 更新日志（标题 + 正文）
     try {
         foreach (rag_table_bodies($pdo, 'changelog', 'version', 10) as $row) {
             $ver = $row['version'] !== '' ? 'v' . ltrim($row['version'], 'v') : '';
@@ -503,7 +489,7 @@ function rag_corpus(): array {
         $errors[] = 'changelog: ' . $e->getMessage();
     }
 
-    // 9) 站内公告（标题 + 正文）
+    // 8) 站内公告（标题 + 正文）
     try {
         foreach (rag_table_bodies($pdo, 'announcements', '', 5) as $row) {
             $title = (string)$row['title'];
@@ -551,7 +537,7 @@ function rag_doc(
 
 /** FAQ 序号 → 对应页面（与 chatbot_prompt_lib.php 的答案文案保持一致） */
 function rag_faq_url(int $idx): string {
-    $map = [0 => '/gallery', 1 => '/games', 2 => '/games/mahjong', 3 => '/', 4 => '/contact', 5 => '/extras', 6 => '/'];
+    $map = [0 => '/gallery', 1 => '/assets', 2 => '/kb', 3 => '/', 4 => '/contact', 5 => '/extras', 6 => '/', 7 => '/complaint'];
     return $map[$idx] ?? '/';
 }
 

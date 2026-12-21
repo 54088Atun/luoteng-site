@@ -21,7 +21,7 @@
           <div class="hero__lead">
             <p class="hero__kicker">
               <i aria-hidden="true"></i>
-              数字自留地 · LUTO SHARE
+              开放许可素材库 · LUTO SHARE
             </p>
             <h1 class="lockup">
               <span class="lockup__glow" aria-hidden="true">陆筒</span>
@@ -30,7 +30,7 @@
             </h1>
             <div class="hero__baseline" aria-hidden="true"></div>
             <p class="hero__lead-text">
-              一处收纳设计、网页实验与零碎灵感的数字自留地。素材由开放图源汇聚、逐条核对许可，访客由本站自研智能体「小筒」沿站点知识库引领发现。接纳半成品，缓慢创作，永久在建。
+              这张图能不能商用？在素材库里每张图都标好了许可类型、商用范围与署名要求，点开就能看到引用格式并一键复制。拿不准的，直接问「小筒」。
             </p>
             <div class="hero__cta">
               <router-link
@@ -40,10 +40,9 @@
               >浏览素材库</router-link>
               <router-link
                 v-magnet="{ max: 9 }"
-                to="/extras"
+                to="/kb"
                 class="btn btn--ghost"
-                data-mnt-key="extras"
-              >看看小玩意</router-link>
+              >查许可说明</router-link>
             </div>
           </div>
         </div>
@@ -275,34 +274,6 @@
         </div>
       </div>
     </section>
-
-    <!-- 7) 小玩意入口 -->
-    <section id="mini-pages" ref="miniRef" class="section">
-      <div class="section__ambient section__ambient--left" aria-hidden="true"></div>
-      <div class="wrap">
-        <div class="head">
-          <h2 class="head__title">小玩意</h2>
-          <span class="head__meta">6 个入口</span>
-        </div>
-
-        <div class="mini-grid">
-          <router-link
-            v-for="(item, i) in miniPages"
-            :key="item.to"
-            class="mini"
-            :to="item.to"
-            :data-mnt-key="item.key"
-          >
-            <span class="mini__top">
-              <span class="mini__no">{{ padNo(i) }}</span>
-              <span class="mini__arrow" aria-hidden="true"><ArrowUpRight :size="16" /></span>
-            </span>
-            <h3 class="mini__name">{{ item.name }}</h3>
-            <p class="mini__desc">{{ item.desc }}</p>
-          </router-link>
-        </div>
-      </div>
-    </section>
   </div>
 </template>
 
@@ -314,7 +285,6 @@ import type { AssetLike } from '@/api/assets'
 import { useKbApi, kbTypeLabel } from '@/api/kb'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal'
 import { useSeo } from '@/composables/useSeo'
-import { useMaintenance } from '@/composables/useMaintenance'
 import { thumbSrcset } from '@/utils/imageUrl'
 import BannerCarousel from '@/components/BannerCarousel.vue'
 import AuroraCanvas from '@/components/AuroraCanvas.vue'
@@ -342,20 +312,8 @@ interface BannerPayload {
   banner: unknown
 }
 
-/** 小玩意入口 */
-interface MiniPage {
-  name: string
-  desc: string
-  to: string
-  key: string
-}
-
 const { getAssets } = useAssetApi()
 const { getEntries } = useKbApi()
-
-/* ---------------- 维护管理联动（小页面入口由全局点击拦截弹提示） ---------------- */
-const mnt = useMaintenance()
-mnt.load()
 
 /* ---------------- 素材库目录：接口数据，首页只取最近 6 件 ---------------- */
 const ASSETS_LIMIT = 6
@@ -489,15 +447,13 @@ onMounted(() => {
 /* ---------------- 首页 SEO：补 canonical（主域已切到 www，这里跟随当前 origin） ---------------- */
 useSeo(() => ({
   description:
-    '陆筒分享（Luto Share）——开放许可的素材库与知识库：每日可商用推荐、按许可与比例筛选、查许可说明与引用格式，另含 AI 导览助手「小筒」与小玩意休闲区。',
+    '陆筒分享（Luto Share）——开放许可素材库：搜索素材即可看到许可类型、是否可商用、要不要署名、引用格式怎么写，一键复制；不确定的直接问 AI 助手「小筒」。',
   path: '/'
 }))
 
-/* ---------------- 滚动显现：作品目录行 / 小页面入口 ---------------- */
+/* ---------------- 滚动显现：作品目录行 ---------------- */
 const worksRef = ref<HTMLElement | null>(null)
-const miniRef = ref<HTMLElement | null>(null)
 useScrollRevealGroup(worksRef, { selector: '.work', once: false })
-useScrollRevealGroup(miniRef, { selector: '.mini', once: false })
 
 /* ---------------- 图版区：右侧简介跟随轮播当前图片 ----------------
    简介由后台「轮播 Banner 管理 → 详细简介」维护；未填写时回退到默认文案，
@@ -522,16 +478,6 @@ function onBannerChange(payload: BannerPayload): void {
   bannerIndex.value = Number(payload?.index) || 0
   bannerTotal.value = Number(payload?.total) || 0
 }
-
-/* ---------------- 小页面入口配置（跳转与文案，维护 key 与后台分组一致） ---------------- */
-const miniPages: MiniPage[] = [
-  { name: '每日一筒', desc: '抽一张今日麻将签', to: '/extras/fortune', key: 'fortune' },
-  { name: '牌运测试', desc: '测测你的今日牌运', to: '/extras/luck-meter', key: 'spicy-meter' },
-  { name: '告白墙', desc: '匿名说点什么', to: '/extras/confession', key: 'confession' },
-  { name: '小游戏合集', desc: '精选 H5 小游戏随心玩', to: '/games', key: 'games' },
-  { name: '联系我们', desc: '有问题就发邮件', to: '/contact', key: 'contact' },
-  { name: '更多小玩意', desc: '发掘更多有趣工具', to: '/extras', key: 'extras' }
-]
 </script>
 
 <style scoped>
@@ -547,10 +493,6 @@ const miniPages: MiniPage[] = [
 #works {
   content-visibility: auto;
   contain-intrinsic-size: auto 1100px;
-}
-#mini-pages {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 640px;
 }
 
 .home-page {
@@ -605,6 +547,8 @@ const miniPages: MiniPage[] = [
     radial-gradient(56% 72% at 12% 6%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%),
     radial-gradient(42% 54% at 82% -4%, color-mix(in srgb, var(--accent2) 11%, transparent), transparent 66%);
   padding-block-end: clamp(40px, 5vw, 72px);
+  /* 极光弧按 74vmax 铺开，窄屏下会溢出到视口外造成横向滚动条，故此处裁掉 */
+  overflow: hidden;
 }
 
 /* 极光弧：一枚缓慢自转的锥形光环，压在字标背后。

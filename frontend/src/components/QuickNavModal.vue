@@ -43,7 +43,7 @@
           <ul class="qn-list" role="listbox" aria-label="搜索结果">
             <li v-if="searchLoading" class="qn-loading">正在搜索内容…</li>
             <li v-if="!entries.length && !searchLoading" class="qn-empty">
-              {{ query.trim() ? '没有匹配的页面或内容' : '试试「作品」「游戏」「日志」' }}
+              {{ query.trim() ? '没有匹配的页面或内容' : '试试「素材」「知识」「日志」' }}
             </li>
             <li
               v-for="(item, i) in entries"
@@ -116,8 +116,6 @@ const NAV_ITEMS: NavItem[] = [
   { path: '/extras/confession', name: '告白墙', en: 'Confession', icon: '💌', keywords: '告白 表白 情书 confession love' },
   { path: '/extras/moodboard', name: '心情板', en: 'Moodboard', icon: '🌈', keywords: '心情 情绪 心情板 mood' },
   { path: '/contact', name: '联系我们', en: 'Contact', icon: '✉️', keywords: '联系 邮箱 反馈 关于 contact about mail' },
-  { path: '/games', name: '游戏中心', en: 'Games', icon: '🎮', keywords: '小游戏 游戏 合集 game play' },
-  { path: '/games/mahjong', name: '麻将大厅', en: 'Mahjong', icon: '🀄', keywords: '麻将 捉鸡 大厅 mahjong mj', requiresAuth: true },
   { path: '/changelog', name: '更新日志', en: 'Changelog', icon: '📜', keywords: '更新 日志 版本 发布 changelog history' },
   { path: '/profile', name: '个人中心', en: 'Profile', icon: '👤', keywords: '个人 账号 资料 我的 profile me', requiresAuth: true },
   { path: '/admin', name: '管理后台', en: 'Admin', icon: '🛠️', keywords: '后台 管理 数据 admin', adminOnly: true }

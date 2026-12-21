@@ -145,7 +145,8 @@ const siteForm = reactive({ announcement: '', resumeAt: '' })
 const isObserver = computed(() => auth.user?.role === 'observer')
 const canEditSite = computed(() => auth.user?.role === 'super_admin')
 
-// 前台页面分组（一级 → 二级），与后端 loadMaintenance 默认键一一对应
+// 前台页面分组（一级 → 二级），键取自后端 loadMaintenance 默认键；
+// 已下线的游戏中心 / 一键麻将不再展示（后端默认键保留，兼容历史 maintenance.json）
 const pageGroups: PageGroup[] = [
   {
     key: 'content',
@@ -173,10 +174,8 @@ const pageGroups: PageGroup[] = [
   {
     key: 'service',
     label: '互动 · 服务',
-    desc: '游戏、麻将与个人服务',
+    desc: '联系我们与个人中心',
     items: [
-      { key: 'games', name: '游戏中心', path: '/games' },
-      { key: 'mahjong', name: '一键麻将', path: '/games/mahjong' },
       { key: 'contact', name: '联系我们', path: '/contact' },
       { key: 'profile', name: '个人中心', path: '/profile' }
     ]

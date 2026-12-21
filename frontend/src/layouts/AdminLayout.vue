@@ -66,7 +66,7 @@
         </el-sub-menu>
 
         <!-- 运营互动 -->
-        <el-sub-menu v-if="menuVisible(['announcements', 'feedback', 'mahjong', 'export', 'billing', 'complaints'])" index="grp-ops">
+        <el-sub-menu v-if="menuVisible(['announcements', 'feedback', 'export', 'billing', 'complaints'])" index="grp-ops">
           <template #title>
             <el-icon><Bell /></el-icon>
             <span>运营互动</span>
@@ -76,9 +76,6 @@
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('feedback')" index="/admin/feedback">
             <span>反馈管理</span>
-          </el-menu-item>
-          <el-menu-item v-if="visibleMenu('mahjong')" index="/admin/mahjong">
-            <span>麻将管理</span>
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('export')" index="/admin/export-quota">
             <span>导出限免</span>

@@ -25,12 +25,7 @@ const MessagesView = () => import('@/views/MessagesView.vue')
 const ProfileView = () => import('@/views/ProfileView.vue')
 const UserPublicView = () => import('@/views/UserPublicView.vue')
 const MyCollectionsView = () => import('@/views/MyCollectionsView.vue')
-const GameCenterView = () => import('@/views/GameCenterView.vue')
-const GamePlayerView = () => import('@/views/GamePlayerView.vue')
 const ChangelogView = () => import('@/views/ChangelogView.vue')
-const MahjongLobbyView = () => import('@/views/mahjong/MahjongLobbyView.vue')
-const MahjongRoomView = () => import('@/views/mahjong/MahjongRoomView.vue')
-const MahjongGameView = () => import('@/views/mahjong/MahjongGameView.vue')
 const NotFoundView = () => import('@/views/NotFoundView.vue')
 const MaintenanceView = () => import('@/views/MaintenanceView.vue')
 const ForgotPasswordView = () => import('@/views/ForgotPasswordView.vue')
@@ -79,7 +74,7 @@ const routes: RouteRecordRaw[] = [
     path: '/',
     name: 'Home',
     component: HomeView,
-    meta: { title: '陆筒分享 · 开放许可的素材与知识库' }
+    meta: { title: '陆筒分享 · 查这张图能不能商用 | Luto Share' }
   },
   {
     path: '/assets',
@@ -216,36 +211,9 @@ const routes: RouteRecordRaw[] = [
     component: UserPublicView,
     meta: { title: '作者主页 - 陆筒分享' }
   },
-  {
-    path: '/games',
-    name: 'Games',
-    component: GameCenterView,
-    meta: { title: '小游戏合集 - 陆筒分享', maintenanceKey: 'games' }
-  },
-  {
-    path: '/games/:id',
-    name: 'GamePlayer',
-    component: GamePlayerView,
-    meta: { title: '游戏中 - 陆筒分享', maintenanceKey: 'games' }
-  },
-  {
-    path: '/games/mahjong',
-    name: 'MahjongLobby',
-    component: MahjongLobbyView,
-    meta: { title: '麻将大厅 - 陆筒分享', requiresAuth: true, maintenanceKey: 'mahjong' }
-  },
-  {
-    path: '/games/mahjong/room/:roomId',
-    name: 'MahjongRoom',
-    component: MahjongRoomView,
-    meta: { title: '麻将房间 - 陆筒分享', requiresAuth: true, maintenanceKey: 'mahjong' }
-  },
-  {
-    path: '/games/mahjong/game/:roomId',
-    name: 'MahjongGame',
-    component: MahjongGameView,
-    meta: { title: '麻将对局 - 陆筒分享', requiresAuth: true, maintenanceKey: 'mahjong' }
-  },
+  // 游戏页面已下架：旧书签与外部链接统一回首页，避免落到 404 白屏
+  { path: '/games', redirect: '/' },
+  { path: '/games/:pathMatch(.*)*', redirect: '/' },
   {
     path: '/changelog',
     name: 'Changelog',

@@ -319,14 +319,13 @@ $docTools = table_first_cell($toolTable);
 
 l('    代码工具: ' . implode(', ', $codeTools));
 l('    文档工具: ' . implode(', ', $docTools));
-check_true('代码定义了 5 个工具', count($codeTools) === 5, '实际 ' . count($codeTools));
+check_true('代码定义了 4 个工具', count($codeTools) === 4, '实际 ' . count($codeTools));
 same_set('工具名集合双向一致', $codeTools, $docTools);
 
 // 必填参数也要对得上：切出单个工具区块后，精确比对 required 数组内容
 // （不能用 region(..., '],') 粗切 —— 会被 properties 里第一层数组的 '],' 提前截断）
 foreach ([
     'get_artwork_detail'        => "'id'",
-    'check_mahjong_room_status' => "'room_id'",
     'list_rankings'             => "'type'",
 ] as $toolName => $requiredKey) {
     $fnBlock = tool_block($defBlock, $toolName, $codeTools);

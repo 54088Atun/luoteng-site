@@ -88,6 +88,9 @@ const pages = ref<ExtraPage[]>([])
 const loaded = ref(false)
 const loadError = ref(false)
 
+// 麻将主题的两个入口已下架，页面路由仍在；后台数据未清理前，这里先按 key 过滤掉
+const HIDDEN_KEYS = ['fortune', 'luck-meter']
+
 // 图标是否为图片 URL（本站 /uploads 或 http(s) 外链）
 function isImageIcon(v?: string | null): boolean {
   if (!v || typeof v !== 'string') return false
@@ -98,7 +101,7 @@ onMounted(async () => {
   try {
     const res = await useSiteApi().getExtraPages()
     if (res.ok) {
-      pages.value = res.items || []
+      pages.value = (res.items || []).filter((item: ExtraPage) => !HIDDEN_KEYS.includes(item.key))
     } else {
       loadError.value = true
     }

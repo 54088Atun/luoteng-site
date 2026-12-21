@@ -3,7 +3,7 @@
  * api/site_digest_lib.php - 站点公开内容摘要库（供 AI 客服「小筒」等消费）
  *
  * 目的：把站点「已公开」的内容汇总成一段紧凑文本，供 AI 客服回答
- *       「最近有什么作品」「XX 分类下有什么」「有什么小游戏」这类动态问题，
+ *       「最近有什么作品」「XX 分类下有什么」「这批素材的许可类型」这类动态问题，
  *       而不必把站内知识写死在 prompt 里（内容更新后无需改代码）。
  *
  * 安全约定（与 ai_guard_lib.php 配合，OWASP LLM01）：
@@ -21,7 +21,6 @@
  *   [允许] nav_items.json 启用项：名称 / 路径
  *   [允许] 分类与标签词表（artwork_categories.json / artwork_tags.json）
  *   [允许] 站点配置中的展示信息：站名、域名、备案号、QQ 群
- *   [允许] 小游戏清单（与 frontend/src/constants/games.js 同源，静态维护）
  *
  * 明确禁止读取（用户隐私 / 非公开内容）：
  *   [禁止] users：email / phone / password / 登录与验证记录等一切非公开字段
@@ -82,7 +81,7 @@ function site_digest_cache_file(): string {
  * @param bool $force true 时跳过缓存重建（后台预览 / 排查用）
  * @return array{generated_at:string, site:array, status:array, nav:array, taxonomy:array,
  *               stats:array, artworks:array, extras:array, banners:array,
- *               changelog:array, announcements:array, games:array, errors:array}
+ *               changelog:array, announcements:array, errors:array}
  */
 function site_digest(bool $force = false): array {
     $file = site_digest_cache_file();
@@ -126,7 +125,6 @@ function site_digest_build(): array {
         'banners'       => [],
         'changelog'     => [],
         'announcements' => [],
-        'games'         => site_digest_games(),
         'errors'        => [],
     ];
 
@@ -470,21 +468,6 @@ function site_digest_announcements(?PDO $pdo): array {
     return $out;
 }
 
-/**
- * 小游戏清单。
- * 与 frontend/src/constants/games.js 同源，静态维护；此处改动需同步该文件。
- */
-function site_digest_games(): array {
-    return [
-        ['name' => '贪吃蛇',     'desc' => '控制蛇吃食物变长，避免撞墙或自己', 'path' => '/games'],
-        ['name' => '井字棋',     'desc' => '两人轮流下棋，先连成一线获胜',     'path' => '/games'],
-        ['name' => '俄罗斯方块', 'desc' => '旋转下落方块，填满一行消除',       'path' => '/games'],
-        ['name' => '2048',       'desc' => '滑动合并相同数字直到 2048',        'path' => '/games'],
-        ['name' => '泡泡龙',     'desc' => '安静无失败的泡泡消除，休闲解压',   'path' => '/games'],
-        ['name' => '一键麻将',   'desc' => '贵阳捉鸡·多规则玩法，需登录，支持联机对战', 'path' => '/games/mahjong'],
-    ];
-}
-
 /* ------------------------------------------------------------------ */
 /* 渲染为 prompt 文本                                                  */
 /* ------------------------------------------------------------------ */
@@ -498,7 +481,7 @@ function site_digest_games(): array {
  *
  * 字段已在渲染时逐项经过 `site_digest_clean()` 中和。
  *
- * 预算控制：按「站点信息 → 导航 → 内容统计 → 作品 → 小页面 → 轮播 → 日志/公告 → 游戏」
+ * 预算控制：按「站点信息 → 导航 → 内容统计 → 作品 → 小页面 → 轮播 → 日志/公告」
  * 的优先级顺序填充，累计超过 SITE_DIGEST_MAX_CHARS 即停止追加后续内容，
  * 保证 prompt 长度可控（作品多时只保留前 N 条）。
  */
@@ -607,7 +590,7 @@ function site_digest_prompt(array $digest): string {
             if ($e['type'] === 'external') $line .= '（外部链接）';
             $lines[] = $line;
         }
-        $sections['小页面/互动卡片'] = $lines;
+        $sections['小页面入口'] = $lines;
     }
 
     // 7) 轮播
@@ -644,16 +627,6 @@ function site_digest_prompt(array $digest): string {
             $lines[] = site_digest_clean((string)$a['title'], 80) . ($a['date'] ? "（{$a['date']}）" : '');
         }
         $sections['站内公告'] = $lines;
-    }
-
-    // 9) 小游戏
-    $games = $digest['games'] ?? [];
-    if ($games) {
-        $lines = [];
-        foreach ($games as $g) {
-            $lines[] = "{$g['name']}（{$g['path']}）：{$g['desc']}";
-        }
-        $sections['小游戏与小页面入口'] = $lines;
     }
 
     // ---- 按预算拼接 ----

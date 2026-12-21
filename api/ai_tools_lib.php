@@ -16,14 +16,11 @@
  *          —— 这些字段 api/get_artworks.php、api/get_artwork.php 均已公开返回
  *   - game_leaderboard（当月）：昵称 / 分数 / 月份 —— api/leaderboard.php 已公开返回
  *   - announcements（is_active=1）：标题 / 正文(截断) / 时间 —— api/announcement.php 已公开返回
- *   - game_mj_rooms（麻将房间）：状态 / 人数 / 上限 / 类型
- *          —— 仅登录用户可查，且非房间成员只返回聚合字段（不含他人昵称与 uid）
  *
  * [禁止]（与 site_digest_lib.php 完全一致，勿放宽）
  *   - users：email / phone / password / 登录与验证记录
  *   - submissions / comments 正文 / confessions / moods / notifications
  *   - likes / favorites 的用户级明细（仅允许聚合数量）
- *   - game_mj_players 的 uid 列表（除“是否本人”以外的成员身份）
  *   - visit_logs / mail_logs / error_log / feedback / 一切密钥与凭据
  *
  * ---- 安全约定 ----
@@ -49,27 +46,13 @@ define('AI_TOOL_TEXT_LIMIT', 180);
 define('AI_TOOL_MAX_CHARS', 2200);
 
 /**
- * 麻将表名（与 api/mj/config.php 的 TABLE_ROOMS / TABLE_PLAYERS 保持一致）。
- *
- * 这里用「带保护的定义 + 同名同值」而不是 require api/mj/config.php：
- * 后者会在加载时直接发 CORS 头、预检分支 exit，并定义硬编码 JWT_SECRET，
- * 作为被 chatbot 引入的公共库，不应带入这些副作用。
- */
-if (!defined('AI_TOOL_TABLE_ROOMS')) {
-    define('AI_TOOL_TABLE_ROOMS', 'game_mj_rooms');
-}
-if (!defined('AI_TOOL_TABLE_PLAYERS')) {
-    define('AI_TOOL_TABLE_PLAYERS', 'game_mj_players');
-}
-
-/**
- * 榜单允许的游戏 key（与 api/leaderboard.php 的 $ALLOWED_GAMES 同源）。
- * 改动需同步该文件与 frontend 侧游戏常量。
+ * 榜单允许的游戏 key（取自 api/leaderboard.php 的 $ALLOWED_GAMES）。
+ * 一键麻将已下线，此处不再包含麻将键；其余 key 与该文件保持一致。
  */
 function ai_tools_allowed_games(): array {
     return ['snake', 'tetris', 'minesweeper', 'flappybird', 'spaceshooter',
         'racer', 'fruitcatcher', 'whackamole', 'tictactoe', 'chess',
-        'mahjong', '2048', 'bubbles', 'breakout', 'memory', 'puzzle', 'pacman'];
+        '2048', 'bubbles', 'breakout', 'memory', 'puzzle', 'pacman'];
 }
 
 /* ------------------------------------------------------------------ */
@@ -118,12 +101,12 @@ function ai_tools_definitions(): array {
             'type' => 'function',
             'function' => [
                 'name'        => 'list_rankings',
-                'description' => '查看榜单。type=game 取某款游戏的当月分数榜（需同时给 key，如 snake、2048、mahjong）；type=artwork 取作品热度榜（按点赞数）。访客问「排行榜」「谁的分数最高」「哪件作品最受欢迎」时调用。',
+                'description' => '查看榜单。type=game 取某款游戏的当月分数榜（需同时给 key，如 snake、2048）；type=artwork 取作品热度榜（按点赞数）。访客问「排行榜」「谁的分数最高」「哪件作品最受欢迎」时调用。',
                 'parameters'  => [
                     'type'       => 'object',
                     'properties' => [
                         'type'  => ['type' => 'string', 'description' => '榜单类型', 'enum' => ['game', 'artwork']],
-                        'key'   => ['type' => 'string', 'description' => 'type=game 时的游戏 key（snake / tetris / tictactoe / chess / mahjong / 2048 / bubbles 等）'],
+                        'key'   => ['type' => 'string', 'description' => 'type=game 时的游戏 key（snake / tetris / tictactoe / chess / 2048 / bubbles 等）'],
                         'month' => ['type' => 'string', 'description' => 'type=game 时的月份，格式 YYYY-MM；留空取当月'],
                         'limit' => ['type' => 'integer', 'description' => '返回条数，默认 6，最多 20'],
                     ],
@@ -142,20 +125,6 @@ function ai_tools_definitions(): array {
                         'limit' => ['type' => 'integer', 'description' => '返回条数，默认 5，最多 20'],
                     ],
                     'required' => [],
-                ],
-            ],
-        ],
-        [
-            'type' => 'function',
-            'function' => [
-                'name'        => 'check_mahjong_room_status',
-                'description' => '查询一键麻将某个房间的当前状态（是否在等待、几人、上限几人、房间类型）。需访客已登录。仅返回聚合信息，不返回其他玩家的身份。',
-                'parameters'  => [
-                    'type'       => 'object',
-                    'properties' => [
-                        'room_id' => ['type' => 'string', 'description' => '房间号，6 位左右的字母数字组合'],
-                    ],
-                    'required' => ['room_id'],
                 ],
             ],
         ],
@@ -178,7 +147,7 @@ function ai_tools_names(): array {
  *
  * @param string $name 工具名（会做白名单校验）
  * @param array  $args 模型给出的参数（不可信，逐个白名单取值 + 类型钳制）
- * @param array  $ctx  运行上下文，支持 user_id（当前登录用户，用于麻将房间查询）
+ * @param array  $ctx  运行上下文，保留备用（当前工具都不需要用户身份）
  * @return array{ok:bool,name:string,args:array,ms:int,count:int,payload:array,error:string,truncated:bool}
  */
 function ai_tools_dispatch(string $name, array $args, array $ctx = []): array {
@@ -214,9 +183,6 @@ function ai_tools_dispatch(string $name, array $args, array $ctx = []): array {
                 break;
             case 'get_announcements':
                 $result = ai_tool_get_announcements($args, $result);
-                break;
-            case 'check_mahjong_room_status':
-                $result = ai_tool_check_mahjong_room_status($args, $result, $ctx);
                 break;
         }
     } catch (Throwable $e) {
@@ -285,14 +251,13 @@ function ai_tools_summary_line(string $name, array $args, array $result): string
         'get_artwork_detail'       => '读取作品 #' . (int)($args['id'] ?? 0),
         'list_rankings'            => '查询榜单',
         'get_announcements'        => '读取公告',
-        'check_mahjong_room_status' => '查询麻将房间',
         default                    => '调用工具',
     };
 
     if (!$ok) {
         return $label . ' · 无结果';
     }
-    // 详情/房间类是单条对象，列表类才有条数概念
+    // 详情类是单条对象，列表类才有条数概念
     if (in_array($name, ['search_artworks', 'get_announcements'], true)) {
         return $label . ' · ' . $n . ' 条';
     }
@@ -310,7 +275,7 @@ function ai_tools_summary_line(string $name, array $args, array $result): string
  * 返回结构对齐前端 AiSourceList 的 { kind, title, href, snippet }。
  *
  * 仅对「内容型」工具有意义：search_artworks / get_artwork_detail（作品）、
- * get_announcements（公告）；榜单、房间状态等不产出来源。
+ * get_announcements（公告）；榜单等不产出来源。
  *
  * @return list<array{kind:string,title:string,href:string,snippet:string}>
  */
@@ -773,70 +738,5 @@ function ai_tool_get_announcements(array $args, array $result): array {
     if (!$out) {
         $result['payload']['note'] = '当前没有生效中的公告';
     }
-    return $result;
-}
-
-/**
- * check_mahjong_room_status —— 麻将房间状态（需登录）。
- *
- * 隐私边界（本工具最敏感）：
- *   - 未登录 → 直接拒绝（房间信息仅对已登录访客开放）；
- *   - 已登录但不是房间成员 → 只返回聚合字段（状态 / 人数 / 上限 / 类型），
- *     不返回任何其他玩家昵称、uid、房主 uid；
- *   - 是房间成员 → 额外返回是否本人为房主与当前人数（成员在大厅/房间内本就看得到）。
- */
-function ai_tool_check_mahjong_room_status(array $args, array $result, array $ctx = []): array {
-    $roomId = ai_tool_arg_str($args, 'room_id', 12);
-    $result['args'] = ['room_id' => $roomId];
-
-    $uid = (int)($ctx['user_id'] ?? 0);
-    if ($uid <= 0) {
-        $result['error'] = '查询房间状态需要先登录';
-        return $result;
-    }
-    if (!preg_match('/^[A-Za-z0-9]{4,12}$/', $roomId)) {
-        $result['error'] = '房间号格式不正确';
-        return $result;
-    }
-
-    $pdo = db();
-    $stmt = $pdo->prepare('SELECT id, game_type, status, room_type, owner_uid, player_count, max_players FROM ' . AI_TOOL_TABLE_ROOMS . ' WHERE id = ?');
-    $stmt->execute([$roomId]);
-    $room = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
-
-    if (!$room) {
-        $result['ok']    = true;
-        $result['count'] = 0;
-        $result['payload'] = ['tool' => 'check_mahjong_room_status', 'room_id' => $roomId, 'note' => '房间不存在或已结束'];
-        return $result;
-    }
-
-    $isMember = false;
-    try {
-        $stmt = $pdo->prepare('SELECT 1 FROM ' . AI_TOOL_TABLE_PLAYERS . ' WHERE room_id = ? AND uid = ? LIMIT 1');
-        $stmt->execute([$roomId, $uid]);
-        $isMember = (bool)$stmt->fetchColumn();
-    } catch (Throwable $e) {
-        // 成员表异常时按「非成员」处理（更保守的一侧）
-    }
-
-    $statusMap = ['waiting' => '等待中', 'playing' => '游戏中', 'finished' => '已结束'];
-    $status = (string)($room['status'] ?? '');
-
-    $item = [
-        'room_id'      => (string)$room['id'],
-        'status'       => $statusMap[$status] ?? $status,
-        'player_count' => (int)($room['player_count'] ?? 0),
-        'max_players'  => (int)($room['max_players'] ?? 0),
-        'room_type'    => (string)($room['room_type'] ?? ''),
-        'is_member'    => $isMember,
-    ];
-    if ($isMember) {
-        $item['is_owner'] = ((int)($room['owner_uid'] ?? 0) === $uid);
-    }
-
-    $result['ok']    = true;
-    $result['count'] = 1;
-    $result['payload'] = ['tool' => 'check_mahjong_room_status', 'item' => $item];
     return $result;
 }

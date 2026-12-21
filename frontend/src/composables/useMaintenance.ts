@@ -54,8 +54,6 @@ const PAGE_NAMES: Record<string, string> = {
   confession: '告白墙',
   rain: '听雨',
   secret: '悄悄话',
-  games: '游戏中心',
-  mahjong: '一键麻将',
   contact: '联系我们',
   profile: '个人中心'
 }
@@ -97,8 +95,6 @@ const HREF_KEYS: Array<[string, string]> = [
   ['/extras/secret', 'secret'],
   ['/extras', 'extras'],
   ['/changelog', 'changelog'],
-  ['/games/mahjong', 'mahjong'],
-  ['/games', 'games'],
   ['/contact', 'contact'],
   ['/profile', 'profile']
 ]

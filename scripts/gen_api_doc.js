@@ -312,7 +312,6 @@ const frozen = [
   '| `get_artwork_detail` | 取单件作品详情 | `id`（正整数） | `id` |',
   '| `list_rankings` | 取榜单：`type=game` 当月分数榜（需 `key`）/ `type=artwork` 热度榜 | `type`（`game` \\| `artwork`）、`key`、`month`（YYYY-MM）、`limit` | `type` |',
   '| `get_announcements` | 取站点生效公告 | `limit`（默认 5，上限 20） | 无 |',
-  '| `check_mahjong_room_status` | 查麻将房间状态（仅登录用户，仅返回聚合信息） | `room_id` | `room_id` |',
   '',
   '调度入口 `ai_tools_dispatch(string $name, array $args, array $ctx = [])` 返回结构固定如下：',
   '',

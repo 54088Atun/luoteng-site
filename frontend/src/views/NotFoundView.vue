@@ -26,7 +26,7 @@
 
     <div class="nf-actions">
       <router-link v-magnet to="/" class="btn nf-primary">回到首页</router-link>
-      <router-link v-magnet to="/games" class="btn nf-ghost">去游戏中心</router-link>
+      <router-link v-magnet to="/assets" class="btn nf-ghost">去素材库</router-link>
     </div>
 
     <router-link to="/" class="nf-back">← 返回陆筒分享</router-link>

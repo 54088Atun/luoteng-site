@@ -46,7 +46,6 @@ const INTERNAL_PATHS = [
   '/messages',
   '/profile',
   '/user/',
-  '/games',
   '/changelog',
   '/privacy',
   '/maintenance',

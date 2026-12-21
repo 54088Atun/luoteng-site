@@ -4,8 +4,8 @@
  * 对齐后端契约：
  *  - SSE 事件白名单（冻结 6 个）：meta / thinking / tool_call / delta / error / done
  *  - 结构化审核/Agent 判定：{ verdict, confidence, reasons[] }
- *  - Function Calling 工具集（冻结 5 个）：search_artworks / get_artwork_detail /
- *    list_rankings / get_announcements / check_mahjong_room_status
+ *  - Function Calling 工具集（冻结 4 个）：search_artworks / get_artwork_detail /
+ *    list_rankings / get_announcements
  *  - RAG 检索溯源来源（作品/公告）
  *
  * 说明：本文件为纯类型声明（isolatedModules + noEmit），不产生运行时代码。
@@ -119,7 +119,7 @@ export interface AgentResult {
 }
 
 /* ------------------------------------------------------------------ */
-/* Function Calling 工具集（冻结 5 个）                                */
+/* Function Calling 工具集（冻结 4 个）                                */
 /* ------------------------------------------------------------------ */
 
 export type AiToolName =
@@ -127,7 +127,6 @@ export type AiToolName =
   | 'get_artwork_detail'
   | 'list_rankings'
   | 'get_announcements'
-  | 'check_mahjong_room_status'
 
 /* ------------------------------------------------------------------ */
 /* RAG 检索溯源                                                        */

@@ -424,17 +424,17 @@ check_true('chatbot_stream.php 仍直接发送帧（未被静默停用）',
     substr_count($srcChat, 'chat_stream_send(') >= 10);
 
 /* ================================================================== */
-/* 5. 工具契约未漂移：仍是冻结的 5 个                                  */
+/* 5. 工具契约未漂移：仍是冻结的 4 个                                  */
 /* ================================================================== */
 
-l('[5] 工具契约（W2 冻结 5 工具）');
+l('[5] 工具契约（W2 冻结 4 工具）');
 
 preg_match_all('/\'name\'\s*=>\s*\'([a-z_]+)\'/', $srcTools, $mNames);
 $toolNames = array_values(array_unique($mNames[1] ?? []));
 sort($toolNames);
-$expectedTools = ['check_mahjong_room_status', 'get_announcements', 'get_artwork_detail', 'list_rankings', 'search_artworks'];
+$expectedTools = ['get_announcements', 'get_artwork_detail', 'list_rankings', 'search_artworks'];
 
-check('工具名字面量恰为冻结的 5 个', implode(',', $toolNames), implode(',', $expectedTools));
+check('工具名字面量恰为冻结的 4 个', implode(',', $toolNames), implode(',', $expectedTools));
 check_true('未新增 rag_search 工具（RAG 走服务端注入，不加工具）',
     !str_contains($srcTools, "'rag_search'")
     && !str_contains($codeProxy, "'rag_search'") && !str_contains($codeWriter, "'rag_search'"));
