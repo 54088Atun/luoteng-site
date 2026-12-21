@@ -546,7 +546,7 @@ function onBannerChange(payload: BannerPayload): void {
   background-image:
     radial-gradient(56% 72% at 12% 6%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%),
     radial-gradient(42% 54% at 82% -4%, color-mix(in srgb, var(--accent2) 11%, transparent), transparent 66%);
-  padding-block-end: clamp(40px, 5vw, 72px);
+  padding-block-end: clamp(24px, 5vw, 72px);
   /* 极光弧按 74vmax 铺开，窄屏下会溢出到视口外造成横向滚动条，故此处裁掉 */
   overflow: hidden;
 }
