@@ -4,7 +4,7 @@
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 > 本文只记状态与决策，不含服务器地址、凭据、面板路径。
 
-_最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交；**子批 9.3「作者主页套个人中心骨架」已本地完成并通过三绿 + 375/768/1440/浅色实测，未提交、未部署**；子批 9.2 已提交 `c984b7f`、9.1 已提交 `b3828c1`，批次 0–8 提交至 `6897b85`，当前基线 `c984b7f`_
+_最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交；**子批 9.4「五类表单页套投稿页居中单列骨架」已本地完成并通过三绿 + 375/768/1440/浅色实测，未提交、未部署**；子批 9.3 已提交 `455f814`、9.2 `c984b7f`、9.1 `b3828c1`，批次 0–8 提交至 `6897b85`，当前基线 `455f814`_
 
 ## 当前目标
 
@@ -12,7 +12,16 @@ _最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交�
 
 ## 已完成
 
-- [x] **2026-12-22 前端改版子批 9.3：作者主页 `/user/:id` 套用个人中心骨架（本地完成，未提交）**
+- [x] **2026-12-22 前端改版子批 9.4：五类表单页套投稿页居中单列骨架（本地完成，未提交）**
+  - 改 5 个文件：`frontend/src/views/ComplaintView.vue`、`ContactView.vue`、`ForgotPasswordView.vue`、`ResetPasswordView.vue`、`BindEmailView.vue`；全部保留原脚本逻辑（接口、字段、校验、倒计时、验证码、会话刷新、跳转），仅重排模板结构与样式；5 文件 grep 十六进制/`rgba` 0 命中，统一走 Token（颜色新增使用 `--state-error` 语义色、成功/强调 `--accent`、玻璃层 `--glass-*`），无新依赖、无新组件、未改 `api/**`。
+  - 统一骨架（对齐投稿页 `AssetSubmitView` 的「页头 h1 + 副标题 → 居中单列表单卡 → 字段 → 主操作按钮」结构；按要求不带上传区与预览卡）：`.formpage` 居中单列（普通表单 max-width 640、认证类 `.formpage--auth` 480）→ `.formpage__head`（clamp(28,3vw,40) 标题 + `--text-3` 副标题）→ `.formcard` 玻璃卡（`--glass-line` 描边、`--radius-lg`、`--glass-bg`、`--shadow`、blur 18px）→ `.f-row/.f-label`（13px 加粗，必填星号 `--state-error`）→ `.f-input`（min-height 44px、`--radius-md`、聚焦 accent 描边+3px 光晕）→ `.f-btn--primary` 渐变胶囊按钮（44–46px 高，hover 上浮，focus-visible 描边，disabled 降透明）→ `.f-btn--ghost` 次按钮 → 错误文案 `--state-error`、成功文案 `--accent`。≤640px 卡片内边距 18px 16px、按钮撑满整行；≤480px 双按钮纵向堆叠；≤360px 验证码输入与图片上下堆叠；`prefers-reduced-motion` 关过渡/旋转动画。
+  - 逐页：**投诉**保留关联素材框、类型 select、联系方式、说明计数、证据链接、回执卡（改为玻璃卡 + 渐变对勾圆标 + `再提交一条`）、底部 `/contact` 说明；**联系**保留邮箱卡（`mailto:3232762850@qq.com`，玻璃卡 + icon 方块）、反馈表单（内容/联系方式/验证码图片或算术题/刷新提示）、`/changelog` 相关卡；**忘记密码**保留成功态（对勾、提示列表、返回登录/再试一次）、邮箱+验证码、限流倒计时按钮文案；**重置密码**保留缺参/校验中（accent 旋转 spinner，reduced-motion 停止旋转）/成功/失效四态与表单（新密码、确认、显示密码勾选 44px、提示），副标题随状态切换；**绑定邮箱**保留 未登录/已验证/待重发/待绑定 四态、重发与更换邮箱、跳过链接（44px）。
+  - **行为修正（实测发现）**：`ContactView` 原实现是按钮 `@click` 触发、不带原生校验阻塞；改为 `type="submit"` 后浏览器 `required` 会先拦截，导致原自定义错误提示不出现。已在 `<form>` 加 `novalidate`，恢复原「请填写反馈内容和联系方式 / 请输入验证码」的 JS 校验提示（回车提交同样可用）。
+  - 验证：`npm run type-check`、`npm run lint`（--fix）、`node scripts/css-animation-lint.js`、最终 `npm run build`（19.65s，仅既有 chunk 告警）均退出 0；5 文件 `git diff --check` 干净。
+  - Chrome DevTools MCP 实测（dev `127.0.0.1:5195`，暗色 + reduced-motion，另切浅色）：375×812 五页卡片均 353 宽，input/select 44px、textarea 145–169px、按钮 44–46px 且滚动到位后中心点命中自身，`scrollWidth=375`；投诉空提交校验「说明至少 10 个字」、联系空提交显示自定义错误「请填写反馈内容和联系方式」且验证码图 `naturalWidth=120` 加载成功、忘记密码错误态出现「请输入验证码」且计算色为 `--state-error`（暗色 rgb(217,138,122)）、重置密码缺参态显示「链接不完整」+ 按钮，伪造 token 时 `email_token_peek.php` 返回 400 后静默降级为表单（与原逻辑一致），密码不一致校验显示「两次输入的密码不一致」，显示密码勾选行 44px；绑定邮箱已登录态为 ok 阶段（显示当前邮箱 3232762850@qq.com 与「进入个人中心」按钮）。768×1024：五页 `scrollWidth=768`，卡片宽 640/640/480/480/480；1440×900：`scrollWidth=1430–1440`（滚动条占位），卡片居中（left≈395 / 475–480）；联系页切浅色复查正常；正常路径控制台 error/warn 为 0（仅重置页伪造 token 探测日志有一条预期的 400）。
+  - 提交范围应仅显式添加上述 5 个 Vue 文件与 `STATE.md`；建议提交信息 `refactor(forms): 五类表单页统一投稿页居中单列骨架`。
+
+- [x] **2026-12-22 前端改版子批 9.3：作者主页 `/user/:id` 套用个人中心骨架（已提交 `455f814`，未部署）**
   - 改 `frontend/src/views/UserPublicView.vue`（561 → 697 行，模板/脚本/样式重写，`socialApi.author(id)` 接口、解析函数与「仅渲染 minis」的数据口径保留）；grep 十六进制与 `rgba` 0 命中，全部走既有 Token + `color-mix(var(--accent))`，无新依赖。
   - 骨架对齐 `ProfileView` 个人中心：全局 `.section-title` 居中渐变标题「作者主页」+ 玻璃头卡（84px 渐变圆头像含 accent 光环/无头像首字兜底、`h2` 昵称 + accent `role-tag`「小页面作者」（仅有小页面时显示）、`@username`、简介、数据格 `stat-grid`：小页面数 / 加入年份，数字走 accent→accent2 渐变）+ 分隔线 + 主操作位「关注」渐变胶囊按钮及一行「即将上线」说明 + 「TA 的小页面」宫格（`section-heading` accent 圆点标题 + `.mini-card` 玻璃卡：56px 图标容器（上传图标或 emoji）、单行名称、两行描述，整卡沿用原 `target=_blank rel=noopener noreferrer` 外链）。
   - **关注能力核实（只读，不改 api）**：`frontend/src` 与 `api/`、`sql/` 均无关注/粉丝相关表或接口（`user_interactions.php` 仅支持 `target_type: artwork|mini` 的 like/favorite；`grep follow|关注` 在 api 仅命中 `CURLOPT_FOLLOWLOCATION` 与文案词）。按施工边界未改后端、未伪造关注请求：**「关注」按钮为诚实占位，点击弹全局 Toast「关注功能即将上线，敬请期待」**，并同步在按钮旁标注（即将上线）。**`[需确认]`**：若要让关注真实生效，需另开后端小批（`follows` 表 + 接口 + CSRF/登录校验 + 计数回填），前端再在此处接线。
@@ -475,7 +484,7 @@ _最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交�
 
 ## 下一步
 
-**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0–8 已提交（末尾为 `4cd2dac` / `6897b85`），子批 9.1 `b3828c1`、9.2 `c984b7f` 已提交。子批 9.3 作者主页已本地完成并通过三绿、375/768/1440/浅色实测，等待显式提交（白名单仅 `frontend/src/views/UserPublicView.vue` 与 `STATE.md`，建议提交信息 `refactor(user): 作者主页套用个人中心骨架`）。提交后继续 9.4 五类表单页（`ComplaintView` / `ContactView` / `ForgotPasswordView` / `ResetPasswordView` / `BindEmailView` 套投稿页 `AssetSubmitView` 居中单列骨架、去掉上传区与预览卡）：先读五个页面与投稿页骨架，保持所有表单字段、校验与提交接口不变；仍一组一停、验证后等显式提交。9.5（内容页）/9.6（消息）/9.7（404/维护）随后依次推进。**
+**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0–8 已提交（末尾为 `4cd2dac` / `6897b85`），子批 9.1 `b3828c1`、9.2 `c984b7f`、9.3 `455f814` 已提交。子批 9.4 五类表单页已本地完成并通过三绿、375/768/1440/浅色实测，等待显式提交（白名单仅 `frontend/src/views/ComplaintView.vue`、`ContactView.vue`、`ForgotPasswordView.vue`、`ResetPasswordView.vue`、`BindEmailView.vue` 与 `STATE.md`，建议提交信息 `refactor(forms): 五类表单页统一投稿页居中单列骨架`）。提交后继续 9.5 内容页（`ChangelogView` / `PrivacyView` / `PricingView` 套知识详情文章流骨架、去目录侧栏，定价页保留价格卡）：先读三个页面与 `KbDetailView` 骨架，保持数据接口与购买/兑换逻辑不变；仍一组一停、验证后等显式提交。9.6（消息）/9.7（404/维护）随后依次推进。**
 
 0. **W10 上线前置（硬顺序）**：发布新代码前先执行 `php scripts/billing_migrate.php --yes`（或 mysql 跑 `sql/2026_11_14_billing.sql`），否则 `/pricing` 能看、下单与兑换会 500；「会员」是 `NavBar` 的全局固定入口，发布节奏必须跟迁移一致。真实支付（支付宝 / 微信）仍需商户资质与密钥：接之前先配 `BILLING_NOTIFY_SECRET`，再用 `action=notify` 联调，回调已按 `order_no` 幂等。后台 `/admin/billing` 已用 `test3` 做过浏览器回归，无需重复。
 1. 陆筒分享 W3 收尾：**测试站已全部跑通**（`/assets` 列表与详情、`/kb`、CMA 138 条、许可卡与下载链接均实测通过），按用户指示**生产暂缓**；后续动生产时再执行 `sql/2026_11_13_add_cleveland_source.sql`、发布 `crawler/sources/cleveland.php` 并跑一轮。`/kb` 译文落库仍需登录后人工验收（`SELECT ai_translation, ai_assisted FROM kb_entries WHERE id=1;`）；Openverse 已因 DNS 污染放弃、Smithsonian 因无媒体直链不接入，两份快照已写明结论（`docs/licenses/` 图源侧收口）

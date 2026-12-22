@@ -1,72 +1,72 @@
 <template>
-  <section class="complaint">
-    <header class="complaint__head">
+  <section class="formpage">
+    <header class="formpage__head">
       <h1>版权与内容投诉</h1>
-      <p class="complaint__sub">
+      <p class="formpage__sub">
         如果站内素材侵犯了你的著作权、肖像权或隐私，或者许可标注有误，请在这里提交。
         我们承诺 <b>{{ slaHours }} 小时</b>内首次响应；核实侵权会先下架、再处理后续。
       </p>
     </header>
 
-    <div v-if="receipt" class="receipt">
-      <h2>已收到你的投诉</h2>
-      <p>回执编号：<code>{{ receipt.no }}</code></p>
-      <p>首次响应截止：{{ receipt.dueAt }}</p>
+    <div v-if="receipt" class="formcard receipt">
+      <div class="receipt__icon" aria-hidden="true">✓</div>
+      <h2 class="receipt__title">已收到你的投诉</h2>
+      <p class="receipt__line">回执编号：<code>{{ receipt.no }}</code></p>
+      <p class="receipt__line">首次响应截止：{{ receipt.dueAt }}</p>
       <p class="receipt__hint">{{ receipt.msg }}</p>
-      <button class="btn" @click="resetForm">再提交一条</button>
+      <div class="f-actions">
+        <button type="button" class="f-btn f-btn--primary" @click="resetForm">再提交一条</button>
+      </div>
     </div>
 
-    <form v-else class="form" @submit.prevent="submit">
-      <div v-if="assetId" class="form__asset">
-        <span class="form__label">关联素材</span>
-        <p v-if="assetTitle" class="form__asset-title">{{ assetTitle }}</p>
-        <p v-else class="form__asset-title form__asset-title--muted">素材 #{{ assetId }}（加载中或不可见）</p>
-      </div>
-      <div v-else class="form__asset">
-        <span class="form__label">关联素材</span>
-        <p class="form__asset-title form__asset-title--muted">未指定具体素材（可描述页面或链接）</p>
+    <form v-else class="formcard" @submit.prevent="submit">
+      <div class="asset-ref">
+        <span class="f-label">关联素材</span>
+        <p v-if="assetId && assetTitle" class="asset-ref__title">{{ assetTitle }}</p>
+        <p v-else-if="assetId" class="asset-ref__title asset-ref__title--muted">素材 #{{ assetId }}（加载中或不可见）</p>
+        <p v-else class="asset-ref__title asset-ref__title--muted">未指定具体素材（可描述页面或链接）</p>
       </div>
 
-      <label class="form__row">
-        <span class="form__label">投诉类型</span>
-        <select v-model="claimType" class="form__input">
+      <label class="f-row">
+        <span class="f-label">投诉类型</span>
+        <select v-model="claimType" class="f-input">
           <option v-for="t in types" :key="t.code" :value="t.code">{{ t.label }}</option>
         </select>
       </label>
 
-      <label class="form__row">
-        <span class="form__label">联系方式 <em>*</em></span>
-        <input v-model.trim="contact" class="form__input" maxlength="100" placeholder="邮箱或电话，用于回复处理结果" />
+      <label class="f-row">
+        <span class="f-label">联系方式 <em class="f-req">*</em></span>
+        <input v-model.trim="contact" class="f-input" maxlength="100" placeholder="邮箱或电话，用于回复处理结果" />
       </label>
 
-      <label class="form__row">
-        <span class="form__label">说明 <em>*</em></span>
+      <label class="f-row">
+        <span class="f-label">说明 <em class="f-req">*</em></span>
         <textarea
           v-model.trim="content"
-          class="form__input form__textarea"
+          class="f-input f-textarea"
           rows="6"
           maxlength="2000"
           placeholder="请说明涉及的作品、权利归属，以及希望的处理方式（至少 10 个字）"
         ></textarea>
-        <span class="form__count">{{ content.length }} / 2000</span>
+        <span class="f-count">{{ content.length }} / 2000</span>
       </label>
 
-      <label class="form__row">
-        <span class="form__label">证据链接</span>
-        <input v-model.trim="evidenceUrl" class="form__input" maxlength="255" placeholder="选填，原创发布页 / 权属证明的 http(s) 链接" />
+      <label class="f-row">
+        <span class="f-label">证据链接</span>
+        <input v-model.trim="evidenceUrl" class="f-input" maxlength="255" placeholder="选填，原创发布页 / 权属证明的 http(s) 链接" />
       </label>
 
-      <p v-if="error" class="form__error">{{ error }}</p>
+      <p v-if="error" class="f-error" role="alert">{{ error }}</p>
 
-      <div class="form__actions">
-        <button class="btn btn--primary" type="submit" :disabled="submitting">
+      <div class="f-actions">
+        <button class="f-btn f-btn--primary" type="submit" :disabled="submitting">
           {{ submitting ? '提交中…' : '提交投诉' }}
         </button>
-        <span class="form__note">投诉信息仅用于处置与回复，不对外展示。</span>
+        <span class="f-note">投诉信息仅用于处置与回复，不对外展示。</span>
       </div>
     </form>
 
-    <footer class="complaint__foot">
+    <footer class="formpage__foot">
       <p>也可以直接通过<router-link to="/contact">联系我们</router-link>或页脚邮箱反馈；两者都会进入同一套工单。</p>
       <p>本站不对权利归属作法律判断，必要时会请你提供进一步材料或建议走司法/平台投诉渠道。</p>
     </footer>
@@ -189,138 +189,278 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.complaint {
-  max-width: 760px;
+/* ---------- 表单页骨架（居中单列 + 玻璃卡，对齐投稿页结构） ---------- */
+.formpage {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 640px;
   margin: 0 auto;
-  padding: 32px 20px 64px;
+  padding: 8px 0 64px;
+  color: var(--text);
 }
-.complaint__head h1 {
-  margin: 0 0 8px;
-  font-size: 2rem;
-  letter-spacing: 0.02em;
+
+.formpage__head h1 {
+  margin: 0 0 6px;
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
 }
-.complaint__sub {
-  margin: 0 0 24px;
-  color: var(--text-dim);
-  font-size: 0.95rem;
+
+.formpage__sub {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 14px;
   line-height: 1.75;
 }
-.receipt {
-  padding: 20px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
+
+.formpage__sub b {
+  color: var(--accent);
+  font-weight: 800;
 }
-.receipt h2 {
-  margin: 0 0 10px;
-  font-size: 1.1rem;
+
+.formpage__foot {
+  color: var(--text-3);
+  font-size: 12.5px;
+  line-height: 1.8;
 }
-.receipt p {
-  margin: 0 0 8px;
-  font-size: 0.9rem;
+
+.formpage__foot p {
+  margin: 0;
 }
-.receipt code {
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: var(--bg);
-  font-family: var(--font-mono);
+
+.formpage__foot a {
+  color: var(--accent);
+  text-decoration: none;
 }
-.receipt__hint {
-  color: var(--text-dim);
-  font-size: 0.85rem !important;
+
+.formpage__foot a:hover {
+  text-decoration: underline;
 }
-.form {
+
+.formcard {
   display: grid;
-  gap: 16px;
+  gap: 18px;
+  padding: 24px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-lg);
+  background: var(--glass-bg);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
 }
-.form__asset {
-  padding: 14px 16px;
-  border: 1px dashed var(--line);
-  border-radius: 10px;
-}
-.form__asset-title {
-  margin: 6px 0 0;
-  font-size: 0.9rem;
-}
-.form__asset-title--muted {
-  color: var(--text-dim);
-}
-.form__row {
+
+/* ---------- 字段 ---------- */
+.f-row {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
-.form__label {
+
+.f-label {
   color: var(--text-dim);
-  font-size: 0.82rem;
+  font-size: 13px;
+  font-weight: 700;
 }
-.form__label em {
-  color: #d9534f;
+
+.f-req {
+  color: var(--state-error);
   font-style: normal;
 }
-.form__input {
+
+.f-input {
   width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
   color: var(--text);
-  font-size: 0.9rem;
   font-family: inherit;
+  font-size: 14px;
+  transition:
+    border-color var(--dur-fast, 160ms) var(--ease-out, ease),
+    box-shadow var(--dur-fast, 160ms) var(--ease-out, ease);
 }
-.form__textarea {
-  resize: vertical;
+
+.f-input:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.f-textarea {
   min-height: 140px;
+  padding: 12px 14px;
   line-height: 1.7;
+  resize: vertical;
 }
-.form__count {
+
+.f-count {
   justify-self: end;
-  color: var(--text-dim);
-  font-size: 0.75rem;
+  color: var(--text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
-.form__error {
+
+.f-error {
   margin: 0;
-  color: #d9534f;
-  font-size: 0.85rem;
+  color: var(--state-error);
+  font-size: 13px;
+  line-height: 1.6;
 }
-.form__actions {
+
+.f-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
 }
-.btn {
-  height: 40px;
-  padding: 0 20px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 0.9rem;
+
+.f-note {
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.f-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 26px;
+  border-radius: var(--radius-pill);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
   cursor: pointer;
+  transition:
+    transform var(--dur-fast, 160ms) var(--ease-out, ease),
+    box-shadow var(--dur-fast, 160ms) var(--ease-out, ease),
+    border-color var(--dur-fast, 160ms) var(--ease-out, ease);
 }
-.btn--primary {
-  border: none;
-  background: var(--text);
-  color: var(--bg);
+
+.f-btn--primary {
+  border: 0;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 120%);
+  color: var(--accent-ink);
+  box-shadow: 0 18px 40px -22px color-mix(in srgb, var(--accent) 95%, transparent);
 }
-.btn:disabled {
+
+.f-btn--primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.f-btn:disabled {
   opacity: 0.6;
-  cursor: default;
+  cursor: not-allowed;
+  transform: none;
 }
-.form__note {
+
+.f-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- 关联素材 ---------- */
+.asset-ref {
+  padding: 14px 16px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--glass-bg-soft);
+}
+
+.asset-ref__title {
+  margin: 6px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.asset-ref__title--muted {
   color: var(--text-dim);
-  font-size: 0.8rem;
+  font-weight: 500;
 }
-.complaint__foot {
-  margin-top: 32px;
-  color: var(--text-dim);
-  font-size: 0.82rem;
-  line-height: 1.8;
+
+/* ---------- 回执 ---------- */
+.receipt {
+  justify-items: center;
+  text-align: center;
 }
-.complaint__foot p {
+
+.receipt__icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: var(--accent-ink);
+  font-size: 22px;
+  font-weight: 800;
+  box-shadow: 0 16px 34px -20px color-mix(in srgb, var(--accent) 95%, transparent);
+}
+
+.receipt__title {
   margin: 0;
+  font-size: 20px;
+  font-weight: 800;
 }
-.complaint__foot a {
-  color: var(--text);
+
+.receipt__line {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.receipt__line code {
+  padding: 2px 10px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg-soft);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.receipt__hint {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.receipt .f-actions {
+  justify-content: center;
+}
+
+@media (max-width: 640px) {
+  .formpage {
+    gap: 14px;
+    padding: 4px 0 48px;
+  }
+
+  .formcard {
+    gap: 16px;
+    padding: 18px 16px;
+  }
+
+  .f-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .f-btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .f-input,
+  .f-btn {
+    transition: none;
+  }
+
+  .f-btn--primary:hover:not(:disabled) {
+    transform: none;
+  }
 }
 </style>

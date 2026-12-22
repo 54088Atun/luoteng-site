@@ -1,53 +1,58 @@
 <template>
-  <div class="authpage">
-    <section class="authpage-card">
-      <h1 class="authpage-title">重置密码</h1>
+  <section class="formpage formpage--auth">
+    <header class="formpage__head">
+      <h1>重置密码</h1>
+      <p v-if="!selector || !token" class="formpage__sub">链接不完整，无法重置密码。</p>
+      <p v-else-if="peekState === 'checking'" class="formpage__sub">正在校验重置链接，请稍候…</p>
+      <p v-else-if="done" class="formpage__sub">密码已更新，原密码已失效。</p>
+      <p v-else-if="fatal" class="formpage__sub">{{ fatal }}</p>
+      <p v-else class="formpage__sub">请设置新的登录密码，重置后原密码立即失效</p>
+    </header>
 
+    <div class="formcard">
       <!-- 链接参数缺失 -->
       <template v-if="!selector || !token">
-        <p class="authpage-sub">链接不完整，无法重置密码。</p>
-        <div class="authpage-actions">
-          <button type="button" class="authpage-btn" @click="goForgot">重新获取重置邮件</button>
+        <div class="f-actions f-actions--split">
+          <button type="button" class="f-btn f-btn--primary" @click="goForgot">重新获取重置邮件</button>
         </div>
       </template>
 
       <!-- 链接预校验中 -->
       <template v-else-if="peekState === 'checking'">
-        <div class="authpage-done">
-          <div class="authpage-spinner"></div>
-          <p class="authpage-done-text">正在校验重置链接，请稍候…</p>
+        <div class="done">
+          <div class="spinner" role="status" aria-label="正在校验重置链接"></div>
+          <p class="done__text">正在校验重置链接，请稍候…</p>
         </div>
       </template>
 
       <!-- 已成功 -->
       <template v-else-if="done">
-        <div class="authpage-done">
-          <div class="authpage-done-icon">✓</div>
-          <p class="authpage-done-title">密码重置成功</p>
-          <p class="authpage-done-text">{{ doneMsg }}</p>
-          <div class="authpage-actions">
-            <button type="button" class="authpage-btn" @click="goAfter">进入个人中心</button>
+        <div class="done">
+          <div class="done__icon" aria-hidden="true">✓</div>
+          <p class="done__title">密码重置成功</p>
+          <p class="done__text">{{ doneMsg }}</p>
+          <div class="f-actions f-actions--split">
+            <button type="button" class="f-btn f-btn--primary" @click="goAfter">进入个人中心</button>
           </div>
         </div>
       </template>
 
       <!-- 链接无效 / 已过期 / 已使用 -->
       <template v-else-if="fatal">
-        <p class="authpage-sub">{{ fatal }}</p>
-        <div class="authpage-actions">
-          <button type="button" class="authpage-btn ghost" @click="goLogin">返回登录</button>
-          <button type="button" class="authpage-btn" @click="goForgot">重新获取重置邮件</button>
+        <div class="f-actions f-actions--split">
+          <button type="button" class="f-btn f-btn--ghost" @click="goLogin">返回登录</button>
+          <button type="button" class="f-btn f-btn--primary" @click="goForgot">重新获取重置邮件</button>
         </div>
       </template>
 
       <!-- 表单 -->
       <template v-else>
-        <p class="authpage-sub">请设置新的登录密码，重置后原密码立即失效</p>
-        <form class="authpage-form" @submit.prevent="submit">
-          <label class="authpage-field">
-            <span class="authpage-label">新密码</span>
+        <form class="f-form" @submit.prevent="submit">
+          <label class="f-row">
+            <span class="f-label">新密码</span>
             <input
               v-model="newPassword"
+              class="f-input"
               :type="showPwd ? 'text' : 'password'"
               autocomplete="new-password"
               maxlength="20"
@@ -55,10 +60,11 @@
               required
             />
           </label>
-          <label class="authpage-field">
-            <span class="authpage-label">确认新密码</span>
+          <label class="f-row">
+            <span class="f-label">确认新密码</span>
             <input
               v-model="confirmPassword"
+              class="f-input"
               :type="showPwd ? 'text' : 'password'"
               autocomplete="new-password"
               maxlength="20"
@@ -67,22 +73,22 @@
             />
           </label>
 
-          <label class="authpage-check">
+          <label class="f-check">
             <input v-model="showPwd" type="checkbox" />
             <span>显示密码</span>
           </label>
 
-          <p class="authpage-hint">密码需为 8-20 位，可使用数字、字母和特殊字符</p>
+          <p class="f-hint">密码需为 8-20 位，可使用数字、字母和特殊字符</p>
 
-          <button type="submit" class="authpage-btn" :disabled="submitting">
+          <button type="submit" class="f-btn f-btn--primary f-btn--block" :disabled="submitting">
             {{ submitting ? '提交中…' : '确认重置' }}
           </button>
         </form>
       </template>
 
-      <p v-if="errMsg" class="authpage-msg err">{{ errMsg }}</p>
-    </section>
-  </div>
+      <p v-if="errMsg" class="f-error" role="alert">{{ errMsg }}</p>
+    </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -202,435 +208,260 @@ async function goAfter(): Promise<void> {
 </script>
 
 <style scoped>
-.authpage {
-  max-width: 440px;
+/* ---------- 表单页骨架（居中单列 + 玻璃卡，对齐投稿页结构） ---------- */
+.formpage {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 640px;
   margin: 0 auto;
-  padding: 0.5rem 0 2rem;
+  padding: 8px 0 64px;
+  color: var(--text);
 }
 
-.authpage-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+.formpage--auth {
+  max-width: 480px;
+}
+
+.formpage__head h1 {
+  margin: 0 0 6px;
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.formpage__sub {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 14px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.formcard {
+  display: grid;
+  gap: 18px;
+  padding: 24px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-lg);
+  background: var(--glass-bg);
   box-shadow: var(--shadow);
-  padding: 1.75rem 1.5rem;
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
 }
 
-.authpage-title {
-  font-size: 1.35rem;
+.f-form {
+  display: grid;
+  gap: 16px;
+}
+
+.f-row {
+  display: grid;
+  gap: 8px;
+}
+
+.f-label {
+  color: var(--text-dim);
+  font-size: 13px;
   font-weight: 700;
-  margin-bottom: 0.4rem;
 }
 
-.authpage-sub {
-  color: var(--text-dim);
-  font-size: 0.88rem;
-  margin-bottom: 1.4rem;
-  line-height: 1.6;
-}
-
-.authpage-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.authpage-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.authpage-label {
-  font-size: 0.85rem;
-  color: var(--text);
-}
-
-.authpage-form input {
+.f-input {
   width: 100%;
-  padding: 0.7rem 0.75rem;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--bg);
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
   color: var(--text);
-  font-size: 0.95rem;
   font-family: inherit;
+  font-size: 14px;
+  transition:
+    border-color var(--dur-fast, 160ms) var(--ease-out, ease),
+    box-shadow var(--dur-fast, 160ms) var(--ease-out, ease);
+}
+
+.f-input:focus {
   outline: none;
-  transition: border-color 0.25s, box-shadow 0.25s;
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
-.authpage-form input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-glow);
-}
-
-.authpage-check {
-  display: flex;
+.f-check {
+  display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  font-size: 0.82rem;
+  gap: 8px;
+  min-height: 44px;
   color: var(--text-dim);
+  font-size: 13px;
   cursor: pointer;
 }
 
-.authpage-check input {
-  width: 15px;
-  height: 15px;
+.f-check input {
+  width: 17px;
+  height: 17px;
   accent-color: var(--accent);
 }
 
-.authpage-hint {
-  font-size: 0.75rem;
-  color: var(--text-dim);
-  margin-top: -0.4rem;
+.f-hint {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
-.authpage-btn {
-  padding: 0.72rem;
-  border: none;
-  border-radius: 8px;
-  background: linear-gradient(135deg, var(--accent), var(--accent2));
-  color: var(--accent-ink);
-  font-size: 0.95rem;
-  font-weight: 700;
+.f-error {
+  margin: 0;
+  color: var(--state-error);
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.f-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 26px;
+  border-radius: var(--radius-pill);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
   cursor: pointer;
-  transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
+  transition:
+    transform var(--dur-fast, 160ms) var(--ease-out, ease),
+    box-shadow var(--dur-fast, 160ms) var(--ease-out, ease),
+    border-color var(--dur-fast, 160ms) var(--ease-out, ease);
 }
 
-.authpage-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: 0 0 22px var(--accent-glow);
+.f-btn--primary {
+  border: 0;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 120%);
+  color: var(--accent-ink);
+  box-shadow: 0 18px 40px -22px color-mix(in srgb, var(--accent) 95%, transparent);
 }
 
-.authpage-btn:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
-}
-
-.authpage-btn.ghost {
-  background: transparent;
-  border: 1px solid var(--border);
+.f-btn--ghost {
+  border: 1px solid var(--glass-line);
+  background: var(--glass-bg-soft);
   color: var(--text);
 }
 
-.authpage-btn.ghost:hover:not(:disabled) {
-  border-color: var(--accent);
-  box-shadow: none;
+.f-btn--ghost:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--glass-line));
+  color: var(--accent);
 }
 
-.authpage-msg {
-  margin-top: 1rem;
-  font-size: 0.85rem;
+.f-btn--primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.f-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.f-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.f-btn--block {
+  width: 100%;
+}
+
+.f-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.f-actions--split > .f-btn {
+  flex: 1 1 0;
+}
+
+/* ---------- 成功 / 校验中 ---------- */
+.done {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
   text-align: center;
 }
 
-.authpage-msg.err {
-  color: #e05252;
-}
-
-.authpage-done {
-  text-align: center;
-}
-
-.authpage-spinner {
-  width: 40px;
-  height: 40px;
-  margin: 0.5rem auto 1rem;
+.done__icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
-  border: 3px solid var(--border);
-  border-top-color: var(--accent);
-  animation: authpage-spin 0.9s linear infinite;
-}
-
-@keyframes authpage-spin {
-  to { transform: rotate(360deg); }
-}
-
-.authpage-done-icon {
-  width: 48px;
-  height: 48px;
-  margin: 0.25rem auto 0.75rem;
-  border-radius: 50%;
-  background: var(--accent);
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
   color: var(--accent-ink);
-  font-size: 1.5rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  font-size: 22px;
+  font-weight: 800;
+  box-shadow: 0 16px 34px -20px color-mix(in srgb, var(--accent) 95%, transparent);
 }
 
-.authpage-done-title {
-  font-size: 1.05rem;
-  font-weight: 700;
-  margin-bottom: 0.4rem;
+.done__title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
 }
 
-.authpage-done-text {
+.done__text {
+  margin: 0;
   color: var(--text-dim);
-  font-size: 0.88rem;
-  line-height: 1.6;
-  margin-bottom: 1.25rem;
+  font-size: 13.5px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
 }
 
-.authpage-actions {
-  display: flex;
-  gap: 0.75rem;
+.spinner {
+  width: 38px;
+  height: 38px;
+  border: 3px solid var(--glass-line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: reset-spin 0.9s linear infinite;
 }
 
-.authpage-actions .authpage-btn {
-  flex: 1;
-}
-
-/* ===== 移动端（≤768px）：平板 / 大屏手机 ===== */
-@media (max-width: 768px) {
-  .authpage {
-    padding: 0 0.25rem 1.5rem;
-  }
-
-  .authpage-card {
-    padding: 1.4rem 1.1rem;
-  }
-
-  .authpage-title {
-    font-size: 1.2rem;
-  }
-
-  /* 副标题：收紧行高与下间距 */
-  .authpage-sub {
-    font-size: 0.86rem;
-    line-height: 1.7;
-    margin-bottom: 1.15rem;
-    overflow-wrap: anywhere;
-  }
-
-  .authpage-form {
-    gap: 0.9rem;
-  }
-
-  /* 触屏可用性底线：输入框高度不低于 44px */
-  .authpage-form input {
-    min-height: 44px;
-  }
-
-  /* 「显示密码」勾选行整行可点，抬高到 44px */
-  .authpage-check {
-    min-height: 44px;
-    gap: 0.5rem;
-    font-size: 0.84rem;
-  }
-
-  .authpage-check input {
-    width: 18px;
-    height: 18px;
-  }
-
-  .authpage-hint {
-    font-size: 0.74rem;
-    line-height: 1.5;
-  }
-
-  /* 按钮统一为居中容器，保证最小点按高度 */
-  .authpage-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-  }
-
-  .authpage-done .authpage-actions {
-    margin-top: 1.15rem;
-  }
-
-  .authpage-done-icon {
-    width: 46px;
-    height: 46px;
-    font-size: 1.4rem;
-  }
-
-  .authpage-done-title {
-    font-size: 1.05rem;
-  }
-
-  .authpage-done-text {
-    font-size: 0.86rem;
-    overflow-wrap: anywhere;
-  }
-
-  .authpage-msg {
-    font-size: 0.84rem;
-    line-height: 1.6;
-  }
-
-  /* 链接预校验中的 loading 圆环 */
-  .authpage-spinner {
-    width: 36px;
-    height: 36px;
+@keyframes reset-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 
-/* ===== 移动端（≤480px）：主流手机（重点） ===== */
+@media (max-width: 640px) {
+  .formpage {
+    gap: 14px;
+    padding: 4px 0 48px;
+  }
+
+  .formcard {
+    gap: 16px;
+    padding: 18px 16px;
+  }
+}
+
 @media (max-width: 480px) {
-  .authpage {
-    padding: 0 0.15rem 1.25rem;
-  }
-
-  .authpage-card {
-    padding: 1.2rem 0.95rem;
-    border-radius: 10px;
-  }
-
-  .authpage-title {
-    font-size: 1.18rem;
-    margin-bottom: 0.45rem;
-  }
-
-  .authpage-sub {
-    font-size: 0.84rem;
-    line-height: 1.65;
-    margin-bottom: 1rem;
-  }
-
-  .authpage-label {
-    font-size: 0.82rem;
-  }
-
-  .authpage-form {
-    gap: 0.8rem;
-  }
-
-  .authpage-form input {
-    padding: 0.7rem;
-    font-size: 0.92rem;
-    min-height: 46px;
-  }
-
-  /* 触屏下 focus 环略加粗，边缘更清晰 */
-  .authpage-form input:focus {
-    box-shadow: 0 0 0 3px var(--accent-glow);
-  }
-
-  .authpage-check {
-    font-size: 0.82rem;
-  }
-
-  .authpage-hint {
-    margin-top: -0.2rem;
-    font-size: 0.72rem;
-  }
-
-  /* 主按钮占满整行，双按钮交给 .authpage-actions 纵向堆叠 */
-  .authpage-btn {
-    width: 100%;
-    padding: 0.75rem;
-    min-height: 46px;
-    font-size: 0.93rem;
-  }
-
-  .authpage-actions {
+  .f-actions {
     flex-direction: column;
-    gap: 0.6rem;
-  }
-
-  .authpage-done .authpage-actions {
-    margin-top: 1.05rem;
-  }
-
-  .authpage-done-icon {
-    width: 44px;
-    height: 44px;
-    font-size: 1.3rem;
-    margin-bottom: 0.7rem;
-  }
-
-  .authpage-done-title {
-    font-size: 1rem;
-  }
-
-  .authpage-done-text {
-    font-size: 0.84rem;
-    line-height: 1.6;
-  }
-
-  .authpage-msg {
-    margin-top: 0.9rem;
-    font-size: 0.82rem;
-  }
-
-  .authpage-spinner {
-    width: 34px;
-    height: 34px;
-    margin: 0.4rem auto 0.9rem;
   }
 }
 
-/* ===== 小屏安卓（≤360px）：字号与内边距再降一档 ===== */
-@media (max-width: 360px) {
-  .authpage-card {
-    padding: 1.1rem 0.8rem;
+@media (prefers-reduced-motion: reduce) {
+  .f-input,
+  .f-btn {
+    transition: none;
   }
 
-  .authpage-title {
-    font-size: 1.08rem;
+  .f-btn--primary:hover:not(:disabled) {
+    transform: none;
   }
 
-  .authpage-sub {
-    font-size: 0.82rem;
-  }
-
-  .authpage-form input {
-    padding: 0.65rem;
-    font-size: 0.88rem;
-  }
-
-  .authpage-btn {
-    padding: 0.7rem;
-    font-size: 0.9rem;
-  }
-
-  .authpage-done-title {
-    font-size: 0.96rem;
-  }
-
-  .authpage-done-text {
-    font-size: 0.82rem;
-  }
-}
-
-/* ===== 横屏 / 矮屏：竖向空间紧张，整体压缩节奏 ===== */
-@media (max-width: 768px) and (orientation: landscape),
-       (max-height: 480px) {
-  .authpage {
-    padding-top: 0.25rem;
-    padding-bottom: 1rem;
-  }
-
-  .authpage-card {
-    padding: 1rem 1rem;
-  }
-
-  .authpage-title {
-    font-size: 1.1rem;
-    margin-bottom: 0.35rem;
-  }
-
-  .authpage-sub {
-    margin-bottom: 0.85rem;
-  }
-
-  .authpage-done .authpage-actions {
-    margin-top: 0.85rem;
-  }
-
-  .authpage-done-icon {
-    width: 40px;
-    height: 40px;
-    font-size: 1.2rem;
-    margin-bottom: 0.6rem;
-  }
-
-  .authpage-done-title {
-    font-size: 0.98rem;
+  .spinner {
+    animation: none;
+    border-top-color: var(--accent);
   }
 }
 </style>
