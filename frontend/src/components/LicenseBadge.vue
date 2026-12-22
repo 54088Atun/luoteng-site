@@ -1,6 +1,6 @@
 <script lang="ts">
 export type LicenseType = 'free' | 'attribution' | 'public' | 'personal'
-export type LicenseBadgeSize = 'sm' | 'md'
+export type LicenseBadgeSize = 'sm' | 'md' | 'lg'
 </script>
 
 <script setup lang="ts">
@@ -10,9 +10,11 @@ const props = withDefaults(
   defineProps<{
     type: LicenseType
     size?: LicenseBadgeSize
+    label?: string
   }>(),
   {
-    size: 'md'
+    size: 'md',
+    label: undefined
   }
 )
 
@@ -23,7 +25,7 @@ const LICENSE_LABELS: Record<LicenseType, string> = {
   personal: '仅个人使用'
 }
 
-const label = computed(() => LICENSE_LABELS[props.type])
+const label = computed(() => props.label?.trim() || LICENSE_LABELS[props.type])
 </script>
 
 <template>
@@ -66,6 +68,26 @@ const label = computed(() => LICENSE_LABELS[props.type])
   height: 18px;
   padding: 0 6px;
   font-size: 11px;
+}
+
+.lic-badge--md {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.lic-badge--lg {
+  height: 36px;
+  gap: 8px;
+  padding: 0 16px;
+  font-size: 15px;
+  font-weight: 800;
+  border-radius: var(--radius-pill);
+}
+
+.lic-badge--lg .lic-badge__dot {
+  width: 7px;
+  height: 7px;
 }
 
 .lic-badge--free {

@@ -4,7 +4,7 @@
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 > 本文只记状态与决策，不含服务器地址、凭据、面板路径。
 
-_最后更新：2026-12-22　前端改版批次 6「素材库 AssetCard 与许可筛选」已本地完成并通过三绿，**未提交、未部署**；批次 5 已提交 `1b512b6`，当前基线 `1b512b6`_
+_最后更新：2026-12-22　前端改版批次 7「素材详情许可优先信息栏」已本地完成并通过三绿，**未提交、未部署**；批次 6 已提交 `47b1913`，当前基线 `47b1913`_
 
 ## 当前目标
 
@@ -12,7 +12,18 @@ _最后更新：2026-12-22　前端改版批次 6「素材库 AssetCard 与许�
 
 ## 已完成
 
-- [x] **2026-12-22 前端改版批次 6：素材库 `/assets` AssetCard 与许可筛选（本地完成，未提交）**
+- [x] **2026-12-22 前端改版批次 7：素材详情 `/assets/:id` 许可优先重排（本地完成，未提交）**
+  - 主改 `frontend/src/views/AssetDetailView.vue`（约 776 增/62 删，含样式与脚本），并向后兼容扩展 `frontend/src/components/LicenseBadge.vue`：新增可选 `label` 与 `lg` 尺寸；不传新 props 的既有 `sm/md` 调用保持原文案与尺寸。原因是原组件只有固定四态文案，无法准确承载详情页顶部「可商用 / 需署名」两个独立结论；本批未改 `api/**`。
+  - 信息栏顺序按施工提示词重排：顶部两枚 36px 大号 `LicenseBadge`（商业结论用 `free/personal` 色调，署名结论用 `attribution/public` 色调）→ 标题 + 原 AI 翻译入口 → 来源 · 许可名 · 日期元信息 → 2×2 许可速查（可商用 / 需署名 / 可修改 / 可再分发，每格图标、标签、说明、是/否）→ 引用格式代码块 + 复制按钮（成功切「已复制」2 秒，失败给手动复制提示与 `execCommand` 兜底）→ 渐变主按钮「下载原图」与描边次按钮「查看原许可」→ 保留类型/尺寸/大小规格、投诉、标签、打包导出、点赞/收藏/评论与 AI 翻译。
+  - 引用文本由当前真实 `asset/source/license` 元数据生成：作者、年份、标题、类型、来源、`source_url`、许可名；署名型许可额外附加后端 `license.attribution_text`（如 Apache NOTICE / CC BY 模板），复制内容与页面许可义务一致。实测 `/assets/2381` 复制文本包含「齐奉飞. 信号 [图标] … 许可：Apache-2.0. 署名要求：信号 · 齐奉飞 · Apache-2.0（保留 NOTICE）」；`/assets/3233` 的 CC0 文本包含 Cleveland 来源与 CC0 1.0 名称。
+  - 许可速查口径：`可商用/需署名/可再分发` 优先使用详情接口已返回的 `license.commercial / attribution / download`；`可修改` 因 `license_view` 未返回 `modify/redistribute/share_alike` 字段，仅在前端按仓库许可字典标准 code 做展示层归并，`by-nd/custom/mixed/unknown/空 code` 从严为否。**后续若要消除前端许可规则重复，应在 `api/license_lib.php::license_view()` 增补 `modification_ok/redistribute_ok/share_alike`，但本批受「不改 api」约束未做。**
+  - 已知数据缺口：详情接口 `api/assets.php?id=` 的 `asset` 白名单未输出 `created_at`（虽然 SQL 用 `a.*` 查出），因此元信息日期仅在字段存在时渲染；当前真实接口不显示日期，未用当天日期伪造。后续小批后端可在详情白名单补 `'created_at' => (string)$row['created_at']`，前端无需再改。
+  - 移动端 ≤760px：主图区压缩为 `clamp(220px,38vh,340px)` 且 `object-fit:contain`，保证两枚结论徽章在首屏且位于固定操作条上方；新增 fixed 底部操作条（下载/前往来源 + 收藏，高度 48px，含 `env(safe-area-inset-bottom)`），收藏与正文互动区共用 `toggleFavorite`/`interact.favorited`；正文内重复收藏按钮与主下载按钮在移动隐藏，「查看原许可」保留为正文描边按钮。底栏右侧预留 82px 给全站聊天浮球，命中测试下载/收藏中心点均落在自身元素。≤1023px 详情双栏改单栏，平板主图高度限制 420px；768×1024 徽章 top=603、首屏可见，`scrollWidth=758`。
+  - 验证：`npm run type-check`、`npm run lint`、`node scripts/css-animation-lint.js`、最终 `npm run build`（17.57s）均退出 0，仅既有 chunk 体积告警；两个改动 Vue 文件 VS Code 诊断 0；ESLint `--fix` 后工作区 36 项（批次前既有脏文件 + 本批 2 个代码文件），未产生额外文件。
+  - Chrome DevTools 实测：1440×900 `/assets/2381` 两枚徽章 94×36、top=184，四格速查 202×76，引用块与主/次按钮位置正确，主按钮在无 `original_url` 时按既有安全逻辑降级为「前往来源获取」；`/assets/3233` 主按钮为「下载原图」并指向 Cleveland CDN，次按钮指向 CC0 deed。375×812 `scrollWidth=375`，徽章 top=471/bottom=503、固定条 top=743，徽章完整在操作条上方；两列速查 158×61，底栏按钮 193×48 与 144×48，`elementFromPoint` 命中下载 `<a>` 与收藏 `<button>`；滚到底后评论末项不被底栏覆盖。控制台 error/warn 为 0。
+  - 提交范围应显式添加 `frontend/src/views/AssetDetailView.vue`、`frontend/src/components/LicenseBadge.vue` 与 `STATE.md`；提交信息沿用施工提示词：`feat(asset-detail): 信息栏按许可优先重排，补许可速查网格`。
+
+- [x] **2026-12-22 前端改版批次 6：素材库 `/assets` AssetCard 与许可筛选（已提交 `47b1913`，未部署）**
   - 仅重写 `frontend/src/views/AssetsView.vue`（单文件 1089 增/234 删，主要为作用域样式）：旧的一整行下拉筛选 + 内联 `.card` 列表替换为「顶部标题/结果计数/搜索/排序/投稿 + 240px PC 侧栏 + `AssetCard` 响应式网格 + 移动横滑许可 chips/可展开高级筛选 + 骨架/错误/空状态」。
   - 每张卡片直接复用批次 2 `AssetCard` 与批次 1 `LicenseBadge`，无需点进详情即可看到许可；`license_code/license_name/commercial_ok/attribution_required` 映射到四态。映射顺序已收紧：`by-nc/by-nd` 或 `commercial_ok=false` 先归 `personal`，再判 CC0/公共领域/署名，避免非商用素材因带署名要求被误标成可商用。
   - PC 侧栏第一组固定「许可类型」：`全部`、`可商用`、接口 `filters.licenses` 生成的 chips（线上当前为 `cc0 / pd / apache-2`，展示名为 `CC0 免署名 / 公共领域 / Apache-2.0`），URL 带入但 facet 未返回的 code（如首页胶囊的 `by`）也会补 chip 并保持激活；后续组为可滚动「来源」单选列表与「分类与比例」（类型/题材/比例下拉）。底部渐变「重置筛选」清空全部条件和 URL query。
@@ -425,7 +436,7 @@ _最后更新：2026-12-22　前端改版批次 6「素材库 AssetCard 与许�
 
 ## 下一步
 
-**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0–5 已提交（`e1cc7ee` / `2958ec6` / `f1d421b` / `700b830` / `f404d56` / `1b512b6`）；批次 6 已本地完成并通过验证，等待显式提交；提交后开始批次 7（`AssetDetailView.vue` 素材详情：大号徽章结论前置、许可速查、引用复制、下载/原许可按钮与移动端底部操作条），不跨批混入页面改造。**
+**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0–6 已提交（`e1cc7ee` / `2958ec6` / `f1d421b` / `700b830` / `f404d56` / `1b512b6` / `47b1913`）；批次 7 已本地完成并通过验证，等待显式提交；提交后开始批次 8（`NavBar.vue` 或新增 `MobileTabBar.vue`：<640px 底部四格 tab、当前路由高亮、汉堡保留次级入口、安全区与内容底部避让），不跨批混入页面改造。**
 
 0. **W10 上线前置（硬顺序）**：发布新代码前先执行 `php scripts/billing_migrate.php --yes`（或 mysql 跑 `sql/2026_11_14_billing.sql`），否则 `/pricing` 能看、下单与兑换会 500；「会员」是 `NavBar` 的全局固定入口，发布节奏必须跟迁移一致。真实支付（支付宝 / 微信）仍需商户资质与密钥：接之前先配 `BILLING_NOTIFY_SECRET`，再用 `action=notify` 联调，回调已按 `order_no` 幂等。后台 `/admin/billing` 已用 `test3` 做过浏览器回归，无需重复。
 1. 陆筒分享 W3 收尾：**测试站已全部跑通**（`/assets` 列表与详情、`/kb`、CMA 138 条、许可卡与下载链接均实测通过），按用户指示**生产暂缓**；后续动生产时再执行 `sql/2026_11_13_add_cleveland_source.sql`、发布 `crawler/sources/cleveland.php` 并跑一轮。`/kb` 译文落库仍需登录后人工验收（`SELECT ai_translation, ai_assisted FROM kb_entries WHERE id=1;`）；Openverse 已因 DNS 污染放弃、Smithsonian 因无媒体直链不接入，两份快照已写明结论（`docs/licenses/` 图源侧收口）
