@@ -1,5 +1,6 @@
 <template>
   <div
+    v-if="!isAssistantPage"
     class="chatbot"
     :class="{ 'chatbot--above-composer': isAssistantPage && !open }"
     :style="fabStyle"

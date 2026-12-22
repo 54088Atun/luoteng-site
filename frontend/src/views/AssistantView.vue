@@ -522,7 +522,7 @@ if (initial) void send(initial)
       <div class="assistant__id">
         <span class="assistant__avatar" aria-hidden="true">筒</span>
         <div>
-          <h1>小筒 · 素材导览助手</h1>
+          <h1>小筒 · 许可顾问</h1>
           <p>会先规划、再查素材库与知识库，给出可点开的依据；查不到会直接说。</p>
         </div>
       </div>
@@ -563,16 +563,26 @@ if (initial) void send(initial)
 
       <div class="assistant__main">
         <div class="assistant__body-wrap">
-      <div ref="bodyRef" class="assistant__body" @scroll="onBodyScroll">
-        <div v-if="!messages.length" class="assistant__empty">
+      <div
+        ref="bodyRef"
+        class="assistant__body"
+        :class="{ 'assistant__body--empty': !messages.length }"
+        @scroll="onBodyScroll"
+      >
+        <div v-if="!messages.length" class="assistant__empty assistant-empty">
           <p class="assistant__empty-title">可以这样问</p>
           <div class="assistant__examples">
-            <div v-for="ex in EXAMPLES" :key="ex.title" class="assistant__example">
+            <div
+              v-for="ex in EXAMPLES"
+              :key="ex.title"
+              class="assistant__example cap-card"
+              :class="{ 'is-primary': ex.title === '查许可' }"
+            >
               <p class="assistant__example-title">{{ ex.title }}</p>
               <p class="assistant__example-desc">{{ ex.desc }}</p>
             </div>
           </div>
-          <div class="assistant__chips">
+          <div class="assistant__chips quick-asks">
             <button v-for="q in QUICK_ASKS" :key="q" type="button" class="chip" @click="send(q)">{{ q }}</button>
           </div>
         </div>
@@ -641,7 +651,8 @@ if (initial) void send(initial)
       <button v-if="!following" type="button" class="jump" @click="jumpToLatest">↓ 回到最新</button>
     </div>
 
-    <form class="composer" @submit.prevent="send()">
+    <div class="assistant-composer">
+      <form class="composer" @submit.prevent="send()">
       <textarea
         v-model="draft"
         class="composer__input"
@@ -656,7 +667,8 @@ if (initial) void send(initial)
         <button v-if="busy" type="button" class="btn btn--ghost" @click="stop">停止</button>
         <button v-else type="submit" class="btn" :disabled="!draft.trim()">发送</button>
       </div>
-        </form>
+      </form>
+    </div>
       </div>
     </div>
   </section>
@@ -1263,6 +1275,107 @@ if (initial) void send(initial)
 
   .msg__user {
     max-width: 88%;
+  }
+}
+
+/* ---------------- 批次 4：许可顾问首屏与吸底输入 ---------------- */
+.assistant {
+  --nav-h: 96px;
+}
+
+@media (max-width: 768px) {
+  .assistant {
+    --nav-h: 80px;
+  }
+}
+
+.assistant__body--empty {
+  max-height: none;
+  min-height: 0;
+  overflow: visible;
+  padding: 0;
+}
+
+.assistant__empty.assistant-empty {
+  min-height: calc(100vh - var(--nav-h));
+  margin: 0;
+  padding: 0 var(--space-4) 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.assistant-empty .assistant__empty-title,
+.assistant-empty .assistant__examples,
+.assistant-empty .assistant__chips {
+  width: 100%;
+  max-width: 860px;
+}
+
+.assistant-empty .assistant__example {
+  text-align: left;
+}
+
+.cap-card.is-primary {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent),
+    0 18px 48px -24px var(--accent-glow);
+}
+
+.assistant__chips.quick-asks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.quick-asks .chip {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: normal;
+  text-align: center;
+}
+
+.assistant-composer {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  padding: var(--space-4) 0 var(--space-5);
+  background: linear-gradient(
+    to top,
+    var(--bg) 62%,
+    color-mix(in srgb, var(--bg) 0%, transparent)
+  );
+}
+
+@media (max-width: 640px) {
+  .assistant__chips.quick-asks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .assistant__body--empty {
+    max-height: calc(100vh - 350px);
+    min-height: 240px;
+    overflow-y: auto;
+    padding: var(--space-3);
+  }
+
+  .assistant__empty.assistant-empty {
+    min-height: 100%;
+    padding: var(--space-2) 0 var(--space-5);
+  }
+
+  .assistant-composer {
+    padding-top: var(--space-3);
+    padding-bottom: var(--space-4);
   }
 }
 </style>

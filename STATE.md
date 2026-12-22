@@ -4,7 +4,7 @@
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 > 本文只记状态与决策，不含服务器地址、凭据、面板路径。
 
-_最后更新：2026-12-22　前端改版批次 3「ChatBot 快捷问题许可导向」已本地完成并通过三绿，**未提交、未部署**；批次 2 已提交 `f1d421b`，当前基线 `f1d421b`_
+_最后更新：2026-12-22　前端改版批次 4「助手页许可顾问布局」已本地完成并通过三绿，**未提交、未部署**；批次 3 已提交 `700b830`，当前基线 `700b830`_
 
 ## 当前目标
 
@@ -12,7 +12,15 @@ _最后更新：2026-12-22　前端改版批次 3「ChatBot 快捷问题许可�
 
 ## 已完成
 
-- [x] **2026-12-22 前端改版批次 3：ChatBot 快捷问题许可导向（本地完成，未提交）**
+- [x] **2026-12-22 前端改版批次 4：助手页 `/assistant` 许可顾问布局（本地完成，未提交）**
+  - `frontend/src/views/AssistantView.vue`：H1 改为「小筒 · 许可顾问」，指定副标题原样保留；空状态追加 `assistant-empty` 语义类并在作用域样式中实现 flex 居中、`min-height: calc(100vh - var(--nav-h, 96px/80px))` 与底部 120px 预留；三张能力卡追加 `cap-card`，「查许可」加 `is-primary` 极光描边/微光；快捷问题容器追加 `quick-asks`，PC 四列等宽、≤640px 两列；form 外包 `assistant-composer` 并实现 `position: sticky; bottom: 0`、Token 间距与底部渐变。
+  - `frontend/src/components/ChatBot.vue`：根节点复用现有 `isAssistantPage` 增加 `v-if="!isAssistantPage"`，助手页不渲染右下浮球；未新写路由判断，未改 ChatBot 其他逻辑。
+  - 适配修正：375px 首测时三张能力卡纵向堆叠导致吸底 composer 与第二行快捷问题重叠 37px；已在 ≤640px 将空状态消息体改为 `max-height: calc(100vh - 350px)` 的内部滚动区，并收敛空状态与 composer 底部间距，复测无重叠。
+  - 验证：`npm run type-check`、`npm run lint`、`node scripts/css-animation-lint.js`、`npm run build` 均退出 0，构建 34.76s，仅保留既有 chunk 体积与混合导入告警；两个改动文件 VS Code 诊断 0。
+  - Chrome DevTools 实测：1440×900 下标题/副标题正确、`.chatbot` 不存在、空状态 847×804 居中、快捷按钮 4×195×57 等宽、查许可主卡高光生效、composer 为 sticky 且贴视口底部；768×1024 下四列 159px、无横向滚动；375×812 下 `scrollWidth=375`、两列 144×57、无 chip/composer 重叠，composer 保持视口内。用不可收缩 1400px 占位模拟长消息后，消息容器 `scrollHeight=1564/clientHeight=471` 可独立滚动，composer 位于容器外且在滚动位置 900→200 时位移为 0；控制台 error/warn 为 0。
+  - 备注：仓库原本没有全局 `--nav-h`，本批按文件范围未改 `main.css`，在 `AssistantView.vue` 内局部定义桌面 96px / ≤768px 80px；批次 8 做移动端底部导航时需一起复核安全区与该高度。提交范围应仅显式添加 `frontend/src/views/AssistantView.vue`、`frontend/src/components/ChatBot.vue` 与 `STATE.md`。
+
+- [x] **2026-12-22 前端改版批次 3：ChatBot 快捷问题许可导向（已提交 `700b830`，未部署）**
   - 仅改 `frontend/src/components/ChatBot.vue` 两处：`IDLE_STATUS` 改为「许可顾问 · 在线」；`quickQuestions` 改为「这张图能商用吗？」「CC0 和 CC BY 有什么区别？」「引用格式怎么写？」「商用被投诉了怎么办？」。未改 `send(q)`、SSE 链路、欢迎语、样式或后端。
   - 验证：`npm run type-check`、`npm run lint`、`npm run build` 均退出 0，构建 28.13s，仅保留既有 chunk 体积与混合导入告警；VS Code 诊断 0。Chrome DevTools 模拟 375×812 打开浮层：面板 343×568，副标题与 4 个 chip 文案正确，chip 高度 30px、快捷区与 `document` 均无横向溢出，控制台 error/warn 为 0。
   - 交互验证用浏览器内 fetch 桩返回最小 SSE `delta + done`：点击首个 chip 后请求体消息原文为「这张图能商用吗？」，用户气泡显示同一文案，模拟应答完成后状态恢复「许可顾问 · 在线」。四个 chip 共用同一 `v-for` 与 `send(q)` 绑定；未向生产代理连发真实 AI 请求。
@@ -393,7 +401,7 @@ _最后更新：2026-12-22　前端改版批次 3「ChatBot 快捷问题许可�
 
 ## 下一步
 
-**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0 已提交 `e1cc7ee`，批次 1 已提交 `2958ec6`，批次 2 已提交 `f1d421b`；批次 3 已本地完成并通过验证，等待显式提交；提交后开始批次 4（`AssistantView.vue` + `ChatBot.vue` 助手页五处改动），不跨批混入页面改造。**
+**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0 已提交 `e1cc7ee`，批次 1 已提交 `2958ec6`，批次 2 已提交 `f1d421b`，批次 3 已提交 `700b830`；批次 4 已本地完成并通过验证，等待显式提交；提交后开始批次 5（`HomeView.vue` 首页首屏改版），不跨批混入页面改造。**
 
 0. **W10 上线前置（硬顺序）**：发布新代码前先执行 `php scripts/billing_migrate.php --yes`（或 mysql 跑 `sql/2026_11_14_billing.sql`），否则 `/pricing` 能看、下单与兑换会 500；「会员」是 `NavBar` 的全局固定入口，发布节奏必须跟迁移一致。真实支付（支付宝 / 微信）仍需商户资质与密钥：接之前先配 `BILLING_NOTIFY_SECRET`，再用 `action=notify` 联调，回调已按 `order_no` 幂等。后台 `/admin/billing` 已用 `test3` 做过浏览器回归，无需重复。
 1. 陆筒分享 W3 收尾：**测试站已全部跑通**（`/assets` 列表与详情、`/kb`、CMA 138 条、许可卡与下载链接均实测通过），按用户指示**生产暂缓**；后续动生产时再执行 `sql/2026_11_13_add_cleveland_source.sql`、发布 `crawler/sources/cleveland.php` 并跑一轮。`/kb` 译文落库仍需登录后人工验收（`SELECT ai_translation, ai_assisted FROM kb_entries WHERE id=1;`）；Openverse 已因 DNS 污染放弃、Smithsonian 因无媒体直链不接入，两份快照已写明结论（`docs/licenses/` 图源侧收口）
