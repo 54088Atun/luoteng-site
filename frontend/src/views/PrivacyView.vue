@@ -1,7 +1,9 @@
 <template>
-  <div>
-    <h1 class="section-title">内容与隐私说明</h1>
-    <p class="section-subtitle">我们收集什么、怎么用、哪些内容会离开本站</p>
+  <section class="article-page">
+    <header class="article-head">
+      <h1>内容与隐私说明</h1>
+      <p>我们收集什么、怎么用、哪些内容会离开本站</p>
+    </header>
 
     <div class="pv-container">
       <div class="pv-note">
@@ -9,16 +11,6 @@
         涉及第三方服务商的数据用途与保留期，<strong>以各服务商条款为准</strong>，本站不作承诺。
         最后更新：{{ UPDATED }}。
       </div>
-
-      <nav class="pv-toc" aria-label="目录">
-        <button
-          v-for="(t, i) in TOC"
-          :key="i"
-          type="button"
-          class="pv-toc-link"
-          @click="goTo(i + 1)"
-        >{{ t }}</button>
-      </nav>
 
       <!-- 1 -->
       <section id="s1" class="pv-section">
@@ -425,7 +417,7 @@
         </ul>
       </section>
     </div>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -434,79 +426,52 @@ const UPDATED = '2026-10-15'
 const SITE = 'www.luoteng.top'
 const OPERATOR = '陆筒工作室 / Luto Share'
 const ICP = '黔ICP备2025046386号-2'
-
-const TOC = [
-  '适用范围、运营者与联系方式',
-  '我们收集哪些信息、用于什么',
-  '内容会离开本站吗（逐条清单）',
-  '向第三方提供的个人信息清单',
-  '保存期限与到期处理',
-  '我们如何保护信息安全',
-  '我们不做什么',
-  '自动化决策与人工复核',
-  '你的权利、投诉与举报',
-  '未成年人',
-  'AI 生成内容的标识',
-  'Cookie 与浏览器本地存储',
-  '本说明的变更'
-]
-
-// 目录跳转用 scrollIntoView，不用 href="#sN"：
-// 本站为 createWebHistory，路由的 scrollBehavior 恒返回 { top: 0 }，
-// 纯 hash 变化会被当作一次导航处理，点目录会「跳回页面顶部」而不是滚到该节。
-function goTo(n: number) {
-  const el = document.getElementById('s' + n)
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
 </script>
 
 <style scoped>
-.pv-container {
-  max-width: 900px;
+/* ---------- 内容页骨架：文章流（对应知识详情页单列窄版心，不使用目录侧栏） ---------- */
+.article-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 760px;
   margin: 0 auto;
-  padding: 0 1rem 3rem;
+  padding: 8px 0 64px;
+  color: var(--text);
+}
+
+.article-head h1 {
+  margin: 0 0 6px;
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.article-head p {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.pv-container {
+  min-width: 0;
 }
 
 .pv-note {
-  background: var(--surface);
-  border: 1px solid var(--line);
+  padding: 14px 16px;
+  margin-bottom: 22px;
+  border: 1px solid var(--glass-line);
   border-left: 3px solid var(--accent);
-  border-radius: var(--radius);
-  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius-md);
+  background: var(--glass-bg);
   color: var(--text-dim);
   font-size: 0.9rem;
   line-height: 1.75;
-  margin-bottom: 1.2rem;
 }
 
 .pv-note strong {
   color: var(--text);
-}
-
-.pv-toc {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  padding: 0.8rem 1rem;
-  margin-bottom: 2rem;
-  border: 1px dashed var(--line-strong, var(--line));
-  border-radius: var(--radius);
-  font-size: 0.82rem;
-}
-
-.pv-toc-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: var(--text-dim);
-  cursor: pointer;
-  text-align: left;
-}
-
-.pv-toc-link:hover {
-  color: var(--accent);
-  text-decoration: underline;
 }
 
 .pv-section {
@@ -515,11 +480,13 @@ function goTo(n: number) {
 }
 
 .pv-section h2 {
-  font-size: 1.05rem;
-  color: var(--text);
-  margin-bottom: 0.75rem;
-  padding-bottom: 0.4rem;
+  margin: 0 0 0.8rem;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.4;
 }
 
 .pv-lead {
@@ -597,7 +564,12 @@ function goTo(n: number) {
   color: var(--text);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 640px) {
+  .article-page {
+    gap: 14px;
+    padding: 4px 0 48px;
+  }
+
   .pv-table {
     font-size: 0.82rem;
   }
@@ -606,8 +578,8 @@ function goTo(n: number) {
     white-space: normal;
   }
 
-  .pv-toc {
-    font-size: 0.78rem;
+  .pv-section {
+    margin-bottom: 1.8rem;
   }
 }
 </style>

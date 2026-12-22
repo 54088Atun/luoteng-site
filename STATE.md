@@ -4,7 +4,7 @@
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 > 本文只记状态与决策，不含服务器地址、凭据、面板路径。
 
-_最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交；**子批 9.4「五类表单页套投稿页居中单列骨架」已本地完成并通过三绿 + 375/768/1440/浅色实测，未提交、未部署**；子批 9.3 已提交 `455f814`、9.2 `c984b7f`、9.1 `b3828c1`，批次 0–8 提交至 `6897b85`，当前基线 `455f814`_
+_最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交；**子批 9.5「更新日志/隐私说明/会员额度三内容页套文章流骨架」已本地完成并通过三绿 + 375/768/1440/浅色实测，未提交、未部署**；子批 9.4 已提交 `eaac0b2`、9.3 `455f814`、9.2 `c984b7f`、9.1 `b3828c1`，批次 0–8 提交至 `6897b85`，当前基线 `eaac0b2`_
 
 ## 当前目标
 
@@ -12,7 +12,17 @@ _最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交�
 
 ## 已完成
 
-- [x] **2026-12-22 前端改版子批 9.4：五类表单页套投稿页居中单列骨架（本地完成，未提交）**
+- [x] **2026-12-22 前端改版子批 9.5：更新日志 / 隐私说明 / 会员额度三内容页套文章流骨架（本地完成，未提交）**
+  - 改 3 个文件：`frontend/src/views/ChangelogView.vue`、`PrivacyView.vue`、`PricingView.vue`；三文件 grep 十六进制/`rgba` 0 命中，无新依赖、无新组件、未改 `api/**`，接口与交互逻辑全部保留。
+  - 统一骨架（对应 `KbDetailView` 文章流：不加目录侧栏）：`.article-page` 居中单列（内容页 max-width 760，业务卡片页 `.pricing` max-width 1000）+ `.article-head`（clamp(28,3vw,40) 标题 + `--text-3` 副标题）→ 无目录、无 `section-title` 居中装饰。≤640px 间距收紧。
+  - ChangelogView：保留 `useChangelogApi().fetchList()`、加载/错误/空态与时间线（版本胶囊 + 标题 + mono 日期 + `pre-line` 正文），玻璃卡改用 `--glass-bg-soft`/`--radius-lg`，错误态文案改 `--state-error`，移除原 `#f66`；新增 glass 空/错/加载状态框。
+  - PrivacyView：按要求**移除目录导航**（删 `.pv-toc`、`TOC` 常量、`goTo()` 及旧注释），13 节正文与 5 张表格原样保留（含滚动容器 `.pv-table-wrap`）；诚实声明改为 `--glass-line` 玻璃卡 + accent 左描边；h2 统一为 1.15rem/800 + `--line` 下划线；≤640px 表格字号 0.82rem、首列允许换行；`#sN` 锚点 id 保留（无目录亦无害）。
+  - PricingView：**保留价格卡**与全部逻辑（套餐加载、当前套餐与用量、按月/按年切换、下单→模拟收银台→`mockPay`、兑换码、`useSeo`、`is_public !== 1 → /contact`、未登录跳登录），模板结构基本未动，样式全部 Token 化：移除 `#d9534f` / `#fff` / `rgba(...)`；`--state-error` 用于错误提示；周期切换改渐变胶囊 chip；`.plan` 玻璃卡（hot 用 accent 描边、current 内环）；CTA / 兑换按钮统一渐变胶囊 44px；收银台面板玻璃化，遮罩改 `color-mix(in srgb, var(--bg) 62%, transparent)` + blur（无硬编码色），**z-index 60 → 2000**（避免被 MobileTabBar 90 / ChatBot 1000 / NavBar 100 覆盖，属随页面一起的层级修正）；输入框 44px，移动端表单满宽。
+  - 验证：`npm run type-check`、`npm run lint`（--fix）、`node scripts/css-animation-lint.js`、`npm run build`（20.31s，仅既有 chunk 告警）均退出 0；`git diff --check` 干净。
+  - Chrome DevTools MCP 实测（dev `127.0.0.1:5196`，暗色 + reduced-motion，另切浅色）：375×812 三页 `.article-page`/`.pricing` 均 353 宽、`scrollWidth=375`；更新日志 21 张时间线卡、隐私页 13 节 + 5 表格（`.pv-toc` 不存在，表格在 353 内自适应无内滚）、定价页 3 张价格卡（353 宽，CTA 44px 中心命中；已登录显示当前套餐条）；切「按年」价格变为 ¥168/年、¥468/年并显示折合 ¥14/月、¥39/月，`cycle button.on` 为按年；768×1024 三页 `scrollWidth=768`、内容页 746 宽、价格卡 238 宽；1440×900 更新日志/隐私 760 宽居中（left 335）、定价 1000 宽居中（left 215）、3 张价格卡等宽 323（全屏下计划数据稍后才到，已二次等待确认）、`scrollWidth=1430`；更新日志切浅色截图复查正常；全程控制台 error/warn 为 0。
+  - 提交范围应仅显式添加上述 3 个 Vue 文件与 `STATE.md`；建议提交信息 `refactor(content): 更新日志与隐私/定价页统一文章流骨架`。
+
+- [x] **2026-12-22 前端改版子批 9.4：五类表单页套投稿页居中单列骨架（已提交 `eaac0b2`，未部署）**
   - 改 5 个文件：`frontend/src/views/ComplaintView.vue`、`ContactView.vue`、`ForgotPasswordView.vue`、`ResetPasswordView.vue`、`BindEmailView.vue`；全部保留原脚本逻辑（接口、字段、校验、倒计时、验证码、会话刷新、跳转），仅重排模板结构与样式；5 文件 grep 十六进制/`rgba` 0 命中，统一走 Token（颜色新增使用 `--state-error` 语义色、成功/强调 `--accent`、玻璃层 `--glass-*`），无新依赖、无新组件、未改 `api/**`。
   - 统一骨架（对齐投稿页 `AssetSubmitView` 的「页头 h1 + 副标题 → 居中单列表单卡 → 字段 → 主操作按钮」结构；按要求不带上传区与预览卡）：`.formpage` 居中单列（普通表单 max-width 640、认证类 `.formpage--auth` 480）→ `.formpage__head`（clamp(28,3vw,40) 标题 + `--text-3` 副标题）→ `.formcard` 玻璃卡（`--glass-line` 描边、`--radius-lg`、`--glass-bg`、`--shadow`、blur 18px）→ `.f-row/.f-label`（13px 加粗，必填星号 `--state-error`）→ `.f-input`（min-height 44px、`--radius-md`、聚焦 accent 描边+3px 光晕）→ `.f-btn--primary` 渐变胶囊按钮（44–46px 高，hover 上浮，focus-visible 描边，disabled 降透明）→ `.f-btn--ghost` 次按钮 → 错误文案 `--state-error`、成功文案 `--accent`。≤640px 卡片内边距 18px 16px、按钮撑满整行；≤480px 双按钮纵向堆叠；≤360px 验证码输入与图片上下堆叠；`prefers-reduced-motion` 关过渡/旋转动画。
   - 逐页：**投诉**保留关联素材框、类型 select、联系方式、说明计数、证据链接、回执卡（改为玻璃卡 + 渐变对勾圆标 + `再提交一条`）、底部 `/contact` 说明；**联系**保留邮箱卡（`mailto:3232762850@qq.com`，玻璃卡 + icon 方块）、反馈表单（内容/联系方式/验证码图片或算术题/刷新提示）、`/changelog` 相关卡；**忘记密码**保留成功态（对勾、提示列表、返回登录/再试一次）、邮箱+验证码、限流倒计时按钮文案；**重置密码**保留缺参/校验中（accent 旋转 spinner，reduced-motion 停止旋转）/成功/失效四态与表单（新密码、确认、显示密码勾选 44px、提示），副标题随状态切换；**绑定邮箱**保留 未登录/已验证/待重发/待绑定 四态、重发与更换邮箱、跳过链接（44px）。
@@ -484,7 +494,7 @@ _最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交�
 
 ## 下一步
 
-**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0–8 已提交（末尾为 `4cd2dac` / `6897b85`），子批 9.1 `b3828c1`、9.2 `c984b7f`、9.3 `455f814` 已提交。子批 9.4 五类表单页已本地完成并通过三绿、375/768/1440/浅色实测，等待显式提交（白名单仅 `frontend/src/views/ComplaintView.vue`、`ContactView.vue`、`ForgotPasswordView.vue`、`ResetPasswordView.vue`、`BindEmailView.vue` 与 `STATE.md`，建议提交信息 `refactor(forms): 五类表单页统一投稿页居中单列骨架`）。提交后继续 9.5 内容页（`ChangelogView` / `PrivacyView` / `PricingView` 套知识详情文章流骨架、去目录侧栏，定价页保留价格卡）：先读三个页面与 `KbDetailView` 骨架，保持数据接口与购买/兑换逻辑不变；仍一组一停、验证后等显式提交。9.6（消息）/9.7（404/维护）随后依次推进。**
+**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0–8 已提交（末尾为 `4cd2dac` / `6897b85`），子批 9.1 `b3828c1`、9.2 `c984b7f`、9.3 `455f814`、9.4 `eaac0b2` 已提交。子批 9.5 三内容页已本地完成并通过三绿、375/768/1440/浅色实测，等待显式提交（白名单仅 `frontend/src/views/ChangelogView.vue`、`PrivacyView.vue`、`PricingView.vue` 与 `STATE.md`，建议提交信息 `refactor(content): 更新日志与隐私/定价页统一文章流骨架`）。提交后继续 9.6 消息与通知（`MessagesView` / 通知下拉或通知页套个人中心列表骨架，保持已读/删除/分页接口不变）：先读页面与相关接口；仍一组一停、验证后等显式提交。9.7（404 / 维护页）随后收尾。**
 
 0. **W10 上线前置（硬顺序）**：发布新代码前先执行 `php scripts/billing_migrate.php --yes`（或 mysql 跑 `sql/2026_11_14_billing.sql`），否则 `/pricing` 能看、下单与兑换会 500；「会员」是 `NavBar` 的全局固定入口，发布节奏必须跟迁移一致。真实支付（支付宝 / 微信）仍需商户资质与密钥：接之前先配 `BILLING_NOTIFY_SECRET`，再用 `action=notify` 联调，回调已按 `order_no` 幂等。后台 `/admin/billing` 已用 `test3` 做过浏览器回归，无需重复。
 1. 陆筒分享 W3 收尾：**测试站已全部跑通**（`/assets` 列表与详情、`/kb`、CMA 138 条、许可卡与下载链接均实测通过），按用户指示**生产暂缓**；后续动生产时再执行 `sql/2026_11_13_add_cleveland_source.sql`、发布 `crawler/sources/cleveland.php` 并跑一轮。`/kb` 译文落库仍需登录后人工验收（`SELECT ai_translation, ai_assisted FROM kb_entries WHERE id=1;`）；Openverse 已因 DNS 污染放弃、Smithsonian 因无媒体直链不接入，两份快照已写明结论（`docs/licenses/` 图源侧收口）
