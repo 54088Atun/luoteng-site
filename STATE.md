@@ -4,7 +4,7 @@
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 > 本文只记状态与决策，不含服务器地址、凭据、面板路径。
 
-_最后更新：2026-12-22　前端改版批次 7「素材详情许可优先信息栏」已本地完成并通过三绿，**未提交、未部署**；批次 6 已提交 `47b1913`，当前基线 `47b1913`_
+_最后更新：2026-12-22　前端改版批次 8「移动端底部四格导航」已本地完成并通过三绿 + 375/768/1440 实测，**未提交、未部署**；批次 0–7 已提交（批次 7 为 `4cd2dac`），当前基线 `4cd2dac`_
 
 ## 当前目标
 
@@ -12,7 +12,17 @@ _最后更新：2026-12-22　前端改版批次 7「素材详情许可优先信�
 
 ## 已完成
 
-- [x] **2026-12-22 前端改版批次 7：素材详情 `/assets/:id` 许可优先重排（本地完成，未提交）**
+- [x] **2026-12-22 前端改版批次 8：移动端底部四格导航（本地完成，未提交）**
+  - 新增 `frontend/src/components/MobileTabBar.vue`：仅 `≤639px` 显示的 fixed 底部 `<nav>`，四格等宽（`repeat(4, minmax(0,1fr))`）为「素材 `/assets` · 知识 `/kb` · 小玩意 `/extras` · 我的 `/profile`」，内联 SVG 图标无新依赖；激活判定为精确或前缀匹配，「我的」同时承接 `/messages`（未登录访问 `/messages` 会被路由守卫重定向到登录态首页，属既有行为）；激活项用 `--accent` 图标/文字/顶部小圆点 + `aria-current="page"`，每项 `min-height:48px`，`:active` 缩放与 `:focus-visible` 描边齐备，并尊重 `prefers-reduced-motion`。
+  - 组件内非 scoped 样式定义共享变量 `:root{--mobile-tabbar-height:64px}`，`≥640px` 置 `0px`；tab 自身高度 `calc(64px + env(safe-area-inset-bottom))` 且 `padding-bottom: env(safe-area-inset-bottom)`，安全区由 tab 统一处理。`DefaultLayout.vue` 在 `<FooterBar>` 后挂载 `<MobileTabBar>`（位于 `ChatBot` 前），并在 `≤639px` 给 `.app-wrapper` 加 `padding-bottom: calc(var(--mobile-tabbar-height,64px) + env(safe-area-inset-bottom))`，保证页脚最后一行滚到底时停在 tab 上沿。
+  - `NavBar.vue` 汉堡抽屉保留全部次级入口：动态主导航（首页/素材库/助手/知识库/联系我们）+ 固定「会员 `/pricing`」与登录后「个人中心」之外，新增 `.nav-secondary-mobile` 分组承载「隐私说明 `/privacy` · 更新日志 `/changelog`」与兜底「联系我们 `/contact`」；用 `hasPrimaryContact` 计算属性检测动态导航是否已含 `/contact`，已含则不重复渲染，后台精简导航时由该组兜底。分组默认 `display:none`，`≤900px` 抽屉内 grid 纵列，链接最小高度 44px 并带 hover/active/focus-visible 样式。
+  - 联动避让（均为本批遮挡实测后的必要修正，未做批次 9 的页面模板改造）：①`ChatBot.vue` 在 `≤639px` 把浮球 `bottom` 改为 `calc(64px + safe-area + 12px)`，不再被 tab 盖住「我的」；②`BackToTop.vue` 在 `≤639px` 把 `bottom` 改为 `calc(64px + safe-area + 78px)`，居于上抬后浮球上方；③`AssetDetailView.vue` 在 `≤639px` 让 fixed 操作条 `bottom: calc(64px + safe-area)` 叠在 tab 正上方、自身不再重复加安全区内边距，右侧预留由 82px 增至 96px 避开上抬后的聊天宠物，并给 `.detail` 补足底部留白；另新增一个非 scoped 样式块，用 `.app-wrapper:has(.mobile-action-bar)` 在 `≤760px` 给外层布局补 `calc(var(--mobile-tabbar-height,0px) + 78px + safe-area)`，修复批次 7 遗留的「详情滚到底页脚备案行被固定操作条盖住」（`≤760` 且 `>639` 无 tab 时同样生效）；④`AssistantView.vue` 的 sticky `.assistant-composer` 在 `≤639px` 增加 `bottom: calc(64px + safe-area)`。
+  - 验证：`npm run type-check`、`npm run lint`（`--fix` 未触碰白名单外文件）、`node scripts/css-animation-lint.js`、最终 `npm run build`（45.05s）均退出 0，仅既有 chunk 体积告警。
+  - Chrome DevTools MCP 实测（dev `127.0.0.1:5191`，暗色 + reduced-motion）：375×812 首页 tabbar `display:grid`、top=748/高 64，四项均 93.8×63（≥44px），四个中心点 `elementFromPoint` 均命中自身链接；真实点击依次进入 `/assets` `/kb` `/extras` `/profile`，对应项加 `is-active` 与 `aria-current="page"`，全程 `scrollWidth=375`。汉堡抽屉 `z-index:99`、遮罩 98 均高于 tabbar 90，打开时 tab 被遮罩盖住不可误点；次级链接 44px 高、中心点命中。`/assets/3233` 操作条 679–748 与 tabbar 748–812 无缝叠放，下载/收藏与四个 tab 中心点全部命中；滚到底后页脚备案行 bottom≈639 < 操作条顶 679，收藏按钮 right=279 < 聊天宠物 left=285（6px 间隙）；`/assets/2381` 复测无横向溢出。`/assistant` composer 计算 `bottom=64px`、输入框中心点命中、ChatBot 浮球按批次 4 隐藏。首页滚到底页脚末行 bottom=692 < tab 顶 748，聊天宠物 bottom=736 < 748，「我的」中心命中其内部图标。768×1024：tabbar `display:none`、变量 `0px`、汉堡仍显示（≤900 断点）、`scrollWidth=768`；1440×900：tabbar/汉堡/次级组均隐藏、`.nav-links` flex、`scrollWidth=1430`（滚动条占位，无横向滚动）。控制台仅 vite/pinia debug/log，无 error/warn。
+  - 备注：实测截图底部中央的「V | 准星」药丸是 Vue DevTools 开发态浮动锚点（`.vue-devtools__panel`），生产构建不存在，不属于本组件；未对其做避让。
+  - 提交范围应显式添加 `frontend/src/components/MobileTabBar.vue`、`frontend/src/components/NavBar.vue`、`frontend/src/layouts/DefaultLayout.vue`、`frontend/src/components/ChatBot.vue`、`frontend/src/components/BackToTop.vue`、`frontend/src/views/AssetDetailView.vue`、`frontend/src/views/AssistantView.vue` 与 `STATE.md`；提交信息沿用施工提示词：`feat(mobile): 新增底部四格导航，主路径一级化`。
+
+- [x] **2026-12-22 前端改版批次 7：素材详情 `/assets/:id` 许可优先重排（已提交 `4cd2dac`，未部署）**
   - 主改 `frontend/src/views/AssetDetailView.vue`（约 776 增/62 删，含样式与脚本），并向后兼容扩展 `frontend/src/components/LicenseBadge.vue`：新增可选 `label` 与 `lg` 尺寸；不传新 props 的既有 `sm/md` 调用保持原文案与尺寸。原因是原组件只有固定四态文案，无法准确承载详情页顶部「可商用 / 需署名」两个独立结论；本批未改 `api/**`。
   - 信息栏顺序按施工提示词重排：顶部两枚 36px 大号 `LicenseBadge`（商业结论用 `free/personal` 色调，署名结论用 `attribution/public` 色调）→ 标题 + 原 AI 翻译入口 → 来源 · 许可名 · 日期元信息 → 2×2 许可速查（可商用 / 需署名 / 可修改 / 可再分发，每格图标、标签、说明、是/否）→ 引用格式代码块 + 复制按钮（成功切「已复制」2 秒，失败给手动复制提示与 `execCommand` 兜底）→ 渐变主按钮「下载原图」与描边次按钮「查看原许可」→ 保留类型/尺寸/大小规格、投诉、标签、打包导出、点赞/收藏/评论与 AI 翻译。
   - 引用文本由当前真实 `asset/source/license` 元数据生成：作者、年份、标题、类型、来源、`source_url`、许可名；署名型许可额外附加后端 `license.attribution_text`（如 Apache NOTICE / CC BY 模板），复制内容与页面许可义务一致。实测 `/assets/2381` 复制文本包含「齐奉飞. 信号 [图标] … 许可：Apache-2.0. 署名要求：信号 · 齐奉飞 · Apache-2.0（保留 NOTICE）」；`/assets/3233` 的 CC0 文本包含 Cleveland 来源与 CC0 1.0 名称。
@@ -436,7 +446,7 @@ _最后更新：2026-12-22　前端改版批次 7「素材详情许可优先信�
 
 ## 下一步
 
-**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0–6 已提交（`e1cc7ee` / `2958ec6` / `f1d421b` / `700b830` / `f404d56` / `1b512b6` / `47b1913`）；批次 7 已本地完成并通过验证，等待显式提交；提交后开始批次 8（`NavBar.vue` 或新增 `MobileTabBar.vue`：<640px 底部四格 tab、当前路由高亮、汉堡保留次级入口、安全区与内容底部避让），不跨批混入页面改造。**
+**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0–7 已提交（`e1cc7ee` / `2958ec6` / `f1d421b` / `700b830` / `f404d56` / `1b512b6` / `47b1913` / `4cd2dac`）；批次 8 已本地完成并通过三绿与 375/768/1440 实测，等待显式提交（白名单：`MobileTabBar.vue`、`NavBar.vue`、`DefaultLayout.vue`、`ChatBot.vue`、`BackToTop.vue`、`AssetDetailView.vue`、`AssistantView.vue`、`STATE.md`，提交信息 `feat(mobile): 新增底部四格导航，主路径一级化`）；提交后进入批次 9：其余页面套用素材库/个人中心/投稿页/知识详情/单卡片骨架，按设计方案映射表分批提交，不跨批混入无关改造。**
 
 0. **W10 上线前置（硬顺序）**：发布新代码前先执行 `php scripts/billing_migrate.php --yes`（或 mysql 跑 `sql/2026_11_14_billing.sql`），否则 `/pricing` 能看、下单与兑换会 500；「会员」是 `NavBar` 的全局固定入口，发布节奏必须跟迁移一致。真实支付（支付宝 / 微信）仍需商户资质与密钥：接之前先配 `BILLING_NOTIFY_SECRET`，再用 `action=notify` 联调，回调已按 `order_no` 幂等。后台 `/admin/billing` 已用 `test3` 做过浏览器回归，无需重复。
 1. 陆筒分享 W3 收尾：**测试站已全部跑通**（`/assets` 列表与详情、`/kb`、CMA 138 条、许可卡与下载链接均实测通过），按用户指示**生产暂缓**；后续动生产时再执行 `sql/2026_11_13_add_cleveland_source.sql`、发布 `crawler/sources/cleveland.php` 并跑一轮。`/kb` 译文落库仍需登录后人工验收（`SELECT ai_translation, ai_assisted FROM kb_entries WHERE id=1;`）；Openverse 已因 DNS 污染放弃、Smithsonian 因无媒体直链不接入，两份快照已写明结论（`docs/licenses/` 图源侧收口）
@@ -455,6 +465,7 @@ _最后更新：2026-12-22　前端改版批次 7「素材详情许可优先信�
 |---|---|---|
 | 新许可快捷问题在无 AI 的 FAQ 兜底中答非所问 | `faq_groups()` 按数组顺序首个关键词命中即返回；「商用被投诉了怎么办」先命中「商用」，CC0/CC BY 区别问没有对应关键词 | 主路径 SSE/AI 不受影响；若要严格验收离线兜底，需单独修改 `api/chatbot_prompt_lib.php` 的关键词或匹配优先级，前端批次不越界改 `api/**` |
 | LicenseBadge 浅色态直接使用 `--lic-free` / `--lic-attribution` 时对比度不足 | 10% 同色透明底会同时压暗衬底；实测 free 3.74、attribution 4.06，低于 4.5:1 | 组件浅色态用 `color-mix(in srgb, var(--lic-*) ..., var(--text))` 加深；新增许可徽章必须在真实透明底上复测，不能只对纯白底计算 |
+| 移动端固定底栏互相遮挡（批次 8） | `MobileTabBar`（z-90，≤639px）、详情操作条（z-50，≤760px）、ChatBot（z-1000）、BackToTop（z-900）各自 `bottom:0/14` 定位；固定元素不占文档流，页面内 padding 推不到布局外层的 FooterBar | 统一消费 `--mobile-tabbar-height`（64px，≥640px 为 0）+ `env(safe-area-inset-bottom)`；详情页用 `.app-wrapper:has(.mobile-action-bar)` 在外层补操作条高度；新增任何移动端 fixed 底栏必须在 375px 做 `elementFromPoint` 命中与滚到底页脚检查 |
 | Playwright MCP 启动 Chromium 失败，提示缺少 `chromium_headless_shell-1200` | 本机 Playwright 浏览器二进制未安装或版本已更新 | 不为单次视觉检查新增安装；改用 Chrome DevTools MCP 连接本机 Chrome，或在明确需要时执行 `npx playwright install chromium` |
 | 生产首页 `/` 301 跳回自身，`/assets`、`/kb` 正常 | 阿里云 CDN 缓存了早期回源 80 时产生的 301；源站现在 https 直出 200、回源端口 443 | 在 CDN 控制台刷新根 URL `/`，不要删源站配置；判断依据看 `x-cache: HIT` 与 `location: https://luoteng.top/` |
 | 后台按钮报「服务器响应异常（非 JSON）」，接口 400 | 阿里云 CDN 不接受 PATCH，直接回 `400` + `X-Swift-Error: request parse msg error`，请求未到 PHP | 前端统一走 `POST + X-HTTP-Method-Override`（`useApi` 已封装），后端 `api/config.php` 入口还原方法；新增写接口不要用 PATCH + 自定义 fetch 绕开该封装 |

@@ -1378,4 +1378,11 @@ if (initial) void send(initial)
     padding-bottom: var(--space-4);
   }
 }
+
+/* 批次 8：<=639px 底部四格 tab 常驻，吸底输入区上抬到 tab 与安全区之上 */
+@media (max-width: 639px) {
+  .assistant-composer {
+    bottom: calc(var(--mobile-tabbar-height, 64px) + env(safe-area-inset-bottom));
+  }
+}
 </style>

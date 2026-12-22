@@ -105,6 +105,14 @@
           @click="closeMenu"
         >个人中心<i>Me</i></router-link>
       </div>
+
+      <!-- 移动端汉堡菜单保留次级入口；主导航四格已下沉为 MobileTabBar。
+           「联系我们」已在动态主导航中时不重复渲染，主导航被后台精简时由此兜底。 -->
+      <div class="nav-secondary-mobile" aria-label="次级导航">
+        <router-link v-if="!hasPrimaryContact" to="/contact" @click="closeMenu">联系我们</router-link>
+        <router-link to="/privacy" @click="closeMenu">隐私说明</router-link>
+        <router-link to="/changelog" @click="closeMenu">更新日志</router-link>
+      </div>
     </div>
   </nav>
 </template>
@@ -154,6 +162,11 @@ const EN_HINTS: Record<string, string> = {
   首页: 'Home', 素材库: 'Assets', 小筒助手: 'Assistant', 知识库: 'KB', 联系我们: 'Contact'
 }
 const enHint = (nav: NavItem): string => EN_HINTS[nav.label] || ''
+
+// 动态主导航是否已承载 /contact，避免汉堡抽屉里出现两个「联系我们」
+const hasPrimaryContact = computed(() =>
+  navItems.value.some((nav) => nav.type !== 'external' && nav.path === '/contact')
+)
 
 async function loadNav(): Promise<void> {
   try {
@@ -947,6 +960,51 @@ async function logoutAndClose(): Promise<void> {
 
   .nav-links a.active {
     color: var(--accent);
+  }
+}
+
+/* 次级入口组：桌面端完全隐藏；<=900px 汉堡抽屉内以分组列表呈现 */
+.nav-secondary-mobile {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .nav-secondary-mobile {
+    display: grid;
+    gap: 2px;
+    margin-top: 0.7rem;
+    padding: 0.55rem 0 0.25rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .nav-secondary-mobile a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0.55rem 0.9rem;
+    border-radius: 12px;
+    color: var(--text-dim);
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+      color var(--dur-fast, 160ms) var(--ease-out, ease),
+      background var(--dur-fast, 160ms) var(--ease-out, ease);
+  }
+
+  .nav-secondary-mobile a:active {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
+  .nav-secondary-mobile a:hover,
+  .nav-secondary-mobile a:focus-visible {
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+
+  .nav-secondary-mobile a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
   }
 }
 </style>

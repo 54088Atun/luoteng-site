@@ -1766,6 +1766,13 @@ onBeforeUnmount(() => {
   }
 }
 
+/* 批次 8：<=639px 底部四格 tab 常驻，浮球上抬到 tab 与安全区之上 */
+@media (max-width: 639px) {
+  .chatbot {
+    bottom: calc(var(--mobile-tabbar-height, 64px) + env(safe-area-inset-bottom) + 12px);
+  }
+}
+
 /* ---------- 极光玻璃皮肤 ---------- */
 .chat-panel {
   border: 1px solid var(--glass-line);

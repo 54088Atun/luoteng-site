@@ -1612,6 +1612,20 @@ onMounted(async () => {
   }
 }
 
+/* 批次 8：<=639px 底部四格 tab 常驻，详情操作条叠在 tab 正上方，安全区交给 tab 处理 */
+@media (max-width: 639px) {
+  .detail {
+    padding-bottom: calc(var(--mobile-tabbar-height, 64px) + 82px + env(safe-area-inset-bottom));
+  }
+
+  .mobile-action-bar {
+    bottom: calc(var(--mobile-tabbar-height, 64px) + env(safe-area-inset-bottom));
+    /* 聊天浮球上抬后仍位于操作条右侧高度带内，按 76px 球宽 + 14px 右边距 + 间隙预留 */
+    padding-right: 96px;
+    padding-bottom: 10px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .detail__primary-action,
   .detail__secondary-action,
@@ -1622,6 +1636,16 @@ onMounted(async () => {
   .detail__primary-action:hover:not(:disabled),
   .detail__secondary-action:hover:not(:disabled) {
     transform: none;
+  }
+}
+</style>
+
+<style>
+/* 非 scoped：详情页存在固定操作条时，给外层布局补足等量底部留白，
+   避免页脚备案行在滚到底时被操作条/底部 tab 盖住 */
+@media (max-width: 760px) {
+  .app-wrapper:has(.mobile-action-bar) {
+    padding-bottom: calc(var(--mobile-tabbar-height, 0px) + 78px + env(safe-area-inset-bottom));
   }
 }
 </style>

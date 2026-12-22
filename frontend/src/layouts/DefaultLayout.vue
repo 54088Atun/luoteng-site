@@ -11,6 +11,7 @@
       </transition>
     </main>
     <FooterBar />
+    <MobileTabBar />
     <ChatBot />
     <BackToTop />
   </div>
@@ -21,6 +22,7 @@ import { computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import NavBar from '@/components/NavBar.vue'
 import FooterBar from '@/components/FooterBar.vue'
+import MobileTabBar from '@/components/MobileTabBar.vue'
 import ChatBot from '@/components/ChatBot.vue'
 import BackToTop from '@/components/BackToTop.vue'
 import Fireworks from '@/components/Fireworks.vue'
@@ -103,6 +105,13 @@ onUnmounted(() => {
 
   .main-content--wide {
     padding: 0;
+  }
+}
+
+/* 移动端固定四格 tab：在整个文档流末尾补等高空间，保证页脚最后一行不被遮挡 */
+@media (max-width: 639px) {
+  .app-wrapper {
+    padding-bottom: calc(var(--mobile-tabbar-height, 64px) + env(safe-area-inset-bottom));
   }
 }
 </style>

@@ -142,6 +142,13 @@ onUnmounted(() => {
   }
 }
 
+/* 批次 8：避开底部四格 tab（64 + 安全区），并居于上抬后的聊天浮球上方 */
+@media (max-width: 639px) {
+  .back-to-top {
+    bottom: calc(var(--mobile-tabbar-height, 64px) + env(safe-area-inset-bottom) + 78px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .back-to-top {
     transition: none;
