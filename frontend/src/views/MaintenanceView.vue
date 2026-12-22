@@ -58,6 +58,10 @@
           正在加紧处理，请稍候回来看看
         </p>
 
+        <div class="mnt-actions">
+          <router-link to="/" class="mnt-home">返回首页</router-link>
+        </div>
+
         <!-- 等待间隙 · 公益轻量入口 -->
         <div class="welfare">
           <button type="button" class="welfare-toggle" :aria-expanded="welfareOpen" @click="welfareOpen = !welfareOpen">
@@ -186,8 +190,8 @@ onBeforeUnmount(() => {
   overflow-y: auto;
   color: var(--text);
   background:
-    radial-gradient(900px 420px at 12% 0%, rgba(140, 180, 197, 0.18), transparent 60%),
-    radial-gradient(820px 460px at 100% 100%, rgba(201, 169, 110, 0.18), transparent 55%),
+    radial-gradient(900px 420px at 12% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 60%),
+    radial-gradient(820px 460px at 100% 100%, color-mix(in srgb, var(--accent2) 18%, transparent), transparent 55%),
     var(--bg);
 }
 
@@ -211,7 +215,7 @@ onBeforeUnmount(() => {
   height: 340px;
   left: -90px;
   top: -90px;
-  background: radial-gradient(circle, rgba(140, 180, 197, 0.45), transparent 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 45%, transparent), transparent 70%);
   animation: float 11s ease-in-out infinite;
 }
 
@@ -220,7 +224,7 @@ onBeforeUnmount(() => {
   height: 300px;
   right: -80px;
   bottom: -80px;
-  background: radial-gradient(circle, rgba(201, 169, 110, 0.4), transparent 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent2) 40%, transparent), transparent 70%);
   animation: float 13s ease-in-out infinite reverse;
 }
 
@@ -229,7 +233,7 @@ onBeforeUnmount(() => {
   height: 160px;
   left: 58%;
   top: 12%;
-  background: radial-gradient(circle, rgba(140, 180, 197, 0.3), transparent 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%);
   animation: float 9s ease-in-out infinite;
 }
 
@@ -242,11 +246,11 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(rgba(120, 130, 140, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(120, 130, 140, 0.05) 1px, transparent 1px);
+    linear-gradient(color-mix(in srgb, var(--text) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--text) 5%, transparent) 1px, transparent 1px);
   background-size: 42px 42px;
-  mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.7), transparent 80%);
-  -webkit-mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.7), transparent 80%);
+  mask-image: radial-gradient(ellipse at center, color-mix(in srgb, var(--text) 70%, transparent), transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse at center, color-mix(in srgb, var(--text) 70%, transparent), transparent 80%);
 }
 
 .mnt-body {
@@ -262,7 +266,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 1.4rem;
+  margin: auto 0 1.4rem;
 }
 
 .mnt-logo img {
@@ -296,14 +300,14 @@ onBeforeUnmount(() => {
 .mnt-card {
   width: 100%;
   max-width: 640px;
-  border-radius: 24px;
   padding: 2.2rem 1.8rem 1.6rem;
-  text-align: center;
-  background: color-mix(in srgb, var(--surface) 74%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-lg);
+  background: var(--glass-bg);
   box-shadow: var(--shadow);
   -webkit-backdrop-filter: blur(18px) saturate(150%);
   backdrop-filter: blur(18px) saturate(150%);
+  text-align: center;
 }
 
 .mnt-icon {
@@ -441,6 +445,36 @@ onBeforeUnmount(() => {
   animation: spin 0.9s linear infinite;
 }
 
+.mnt-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.4rem;
+}
+
+.mnt-home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 180px;
+  min-height: 46px;
+  padding: 0 1.8rem;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: var(--accent-ink);
+  box-shadow: 0 12px 28px -14px var(--accent-glow);
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition:
+    transform var(--dur-base) var(--ease-soft),
+    box-shadow var(--dur-base) var(--ease-soft);
+}
+
+.mnt-home:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 32px -14px var(--accent-glow);
+}
+
 /* 公益 */
 .welfare {
   margin-top: 1.5rem;
@@ -518,7 +552,7 @@ onBeforeUnmount(() => {
 }
 
 .mnt-foot {
-  margin-top: auto;
+  margin: 0 0 auto;
   padding-top: 1.4rem;
   text-align: center;
 }
@@ -543,13 +577,23 @@ onBeforeUnmount(() => {
   border-color: var(--accent);
 }
 
+.mnt-home:focus-visible,
+.welfare-toggle:focus-visible,
+.welfare-links a:focus-visible,
+.mnt-admin:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
 @media (max-width: 520px) {
   .mnt-card {
     padding: 1.6rem 1rem 1.2rem;
-    border-radius: 20px;
   }
   .mnt-title {
     font-size: 1.45rem;
+  }
+  .mnt-home {
+    width: 100%;
   }
   .cd-seg {
     min-width: 56px;
@@ -567,6 +611,16 @@ onBeforeUnmount(() => {
   .orb,
   .spinner {
     animation: none;
+  }
+
+  .mnt-home,
+  .welfare-toggle,
+  .welfare-links a {
+    transition: none;
+  }
+
+  .mnt-home:hover {
+    transform: none;
   }
 }
 </style>

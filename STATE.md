@@ -4,7 +4,7 @@
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 > 本文只记状态与决策，不含服务器地址、凭据、面板路径。
 
-_最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交；**子批 9.6「消息页与通知铃铛套个人中心骨架」已本地完成并通过三绿 + 375/768/1440/浅色实测，未提交、未部署**；子批 9.5 已提交 `7bc2668`、9.4 `eaac0b2`、9.3 `455f814`、9.2 `c984b7f`、9.1 `b3828c1`，批次 0–8 提交至 `6897b85`，当前基线 `7bc2668`_
+_最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交；**子批 9.7「404 与维护页套居中单卡片骨架」已本地完成并通过三绿 + 375/768/1440/浅暗主题实测，未提交、未部署**；子批 9.6 已提交 `901ea32`、9.5 `7bc2668`、9.4 `eaac0b2`、9.3 `455f814`、9.2 `c984b7f`、9.1 `b3828c1`，批次 0–8 提交至 `6897b85`，当前基线 `901ea32`_
 
 ## 当前目标
 
@@ -12,14 +12,22 @@ _最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交�
 
 ## 已完成
 
-- [x] **2026-12-22 前端改版子批 9.6：消息页与通知铃铛套个人中心骨架（本地完成，未提交）**
+- [x] **2026-12-22 前端改版子批 9.7：404 与维护页套居中单卡片骨架（本地完成，未提交）**
+  - 改 2 个文件：`frontend/src/views/NotFoundView.vue`、`MaintenanceView.vue`；未改 `api/**`、路由、`useMaintenance` 或依赖，两文件 grep 十六进制/`rgba` 0 命中。
+  - NotFoundView：新增 `.nf-shell` 居中玻璃单卡，将原麻将牌插画、标题、说明与操作全部收进卡片，移除重复底部返回链接；牌面、文字与光效全部改用 `--surface` / `--bg` / `--accent` / `--accent2` / `--glass-*` + `color-mix`，不再按暗色另写硬编码色。主按钮改 accent→accent2 渐变、46px、focus-visible，素材库次按钮保留；hover 与 reduced-motion 齐备。
+  - MaintenanceView：品牌、主卡与页脚作为一组垂直居中（自动 margin，内容超高时自动归零不裁顶），主卡统一玻璃 Token；新增 46px 渐变「返回首页」。公告、倒计时、15 秒轮询、开放后自动回首页、管理员入口、公益折叠与 4 个外链原逻辑保留；背景光斑、网格和 mask 的 `rgba` 全改 Token `color-mix`，补 focus-visible 与 reduced-motion。
+  - 验证：`npm run lint`（--fix）、`npm run type-check`、`node scripts/css-animation-lint.js`、`npm run build`（13.35s，仅既有动态导入/chunk 告警）均退出 0；两文件 `git diff --check` 干净，lint 后无计划外变更。
+  - Chrome DevTools MCP 实测（dev `127.0.0.1:5198`，reduced-motion）：404 在 375×812 暗色下单卡 321×461、两个按钮均 113×46 且中心命中、`scrollWidth=375`，点击「回到首页」实际到 `/`；768×1024 浅色单卡 580×526、`scrollWidth=768`；1440×900 浅色单卡 580×555、left 425、`scrollWidth=1430 ≤ 1440`。维护页通过浏览器 initScript 模拟闭站响应（不改后端或数据库）：375×812 暗色主卡 345×562、回首页 313×46 且中心命中，公告与四段倒计时正常，公益展开后 4 个外链齐全、仅纵向滚动且 `scrollWidth=375`；768×1024 浅色主卡 640×570、1440×900 暗色主卡 640×599 且水平居中误差 0，回首页均 46px。维护页按钮已实际点击到 `/`，闭站时仍由维护页接管属原设计；齿轮/光斑在 reduced-motion 下停止，所有正常路径控制台 error/warn 为 0。
+  - 提交范围仅显式添加上述 2 个 Vue 文件与 `STATE.md`；建议提交信息 `refactor(frontend): 404 与维护页统一居中单卡片骨架`。
+
+- [x] **2026-12-22 前端改版子批 9.6：消息页与通知铃铛套个人中心骨架（已提交 `901ea32`，未部署）**
   - 改 2 个文件：`frontend/src/views/MessagesView.vue`、`frontend/src/components/MessageBell.vue`；本批 diff 未改 `api/**`、`frontend/src/api/notifications.ts`、路由或依赖，两文件 grep 十六进制/`rgba` 0 命中。
   - MessagesView 套个人中心骨架：全局居中 `section-title` + 880px 版心 → 玻璃概览头卡（渐变铃铛圆标、消息说明、当前分类总数/已加载未读两项统计、全部已读主按钮）→ 渐变激活的分类胶囊 → 单列消息流玻璃卡（类型 chip、mono 时间、明确未读圆点、标题、两行摘要/展开全文）→ 已显示计数与加载更多；空态/登录门禁改图标玻璃卡。≤640px 头卡与统计纵向排布、操作 44px，≤380px 三分类等宽；hover/focus/reduced-motion 齐备。
   - 消息逻辑保留：脚本仅新增 `unreadLoaded` computed 用于概览统计；`api.list({page,per_page,kind})`、`markRead`、`markAllRead`、分类切换、展开/链接跳转、登录 watch、分页加载全部沿用原实现，未新增删除接口或伪造数据。
   - MessageBell 同步 Token：未读角标改 `--state-error` + `--bg`，弹层/即时提示改 `--glass-bg`、`--glass-line`、`--radius-lg`、`--shadow`，投稿 chip 改 `--lic-attribution(-bg)`；未读行有淡 accent 底，铃铛/消息/关闭/页脚按钮补 focus-visible，面板与 toast 动画补 reduced-motion。30s 轮询、8 条最近消息、未读数修正、全部已读和跳转逻辑未改。
   - 验证：最终 `npm run type-check`、`npm run lint`（--fix）、`node scripts/css-animation-lint.js`、`npm run build`（13.90s，仅既有动态导入/chunk 告警）均退出 0；两文件 `git diff --check` 干净。
   - Chrome DevTools MCP 实测（dev `127.0.0.1:5197`，暗色 + reduced-motion，另用 ThemeToggle 切浅色）：375×812 概览卡/消息卡 353 宽，统计各 153×77、分类各 112×42 且中心命中，`scrollWidth=375`；全部/公告/投稿审核分别实测 10/21、2/2、10/19，连续加载更多到 20/21、21/21 后显示已全部加载；移动铃铛 343×467（left 16 / right 359）、8 行、面板内无横向溢出、查看全部命中。768×1024 页面与消息卡 736 宽，概览 127 高，统计与全部已读不重叠，`scrollWidth=758 ≤ 768`（滚动条占位）；1440×900 页面 880 宽居中（left 275），消息卡 880，桌面铃铛 320 宽/8 行，`scrollWidth=1430 ≤ 1440`。浅色玻璃卡、文字与投稿 chip 计算色正常；角标 `--state-error`/`--bg` 对比度浅色 6.19:1、暗色 7.57:1；控制台 error/warn 为 0。当前账号真实 21 条均已读（铃铛未读也是 0），故未伪造未读数据或执行写状态操作，未读点做模板/样式核验。
-  - 提交范围仅显式添加上述 2 个 Vue 文件与 `STATE.md`；建议提交信息 `refactor(messages): 消息页与通知铃铛套用个人中心骨架`。
+  - 提交已落实为 `901ea32`，范围仅上述 2 个 Vue 文件与 `STATE.md`。
 
 - [x] **2026-12-22 前端改版子批 9.5：更新日志 / 隐私说明 / 会员额度三内容页套文章流骨架（已提交 `7bc2668`，未部署）**
   - 改 3 个文件：`frontend/src/views/ChangelogView.vue`、`PrivacyView.vue`、`PricingView.vue`；三文件 grep 十六进制/`rgba` 0 命中，无新依赖、无新组件、未改 `api/**`，接口与交互逻辑全部保留。
