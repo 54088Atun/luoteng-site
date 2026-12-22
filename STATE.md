@@ -4,7 +4,7 @@
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 > 本文只记状态与决策，不含服务器地址、凭据、面板路径。
 
-_最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交；**子批 9.1「知识库列表套素材库骨架」已本地完成并通过三绿 + 375/768/1440 + 浅色实测，未提交、未部署**；批次 0–8 已提交（批次 8 为 `6897b85`），当前基线 `6897b85`_
+_最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交；**子批 9.2「小玩意 + 我的互动改 3:2 横卡」已本地完成并通过三绿 + 375/768/1440/浅色 + 登录态实测，未提交、未部署**；子批 9.1 已提交 `b3828c1`，批次 0–8 提交至 `6897b85`，当前基线 `b3828c1`_
 
 ## 当前目标
 
@@ -12,7 +12,17 @@ _最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交�
 
 ## 已完成
 
-- [x] **2026-12-22 前端改版子批 9.1：知识库列表套素材库骨架（本地完成，未提交）**
+- [x] **2026-12-22 前端改版子批 9.2：小玩意 `/extras` 与我的互动 `/profile/collections` 套列表骨架、改 3:2 横卡（本地完成，未提交）**
+  - 改 `frontend/src/views/ExtrasView.vue`（485 → 473 行，结构与样式重写，脚本逻辑保留）与 `frontend/src/views/MyCollectionsView.vue`（289 → 467 行，模板/样式重写，数据逻辑保留）；两文件 grep 十六进制颜色 0 命中，全部走既有 Token + `color-mix(var(--accent))`，无新依赖。
+  - **形态口径（设计稿仅有「卡片改 3:2 横卡 + 大图标」一句，已按字面实现并在汇报中说明可在提交前调整）**：横卡 = 左侧固定 3:2 媒体区（`aspect-ratio:3/2` + `align-self:center` 防止 flex 拉伸破坏比例）+ 右侧文案的横向卡片；桌面/768 两列（卡 525/367px，媒体 132×88 / 112×75），≤480 单列（卡 353px，媒体 100×67/104×69）。Extras 媒体区为大图标（emoji 42/36px 或上传图标 60/52px 圆角图，带 accent 投影与悬停缩放），MyCollections 媒体区为素材真实缩略图（无图时内联 SVG 兜底）。
+  - ExtrasView：旧版是 800px 居中 hero + 3 列密集中标卡（≤768 卡片文字被压到 0.58rem 单行省略）；新版改为与 9.1 一致的 toolbar（h1「小玩意」+ `aria-live` 计数「N 个小页面 · 更多持续加入」）+ 两列横卡；保留 `getExtraPages()` 数据源、`HIDDEN_KEYS=['fortune','luck-meter','games','mahjong']` 过滤（注意 `countdown/confession/moodboard/rain/secret` 仍按旧逻辑展示，其中 countdown/rain 等路由自身有 requiresAuth 守卫，未在本批改过滤口径）、`isImageIcon`、外链 `target=_blank rel=noopener` 与外链角标（改为玻璃 chip + 内外联 SVG 图标）、作者投稿 chip。**移除了实际未生效的 `useScrollRevealGroup(gridRef,…)` 接线与 `data-reveal`**：`gridRef` 挂在 `v-else-if="pages.length"` 节点，首次 mount 时 `loaded=false` 该节点不存在，组合式 onMounted 取到 null 直接返回，显现动画从未接管；新卡改用 hover/focus 反馈与 reduced-motion 降级，未删 composable 本身（其他页面可能使用）。新增错误态「重新加载」（把原 onMounted 逻辑抽为 `load()`）与「返回首页」次按钮；空态文案沿用旧版「更多有趣的小页面正在加入中」。
+  - MyCollectionsView：保留 `tab=favorites|likes`、`getMyAssets(tab)`、`assetPreview/licenseBadge` 与 `/assets/:id` 跳转；旧版 4:3 竖卡 + 单行标题改为 3:2 横卡（标题两行 clamp、来源·许可单行省略、右侧箭头 hover/focus 显现，整卡可点）；旧的纯文字「加载中…/错误/空」三态升级为 6 个同构横卡骨架（shimmer）、错误卡含重试按钮、空状态玻璃卡含「逛逛素材库」渐变 CTA；收藏/点赞 tab 从描边小按钮改为与 KB 一致的渐变激活 chip（保留 `role=tab/tablist` 与 `aria-selected`），标题右侧新增「N 件」计数 pill；删除旧的 uppercase kicker 与 aurora-text 类以对齐列表骨架标题（与 9.1/批次 6 一致）。
+  - 验证：`npm run type-check`、`npm run lint`（--fix）、`node scripts/css-animation-lint.js`、最终 `npm run build`（14.34s，仅既有 chunk 告警）均退出 0；`git diff --check` 干净。
+  - Chrome DevTools MCP 实测（dev `127.0.0.1:5193`，暗色 + reduced-motion，另切浅色复查）：Extras 375×812 首屏 7 张横卡单列（353×112，媒体 100×67=1.49≈3:2，中心点命中自身）、底部 tab「小玩意」激活、`scrollWidth=375`；点击「心情板」真实进入 `/extras/moodboard`；外链卡（百度/瞬投/电脑开荒网）`target=_blank rel="noopener noreferrer"` 且有「外部」角标；768×1024 两列（367×112，媒体 112×75=1.5，tabbar 隐藏/汉堡显示，无横向溢出）；1440×900 两列（525×132，媒体 132×88=1.5，`scrollWidth=1430` 滚动条占位）；浅色主题白玻璃卡/文字/角标对比正常；控制台 error/warn 0。
+  - MyCollections 因 `/profile/collections` 有 `requiresAuth`，自动化浏览器初始为无 Cookie 干净会话、访问被重定向 `/?action=login&redirect=...`（守卫行为正确）；**经用户在 MCP 浏览器手动登录后完成真实数据实测**（登录账号为超级管理员，含 1 条收藏 + 1 条点赞，均为 `/assets/3233` CC0 Cleveland 素材）：1440 浅色两列（525×118，缩略图 126×84=1.5、图片 `complete && naturalWidth>0`，来源+许可 meta 正常，计数「1 件」，收藏 chip 激活）；点「点赞」chip 正常切换并加载 1 条；点卡片真实进入 `/assets/3233`；375 移动单列（353×104 命中，缩略图 104×69=1.5，双 tab chip 横排，底部 MobileTabBar「我的」按 `/profile` 前缀正确激活，`scrollWidth=375`）；控制台 error/warn 0。
+  - 提交范围应仅显式添加 `frontend/src/views/ExtrasView.vue`、`frontend/src/views/MyCollectionsView.vue` 与 `STATE.md`；建议提交信息 `refactor(extras): 小玩意与我的互动统一为 3:2 横卡网格`（施工提示词允许分批自拟 `refactor(...)` 信息）。
+
+- [x] **2026-12-22 前端改版子批 9.1：知识库列表套素材库骨架（已提交 `b3828c1`，未部署）**
   - 批次 9 按施工提示词「分批提交、不在同一批混入多个页面结构性改动」拆为 7 个子批：9.1 KB 列表（`KbListView.vue`，提交信息 `refactor(kb): 列表页套用素材库骨架`）→ 9.2 小玩意/我的互动（`ExtrasView.vue` + `MyCollectionsView.vue`，3:2 横卡+大图标）→ 9.3 作者主页（`UserPublicView.vue`，编辑换关注，关注接口能力需先核）→ 9.4 五类表单页（`Complaint/Contact/ForgotPassword/ResetPassword/BindEmailView` 套投稿页骨架，去上传/预览）→ 9.5 内容页（`Changelog/Privacy/PricingView` 套知识详情文章流去目录，定价保留价格卡）→ 9.6 消息（`MessagesView.vue` 消息流+未读点）→ 9.7 特殊页（`NotFound/MaintenanceView` 居中单卡+渐变回首页）。每个子批独立三绿、实测、更新 STATE 并等显式提交。
   - **口径决策（已与用户确认）**：提示词要求 KB「筛选维度换分类/主题/难度」，但 `kb_entries` 表（`sql/2026_11_23_share_kb.sql`）只有 `type` ENUM（knowledge/tutorial/case/faq）+ 自由 JSON `tags`，无分类/主题/难度字段；`api/kb.php` 列表仅接受 `q/type/page/limit`。批次 9 禁止改 `api/**`，故 9.1 只接通真实存在的 `type` 维度（PC 侧栏 chips + ≤1024 横滑 chips），`tags` 仅作卡片标签展示，不伪造分类/难度、不做仅覆盖当前分页的前端 tag 筛选。若后续要分类/难度，需另开后端小批（迁移 + 接口/facets + 自测）。
   - 单文件重写 `frontend/src/views/KbListView.vue`（274 → 825 行，含 scoped 样式）：结构对齐批次 6 `AssetsView`——`kb-toolbar`（clamp 大标题 + `aria-live` 结果计数「N 条 · 类型」+ 胶囊搜索框，保留回车搜索与 `route.query.q` 落入）→ `kb-layout`（240px sticky 筛选侧栏：筛选头+激活计数、「内容类型」chips 组 全部/知识点/教程/案例/问答、渐变重置按钮；主区 `kb-main`）→ ≤1024 显示横滑 chiprow（维度仅一组，未复制素材库的「高级筛选」空面板）→ 三态（9 个纯文字 shimmer 骨架卡 / 错误重试 / 空状态带清除按钮）→ 卡片网格 → 「加载更多」+ IntersectionObserver 哨兵（rootMargin 300px，按钮兜底，卸载 disconnect）+「已加载全部 N 条」。
@@ -456,7 +466,7 @@ _最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交�
 
 ## 下一步
 
-**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0–8 已提交（末尾三个为 `47b1913` / `4cd2dac` / `6897b85`）。批次 9 拆为 9.1–9.7 逐组提交（见「已完成」9.1 条目的拆分地图）：子批 9.1 知识库列表已本地完成并通过三绿与 375/768/1440/浅色实测，等待显式提交（白名单仅 `frontend/src/views/KbListView.vue` + `STATE.md`，提交信息 `refactor(kb): 列表页套用素材库骨架`）。提交后继续 9.2（`ExtrasView.vue` + `MyCollectionsView.vue` 套素材库网格、卡片改 3:2 横卡+大图标），仍一组一停；9.3 动手前先核 `UserPublicView` 是否已有关注接口/按钮，无后端能力时只做骨架与占位并标 `[需确认]`，不伪造关注请求。**
+**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0–8 已提交（末尾为 `4cd2dac` / `6897b85`），子批 9.1 已提交 `b3828c1`。子批 9.2 小玩意 + 我的互动已本地完成并通过三绿、375/768/1440/浅色与登录态实测，等待显式提交（白名单仅 `frontend/src/views/ExtrasView.vue`、`frontend/src/views/MyCollectionsView.vue`、`STATE.md`，建议提交信息 `refactor(extras): 小玩意与我的互动统一为 3:2 横卡网格`）。提交后继续 9.3 作者主页 `UserPublicView.vue`（套个人中心骨架、「编辑」换「关注」）：动手前先核前端是否已有关注 API/按钮与后端 `api/user.php`（只读确认，不改 api），无关注能力时只做骨架与可见性正确的按钮态并标 `[需确认]`，不伪造关注请求；仍一组一停、验证后等显式提交。**
 
 0. **W10 上线前置（硬顺序）**：发布新代码前先执行 `php scripts/billing_migrate.php --yes`（或 mysql 跑 `sql/2026_11_14_billing.sql`），否则 `/pricing` 能看、下单与兑换会 500；「会员」是 `NavBar` 的全局固定入口，发布节奏必须跟迁移一致。真实支付（支付宝 / 微信）仍需商户资质与密钥：接之前先配 `BILLING_NOTIFY_SECRET`，再用 `action=notify` 联调，回调已按 `order_no` 幂等。后台 `/admin/billing` 已用 `test3` 做过浏览器回归，无需重复。
 1. 陆筒分享 W3 收尾：**测试站已全部跑通**（`/assets` 列表与详情、`/kb`、CMA 138 条、许可卡与下载链接均实测通过），按用户指示**生产暂缓**；后续动生产时再执行 `sql/2026_11_13_add_cleveland_source.sql`、发布 `crawler/sources/cleveland.php` 并跑一轮。`/kb` 译文落库仍需登录后人工验收（`SELECT ai_translation, ai_assisted FROM kb_entries WHERE id=1;`）；Openverse 已因 DNS 污染放弃、Smithsonian 因无媒体直链不接入，两份快照已写明结论（`docs/licenses/` 图源侧收口）

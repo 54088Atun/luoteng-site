@@ -1,74 +1,115 @@
 <template>
-  <div class="extras-view">
-    <section class="hero">
-      <h1>小小众小页面</h1>
-      <p>更多有趣小页面正在加入中，敬请期待</p>
-      <router-link to="/" class="btn-home">返回首页</router-link>
-    </section>
-
-    <!-- 加载骨架 -->
-    <section v-if="!loaded" class="pages-grid" aria-label="加载中">
-      <div v-for="i in 6" :key="i" class="page-card page-card--skeleton">
-        <div class="sk-icon"></div>
-        <div class="sk-line sk-line--name"></div>
-        <div class="sk-line"></div>
+  <section class="extras-page">
+    <header class="extras-toolbar">
+      <div class="extras-title">
+        <h1>小玩意</h1>
+        <p aria-live="polite">{{ summary }}</p>
       </div>
-    </section>
+    </header>
 
-    <!-- 内容网格（动态来自后台「小页面管理」） -->
-    <section v-else-if="pages.length" ref="gridRef" class="pages-grid">
+    <!-- 加载骨架：与横卡同构（3:2 媒体区 + 文案行） -->
+    <div v-if="!loaded" class="extras-grid" aria-busy="true" aria-label="小页面加载中">
+      <div v-for="i in 6" :key="i" class="extra-card extra-card--skeleton">
+        <span class="extra-card__media">
+          <span class="sk-media"></span>
+        </span>
+        <span class="extra-card__body">
+          <span class="sk-line sk-line--name"></span>
+          <span class="sk-line"></span>
+          <span class="sk-line sk-line--short"></span>
+        </span>
+      </div>
+    </div>
+
+    <!-- 内容网格（动态来自后台「小页面管理」）：3:2 横卡 + 大图标 -->
+    <div v-else-if="pages.length" class="extras-grid">
       <template v-for="pg in pages" :key="pg.key">
         <a
           v-if="pg.link_type === 'external'"
           :href="pg.url"
           target="_blank"
           rel="noopener noreferrer"
-          class="page-card fx-card card-hover-lift"
-          data-reveal
+          class="extra-card fx-card"
         >
-          <template v-if="isImageIcon(pg.icon)">
-            <img :src="pg.icon || ''" :alt="pg.name" class="page-icon-img" loading="lazy" decoding="async" />
-          </template>
-          <div v-else class="page-icon">{{ pg.icon || '🔗' }}</div>
-          <h3>{{ pg.name }}</h3>
-          <p>{{ pg.description }}</p>
-          <span v-if="pg.author_id" class="mini-author-chip">
-            <span class="mini-author-dot">👤</span>@{{ pg.author_name || pg.author_username || '作者' }} 投稿
+          <span class="extra-card__media">
+            <img
+              v-if="isImageIcon(pg.icon)"
+              :src="pg.icon || ''"
+              :alt="pg.name"
+              class="extra-card__icon-img"
+              loading="lazy"
+              decoding="async"
+            />
+            <span v-else class="extra-card__icon" aria-hidden="true">{{ pg.icon || '🔗' }}</span>
+            <span class="extra-card__ext" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none">
+                <path d="M14 5h5v5M19 5l-9 9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M18 14v4a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V7.5A1.5 1.5 0 0 1 6 6h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+              </svg>
+              外部
+            </span>
           </span>
-          <span class="ext-badge" aria-hidden="true">外部 ↗</span>
+          <span class="extra-card__body">
+            <h3 class="extra-card__name">{{ pg.name }}</h3>
+            <p v-if="pg.description" class="extra-card__desc">{{ pg.description }}</p>
+            <span v-if="pg.author_id" class="extra-card__author">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" aria-hidden="true">
+                <circle cx="12" cy="8" r="3.4" stroke="currentColor" stroke-width="1.9" />
+                <path d="M5.5 19a6.5 6.5 0 0 1 13 0" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+              </svg>
+              @{{ pg.author_name || pg.author_username || '作者' }} 投稿
+            </span>
+          </span>
         </a>
-        <router-link
-          v-else
-          :to="pg.url"
-          class="page-card fx-card card-hover-lift"
-          data-reveal
-        >
-          <template v-if="isImageIcon(pg.icon)">
-            <img :src="pg.icon || ''" :alt="pg.name" class="page-icon-img" loading="lazy" decoding="async" />
-          </template>
-          <div v-else class="page-icon">{{ pg.icon || '🔗' }}</div>
-          <h3>{{ pg.name }}</h3>
-          <p>{{ pg.description }}</p>
-          <span v-if="pg.author_id" class="mini-author-chip">
-            <span class="mini-author-dot">👤</span>@{{ pg.author_name || pg.author_username || '作者' }} 投稿
+
+        <router-link v-else :to="pg.url" class="extra-card fx-card">
+          <span class="extra-card__media">
+            <img
+              v-if="isImageIcon(pg.icon)"
+              :src="pg.icon || ''"
+              :alt="pg.name"
+              class="extra-card__icon-img"
+              loading="lazy"
+              decoding="async"
+            />
+            <span v-else class="extra-card__icon" aria-hidden="true">{{ pg.icon || '🔗' }}</span>
+          </span>
+          <span class="extra-card__body">
+            <h3 class="extra-card__name">{{ pg.name }}</h3>
+            <p v-if="pg.description" class="extra-card__desc">{{ pg.description }}</p>
+            <span v-if="pg.author_id" class="extra-card__author">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" aria-hidden="true">
+                <circle cx="12" cy="8" r="3.4" stroke="currentColor" stroke-width="1.9" />
+                <path d="M5.5 19a6.5 6.5 0 0 1 13 0" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+              </svg>
+              @{{ pg.author_name || pg.author_username || '作者' }} 投稿
+            </span>
           </span>
         </router-link>
       </template>
-    </section>
+    </div>
 
     <!-- 空态 / 加载失败 -->
-    <section v-else class="pages-empty">
-      <p class="empty-icon">🧩</p>
-      <p class="empty-text">{{ loadError ? '小页面加载失败，请稍后重试' : '暂时没有小页面，敬请期待' }}</p>
-      <router-link to="/" class="btn-home">返回首页</router-link>
-    </section>
-  </div>
+    <div v-else class="extras-empty">
+      <div class="extras-empty__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="30" height="30" fill="none">
+          <path d="M10.5 4.6 12 8.4l3.8 1.5-3.8 1.5-1.5 3.8-1.5-3.8L5.2 9.9l3.8-1.5 1.5-3.8Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+          <path d="M18 14.5 18.7 16.6 20.8 17.3 18.7 18 18 20.1 17.3 18 15.2 17.3 17.3 16.6 18 14.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+        </svg>
+      </div>
+      <h2>{{ loadError ? '小页面加载失败' : '暂时没有小玩意' }}</h2>
+      <p>{{ loadError ? '网络或服务暂时不可用，可以重试，或先回首页逛逛。' : '更多有趣的小页面正在加入中，敬请期待。' }}</p>
+      <div class="extras-empty__actions">
+        <button v-if="loadError" type="button" class="extras-empty__primary" @click="load">重新加载</button>
+        <router-link to="/" class="extras-empty__ghost">返回首页</router-link>
+      </div>
+    </div>
+  </section>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useSiteApi } from '@/api/site'
-import { useScrollRevealGroup } from '@/composables/useScrollReveal'
 
 /** 小页面卡片（api/extra_pages.php 返回的子集） */
 interface ExtraPage {
@@ -83,7 +124,6 @@ interface ExtraPage {
   author_username?: string | null
 }
 
-const gridRef = ref<HTMLElement | null>(null)
 const pages = ref<ExtraPage[]>([])
 const loaded = ref(false)
 const loadError = ref(false)
@@ -91,13 +131,21 @@ const loadError = ref(false)
 // 游戏与麻将入口已下架，页面路由仍在；后台数据未清理前，这里先按 key 过滤掉
 const HIDDEN_KEYS = ['fortune', 'luck-meter', 'games', 'mahjong']
 
+const summary = computed<string>(() => {
+  if (!loaded.value) return '正在加载小页面…'
+  if (loadError.value) return '小页面暂时不可用'
+  return `${pages.value.length} 个小页面 · 更多持续加入`
+})
+
 // 图标是否为图片 URL（本站 /uploads 或 http(s) 外链）
 function isImageIcon(v?: string | null): boolean {
   if (!v || typeof v !== 'string') return false
   return /^https?:\/\//i.test(v) || v.startsWith('/uploads/')
 }
 
-onMounted(async () => {
+async function load(): Promise<void> {
+  loaded.value = false
+  loadError.value = false
   try {
     const res = await useSiteApi().getExtraPages()
     if (res.ok) {
@@ -110,376 +158,375 @@ onMounted(async () => {
   } finally {
     loaded.value = true
   }
-})
+}
 
-// 双向滚动显现：卡片进视口渐入、出视口渐出（动态子元素由内部 MutationObserver 接管）
-useScrollRevealGroup(gridRef, { selector: '.page-card', once: false })
+onMounted(load)
 </script>
 
 <style scoped>
-.extras-view {
-  max-width: 800px;
+.extras-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: none;
   margin: 0 auto;
+  padding: 8px 0 64px;
 }
 
-.hero {
-  text-align: center;
-  padding: 4rem 1rem 2rem;
+/* ---------------- 顶部 ---------------- */
+.extras-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
 }
 
-.hero h1 {
-  font-size: 2.5rem;
-  margin-bottom: 1rem;
+.extras-title h1 {
+  margin: 0 0 6px;
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
 }
 
-.hero p {
-  font-size: 1.1rem;
-  color: var(--text-dim);
-  margin-bottom: 2rem;
+.extras-title p {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
 
-.btn-home {
-  display: inline-block;
-  padding: 0.75rem 1.5rem;
-  background: var(--accent);
-  color: var(--accent-ink);
-  text-decoration: none;
-  border-radius: var(--radius);
-  font-weight: 600;
-}
-
-.btn-home:hover {
-  filter: brightness(1.1);
-}
-
-.pages-grid {
+/* ---------------- 3:2 横卡网格 ---------------- */
+.extras-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 1rem;
-  padding: 0 1rem 4rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
 }
 
-.page-card {
-  position: relative;
-  background: color-mix(in srgb, var(--surface) 58%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--border));
-  border-radius: var(--radius);
-  padding: 1.5rem;
-  text-align: center;
-  color: var(--text);
+.extra-card {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  min-width: 0;
+  min-height: 132px;
+  padding: 14px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-lg);
+  background: var(--glass-bg);
+  box-shadow: var(--shadow);
+  color: inherit;
   text-decoration: none;
-  -webkit-backdrop-filter: blur(14px) saturate(150%);
-  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  transition:
+    transform var(--dur-fast, 160ms) var(--ease-out, ease),
+    border-color var(--dur-fast, 160ms) var(--ease-out, ease),
+    box-shadow var(--dur-fast, 160ms) var(--ease-out, ease);
 }
 
-.page-card:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  box-shadow: 0 12px 30px -12px var(--accent-glow), var(--shadow);
-  background: color-mix(in srgb, var(--surface) 74%, transparent);
+.extra-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--glass-line));
+  box-shadow: 0 22px 48px -28px color-mix(in srgb, var(--accent) 70%, transparent);
+  transform: translateY(-2px);
 }
 
-/* 图标随卡片悬停轻微上浮 */
-.page-icon {
-  display: inline-block;
-  font-size: 2rem;
-  margin-bottom: 0.75rem;
-  transition: transform var(--dur-slow) var(--ease-spring);
+.extra-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
-/* 图片型图标（自定义上传） */
-.page-icon-img {
-  display: block;
-  width: 2.4rem;
-  height: 2.4rem;
-  margin: 0 auto 0.6rem;
+/* 左侧 3:2 媒体区，大图标居中 */
+.extra-card__media {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 132px;
+  align-self: center;
+  width: 132px;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border-radius: var(--radius-md, 14px);
+  border: 1px solid var(--glass-line);
+  background:
+    radial-gradient(120% 90% at 20% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 62%),
+    color-mix(in srgb, var(--surface) 70%, transparent);
+}
+
+.extra-card__icon {
+  font-size: 42px;
+  line-height: 1;
+  filter: drop-shadow(0 8px 16px color-mix(in srgb, var(--accent) 34%, transparent));
+  transition: transform var(--dur-base, 240ms) var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+
+.extra-card__icon-img {
+  width: 60px;
+  height: 60px;
   object-fit: cover;
-  border-radius: 10px;
-  transition: transform var(--dur-slow) var(--ease-spring);
+  border-radius: 14px;
+  transition: transform var(--dur-base, 240ms) var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
 }
 
 @media (hover: hover) {
-  .page-card:hover .page-icon,
-  .page-card:hover .page-icon-img {
-    transform: translateY(-3px) scale(1.08);
+  .extra-card:hover .extra-card__icon,
+  .extra-card:hover .extra-card__icon-img {
+    transform: scale(1.08) translateY(-2px);
   }
 }
 
-.page-card h3 {
-  font-size: 1.1rem;
-  margin-bottom: 0.35rem;
-}
-
-.page-card p {
-  font-size: 0.85rem;
-  color: var(--text-dim);
-}
-
-/* 外链角标 */
-.ext-badge {
+.extra-card__ext {
   position: absolute;
-  top: 0.6rem;
-  right: 0.6rem;
-  font-size: 0.62rem;
-  line-height: 1;
-  padding: 0.28rem 0.42rem;
-  border-radius: 999px;
-  color: var(--accent);
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  opacity: 0.85;
-}
-
-/* 用户投稿作者标识 */
-.mini-author-chip {
+  top: 6px;
+  right: 6px;
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
-  margin-top: 0.55rem;
-  font-size: 0.68rem;
-  color: var(--text-dim);
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border));
-  padding: 0.15rem 0.55rem;
-  border-radius: 999px;
-  max-width: 100%;
+  gap: 3px;
+  padding: 3px 7px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.extra-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 2px 4px 2px 0;
+}
+
+.extra-card__name {
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.4;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.mini-author-dot {
-  font-size: 0.7rem;
+.extra-card__desc {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 13.5px;
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-/* 骨架屏 */
-.page-card--skeleton {
+.extra-card__author {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: auto;
+  padding-top: 2px;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------- 骨架（与横卡同构） ---------------- */
+.extra-card--skeleton {
   pointer-events: none;
 }
 
-.sk-icon,
-.sk-line {
-  background: linear-gradient(
-    100deg,
-    color-mix(in srgb, var(--surface) 50%, transparent) 30%,
-    color-mix(in srgb, var(--surface-hover) 55%, transparent) 50%,
-    color-mix(in srgb, var(--surface) 50%, transparent) 70%
-  );
+.extra-card--skeleton:hover {
+  transform: none;
+  box-shadow: var(--shadow);
+  border-color: var(--glass-line);
+}
+
+.sk-media {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(100deg, var(--surface-hover) 30%, color-mix(in srgb, var(--surface-hover) 55%, var(--glass-bg)) 50%, var(--surface-hover) 70%);
   background-size: 200% 100%;
-  animation: sk-shimmer 1.4s infinite;
-  border-radius: 8px;
-}
-
-.sk-icon {
-  width: 34px;
-  height: 34px;
-  margin: 0 auto 0.85rem;
+  animation: extrasShimmer 1.4s linear infinite;
 }
 
 .sk-line {
+  display: block;
   height: 12px;
-  margin: 0 auto;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(100deg, var(--surface-hover) 30%, color-mix(in srgb, var(--surface-hover) 55%, var(--glass-bg)) 50%, var(--surface-hover) 70%);
+  background-size: 200% 100%;
+  animation: extrasShimmer 1.4s linear infinite;
 }
 
 .sk-line--name {
   width: 56%;
-  margin-bottom: 0.5rem;
-  height: 14px;
+  height: 16px;
 }
 
-.sk-line + .sk-line {
-  width: 82%;
+.sk-line--short {
+  width: 40%;
 }
 
-@keyframes sk-shimmer {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
-}
-
-.pages-empty {
-  text-align: center;
-  padding: 3rem 1rem 5rem;
-  color: var(--text-dim);
-}
-
-.empty-icon {
-  font-size: 2.6rem;
-  margin: 0 0 0.75rem;
-}
-
-.empty-text {
-  font-size: 1rem;
-  margin-bottom: 1.6rem;
-}
-
-@media (max-width: 768px) {
-  .hero {
-    padding-top: 1.5rem;
-    padding-bottom: 1rem;
-  }
-
-  .hero h1 {
-    font-size: 1.6rem;
-    margin-bottom: 0.5rem;
-  }
-
-  .hero p {
-    font-size: 0.85rem;
-    margin-bottom: 1.2rem;
-  }
-
-  .btn-home {
-    padding: 0.6rem 1.25rem;
-    font-size: 0.9rem;
-  }
-
-  /* 与桌面同列数：3 列高密度小卡 */
-  .pages-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-    padding: 0 0.5rem 3rem;
-  }
-
-  .page-card {
-    padding: 0.7rem 0.25rem 0.6rem;
-    border-radius: 10px;
-  }
-
-  .page-icon {
-    font-size: 1.7rem;
-    margin-bottom: 0.45rem;
-  }
-
-  .page-icon-img {
-    width: 1.9rem;
-    height: 1.9rem;
-    margin-bottom: 0.35rem;
-    border-radius: 7px;
-  }
-
-  .page-card h3 {
-    font-size: 0.7rem;
-    line-height: 1.35;
-    margin-bottom: 0.2rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .page-card p {
-    font-size: 0.58rem;
-    line-height: 1.3;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .ext-badge {
-    top: 0.35rem;
-    right: 0.35rem;
-    font-size: 0.5rem;
-    padding: 0.2rem 0.3rem;
-  }
-
-  .sk-icon {
-    width: 26px;
-    height: 26px;
+@keyframes extrasShimmer {
+  to {
+    background-position: -200% 0;
   }
 }
 
-/* ---------- 极光玻璃皮肤 ---------- */
-.hero h1 {
-  font-size: clamp(2rem, 3.4vw, 2.7rem);
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  background: linear-gradient(100deg, var(--text) 8%, var(--accent) 58%, var(--accent2));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.hero p {
-  color: var(--text-dim);
-}
-
-.btn-home {
-  border-radius: 999px;
-  background: linear-gradient(135deg, var(--accent), var(--accent2));
-  box-shadow: 0 16px 34px -20px color-mix(in srgb, var(--accent) 95%, transparent);
-  transition: transform var(--dur-base) var(--ease-spring), filter var(--dur-base) var(--ease-out);
-}
-
-.btn-home:hover {
-  transform: translateY(-2px);
-  filter: brightness(1.08);
-}
-
-/* 入口砖：玻璃 + 顶部极光 + 悬停发光 */
-.page-card {
-  border: 1px solid var(--glass-line);
-  border-radius: 16px;
+/* ---------------- 空/错状态 ---------------- */
+.extras-empty {
+  margin: 8px 0 24px;
+  padding: clamp(38px, 6vw, 72px) 20px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-lg);
   background: var(--glass-bg-soft);
-  box-shadow:
-    inset 0 1px 0 var(--glass-highlight),
-    0 18px 40px -32px rgba(0, 0, 0, 0.85);
-  transition:
-    border-color var(--dur-base) var(--ease-out),
-    background-color var(--dur-base) var(--ease-out),
-    box-shadow var(--dur-base) var(--ease-out),
-    transform var(--dur-base) var(--ease-spring);
+  text-align: center;
 }
 
-.page-card::before {
-  content: '';
-  position: absolute;
-  top: -1px;
-  left: 16px;
-  right: 16px;
-  height: 1px;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--accent) 45%, transparent) 45%,
-    color-mix(in srgb, var(--accent2) 30%, transparent) 70%,
-    transparent
-  );
+.extras-empty__icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
 }
 
-.page-card:hover {
-  transform: translateY(-5px);
-  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
-  background: color-mix(in srgb, var(--surface) 52%, transparent);
-  box-shadow:
-    inset 0 1px 0 var(--glass-highlight),
-    0 26px 54px -34px rgba(0, 0, 0, 0.85),
-    0 0 38px -16px color-mix(in srgb, var(--accent) 60%, transparent);
+.extras-empty h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
 }
 
-.page-card h3 {
-  font-weight: 700;
-  letter-spacing: -0.01em;
+.extras-empty p {
+  max-width: 420px;
+  margin: 0 auto 20px;
+  color: var(--text-dim);
+  font-size: 14px;
+  line-height: 1.7;
 }
 
-.page-card p {
-  color: var(--text-3);
-  line-height: 1.6;
+.extras-empty__actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
-.page-icon {
-  filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--accent) 32%, transparent));
+.extras-empty__primary,
+.extras-empty__ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 24px;
+  border-radius: var(--radius-pill);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: none;
 }
 
-.ext-badge,
-.mini-author-chip {
-  border-color: var(--glass-line);
+.extras-empty__primary {
+  border: 0;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 120%);
+  color: var(--accent-ink);
+  box-shadow: 0 18px 40px -22px color-mix(in srgb, var(--accent) 95%, transparent);
+}
+
+.extras-empty__ghost {
+  border: 1px solid var(--glass-line);
   background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  color: var(--text);
 }
 
+.extras-empty__primary:focus-visible,
+.extras-empty__ghost:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------------- 响应式 ---------------- */
 @media (max-width: 768px) {
-  .page-card {
+  .extras-page {
+    gap: 14px;
+    padding-top: 4px;
+  }
+
+  .extras-grid {
+    gap: 12px;
+  }
+
+  .extra-card {
+    min-height: 112px;
+    gap: 13px;
+    padding: 12px;
+  }
+
+  .extra-card__media {
+    flex-basis: 112px;
+    width: 112px;
     border-radius: 12px;
+  }
+
+  .extra-card__icon {
+    font-size: 36px;
+  }
+
+  .extra-card__icon-img {
+    width: 52px;
+    height: 52px;
+  }
+}
+
+@media (max-width: 480px) {
+  .extras-title h1 {
+    font-size: 27px;
+  }
+
+  .extras-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .extra-card__media {
+    flex-basis: 100px;
+    width: 100px;
+  }
+
+  .extra-card__name {
+    font-size: 15px;
+  }
+
+  .extra-card__desc {
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-media,
+  .sk-line {
+    animation: none;
+  }
+
+  .extra-card,
+  .extra-card__icon,
+  .extra-card__icon-img {
+    transition: none;
+  }
+
+  .extra-card:hover .extra-card__icon,
+  .extra-card:hover .extra-card__icon-img {
+    transform: none;
   }
 }
 </style>
