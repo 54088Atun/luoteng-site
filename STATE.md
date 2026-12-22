@@ -4,13 +4,19 @@
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 > 本文只记状态与决策，不含服务器地址、凭据、面板路径。
 
-_最后更新：2026-12-21　本地完成「主旨换向 + 游戏/麻将下架」两轮改动，**未部署**（上一提交 `968d056`）_
+_最后更新：2026-12-22　前端改版批次 0「设计 Token 落地」已本地完成并通过三绿，**未提交、未部署**；基线 `bb3fd38`_
 
 ## 当前目标
 
 站点已上线并完成省赛材料递交，W1–W11 已发布到生产（`df52490` / 文档 `84d3bba`），生产素材库已从测试库同步 3232 条；主域已于 2026-11-17 切换为 `www.luoteng.top`（apex 301 到 www）。邮箱验证链路 7.8–7.19 已全部验收（含 SPF / DKIM / DMARC / MX）。2026-11-16 已把极光视觉、全字段 AI 翻译、KB 扩容、素材题材标签、双库聚合搜索、首页「今日可商用推荐 / 知识库与许可」、素材库「比例筛选 + 无限滚动」、后台「采集源管理 / 采集任务 / 许可字典」与「我的收藏」极光布局发布到生产（`24bb15e`）。
 
 ## 已完成
+
+- [x] **2026-12-22 前端改版批次 0：设计 Token 落地（本地完成，未提交）**
+  - 范围仅 `frontend/src/styles/main.css`：浅色 `:root` 新增圆角 4 个、间距 8 个、许可前景/背景色 8 组；`[data-theme='dark']` 覆盖许可前景/背景色 8 组。未改任何选择器、现有变量、组件、依赖或接口。
+  - 验证：`npm run type-check` 退出 0；`npm run lint` 退出 0 且未新增计划外文件改动；`npm run build` 退出 0，构建 19.44s，仅保留既有动态/静态混合导入与 chunk 体积告警。
+  - 运行时：Chrome DevTools 打开 `http://127.0.0.1:5174/`，在 1440 宽下读取浅色/暗色计算值，新增 Token 与施工提示词一致；控制台 error/warn 为 0，`scrollWidth=1697` 小于窗口宽度。Playwright MCP 因缺少 `chromium_headless_shell-1200` 未启动，未为此安装依赖，改用 Chrome DevTools MCP 验收。
+  - 工作区原有后端、安全、麻将及少量前端未提交改动均未触碰；本批提交时只显式添加 `frontend/src/styles/main.css` 与 `STATE.md`。下一步为批次 1 `LicenseBadge.vue`。
 
 - [x] **2026-12-21 主旨换向与游戏下架（两轮收尾，本地完成，未部署）**
   - 路由：`frontend/src/router/index.ts` 删除 `/games`、`/games/:id`、`/games/mahjong`、`/games/mahjong/room/:roomId`、`/games/mahjong/game/:roomId` 五条路由与 5 个 view 懒加载 import，改为 `{ path: '/games', redirect: '/' }` 与 `{ path: '/games/:pathMatch(.*)*', redirect: '/' }`；`views/games`（实为 `views/GameCenterView.vue` / `GamePlayerView.vue`）、`views/mahjong`、`components/games`、`api/mj/`、`api/admin/mahjong.php` 全部保留。
@@ -367,6 +373,8 @@ _最后更新：2026-12-21　本地完成「主旨换向 + 游戏/麻将下架�
 
 ## 下一步
 
+**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0 已本地完成并通过验证，等待显式提交；提交后开始批次 1（`src/components/LicenseBadge.vue`），不跨批混入页面改造。**
+
 0. **W10 上线前置（硬顺序）**：发布新代码前先执行 `php scripts/billing_migrate.php --yes`（或 mysql 跑 `sql/2026_11_14_billing.sql`），否则 `/pricing` 能看、下单与兑换会 500；「会员」是 `NavBar` 的全局固定入口，发布节奏必须跟迁移一致。真实支付（支付宝 / 微信）仍需商户资质与密钥：接之前先配 `BILLING_NOTIFY_SECRET`，再用 `action=notify` 联调，回调已按 `order_no` 幂等。后台 `/admin/billing` 已用 `test3` 做过浏览器回归，无需重复。
 1. 陆筒分享 W3 收尾：**测试站已全部跑通**（`/assets` 列表与详情、`/kb`、CMA 138 条、许可卡与下载链接均实测通过），按用户指示**生产暂缓**；后续动生产时再执行 `sql/2026_11_13_add_cleveland_source.sql`、发布 `crawler/sources/cleveland.php` 并跑一轮。`/kb` 译文落库仍需登录后人工验收（`SELECT ai_translation, ai_assisted FROM kb_entries WHERE id=1;`）；Openverse 已因 DNS 污染放弃、Smithsonian 因无媒体直链不接入，两份快照已写明结论（`docs/licenses/` 图源侧收口）
 2. CDN 证书续期属运维操作，凭据与私钥由维护者本地持有、不入仓库。
@@ -382,6 +390,7 @@ _最后更新：2026-12-21　本地完成「主旨换向 + 游戏/麻将下架�
 
 | 现象 | 原因 | 绕过方式 |
 |---|---|---|
+| Playwright MCP 启动 Chromium 失败，提示缺少 `chromium_headless_shell-1200` | 本机 Playwright 浏览器二进制未安装或版本已更新 | 不为单次视觉检查新增安装；改用 Chrome DevTools MCP 连接本机 Chrome，或在明确需要时执行 `npx playwright install chromium` |
 | 生产首页 `/` 301 跳回自身，`/assets`、`/kb` 正常 | 阿里云 CDN 缓存了早期回源 80 时产生的 301；源站现在 https 直出 200、回源端口 443 | 在 CDN 控制台刷新根 URL `/`，不要删源站配置；判断依据看 `x-cache: HIT` 与 `location: https://luoteng.top/` |
 | 后台按钮报「服务器响应异常（非 JSON）」，接口 400 | 阿里云 CDN 不接受 PATCH，直接回 `400` + `X-Swift-Error: request parse msg error`，请求未到 PHP | 前端统一走 `POST + X-HTTP-Method-Override`（`useApi` 已封装），后端 `api/config.php` 入口还原方法；新增写接口不要用 PATCH + 自定义 fetch 绕开该封装 |
 | 素材卡片缩略图全破，请求 `xxx.640x.svg` 返回 404 | `thumbSrcset()` 给 SVG 也派生 640x/1280x 光栅变体，后端 `image_generate_thumb` 只对位图生成 | `thumbSrcset` 对 `.svg` 直接返回空串、回退单 `src`（`d2b78c9`）；新页面统一走该工具，不要自己拼 srcset |
