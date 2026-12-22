@@ -4,7 +4,7 @@
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 > 本文只记状态与决策，不含服务器地址、凭据、面板路径。
 
-_最后更新：2026-12-22　前端改版批次 8「移动端底部四格导航」已本地完成并通过三绿 + 375/768/1440 实测，**未提交、未部署**；批次 0–7 已提交（批次 7 为 `4cd2dac`），当前基线 `4cd2dac`_
+_最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交；**子批 9.1「知识库列表套素材库骨架」已本地完成并通过三绿 + 375/768/1440 + 浅色实测，未提交、未部署**；批次 0–8 已提交（批次 8 为 `6897b85`），当前基线 `6897b85`_
 
 ## 当前目标
 
@@ -12,7 +12,17 @@ _最后更新：2026-12-22　前端改版批次 8「移动端底部四格导航�
 
 ## 已完成
 
-- [x] **2026-12-22 前端改版批次 8：移动端底部四格导航（本地完成，未提交）**
+- [x] **2026-12-22 前端改版子批 9.1：知识库列表套素材库骨架（本地完成，未提交）**
+  - 批次 9 按施工提示词「分批提交、不在同一批混入多个页面结构性改动」拆为 7 个子批：9.1 KB 列表（`KbListView.vue`，提交信息 `refactor(kb): 列表页套用素材库骨架`）→ 9.2 小玩意/我的互动（`ExtrasView.vue` + `MyCollectionsView.vue`，3:2 横卡+大图标）→ 9.3 作者主页（`UserPublicView.vue`，编辑换关注，关注接口能力需先核）→ 9.4 五类表单页（`Complaint/Contact/ForgotPassword/ResetPassword/BindEmailView` 套投稿页骨架，去上传/预览）→ 9.5 内容页（`Changelog/Privacy/PricingView` 套知识详情文章流去目录，定价保留价格卡）→ 9.6 消息（`MessagesView.vue` 消息流+未读点）→ 9.7 特殊页（`NotFound/MaintenanceView` 居中单卡+渐变回首页）。每个子批独立三绿、实测、更新 STATE 并等显式提交。
+  - **口径决策（已与用户确认）**：提示词要求 KB「筛选维度换分类/主题/难度」，但 `kb_entries` 表（`sql/2026_11_23_share_kb.sql`）只有 `type` ENUM（knowledge/tutorial/case/faq）+ 自由 JSON `tags`，无分类/主题/难度字段；`api/kb.php` 列表仅接受 `q/type/page/limit`。批次 9 禁止改 `api/**`，故 9.1 只接通真实存在的 `type` 维度（PC 侧栏 chips + ≤1024 横滑 chips），`tags` 仅作卡片标签展示，不伪造分类/难度、不做仅覆盖当前分页的前端 tag 筛选。若后续要分类/难度，需另开后端小批（迁移 + 接口/facets + 自测）。
+  - 单文件重写 `frontend/src/views/KbListView.vue`（274 → 825 行，含 scoped 样式）：结构对齐批次 6 `AssetsView`——`kb-toolbar`（clamp 大标题 + `aria-live` 结果计数「N 条 · 类型」+ 胶囊搜索框，保留回车搜索与 `route.query.q` 落入）→ `kb-layout`（240px sticky 筛选侧栏：筛选头+激活计数、「内容类型」chips 组 全部/知识点/教程/案例/问答、渐变重置按钮；主区 `kb-main`）→ ≤1024 显示横滑 chiprow（维度仅一组，未复制素材库的「高级筛选」空面板）→ 三态（9 个纯文字 shimmer 骨架卡 / 错误重试 / 空状态带清除按钮）→ 卡片网格 → 「加载更多」+ IntersectionObserver 哨兵（rootMargin 300px，按钮兜底，卸载 disconnect）+「已加载全部 N 条」。
+  - KB 无封面图，卡片为纯文字玻璃卡 `.kb-card`：类型 accent 胶囊 + `license_name`、两行标题 clamp、三行摘要 clamp、最多 3 个 tag + `+N`、整卡为 `router-link` 到 `/kb/:id`；网格桌面 3 列（256px 卡）、≤1024 两列（367px）、≤480 单列（353px，延续旧版全宽卡可读性）；悬停 accent 描边/上浮，focus-visible 描边，reduced-motion 关 shimmer 与过渡。全部颜色走 Token/`color-mix(var(--accent))`，新文件 grep 十六进制颜色 0 命中，阴影用 `var(--shadow)`。
+  - URL 状态：`?q=&type=` 双向同步，`selectType/applySearch/clearFilters` 用 `router.replace`，route query watcher 比较 `q/type` 相同值拦截自触发；非法 type 白名单归一为空；浏览器前进后退与首页搜索跳入可正确恢复。
+  - 验证：`npm run type-check`、`npm run lint`（--fix）、`node scripts/css-animation-lint.js`、`npm run build`（13.74s，仅既有 chunk 体积告警）均退出 0；`git diff --check` 干净。
+  - Chrome DevTools MCP 实测（dev `127.0.0.1:5192`，暗色 + reduced-motion）：375×812 `/kb` 首屏 12 卡单列（353×222，中心点命中自身）、chips 5 个、侧栏 none/移动条 flex、底部 MobileTabBar「知识」激活（批次 8 联动正确）、`scrollWidth=375`、计数「242 条 · 全部类型」；点「教程」→ `?type=tutorial`、仅 1 卡且类型正确、计数「1 条 · 教程」；无结果 query `?type=faq&q=zzz_no_match_xyz` 显示空状态且搜索框保留词，点「清除筛选」URL 清空、恢复 12 卡/全部 chip/空搜索；「加载更多」12→24。768×1024：2 列（367px）、侧栏隐藏、chiprow flex、底部 tabbar `display:none`（≥640）、汉堡 flex（≤900）、`scrollWidth=768`。1440×900：3 列（256×226）、侧栏 block 240px/sticky top84、移动条/tabbar/汉堡均 none、`scrollWidth=1430`（滚动条占位无横向滚动）；`/kb?type=knowledge` 初始化即激活侧栏「知识点」并显示「240 条 · 知识点」；`/kb?q=CC%20BY` 搜索框回填「CC BY」并出结果，点首卡真实进入 `/kb/120` 详情且标题渲染；切浅色主题复查玻璃卡/Chip/Tag 对比度正常；控制台 error/warn 为 0。
+  - 提交范围应仅显式添加 `frontend/src/views/KbListView.vue` 与 `STATE.md`；提交信息沿用施工提示词：`refactor(kb): 列表页套用素材库骨架`。
+
+- [x] **2026-12-22 前端改版批次 8：移动端底部四格导航（已提交 `6897b85`，未部署）**
   - 新增 `frontend/src/components/MobileTabBar.vue`：仅 `≤639px` 显示的 fixed 底部 `<nav>`，四格等宽（`repeat(4, minmax(0,1fr))`）为「素材 `/assets` · 知识 `/kb` · 小玩意 `/extras` · 我的 `/profile`」，内联 SVG 图标无新依赖；激活判定为精确或前缀匹配，「我的」同时承接 `/messages`（未登录访问 `/messages` 会被路由守卫重定向到登录态首页，属既有行为）；激活项用 `--accent` 图标/文字/顶部小圆点 + `aria-current="page"`，每项 `min-height:48px`，`:active` 缩放与 `:focus-visible` 描边齐备，并尊重 `prefers-reduced-motion`。
   - 组件内非 scoped 样式定义共享变量 `:root{--mobile-tabbar-height:64px}`，`≥640px` 置 `0px`；tab 自身高度 `calc(64px + env(safe-area-inset-bottom))` 且 `padding-bottom: env(safe-area-inset-bottom)`，安全区由 tab 统一处理。`DefaultLayout.vue` 在 `<FooterBar>` 后挂载 `<MobileTabBar>`（位于 `ChatBot` 前），并在 `≤639px` 给 `.app-wrapper` 加 `padding-bottom: calc(var(--mobile-tabbar-height,64px) + env(safe-area-inset-bottom))`，保证页脚最后一行滚到底时停在 tab 上沿。
   - `NavBar.vue` 汉堡抽屉保留全部次级入口：动态主导航（首页/素材库/助手/知识库/联系我们）+ 固定「会员 `/pricing`」与登录后「个人中心」之外，新增 `.nav-secondary-mobile` 分组承载「隐私说明 `/privacy` · 更新日志 `/changelog`」与兜底「联系我们 `/contact`」；用 `hasPrimaryContact` 计算属性检测动态导航是否已含 `/contact`，已含则不重复渲染，后台精简导航时由该组兜底。分组默认 `display:none`，`≤900px` 抽屉内 grid 纵列，链接最小高度 44px 并带 hover/active/focus-visible 样式。
@@ -446,7 +456,7 @@ _最后更新：2026-12-22　前端改版批次 8「移动端底部四格导航�
 
 ## 下一步
 
-**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0–7 已提交（`e1cc7ee` / `2958ec6` / `f1d421b` / `700b830` / `f404d56` / `1b512b6` / `47b1913` / `4cd2dac`）；批次 8 已本地完成并通过三绿与 375/768/1440 实测，等待显式提交（白名单：`MobileTabBar.vue`、`NavBar.vue`、`DefaultLayout.vue`、`ChatBot.vue`、`BackToTop.vue`、`AssetDetailView.vue`、`AssistantView.vue`、`STATE.md`，提交信息 `feat(mobile): 新增底部四格导航，主路径一级化`）；提交后进入批次 9：其余页面套用素材库/个人中心/投稿页/知识详情/单卡片骨架，按设计方案映射表分批提交，不跨批混入无关改造。**
+**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0–8 已提交（末尾三个为 `47b1913` / `4cd2dac` / `6897b85`）。批次 9 拆为 9.1–9.7 逐组提交（见「已完成」9.1 条目的拆分地图）：子批 9.1 知识库列表已本地完成并通过三绿与 375/768/1440/浅色实测，等待显式提交（白名单仅 `frontend/src/views/KbListView.vue` + `STATE.md`，提交信息 `refactor(kb): 列表页套用素材库骨架`）。提交后继续 9.2（`ExtrasView.vue` + `MyCollectionsView.vue` 套素材库网格、卡片改 3:2 横卡+大图标），仍一组一停；9.3 动手前先核 `UserPublicView` 是否已有关注接口/按钮，无后端能力时只做骨架与占位并标 `[需确认]`，不伪造关注请求。**
 
 0. **W10 上线前置（硬顺序）**：发布新代码前先执行 `php scripts/billing_migrate.php --yes`（或 mysql 跑 `sql/2026_11_14_billing.sql`），否则 `/pricing` 能看、下单与兑换会 500；「会员」是 `NavBar` 的全局固定入口，发布节奏必须跟迁移一致。真实支付（支付宝 / 微信）仍需商户资质与密钥：接之前先配 `BILLING_NOTIFY_SECRET`，再用 `action=notify` 联调，回调已按 `order_no` 幂等。后台 `/admin/billing` 已用 `test3` 做过浏览器回归，无需重复。
 1. 陆筒分享 W3 收尾：**测试站已全部跑通**（`/assets` 列表与详情、`/kb`、CMA 138 条、许可卡与下载链接均实测通过），按用户指示**生产暂缓**；后续动生产时再执行 `sql/2026_11_13_add_cleveland_source.sql`、发布 `crawler/sources/cleveland.php` 并跑一轮。`/kb` 译文落库仍需登录后人工验收（`SELECT ai_translation, ai_assisted FROM kb_entries WHERE id=1;`）；Openverse 已因 DNS 污染放弃、Smithsonian 因无媒体直链不接入，两份快照已写明结论（`docs/licenses/` 图源侧收口）
