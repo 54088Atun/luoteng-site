@@ -488,6 +488,7 @@ onMounted(async () => {
   font-size: 1rem;
   line-height: 1.75;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 .markdown-body :deep(h1),
 .markdown-body :deep(h2),

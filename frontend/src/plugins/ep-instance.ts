@@ -3,7 +3,6 @@
 import type { App } from 'vue'
 import {
   provideGlobalConfig,
-  vLoading,
   ElAlert,
   ElAside,
   ElAvatar,
@@ -147,7 +146,6 @@ export function installElementPlus(app: App): void {
     ElUpload
   ]
   epComponents.forEach((c) => app.use(c))
-  app.directive('loading', vLoading)
   // 与原 app.use(ElementPlus, { locale: zhCn, zIndex: 3000 }) 一致的全局配置
   provideGlobalConfig({ locale: zhCn, zIndex: 3000 }, app, true)
 }

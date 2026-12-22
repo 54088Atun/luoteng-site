@@ -734,7 +734,7 @@ onBeforeUnmount(() => {
   }
 
   .meter-deco {
-    inset: -1.5rem -1rem;
+    inset: -1.5rem 0;
   }
 
   .question-card {

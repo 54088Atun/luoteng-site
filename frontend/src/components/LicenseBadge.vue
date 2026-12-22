@@ -122,4 +122,8 @@ const label = computed(() => props.label?.trim() || LICENSE_LABELS[props.type])
 :root:not([data-theme='dark']) .lic-badge--attribution {
   color: color-mix(in srgb, var(--lic-attribution) 82%, var(--text));
 }
+
+:root:not([data-theme='dark']) .lic-badge--public {
+  color: color-mix(in srgb, var(--lic-public) 94%, var(--text));
+}
 </style>

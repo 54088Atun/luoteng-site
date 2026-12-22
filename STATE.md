@@ -4,7 +4,7 @@
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 > 本文只记状态与决策，不含服务器地址、凭据、面板路径。
 
-_最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交；**子批 9.7「404 与维护页套居中单卡片骨架」已本地完成并通过三绿 + 375/768/1440/浅暗主题实测，未提交、未部署**；子批 9.6 已提交 `901ea32`、9.5 `7bc2668`、9.4 `eaac0b2`、9.3 `455f814`、9.2 `c984b7f`、9.1 `b3828c1`，批次 0–8 提交至 `6897b85`，当前基线 `901ea32`_
+_最后更新：2026-12-22　前端改版批次 9.1–9.7 已逐组提交；**子批 9.8 经用户确认按「全站验收」执行，已修复 2 处移动横向溢出、1 处许可徽章对比度不足与 1 处重复指令注册，最终三绿及前台验收通过，未提交、未部署**；子批 9.7 已提交 `d33c291`、9.6 `901ea32`、9.5 `7bc2668`、9.4 `eaac0b2`、9.3 `455f814`、9.2 `c984b7f`、9.1 `b3828c1`，批次 0–8 提交至 `6897b85`，当前基线 `d33c291`_
 
 ## 当前目标
 
@@ -12,13 +12,22 @@ _最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交�
 
 ## 已完成
 
-- [x] **2026-12-22 前端改版子批 9.7：404 与维护页套居中单卡片骨架（本地完成，未提交）**
+- [x] **2026-12-22 前端改版子批 9.8：全站验收与 4 处小修（本地完成，未提交、未部署）**
+  - 原施工提示词只列 9.1–9.7，之后为「全站验收」；用户明确选择将 9.8 定义为该验收。以批次 0 前 `bb3fd38` 对比当前 `d33c291`：改版累计 29 个文件，`api/**`、`frontend/src/views/mahjong/**`、`sql/**` 与 `package.json` / lockfile 均无改动；工作区原有后端、麻将与安全脚本脏文件保持原样。
+  - 本批仅改 4 个前端文件（6 行新增、3 行删除）：`KbDetailView.vue` 的 Markdown 正文增加 `overflow-wrap:anywhere`，解决 375px 长 DOI 链接造成 1px 页面横溢出；`LuckMeterView.vue` 在 ≤768px 将装饰光晕水平 inset 收到 0，解决 4px 横溢出；`LicenseBadge.vue` 浅色公共领域徽章用 `--lic-public` 94% + `--text` 混色，页面底色上的对比度由 4.45:1 提升到 4.81:1，白色表面为 5.30:1；`ep-instance.ts` 删除 `ElLoading.install()` 已完成的重复 `loading` 指令注册，保留指令与 `$loading` 服务能力。
+  - 路由巡检：Chrome DevTools MCP + 真实 Vue router，覆盖首页、素材、详情、投稿、知识、助手、定价、表单、消息、小玩意子页、个人中心、作者、内容页、认证页、后台登录、设计系统和 404 等 32 个前台入口。375×812 初检发现上述 2 处溢出，修复后最终 32/32 无横向溢出；768×1024 与 1440×900 各 32/32 通过（桌面 `clientWidth/scrollWidth=1430`，滚动条占位 10px）。开放站点访问 `/maintenance` 回首页属既有设计。
+  - 主题：通过真实 `useThemeStore.setTheme/setAccent` 切换 light/dark × aurora/nova/jade，在 9 个代表页面形成 54 组检查，根属性、Token、正文计算色、横向尺寸与可见图片异常均为 0；375 浅色星玫、375 暗色极昼、1440 浅色紫电素材详情截图复核正常，reduced-motion 全程启用。
+  - 许可与核心路径：四类徽章在页面底色/白色表面均 ≥4.5:1，修复后浅色最低 4.81:1、暗色最低 5.97:1。首页通过 initScript 在真实 3 秒时采样：375×812 于 3045ms 可见「查这张图能不能商用」及 2 张已加载素材卡，1440×900 于 3067ms 可见主张及 3 张 hero 素材卡。素材库 375/1440 均为 24/24 卡片直显许可；详情 375 许可结论 top 475–507、1440 top 184–220，均在首屏且速查网格可见。
+  - 移动底部「素材 / 知识 / 小玩意 / 我的」各 93.75×63px，中心命中、实际分别进入 `/assets`、`/kb`、`/extras`、`/profile` 且 `aria-current=page`；`/gallery → /assets`、`/upload → /assets/submit`、`/artwork/2382 → /assets/2382`、两条 `/games` 重定向均正确。最终控制台 error/warn 为 0。
+  - 最终验证：`npm run type-check`、`npm run lint`（--fix）、`node scripts/css-animation-lint.js`、`npm run build`（13.14s，仅既有动态导入/chunk 告警）均退出 0；4 文件 `git diff --check` 干净，lint 前后工作区 diff 哈希一致。硬刷新后连续两次进入后台登录，`loading` 指令均存在且控制台 error/warn 为 0。未提交、未 push、未部署；建议提交信息 `fix(frontend): 全站验收修复移动溢出与许可对比度`。
+
+- [x] **2026-12-22 前端改版子批 9.7：404 与维护页套居中单卡片骨架（已提交 `d33c291`，未部署）**
   - 改 2 个文件：`frontend/src/views/NotFoundView.vue`、`MaintenanceView.vue`；未改 `api/**`、路由、`useMaintenance` 或依赖，两文件 grep 十六进制/`rgba` 0 命中。
   - NotFoundView：新增 `.nf-shell` 居中玻璃单卡，将原麻将牌插画、标题、说明与操作全部收进卡片，移除重复底部返回链接；牌面、文字与光效全部改用 `--surface` / `--bg` / `--accent` / `--accent2` / `--glass-*` + `color-mix`，不再按暗色另写硬编码色。主按钮改 accent→accent2 渐变、46px、focus-visible，素材库次按钮保留；hover 与 reduced-motion 齐备。
   - MaintenanceView：品牌、主卡与页脚作为一组垂直居中（自动 margin，内容超高时自动归零不裁顶），主卡统一玻璃 Token；新增 46px 渐变「返回首页」。公告、倒计时、15 秒轮询、开放后自动回首页、管理员入口、公益折叠与 4 个外链原逻辑保留；背景光斑、网格和 mask 的 `rgba` 全改 Token `color-mix`，补 focus-visible 与 reduced-motion。
   - 验证：`npm run lint`（--fix）、`npm run type-check`、`node scripts/css-animation-lint.js`、`npm run build`（13.35s，仅既有动态导入/chunk 告警）均退出 0；两文件 `git diff --check` 干净，lint 后无计划外变更。
   - Chrome DevTools MCP 实测（dev `127.0.0.1:5198`，reduced-motion）：404 在 375×812 暗色下单卡 321×461、两个按钮均 113×46 且中心命中、`scrollWidth=375`，点击「回到首页」实际到 `/`；768×1024 浅色单卡 580×526、`scrollWidth=768`；1440×900 浅色单卡 580×555、left 425、`scrollWidth=1430 ≤ 1440`。维护页通过浏览器 initScript 模拟闭站响应（不改后端或数据库）：375×812 暗色主卡 345×562、回首页 313×46 且中心命中，公告与四段倒计时正常，公益展开后 4 个外链齐全、仅纵向滚动且 `scrollWidth=375`；768×1024 浅色主卡 640×570、1440×900 暗色主卡 640×599 且水平居中误差 0，回首页均 46px。维护页按钮已实际点击到 `/`，闭站时仍由维护页接管属原设计；齿轮/光斑在 reduced-motion 下停止，所有正常路径控制台 error/warn 为 0。
-  - 提交范围仅显式添加上述 2 个 Vue 文件与 `STATE.md`；建议提交信息 `refactor(frontend): 404 与维护页统一居中单卡片骨架`。
+  - 提交已落实为 `d33c291`，范围仅上述 2 个 Vue 文件与 `STATE.md`。
 
 - [x] **2026-12-22 前端改版子批 9.6：消息页与通知铃铛套个人中心骨架（已提交 `901ea32`，未部署）**
   - 改 2 个文件：`frontend/src/views/MessagesView.vue`、`frontend/src/components/MessageBell.vue`；本批 diff 未改 `api/**`、`frontend/src/api/notifications.ts`、路由或依赖，两文件 grep 十六进制/`rgba` 0 命中。
