@@ -4,7 +4,7 @@
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 > 本文只记状态与决策，不含服务器地址、凭据、面板路径。
 
-_最后更新：2026-12-22　前端改版批次 2「AssetCard 素材卡」已本地完成并通过三绿，**未提交、未部署**；批次 1 已提交 `2958ec6`，当前基线 `2958ec6`_
+_最后更新：2026-12-22　前端改版批次 3「ChatBot 快捷问题许可导向」已本地完成并通过三绿，**未提交、未部署**；批次 2 已提交 `f1d421b`，当前基线 `f1d421b`_
 
 ## 当前目标
 
@@ -12,7 +12,14 @@ _最后更新：2026-12-22　前端改版批次 2「AssetCard 素材卡」已本
 
 ## 已完成
 
-- [x] **2026-12-22 前端改版批次 2：AssetCard 素材卡（本地完成，未提交）**
+- [x] **2026-12-22 前端改版批次 3：ChatBot 快捷问题许可导向（本地完成，未提交）**
+  - 仅改 `frontend/src/components/ChatBot.vue` 两处：`IDLE_STATUS` 改为「许可顾问 · 在线」；`quickQuestions` 改为「这张图能商用吗？」「CC0 和 CC BY 有什么区别？」「引用格式怎么写？」「商用被投诉了怎么办？」。未改 `send(q)`、SSE 链路、欢迎语、样式或后端。
+  - 验证：`npm run type-check`、`npm run lint`、`npm run build` 均退出 0，构建 28.13s，仅保留既有 chunk 体积与混合导入告警；VS Code 诊断 0。Chrome DevTools 模拟 375×812 打开浮层：面板 343×568，副标题与 4 个 chip 文案正确，chip 高度 30px、快捷区与 `document` 均无横向溢出，控制台 error/warn 为 0。
+  - 交互验证用浏览器内 fetch 桩返回最小 SSE `delta + done`：点击首个 chip 后请求体消息原文为「这张图能商用吗？」，用户气泡显示同一文案，模拟应答完成后状态恢复「许可顾问 · 在线」。四个 chip 共用同一 `v-for` 与 `send(q)` 绑定；未向生产代理连发真实 AI 请求。
+  - 只读执行 `D:\php82\php.exe` 调用 `faqFallback()` 检查无 AI 关键词兜底：商用问命中商用答案，引用问命中引用答案；「CC0 和 CC BY 有什么区别？」未命中关键词而走默认兜底，「商用被投诉了怎么办？」因 FAQ 数组按顺序首个命中「商用」而返回商用答案、未进入投诉组。主路径为 SSE/AI，且本批明确禁止改 `api/**`，故未在前端批次修后端匹配顺序；若要求离线 FAQ 也逐问对应，需后续单独开后端小批处理。
+  - 备注：`WELCOME` 仍含「小游戏」字样，但施工提示词批次 3 明确列出的改动只有快捷问题与副标题；为避免超范围未改，留待后续文案收口批次确认。提交范围应仅显式添加 `frontend/src/components/ChatBot.vue` 与 `STATE.md`。
+
+- [x] **2026-12-22 前端改版批次 2：AssetCard 素材卡（已提交 `f1d421b`，未部署）**
   - 排查确认仓库无独立 `ArtworkCard` / `AssetCard`；`AssetsView`、`HomeView`、`MyCollectionsView` 仍是页面内联卡片。本批只新增 `frontend/src/components/AssetCard.vue`（162 行），支持 `grid / row` 布局、`id/title/thumb/licenses/source/date` props，并复用批次 1 的 `LicenseBadge` 与 `LicenseType`。
   - 卡片使用 `--radius-lg`、`--glass-bg`、`--glass-line`、`--space-*`、`--dur-*`、`--ease-*` 与 `--accent`；缩略图 `loading="lazy"`、`decoding="async"`、`aspect-ratio: 4 / 3`，标题单行截断；标题链接的 `::after` 覆盖整卡，保证整张卡片可点击且保留真实 `/assets/:id` 链接。
   - 验证：`npm run type-check`、`npm run lint`、`node scripts/css-animation-lint.js`、`npm run build` 均退出 0，构建 26.33s，仅保留既有 chunk 体积与混合导入告警；VS Code 诊断 0。
@@ -386,7 +393,7 @@ _最后更新：2026-12-22　前端改版批次 2「AssetCard 素材卡」已本
 
 ## 下一步
 
-**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0 已提交 `e1cc7ee`，批次 1 已提交 `2958ec6`；批次 2 已本地完成并通过验证，等待显式提交；提交后开始批次 3（`ChatBot.vue` 快捷问题许可导向），不跨批混入页面改造。**
+**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0 已提交 `e1cc7ee`，批次 1 已提交 `2958ec6`，批次 2 已提交 `f1d421b`；批次 3 已本地完成并通过验证，等待显式提交；提交后开始批次 4（`AssistantView.vue` + `ChatBot.vue` 助手页五处改动），不跨批混入页面改造。**
 
 0. **W10 上线前置（硬顺序）**：发布新代码前先执行 `php scripts/billing_migrate.php --yes`（或 mysql 跑 `sql/2026_11_14_billing.sql`），否则 `/pricing` 能看、下单与兑换会 500；「会员」是 `NavBar` 的全局固定入口，发布节奏必须跟迁移一致。真实支付（支付宝 / 微信）仍需商户资质与密钥：接之前先配 `BILLING_NOTIFY_SECRET`，再用 `action=notify` 联调，回调已按 `order_no` 幂等。后台 `/admin/billing` 已用 `test3` 做过浏览器回归，无需重复。
 1. 陆筒分享 W3 收尾：**测试站已全部跑通**（`/assets` 列表与详情、`/kb`、CMA 138 条、许可卡与下载链接均实测通过），按用户指示**生产暂缓**；后续动生产时再执行 `sql/2026_11_13_add_cleveland_source.sql`、发布 `crawler/sources/cleveland.php` 并跑一轮。`/kb` 译文落库仍需登录后人工验收（`SELECT ai_translation, ai_assisted FROM kb_entries WHERE id=1;`）；Openverse 已因 DNS 污染放弃、Smithsonian 因无媒体直链不接入，两份快照已写明结论（`docs/licenses/` 图源侧收口）
@@ -403,6 +410,7 @@ _最后更新：2026-12-22　前端改版批次 2「AssetCard 素材卡」已本
 
 | 现象 | 原因 | 绕过方式 |
 |---|---|---|
+| 新许可快捷问题在无 AI 的 FAQ 兜底中答非所问 | `faq_groups()` 按数组顺序首个关键词命中即返回；「商用被投诉了怎么办」先命中「商用」，CC0/CC BY 区别问没有对应关键词 | 主路径 SSE/AI 不受影响；若要严格验收离线兜底，需单独修改 `api/chatbot_prompt_lib.php` 的关键词或匹配优先级，前端批次不越界改 `api/**` |
 | LicenseBadge 浅色态直接使用 `--lic-free` / `--lic-attribution` 时对比度不足 | 10% 同色透明底会同时压暗衬底；实测 free 3.74、attribution 4.06，低于 4.5:1 | 组件浅色态用 `color-mix(in srgb, var(--lic-*) ..., var(--text))` 加深；新增许可徽章必须在真实透明底上复测，不能只对纯白底计算 |
 | Playwright MCP 启动 Chromium 失败，提示缺少 `chromium_headless_shell-1200` | 本机 Playwright 浏览器二进制未安装或版本已更新 | 不为单次视觉检查新增安装；改用 Chrome DevTools MCP 连接本机 Chrome，或在明确需要时执行 `npx playwright install chromium` |
 | 生产首页 `/` 301 跳回自身，`/assets`、`/kb` 正常 | 阿里云 CDN 缓存了早期回源 80 时产生的 301；源站现在 https 直出 200、回源端口 443 | 在 CDN 控制台刷新根 URL `/`，不要删源站配置；判断依据看 `x-cache: HIT` 与 `location: https://luoteng.top/` |
