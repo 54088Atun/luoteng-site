@@ -4,7 +4,7 @@
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 > 本文只记状态与决策，不含服务器地址、凭据、面板路径。
 
-_最后更新：2026-12-22　前端改版批次 0「设计 Token 落地」已本地完成并通过三绿，**未提交、未部署**；基线 `bb3fd38`_
+_最后更新：2026-12-22　前端改版批次 1「LicenseBadge 许可徽章」已本地完成并通过三绿，**未提交、未部署**；批次 0 已提交 `e1cc7ee`，当前基线 `e1cc7ee`_
 
 ## 当前目标
 
@@ -12,7 +12,13 @@ _最后更新：2026-12-22　前端改版批次 0「设计 Token 落地」已本
 
 ## 已完成
 
-- [x] **2026-12-22 前端改版批次 0：设计 Token 落地（本地完成，未提交）**
+- [x] **2026-12-22 前端改版批次 1：LicenseBadge 许可徽章（本地完成，未提交）**
+  - 新增 `frontend/src/components/LicenseBadge.vue`：支持 `free / attribution / public / personal` 四态与 `sm / md` 尺寸，圆点使用 CSS 伪元素，不引图标库；SFC 普通 `<script lang="ts">` 导出 `LicenseType` / `LicenseBadgeSize`，供批次 2 `AssetCard` 复用。
+  - 样式全部消费批次 0 的 `--lic-*` 与 `--radius-pill` Token。浏览器实测发现浅色下直接把 `--lic-free` / `--lic-attribution` 放在 10% 同色透明底上只有 3.74 / 4.06，未达 4.5:1；已在组件内仅对浅色态用 `color-mix(... var(--text))` 加深（free 保留 76% 许可色、attribution 保留 82%），未改批次 0 Token、未写死颜色。
+  - 验证：最终代码 `npm run type-check`、`npm run lint`、`npm run build` 均退出 0，构建 23.08s，仅保留既有 chunk 体积与混合导入告警；VS Code 诊断 0。Chrome DevTools 模拟 375×812 实测 `md=22px` / `sm=18px`，8 个徽章无内部溢出，`document.scrollWidth=375`；最终对比度暗色为 7.53 / 8.52 / 5.89 / 5.85，浅色为 5.41 / 5.32 / 4.77 / 5.36，控制台 error/warn 为 0。临时挂载节点与模拟视口均已清理，未改动任何页面。
+  - 提交范围应仅显式添加 `frontend/src/components/LicenseBadge.vue` 与 `STATE.md`；工作区原有其他未提交改动继续隔离。下一步为批次 2 `AssetCard.vue`，开工前先确认是否已有 `ArtworkCard` 或等价卡片可改造。
+
+- [x] **2026-12-22 前端改版批次 0：设计 Token 落地（已提交 `e1cc7ee`，未部署）**
   - 范围仅 `frontend/src/styles/main.css`：浅色 `:root` 新增圆角 4 个、间距 8 个、许可前景/背景色 8 组；`[data-theme='dark']` 覆盖许可前景/背景色 8 组。未改任何选择器、现有变量、组件、依赖或接口。
   - 验证：`npm run type-check` 退出 0；`npm run lint` 退出 0 且未新增计划外文件改动；`npm run build` 退出 0，构建 19.44s，仅保留既有动态/静态混合导入与 chunk 体积告警。
   - 运行时：Chrome DevTools 打开 `http://127.0.0.1:5174/`，在 1440 宽下读取浅色/暗色计算值，新增 Token 与施工提示词一致；控制台 error/warn 为 0，`scrollWidth=1697` 小于窗口宽度。Playwright MCP 因缺少 `chromium_headless_shell-1200` 未启动，未为此安装依赖，改用 Chrome DevTools MCP 验收。
@@ -373,7 +379,7 @@ _最后更新：2026-12-22　前端改版批次 0「设计 Token 落地」已本
 
 ## 下一步
 
-**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0 已本地完成并通过验证，等待显式提交；提交后开始批次 1（`src/components/LicenseBadge.vue`），不跨批混入页面改造。**
+**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0 已提交 `e1cc7ee`；批次 1 已本地完成并通过验证，等待显式提交；提交后开始批次 2（`src/components/AssetCard.vue`，优先改造既有等价卡片），不跨批混入页面改造。**
 
 0. **W10 上线前置（硬顺序）**：发布新代码前先执行 `php scripts/billing_migrate.php --yes`（或 mysql 跑 `sql/2026_11_14_billing.sql`），否则 `/pricing` 能看、下单与兑换会 500；「会员」是 `NavBar` 的全局固定入口，发布节奏必须跟迁移一致。真实支付（支付宝 / 微信）仍需商户资质与密钥：接之前先配 `BILLING_NOTIFY_SECRET`，再用 `action=notify` 联调，回调已按 `order_no` 幂等。后台 `/admin/billing` 已用 `test3` 做过浏览器回归，无需重复。
 1. 陆筒分享 W3 收尾：**测试站已全部跑通**（`/assets` 列表与详情、`/kb`、CMA 138 条、许可卡与下载链接均实测通过），按用户指示**生产暂缓**；后续动生产时再执行 `sql/2026_11_13_add_cleveland_source.sql`、发布 `crawler/sources/cleveland.php` 并跑一轮。`/kb` 译文落库仍需登录后人工验收（`SELECT ai_translation, ai_assisted FROM kb_entries WHERE id=1;`）；Openverse 已因 DNS 污染放弃、Smithsonian 因无媒体直链不接入，两份快照已写明结论（`docs/licenses/` 图源侧收口）
@@ -390,6 +396,7 @@ _最后更新：2026-12-22　前端改版批次 0「设计 Token 落地」已本
 
 | 现象 | 原因 | 绕过方式 |
 |---|---|---|
+| LicenseBadge 浅色态直接使用 `--lic-free` / `--lic-attribution` 时对比度不足 | 10% 同色透明底会同时压暗衬底；实测 free 3.74、attribution 4.06，低于 4.5:1 | 组件浅色态用 `color-mix(in srgb, var(--lic-*) ..., var(--text))` 加深；新增许可徽章必须在真实透明底上复测，不能只对纯白底计算 |
 | Playwright MCP 启动 Chromium 失败，提示缺少 `chromium_headless_shell-1200` | 本机 Playwright 浏览器二进制未安装或版本已更新 | 不为单次视觉检查新增安装；改用 Chrome DevTools MCP 连接本机 Chrome，或在明确需要时执行 `npx playwright install chromium` |
 | 生产首页 `/` 301 跳回自身，`/assets`、`/kb` 正常 | 阿里云 CDN 缓存了早期回源 80 时产生的 301；源站现在 https 直出 200、回源端口 443 | 在 CDN 控制台刷新根 URL `/`，不要删源站配置；判断依据看 `x-cache: HIT` 与 `location: https://luoteng.top/` |
 | 后台按钮报「服务器响应异常（非 JSON）」，接口 400 | 阿里云 CDN 不接受 PATCH，直接回 `400` + `X-Swift-Error: request parse msg error`，请求未到 PHP | 前端统一走 `POST + X-HTTP-Method-Override`（`useApi` 已封装），后端 `api/config.php` 入口还原方法；新增写接口不要用 PATCH + 自定义 fetch 绕开该封装 |
