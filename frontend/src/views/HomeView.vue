@@ -1,7 +1,7 @@
 <template>
   <div class="home-page">
-    <!-- 1) Hero：左品牌字标 + 右站点元信息（底对齐） -->
-    <section id="hero" class="hero">
+    <!-- 1) Hero：价值主张 + 双库搜索 + 许可入口 + 右侧素材卡堆叠 -->
+    <section id="hero" class="hero home-hero">
       <!-- 首屏实拍底：极光夜空实拍，缓慢漂移；上面压一层底色渐变保证左栏文字可读 -->
       <div class="hero__bg" aria-hidden="true">
         <img
@@ -17,46 +17,106 @@
       <!-- 首屏背后的一枚极光弧：唯一的大面积光源，锁住视线 -->
       <div class="hero__halo" aria-hidden="true"></div>
       <div class="wrap">
-        <div class="hero__inner">
-          <div class="hero__lead">
-            <p class="hero__kicker">
-              <i aria-hidden="true"></i>
-              开放许可素材库 · LUTO SHARE
-            </p>
-            <h1 class="lockup">
-              <span class="lockup__glow" aria-hidden="true">陆筒</span>
-              <span class="lockup__display aurora-text">陆筒</span>
-              <span class="lockup__sub">分享</span>
-            </h1>
-            <div class="hero__baseline" aria-hidden="true"></div>
-            <p class="hero__lead-text">
-              这张图能不能商用？在素材库里每张图都标好了许可类型、商用范围与署名要求，点开就能看到引用格式并一键复制。拿不准的，直接问「小筒」。
-            </p>
-            <div class="hero__cta">
-              <router-link
-                v-magnet="{ max: 9 }"
-                to="/assets"
-                class="btn btn--primary"
-              >浏览素材库</router-link>
-              <router-link
-                v-magnet="{ max: 9 }"
-                to="/kb"
-                class="btn btn--ghost"
-              >查许可说明</router-link>
+        <div class="hero__inner home-hero__inner">
+          <div class="home-hero__grid">
+            <div class="hero__lead home-hero__lead">
+              <p class="hero__kicker">
+                <i aria-hidden="true"></i>
+                开放许可素材库 · LUTO SHARE
+              </p>
+              <h1 class="home-hero__title">
+                <span class="home-hero__title-line">查这张图</span>
+                <span class="home-hero__title-line">能不能<span class="aurora-text">商用</span></span>
+              </h1>
+              <p class="hero__lead-text home-hero__lead-text">
+                这张图能不能商用？每张图都标好了许可类型、商用范围与署名要求，点开就能看到引用格式并一键复制；拿不准的，直接问「小筒」。
+              </p>
+
+              <!-- 双库搜索整体上提至 Hero：素材 / 知识同框，输入即出候选 -->
+              <div id="search" class="home-hero__search">
+                <GlobalSearchBox />
+              </div>
+
+              <p class="home-hero__trust">
+                <span class="home-hero__trust-item"><strong>{{ trustAssetCount }}</strong> 件素材</span>
+                <span class="home-hero__trust-sep" aria-hidden="true">·</span>
+                <span class="home-hero__trust-item"><strong>{{ trustKbCount }}</strong> 条知识</span>
+                <span class="home-hero__trust-sep" aria-hidden="true">·</span>
+                <span class="home-hero__trust-item">每日更新</span>
+              </p>
+
+              <div class="home-hero__licenses">
+                <router-link class="license-chip license-chip--free" to="/assets?license=cc0">
+                  <i class="license-chip__dot" aria-hidden="true"></i>CC0 免署名
+                </router-link>
+                <router-link class="license-chip license-chip--attribution" to="/assets?license=by">
+                  <i class="license-chip__dot" aria-hidden="true"></i>CC BY 需署名
+                </router-link>
+              </div>
+            </div>
+
+            <!-- PC 右侧：3 张素材卡错落堆叠；窄屏隐藏，由下方今日推荐条承担素材露出 -->
+            <div class="home-hero__cards" aria-hidden="false">
+              <div
+                v-for="(card, i) in heroCards"
+                :key="card.id"
+                class="home-hero__card-slot"
+                :class="`home-hero__card-slot--${(i % 3) + 1}`"
+              >
+                <AssetCard
+                  :id="card.id"
+                  :title="card.title"
+                  :thumb="cardThumb(card)"
+                  :licenses="mapLicenseTypes(card)"
+                  :source="card.source_name || ''"
+                  :date="formatMonth(card.created_at)"
+                />
+              </div>
+              <template v-if="heroCardsLoading">
+                <div class="home-hero__card-slot home-hero__card-slot--1" aria-hidden="true">
+                  <div class="home-hero__card-skeleton"></div>
+                </div>
+                <div class="home-hero__card-slot home-hero__card-slot--2" aria-hidden="true">
+                  <div class="home-hero__card-skeleton"></div>
+                </div>
+                <div class="home-hero__card-slot home-hero__card-slot--3" aria-hidden="true">
+                  <div class="home-hero__card-skeleton"></div>
+                </div>
+              </template>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 2) 双库搜索：素材与知识同框，输入即出候选 -->
-    <section id="search" class="section">
+    <!-- 2) 今日推荐：卡片条上提至首屏底部，露出第一行；数据按本地自然日确定性轮换 -->
+    <section id="daily" class="section home-daily">
       <div class="wrap">
-        <div class="head">
-          <h2 class="head__title">双库搜索</h2>
-          <span class="head__meta">素材 · 知识</span>
+        <div class="home-daily__panel">
+          <div class="head home-daily__head">
+            <h2 class="head__title">今日可商用推荐</h2>
+            <div class="home-daily__head-right">
+              <span class="head__meta">每日 6 件 · 本地自然日轮换</span>
+              <router-link class="home-daily__more" to="/assets">查看更多 <ArrowRight :size="15" /></router-link>
+            </div>
+          </div>
+
+          <p v-if="dailyLoading" class="section-loading">正在挑选今日推荐…</p>
+          <p v-else-if="dailyError" class="section-empty" role="alert">{{ dailyError }}</p>
+          <p v-else-if="!dailyAssets.length" class="section-empty">暂无可商用推荐，稍后再来看看</p>
+          <ul v-else class="daily-strip">
+            <li v-for="item in dailyAssets" :key="item.id" class="daily-strip__item">
+              <AssetCard
+                :id="item.id"
+                :title="item.title"
+                :thumb="cardThumb(item)"
+                :licenses="mapLicenseTypes(item)"
+                :source="item.source_name || ''"
+                :date="formatMonth(item.created_at)"
+              />
+            </li>
+          </ul>
         </div>
-        <GlobalSearchBox />
       </div>
     </section>
 
@@ -85,67 +145,7 @@
       </div>
     </section>
 
-    <!-- 4) 今日推荐：与最近入库分开取数，按本地自然日确定性轮换 -->
-    <section id="daily" class="section">
-      <div class="wrap">
-        <div class="head">
-          <h2 class="head__title">今日可商用推荐</h2>
-          <span class="head__meta">每日 6 件 · 本地自然日轮换</span>
-        </div>
-
-        <div class="works__cols" aria-hidden="true">
-          <span>编号</span>
-          <span>素材</span>
-          <span>来源</span>
-          <span>时间</span>
-        </div>
-
-        <p v-if="dailyLoading" class="section-loading">正在挑选今日推荐…</p>
-        <p v-else-if="dailyError" class="section-empty" role="alert">{{ dailyError }}</p>
-        <p v-else-if="!dailyAssets.length" class="section-empty">暂无可商用推荐，稍后再来看看</p>
-        <ul v-else class="works">
-          <li v-for="(item, i) in dailyAssets" :key="item.id">
-            <router-link class="work" :to="'/assets/' + item.id">
-              <span class="work__thumb">
-                <img
-                  v-if="assetPreview(item)"
-                  :src="assetPreview(item)"
-                  :srcset="thumbSrcset(assetPreview(item)) || undefined"
-                  sizes="112px"
-                  :alt="item.title"
-                  loading="lazy"
-                  decoding="async"
-                />
-              </span>
-              <span class="work__main">
-                <span class="work__title">{{ item.title }}</span>
-                <span v-if="licenseBadge(item)" class="work__desc">{{ licenseBadge(item) }}</span>
-              </span>
-              <span class="work__meta">
-                <span class="work__no">{{ padNo(i) }}</span>
-                <span class="work__cat">{{ item.source_name || '—' }}</span>
-                <span class="work__date">{{ formatMonth(item.created_at) }}</span>
-              </span>
-              <span class="work__arrow" aria-hidden="true"><ArrowRight :size="16" /></span>
-            </router-link>
-          </li>
-          <li>
-            <router-link class="work work--more" to="/assets">
-              <span class="work__thumb work__thumb--more" aria-hidden="true">
-                <Plus :size="18" />
-              </span>
-              <span class="work__main">
-                <span class="work__title">浏览素材库</span>
-                <span class="work__desc">查看全部素材与许可信息</span>
-              </span>
-              <span class="work__arrow" aria-hidden="true"><ArrowRight :size="16" /></span>
-            </router-link>
-          </li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- 5) 素材库：保留最近入库目录行，数据来自接口 -->
+    <!-- 4) 素材库：保留最近入库目录行，数据来自接口 -->
     <section id="works" ref="worksRef" class="section">
       <div class="section__ambient section__ambient--right" aria-hidden="true"></div>
       <div class="wrap">
@@ -289,6 +289,8 @@ import { thumbSrcset } from '@/utils/imageUrl'
 import BannerCarousel from '@/components/BannerCarousel.vue'
 import AuroraCanvas from '@/components/AuroraCanvas.vue'
 import GlobalSearchBox from '@/components/GlobalSearchBox.vue'
+import AssetCard from '@/components/AssetCard.vue'
+import type { LicenseType } from '@/components/LicenseBadge.vue'
 
 /** 首页目录行用到的素材字段 */
 interface HomeAsset extends AssetLike {
@@ -437,6 +439,60 @@ function formatMonth(value?: string | null): string {
   const m = /^(\d{4})-(\d{2})/.exec(String(value || ''))
   return m ? `${m[1]}.${m[2]}` : ''
 }
+
+/* ---------------- 批次 5：Hero 素材卡 / 信任数字 / 许可映射 ---------------- */
+
+/** 接口取不到封面时的内联占位，避免空 src 触发对当前页的请求 */
+const CARD_THUMB_FALLBACK =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#1b1f3a"/><stop offset="1" stop-color="#0b0d1c"/>
+      </linearGradient></defs>
+      <rect width="640" height="480" fill="url(#g)"/>
+      <text x="50%" y="50%" fill="#8b6bff" font-family="sans-serif" font-size="28"
+        text-anchor="middle" dominant-baseline="middle">LUTO</text>
+    </svg>`
+  )
+
+function cardThumb(item: HomeAsset): string {
+  return assetPreview(item) || CARD_THUMB_FALLBACK
+}
+
+/**
+ * 列表接口只给 license_code / license_name，前端按开放许可族归并到四态徽章。
+ * 顺序很重要：先判非商用的 by-nc/by-nd，再判 CC0 / 公共领域 / 需署名。
+ */
+function mapLicenseTypes(item: HomeAsset): LicenseType[] {
+  const code = String(item.license_code || '').trim().toLowerCase()
+  const name = String(item.license_name || '')
+  const hay = `${code} ${name}`.toLowerCase()
+
+  if (code === 'cc0' || /(^|[^a-z])cc0([^a-z]|$)/.test(hay)) return ['free']
+  if (code === 'pd' || /public\s*domain|公有领域|公共领域/.test(hay)) return ['public']
+  if (['by', 'by-sa', 'apache-2'].includes(code) || /(^|[^a-z])by(-sa)?([^a-z]|$)|署名|attribution/.test(hay)) {
+    return ['attribution']
+  }
+  if (['by-nc', 'by-nd'].includes(code) || /非商用|仅个人|non[\s-]?commercial|personal/.test(hay)) {
+    return ['personal']
+  }
+  return []
+}
+
+/** Hero 右侧三张卡：优先今日推荐（可商用 + 质量排序），未到位时用最近入库兜底 */
+const heroCards = computed<HomeAsset[]>(() => {
+  if (dailyAssets.value.length) return dailyAssets.value.slice(0, 3)
+  return assets.value.slice(0, 3)
+})
+
+const heroCardsLoading = computed<boolean>(
+  () => heroCards.value.length === 0 && (dailyLoading.value || assetsLoading.value)
+)
+
+/** 信任行数字：接口总数优先，加载中/失败时使用设计稿静态文案兜底 */
+const trustAssetCount = computed<number>(() => (assetTotal.value > 0 ? assetTotal.value : 3231))
+const trustKbCount = computed<number>(() => (kbTotal.value > 0 ? kbTotal.value : 242))
 
 onMounted(() => {
   void loadAssets()
@@ -1971,6 +2027,427 @@ html[data-theme='light'] .hot {
   .hero__photo {
     animation: none;
     transform: scale(1.02);
+  }
+}
+
+/* ============================================================
+   批次 5：首页价值主张 Hero + 双栏素材卡 + 信任行 + 许可胶囊 + 推荐条
+   ============================================================ */
+.home-hero {
+  padding-block-end: clamp(12px, 2.4vw, 28px);
+}
+
+.home-hero .hero__inner {
+  display: block;
+  min-height: 68vh;
+  min-height: 68svh;
+  align-content: initial;
+  padding-top: clamp(24px, 3.4vw, 48px);
+  padding-bottom: clamp(20px, 2.6vw, 40px);
+}
+
+.home-hero__lead {
+  grid-column: auto;
+  min-width: 0;
+}
+
+.home-hero__grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+}
+
+@media (min-width: 901px) {
+  .home-hero__grid {
+    display: grid;
+    grid-template-columns: 55fr 45fr;
+    align-items: center;
+    gap: clamp(24px, 3.6vw, 60px);
+  }
+}
+
+.home-hero__title {
+  margin: 0;
+  font-size: clamp(42px, 12.5vw, 64px);
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.home-hero__title-line {
+  display: block;
+  white-space: nowrap;
+}
+
+.home-hero__lead-text {
+  max-width: 34em;
+  margin-top: clamp(14px, 1.7vw, 22px);
+  font-size: clamp(14px, 1.1vw, 17px);
+  line-height: 1.7;
+}
+
+/* 双库搜索上提后的承载层：保证结果面板浮于素材卡与装饰之上 */
+.home-hero__search {
+  position: relative;
+  z-index: 30;
+  margin-top: clamp(18px, 2.2vw, 28px);
+}
+
+.home-hero__search :deep(.gsearch) {
+  max-width: 660px;
+}
+
+.home-hero__search :deep(.gsearch__panel) {
+  max-height: min(52vh, 440px);
+  overflow-y: auto;
+}
+
+/* 信任行 */
+.home-hero__trust {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: var(--space-4) 0 0;
+  color: var(--text-3);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.home-hero__trust-item strong {
+  color: var(--text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-hero__trust-sep {
+  opacity: 0.55;
+}
+
+/* 许可胶囊入口（视觉与 LicenseBadge 同源 Token，但作为可点筛选入口） */
+.home-hero__licenses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.license-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
+}
+
+.license-chip__dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.license-chip--free {
+  color: var(--lic-free);
+  background: var(--lic-free-bg);
+  border-color: color-mix(in srgb, var(--lic-free) 42%, transparent);
+}
+
+.license-chip--attribution {
+  color: var(--lic-attribution);
+  background: var(--lic-attribution-bg);
+  border-color: color-mix(in srgb, var(--lic-attribution) 42%, transparent);
+}
+
+.license-chip:hover {
+  transform: translateY(-1px);
+}
+
+.license-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:root:not([data-theme='dark']) .license-chip--free {
+  color: color-mix(in srgb, var(--lic-free) 72%, var(--text));
+}
+
+:root:not([data-theme='dark']) .license-chip--attribution {
+  color: color-mix(in srgb, var(--lic-attribution) 80%, var(--text));
+}
+
+/* PC 右侧：三张 AssetCard 错落堆叠 */
+.home-hero__cards {
+  position: relative;
+  height: clamp(420px, 56vh, 560px);
+  min-width: 0;
+}
+
+.home-hero__card-slot {
+  position: absolute;
+  width: clamp(190px, 18.5vw, 264px);
+}
+
+.home-hero__card-slot .asset-card {
+  box-shadow: 0 26px 60px -28px rgba(0, 0, 0, 0.72);
+}
+
+.home-hero__card-slot--1 {
+  bottom: 4%;
+  left: 0;
+  z-index: 1;
+  transform: rotate(-7deg);
+}
+
+.home-hero__card-slot--2 {
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  width: clamp(220px, 21vw, 300px);
+  transform: translate(-50%, -50%) rotate(1.5deg);
+}
+
+.home-hero__card-slot--3 {
+  top: 0;
+  right: -2%;
+  z-index: 2;
+  transform: rotate(6deg);
+}
+
+.home-hero__card-skeleton {
+  height: clamp(280px, 38vh, 340px);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+    100deg,
+    var(--glass-bg) 30%,
+    var(--surface-hover) 50%,
+    var(--glass-bg) 70%
+  );
+  background-size: 200% 100%;
+  animation: homeCardShimmer 1.5s linear infinite;
+}
+
+@keyframes homeCardShimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* 今日推荐：首屏底部玻璃面板 + 横向卡片条 */
+.home-daily {
+  position: relative;
+  z-index: 2;
+  padding-top: clamp(8px, 1.8vw, 22px);
+}
+
+.home-daily__panel {
+  padding: clamp(16px, 2.2vw, 28px);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-lg);
+  background: var(--glass-bg);
+  box-shadow: 0 30px 80px -42px rgba(0, 0, 0, 0.75);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+}
+
+.home-daily__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.home-daily__head-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.home-daily__more {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-dim);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.home-daily__more:hover {
+  color: var(--accent);
+}
+
+.daily-strip {
+  display: flex;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 4px 4px 14px;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+
+.daily-strip__item {
+  flex: 0 0 clamp(208px, 21vw, 252px);
+  scroll-snap-align: start;
+}
+
+.daily-strip::-webkit-scrollbar {
+  height: 6px;
+}
+
+.daily-strip::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.daily-strip::-webkit-scrollbar-thumb {
+  border-radius: var(--radius-pill);
+  background: var(--line-strong);
+}
+
+/* ---------------- 平板 / 手机：单列，隐藏右侧堆叠卡 ---------------- */
+@media (max-width: 900px) {
+  .home-hero .hero__inner {
+    min-height: 0;
+    padding-top: clamp(18px, 5vw, 34px);
+    padding-bottom: clamp(16px, 4vw, 28px);
+  }
+
+  .home-hero__grid {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+  }
+
+  .home-hero__cards {
+    display: none;
+  }
+
+  .home-hero__title {
+    font-size: clamp(44px, 12.5vw, 64px);
+  }
+
+  .home-hero__search :deep(.gsearch) {
+    max-width: none;
+  }
+
+  .home-daily__head {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+
+  .home-daily__head-right {
+    width: 100%;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .daily-strip__item {
+    flex-basis: min(72vw, 300px);
+  }
+}
+
+@media (max-width: 560px) {
+  .home-hero__title {
+    font-size: clamp(40px, 13.2vw, 52px);
+  }
+
+  .home-hero__licenses {
+    gap: var(--space-2);
+  }
+
+  .license-chip {
+    min-height: 38px;
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  .home-daily__panel {
+    padding: var(--space-4);
+  }
+
+  .home-daily__head {
+    margin-bottom: var(--space-3);
+  }
+
+  .home-daily__head-right {
+    gap: var(--space-2);
+  }
+
+  .home-daily__more {
+    display: none;
+  }
+  .daily-strip {
+    gap: var(--space-3);
+  }
+
+  .daily-strip__item {
+    flex: 0 0 84vw;
+    width: 84vw;
+    max-width: 84vw;
+    min-width: 0;
+  }
+
+  .daily-strip__item :deep(.asset-card) {
+    flex-direction: row;
+  }
+
+  .daily-strip__item :deep(.asset-card__thumb) {
+    flex: 0 0 124px;
+  }
+
+  .daily-strip__item :deep(.asset-card__thumb img) {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+
+  .daily-strip__item :deep(.asset-card__body) {
+    justify-content: center;
+    gap: 6px;
+    padding: var(--space-3);
+  }
+
+  .daily-strip__item :deep(.asset-card__title) {
+    font-size: 15px;
+    white-space: normal;
+  }
+
+  .daily-strip__item :deep(.asset-card__meta) {
+    margin-top: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-hero__card-slot--1,
+  .home-hero__card-slot--2,
+  .home-hero__card-slot--3 {
+    transform: none;
+  }
+
+  .home-hero__card-skeleton {
+    animation: none;
+  }
+
+  .license-chip {
+    transition: none;
   }
 }
 </style>

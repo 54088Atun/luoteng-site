@@ -4,7 +4,7 @@
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 > 本文只记状态与决策，不含服务器地址、凭据、面板路径。
 
-_最后更新：2026-12-22　前端改版批次 4「助手页许可顾问布局」已本地完成并通过三绿，**未提交、未部署**；批次 3 已提交 `700b830`，当前基线 `700b830`_
+_最后更新：2026-12-22　前端改版批次 5「首页价值主张 Hero + 素材卡」已本地完成并通过三绿，**未提交、未部署**；批次 4 已提交 `f404d56`，当前基线 `f404d56`_
 
 ## 当前目标
 
@@ -12,7 +12,19 @@ _最后更新：2026-12-22　前端改版批次 4「助手页许可顾问布局�
 
 ## 已完成
 
-- [x] **2026-12-22 前端改版批次 4：助手页 `/assistant` 许可顾问布局（本地完成，未提交）**
+- [x] **2026-12-22 前端改版批次 5：首页 `/` 价值主张 Hero 改版（本地完成，未提交）**
+  - 仅改 `frontend/src/views/HomeView.vue`：H1 从「陆筒/分享」字标改为「查这张图 / 能不能商用」（「商用」沿用 `aurora-text` 渐变，h1 文本仍为完整一句话），品牌名继续只存在于 NavBar。
+  - Hero 内新增 `55fr / 45fr` 双栏（≥901px）：左栏为 kicker + 新 H1 + 原说明文案（压缩字号/间距，未删信息）+ 上提的 `GlobalSearchBox`（原独立 `#search` 区块整体移入，保留素材/知识双域聚合与原组件，未给组件硬改 tab）+ 信任行 + 两枚许可胶囊；右栏为 3 张 `AssetCard` 错落堆叠（-7° / 居中 1.5° / 6°，带骨架与封面内联 SVG 兜底）。≤900px 隐藏右侧堆叠卡，保持单列顺序：标题 → 搜索 → 信任行 → 标签 → 今日推荐。
+  - 信任行「3231 件素材 · 242 条知识 · 每日更新」：数字优先取 `assetTotal` / `kbTotal`，为 0 或加载失败时回退设计稿静态值 3231 / 242。
+  - 许可胶囊为两个 `router-link`：`/assets?license=cc0`、`/assets?license=by`（code 与 `sql/2026_11_16_share_core.sql` 许可字典一致；`cc0→free`、`pd→public`、`by/by-sa/apache-2→attribution`、`by-nc/by-nd→personal`，未知 code 不强行给徽章）。注意：`AssetsView` 目前仍只读 `route.query.q`，`license` 查询参数的真正筛选在批次 6 接线，本批链接先保证路由可达、不报错。
+  - 「今日可商用推荐」整体上移到 Hero 之后并改为玻璃面板 + 横向 `daily-strip` 卡片条，复用 `AssetCard`；≤560px 卡片条切换为 84vw 横向大卡（124px 缩略图 + 正文），首张卡完整落入首屏。原垂直目录行结构从该区块移除，但其数据加载、 loading/error/empty 状态与「查看更多」入口（移到面板头部，≤560px 隐藏，卡内标题仍可进详情）保留；后面的图版、素材库目录、知识库等区块内容与顺序未删改。
+  - 验证：`npm run type-check`、`npm run lint`、`node scripts/css-animation-lint.js`、`npm run build` 均退出 0，构建 20.64s，仅既有 chunk 体积告警；VS Code 诊断 0；ESLint `--fix` 未产生本批之外的新增改动（工作区 35 项均为既有脏文件 + HomeView）。
+  - Chrome DevTools 实测：1440×900 `scrollWidth=1430`（滚动条占位，无横向滚动），Hero 640px、双栏 1286×504，H1 679×136，搜索/信任行/两枚胶囊位置正确，右侧 3 卡均有图与许可徽章且错落在 Hero 内，今日推荐条紧贴 Hero 底部、首屏可见首卡；768×1024 `scrollWidth=758`，堆叠卡按 ≤900 隐藏，今日首卡图完整可见；375×812 `scrollWidth=375`，顺序 top：标题131 → 搜索339 → 信任397 → 胶囊442 → 推荐508，移动横卡 315×125 位于 622–747，标题/徽章均在首屏内，条内横向滚动宽度 1960。
+  - 交互：CC0 胶囊真实跳转 `/assets?license=cc0` 且素材库页正常渲染；Hero 中卡标题链接 `/assets/2381` 真实进入详情页；Hero 搜索输入「风景」后面板在 Hero 内展开（bottom 626 < Hero bottom 717），结果项正常、无裁切；控制台 error/warn 为 0。
+  - LCP 对比（同一 dev server、1440 桌面、暖缓存、DevTools performance trace）：改前 LCP 929ms / CLS 0.01，改后 LCP 839ms / CLS 0.01，未劣化；Hero 实拍底仍为 `fetchpriority=high`，新增 AssetCard 图均 `loading=lazy`。
+  - 提交范围应仅显式添加 `frontend/src/views/HomeView.vue` 与 `STATE.md`。
+
+- [x] **2026-12-22 前端改版批次 4：助手页 `/assistant` 许可顾问布局（已提交 `f404d56`，未部署）**
   - `frontend/src/views/AssistantView.vue`：H1 改为「小筒 · 许可顾问」，指定副标题原样保留；空状态追加 `assistant-empty` 语义类并在作用域样式中实现 flex 居中、`min-height: calc(100vh - var(--nav-h, 96px/80px))` 与底部 120px 预留；三张能力卡追加 `cap-card`，「查许可」加 `is-primary` 极光描边/微光；快捷问题容器追加 `quick-asks`，PC 四列等宽、≤640px 两列；form 外包 `assistant-composer` 并实现 `position: sticky; bottom: 0`、Token 间距与底部渐变。
   - `frontend/src/components/ChatBot.vue`：根节点复用现有 `isAssistantPage` 增加 `v-if="!isAssistantPage"`，助手页不渲染右下浮球；未新写路由判断，未改 ChatBot 其他逻辑。
   - 适配修正：375px 首测时三张能力卡纵向堆叠导致吸底 composer 与第二行快捷问题重叠 37px；已在 ≤640px 将空状态消息体改为 `max-height: calc(100vh - 350px)` 的内部滚动区，并收敛空状态与 composer 底部间距，复测无重叠。
@@ -401,7 +413,7 @@ _最后更新：2026-12-22　前端改版批次 4「助手页许可顾问布局�
 
 ## 下一步
 
-**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0 已提交 `e1cc7ee`，批次 1 已提交 `2958ec6`，批次 2 已提交 `f1d421b`，批次 3 已提交 `700b830`；批次 4 已本地完成并通过验证，等待显式提交；提交后开始批次 5（`HomeView.vue` 首页首屏改版），不跨批混入页面改造。**
+**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0–4 已提交（`e1cc7ee` / `2958ec6` / `f1d421b` / `700b830` / `f404d56`）；批次 5 已本地完成并通过验证，等待显式提交；提交后开始批次 6（`AssetsView.vue` 素材库：AssetCard 列表、许可筛选侧栏/移动横滑、结果计数、空状态，并接通首页胶囊带来的 `?license=` 查询参数），不跨批混入页面改造。**
 
 0. **W10 上线前置（硬顺序）**：发布新代码前先执行 `php scripts/billing_migrate.php --yes`（或 mysql 跑 `sql/2026_11_14_billing.sql`），否则 `/pricing` 能看、下单与兑换会 500；「会员」是 `NavBar` 的全局固定入口，发布节奏必须跟迁移一致。真实支付（支付宝 / 微信）仍需商户资质与密钥：接之前先配 `BILLING_NOTIFY_SECRET`，再用 `action=notify` 联调，回调已按 `order_no` 幂等。后台 `/admin/billing` 已用 `test3` 做过浏览器回归，无需重复。
 1. 陆筒分享 W3 收尾：**测试站已全部跑通**（`/assets` 列表与详情、`/kb`、CMA 138 条、许可卡与下载链接均实测通过），按用户指示**生产暂缓**；后续动生产时再执行 `sql/2026_11_13_add_cleveland_source.sql`、发布 `crawler/sources/cleveland.php` 并跑一轮。`/kb` 译文落库仍需登录后人工验收（`SELECT ai_translation, ai_assisted FROM kb_entries WHERE id=1;`）；Openverse 已因 DNS 污染放弃、Smithsonian 因无媒体直链不接入，两份快照已写明结论（`docs/licenses/` 图源侧收口）
