@@ -4,7 +4,7 @@
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 > 本文只记状态与决策，不含服务器地址、凭据、面板路径。
 
-_最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交；**子批 9.5「更新日志/隐私说明/会员额度三内容页套文章流骨架」已本地完成并通过三绿 + 375/768/1440/浅色实测，未提交、未部署**；子批 9.4 已提交 `eaac0b2`、9.3 `455f814`、9.2 `c984b7f`、9.1 `b3828c1`，批次 0–8 提交至 `6897b85`，当前基线 `eaac0b2`_
+_最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交；**子批 9.6「消息页与通知铃铛套个人中心骨架」已本地完成并通过三绿 + 375/768/1440/浅色实测，未提交、未部署**；子批 9.5 已提交 `7bc2668`、9.4 `eaac0b2`、9.3 `455f814`、9.2 `c984b7f`、9.1 `b3828c1`，批次 0–8 提交至 `6897b85`，当前基线 `7bc2668`_
 
 ## 当前目标
 
@@ -12,7 +12,16 @@ _最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交�
 
 ## 已完成
 
-- [x] **2026-12-22 前端改版子批 9.5：更新日志 / 隐私说明 / 会员额度三内容页套文章流骨架（本地完成，未提交）**
+- [x] **2026-12-22 前端改版子批 9.6：消息页与通知铃铛套个人中心骨架（本地完成，未提交）**
+  - 改 2 个文件：`frontend/src/views/MessagesView.vue`、`frontend/src/components/MessageBell.vue`；本批 diff 未改 `api/**`、`frontend/src/api/notifications.ts`、路由或依赖，两文件 grep 十六进制/`rgba` 0 命中。
+  - MessagesView 套个人中心骨架：全局居中 `section-title` + 880px 版心 → 玻璃概览头卡（渐变铃铛圆标、消息说明、当前分类总数/已加载未读两项统计、全部已读主按钮）→ 渐变激活的分类胶囊 → 单列消息流玻璃卡（类型 chip、mono 时间、明确未读圆点、标题、两行摘要/展开全文）→ 已显示计数与加载更多；空态/登录门禁改图标玻璃卡。≤640px 头卡与统计纵向排布、操作 44px，≤380px 三分类等宽；hover/focus/reduced-motion 齐备。
+  - 消息逻辑保留：脚本仅新增 `unreadLoaded` computed 用于概览统计；`api.list({page,per_page,kind})`、`markRead`、`markAllRead`、分类切换、展开/链接跳转、登录 watch、分页加载全部沿用原实现，未新增删除接口或伪造数据。
+  - MessageBell 同步 Token：未读角标改 `--state-error` + `--bg`，弹层/即时提示改 `--glass-bg`、`--glass-line`、`--radius-lg`、`--shadow`，投稿 chip 改 `--lic-attribution(-bg)`；未读行有淡 accent 底，铃铛/消息/关闭/页脚按钮补 focus-visible，面板与 toast 动画补 reduced-motion。30s 轮询、8 条最近消息、未读数修正、全部已读和跳转逻辑未改。
+  - 验证：最终 `npm run type-check`、`npm run lint`（--fix）、`node scripts/css-animation-lint.js`、`npm run build`（13.90s，仅既有动态导入/chunk 告警）均退出 0；两文件 `git diff --check` 干净。
+  - Chrome DevTools MCP 实测（dev `127.0.0.1:5197`，暗色 + reduced-motion，另用 ThemeToggle 切浅色）：375×812 概览卡/消息卡 353 宽，统计各 153×77、分类各 112×42 且中心命中，`scrollWidth=375`；全部/公告/投稿审核分别实测 10/21、2/2、10/19，连续加载更多到 20/21、21/21 后显示已全部加载；移动铃铛 343×467（left 16 / right 359）、8 行、面板内无横向溢出、查看全部命中。768×1024 页面与消息卡 736 宽，概览 127 高，统计与全部已读不重叠，`scrollWidth=758 ≤ 768`（滚动条占位）；1440×900 页面 880 宽居中（left 275），消息卡 880，桌面铃铛 320 宽/8 行，`scrollWidth=1430 ≤ 1440`。浅色玻璃卡、文字与投稿 chip 计算色正常；角标 `--state-error`/`--bg` 对比度浅色 6.19:1、暗色 7.57:1；控制台 error/warn 为 0。当前账号真实 21 条均已读（铃铛未读也是 0），故未伪造未读数据或执行写状态操作，未读点做模板/样式核验。
+  - 提交范围仅显式添加上述 2 个 Vue 文件与 `STATE.md`；建议提交信息 `refactor(messages): 消息页与通知铃铛套用个人中心骨架`。
+
+- [x] **2026-12-22 前端改版子批 9.5：更新日志 / 隐私说明 / 会员额度三内容页套文章流骨架（已提交 `7bc2668`，未部署）**
   - 改 3 个文件：`frontend/src/views/ChangelogView.vue`、`PrivacyView.vue`、`PricingView.vue`；三文件 grep 十六进制/`rgba` 0 命中，无新依赖、无新组件、未改 `api/**`，接口与交互逻辑全部保留。
   - 统一骨架（对应 `KbDetailView` 文章流：不加目录侧栏）：`.article-page` 居中单列（内容页 max-width 760，业务卡片页 `.pricing` max-width 1000）+ `.article-head`（clamp(28,3vw,40) 标题 + `--text-3` 副标题）→ 无目录、无 `section-title` 居中装饰。≤640px 间距收紧。
   - ChangelogView：保留 `useChangelogApi().fetchList()`、加载/错误/空态与时间线（版本胶囊 + 标题 + mono 日期 + `pre-line` 正文），玻璃卡改用 `--glass-bg-soft`/`--radius-lg`，错误态文案改 `--state-error`，移除原 `#f66`；新增 glass 空/错/加载状态框。
@@ -20,7 +29,7 @@ _最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交�
   - PricingView：**保留价格卡**与全部逻辑（套餐加载、当前套餐与用量、按月/按年切换、下单→模拟收银台→`mockPay`、兑换码、`useSeo`、`is_public !== 1 → /contact`、未登录跳登录），模板结构基本未动，样式全部 Token 化：移除 `#d9534f` / `#fff` / `rgba(...)`；`--state-error` 用于错误提示；周期切换改渐变胶囊 chip；`.plan` 玻璃卡（hot 用 accent 描边、current 内环）；CTA / 兑换按钮统一渐变胶囊 44px；收银台面板玻璃化，遮罩改 `color-mix(in srgb, var(--bg) 62%, transparent)` + blur（无硬编码色），**z-index 60 → 2000**（避免被 MobileTabBar 90 / ChatBot 1000 / NavBar 100 覆盖，属随页面一起的层级修正）；输入框 44px，移动端表单满宽。
   - 验证：`npm run type-check`、`npm run lint`（--fix）、`node scripts/css-animation-lint.js`、`npm run build`（20.31s，仅既有 chunk 告警）均退出 0；`git diff --check` 干净。
   - Chrome DevTools MCP 实测（dev `127.0.0.1:5196`，暗色 + reduced-motion，另切浅色）：375×812 三页 `.article-page`/`.pricing` 均 353 宽、`scrollWidth=375`；更新日志 21 张时间线卡、隐私页 13 节 + 5 表格（`.pv-toc` 不存在，表格在 353 内自适应无内滚）、定价页 3 张价格卡（353 宽，CTA 44px 中心命中；已登录显示当前套餐条）；切「按年」价格变为 ¥168/年、¥468/年并显示折合 ¥14/月、¥39/月，`cycle button.on` 为按年；768×1024 三页 `scrollWidth=768`、内容页 746 宽、价格卡 238 宽；1440×900 更新日志/隐私 760 宽居中（left 335）、定价 1000 宽居中（left 215）、3 张价格卡等宽 323（全屏下计划数据稍后才到，已二次等待确认）、`scrollWidth=1430`；更新日志切浅色截图复查正常；全程控制台 error/warn 为 0。
-  - 提交范围应仅显式添加上述 3 个 Vue 文件与 `STATE.md`；建议提交信息 `refactor(content): 更新日志与隐私/定价页统一文章流骨架`。
+  - 提交已落实为 `7bc2668`，范围仅上述 3 个 Vue 文件与 `STATE.md`。
 
 - [x] **2026-12-22 前端改版子批 9.4：五类表单页套投稿页居中单列骨架（已提交 `eaac0b2`，未部署）**
   - 改 5 个文件：`frontend/src/views/ComplaintView.vue`、`ContactView.vue`、`ForgotPasswordView.vue`、`ResetPasswordView.vue`、`BindEmailView.vue`；全部保留原脚本逻辑（接口、字段、校验、倒计时、验证码、会话刷新、跳转），仅重排模板结构与样式；5 文件 grep 十六进制/`rgba` 0 命中，统一走 Token（颜色新增使用 `--state-error` 语义色、成功/强调 `--accent`、玻璃层 `--glass-*`），无新依赖、无新组件、未改 `api/**`。
@@ -494,7 +503,7 @@ _最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交�
 
 ## 下一步
 
-**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0–8 已提交（末尾为 `4cd2dac` / `6897b85`），子批 9.1 `b3828c1`、9.2 `c984b7f`、9.3 `455f814`、9.4 `eaac0b2` 已提交。子批 9.5 三内容页已本地完成并通过三绿、375/768/1440/浅色实测，等待显式提交（白名单仅 `frontend/src/views/ChangelogView.vue`、`PrivacyView.vue`、`PricingView.vue` 与 `STATE.md`，建议提交信息 `refactor(content): 更新日志与隐私/定价页统一文章流骨架`）。提交后继续 9.6 消息与通知（`MessagesView` / 通知下拉或通知页套个人中心列表骨架，保持已读/删除/分页接口不变）：先读页面与相关接口；仍一组一停、验证后等显式提交。9.7（404 / 维护页）随后收尾。**
+**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0–8 已提交（末尾为 `4cd2dac` / `6897b85`），子批 9.1 `b3828c1`、9.2 `c984b7f`、9.3 `455f814`、9.4 `eaac0b2`、9.5 `7bc2668` 已提交。子批 9.6 消息页与通知铃铛已本地完成并通过三绿、375/768/1440/浅色实测，等待本次显式提交（白名单仅 `frontend/src/views/MessagesView.vue`、`frontend/src/components/MessageBell.vue` 与 `STATE.md`，建议提交信息 `refactor(messages): 消息页与通知铃铛套用个人中心骨架`）。提交后继续 9.7（404 / 维护页）单卡片收尾，再按施工提示词做全站验收；仍一组一停、验证后等显式提交。**
 
 0. **W10 上线前置（硬顺序）**：发布新代码前先执行 `php scripts/billing_migrate.php --yes`（或 mysql 跑 `sql/2026_11_14_billing.sql`），否则 `/pricing` 能看、下单与兑换会 500；「会员」是 `NavBar` 的全局固定入口，发布节奏必须跟迁移一致。真实支付（支付宝 / 微信）仍需商户资质与密钥：接之前先配 `BILLING_NOTIFY_SECRET`，再用 `action=notify` 联调，回调已按 `order_no` 幂等。后台 `/admin/billing` 已用 `test3` 做过浏览器回归，无需重复。
 1. 陆筒分享 W3 收尾：**测试站已全部跑通**（`/assets` 列表与详情、`/kb`、CMA 138 条、许可卡与下载链接均实测通过），按用户指示**生产暂缓**；后续动生产时再执行 `sql/2026_11_13_add_cleveland_source.sql`、发布 `crawler/sources/cleveland.php` 并跑一轮。`/kb` 译文落库仍需登录后人工验收（`SELECT ai_translation, ai_assisted FROM kb_entries WHERE id=1;`）；Openverse 已因 DNS 污染放弃、Smithsonian 因无媒体直链不接入，两份快照已写明结论（`docs/licenses/` 图源侧收口）

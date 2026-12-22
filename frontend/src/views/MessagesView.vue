@@ -1,92 +1,126 @@
 <template>
-  <div class="messages-view">
-    <header class="mv-head">
-      <div class="mv-head-text">
-        <h1 class="mv-title">我的消息</h1>
-        <p class="mv-subtitle">站内公告与投稿审核通知，都会出现在这里</p>
-      </div>
-      <button
-        v-if="auth.isLoggedIn && total > 0"
-        type="button"
-        class="mv-markall"
-        :disabled="marking"
-        @click="markAllRead"
-      >
-        {{ marking ? '处理中…' : '全部已读' }}
-      </button>
-    </header>
+  <section class="messages-view">
+    <h1 class="section-title">我的消息</h1>
 
-    <!-- 未登录门禁 -->
-    <section v-if="!auth.isLoggedIn" class="mv-gate">
-      <p class="mv-gate-text">请先登录后查看我的消息</p>
-      <button type="button" class="mv-btn-primary" @click="goLogin">去登录</button>
-    </section>
-
-    <template v-else>
-      <!-- 分类 Tab（原生按钮） -->
-      <nav class="mv-tabs" role="tablist" aria-label="消息分类">
-        <button
-          v-for="t in tabs"
-          :key="t.kind"
-          type="button"
-          role="tab"
-          class="mv-tab"
-          :class="{ active: activeKind === t.kind }"
-          :aria-selected="activeKind === t.kind ? 'true' : 'false'"
-          @click="switchTab(t.kind)"
-        >
-          {{ t.label }}
-        </button>
-      </nav>
-
-      <p v-if="loading && !items.length" class="mv-state">加载中…</p>
-      <section v-else-if="!items.length" class="mv-empty">
-        <p>{{ emptyText }}</p>
+    <div class="mv-shell">
+      <section v-if="!auth.isLoggedIn" class="mv-gate">
+        <span class="mv-gate-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="none">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 8h18c0-1-3-1-3-8ZM10 20h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+        <h2>登录后查看消息</h2>
+        <p>站内公告与投稿审核通知，都会出现在这里。</p>
+        <button type="button" class="mv-btn-primary" @click="goLogin">去登录</button>
       </section>
 
       <template v-else>
-        <!-- 消息卡片列表 -->
-        <ul class="mv-list">
-          <li
-            v-for="item in items"
-            :key="item.id"
-            class="mv-item"
-            :class="{ 'is-unread': isUnreadItem(item) }"
-          >
-            <button type="button" class="mv-item-main" @click="openMessage(item)">
-              <span class="mv-item-head">
-                <span class="mv-chip" :class="'chip--' + chipType(item.kind)">{{ chipText(item.kind) }}</span>
-                <span class="mv-item-time">{{ fmtTime(item.created_at) }}</span>
-              </span>
-              <span class="mv-item-title">{{ item.title }}</span>
-              <p
-                v-if="item.content"
-                class="mv-item-content"
-                :class="{ expanded: expandedId === item.id }"
-              >
-                {{ item.content }}
-              </p>
-            </button>
-          </li>
-        </ul>
+        <section class="mv-overview" aria-label="消息概览">
+          <div class="mv-identity">
+            <span class="mv-avatar" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="30" height="30" fill="none">
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 8h18c0-1-3-1-3-8ZM10 20h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <div class="mv-identity-text">
+              <h2>消息通知</h2>
+              <p>站内公告与投稿审核进度，统一在这里查收。</p>
+            </div>
+          </div>
 
-        <!-- 分页：总数提示 + 加载更多 -->
-        <footer class="mv-pager">
-          <span class="mv-total">共 {{ total }} 条消息</span>
+          <div class="mv-stat-grid">
+            <div class="mv-stat">
+              <strong>{{ total }}</strong>
+              <span>当前分类</span>
+            </div>
+            <div class="mv-stat">
+              <strong>{{ unreadLoaded }}</strong>
+              <span>已加载未读</span>
+            </div>
+          </div>
+
           <button
-            v-if="hasMore"
+            v-if="total > 0"
             type="button"
-            class="mv-loadmore"
-            :disabled="loadingMore"
-            @click="loadMore"
+            class="mv-markall"
+            :disabled="marking"
+            @click="markAllRead"
           >
-            {{ loadingMore ? '加载中…' : '加载更多' }}
+            {{ marking ? '处理中…' : '全部已读' }}
           </button>
-          <span v-else class="mv-end">已全部加载</span>
-        </footer>
+        </section>
+
+        <nav class="mv-tabs" role="tablist" aria-label="消息分类">
+          <button
+            v-for="t in tabs"
+            :key="t.kind"
+            type="button"
+            role="tab"
+            class="mv-tab"
+            :class="{ active: activeKind === t.kind }"
+            :aria-selected="activeKind === t.kind"
+            @click="switchTab(t.kind)"
+          >
+            {{ t.label }}
+          </button>
+        </nav>
+
+        <div v-if="loading && !items.length" class="mv-state" aria-live="polite">加载中…</div>
+        <section v-else-if="!items.length" class="mv-empty">
+          <span class="mv-empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="30" height="30" fill="none">
+              <path d="M4 6h16v12H4V6Zm0 1 8 6 8-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <h2>{{ emptyText }}</h2>
+          <p>新消息到达后，会按时间顺序显示在这里。</p>
+        </section>
+
+        <template v-else>
+          <ul class="mv-list">
+            <li
+              v-for="item in items"
+              :key="item.id"
+              class="mv-item"
+              :class="{ 'is-unread': isUnreadItem(item) }"
+            >
+              <button type="button" class="mv-item-main" @click="openMessage(item)">
+                <span class="mv-item-head">
+                  <span class="mv-chip" :class="'chip--' + chipType(item.kind)">{{ chipText(item.kind) }}</span>
+                  <span class="mv-item-time">{{ fmtTime(item.created_at) }}</span>
+                </span>
+                <span class="mv-item-title-row">
+                  <span v-if="isUnreadItem(item)" class="mv-unread-dot" aria-hidden="true"></span>
+                  <span class="mv-item-title">{{ item.title }}</span>
+                </span>
+                <span
+                  v-if="item.content"
+                  class="mv-item-content"
+                  :class="{ expanded: expandedId === item.id }"
+                >
+                  {{ item.content }}
+                </span>
+              </button>
+            </li>
+          </ul>
+
+          <footer class="mv-pager">
+            <span class="mv-total">已显示 {{ items.length }} / {{ total }} 条</span>
+            <button
+              v-if="hasMore"
+              type="button"
+              class="mv-loadmore"
+              :disabled="loadingMore"
+              @click="loadMore"
+            >
+              {{ loadingMore ? '加载中…' : '加载更多' }}
+            </button>
+            <span v-else class="mv-end">已全部加载</span>
+          </footer>
+        </template>
       </template>
-    </template>
-  </div>
+    </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -136,6 +170,7 @@ const EMPTY_TEXT: Record<string, string> = {
 }
 const emptyText = computed(() => EMPTY_TEXT[activeKind.value] || '暂无消息')
 const hasMore = computed(() => items.value.length < total.value)
+const unreadLoaded = computed(() => items.value.filter((item) => isUnreadItem(item)).length)
 
 // ---- 工具：兼容后端可能的返回结构 ----
 function pickList(res: unknown): MessageItem[] {
@@ -288,50 +323,129 @@ onMounted(() => {
 
 <style scoped>
 .messages-view {
-  max-width: 760px;
-  width: 100%;
+  max-width: 880px;
   margin: 0 auto;
-  padding: 0.25rem 0 3rem;
+  padding: 8px 0 64px;
 }
 
-/* === 页头 === */
-.mv-head {
+.section-title {
+  margin-bottom: 24px;
+}
+
+.mv-shell {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-  padding: 0.25rem 0 1.3rem;
+  flex-direction: column;
+  gap: 18px;
 }
 
-.mv-title {
-  font-size: 1.9rem;
-  line-height: 1.25;
-  margin-bottom: 0.25rem;
+/* 个人中心式概览头卡 */
+.mv-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 24px;
+  padding: 24px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-lg);
+  background: var(--glass-bg);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+}
+
+.mv-identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.mv-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: var(--accent-ink);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.mv-identity-text {
+  min-width: 0;
+}
+
+.mv-identity-text h2 {
+  margin: 0 0 6px;
   color: var(--text);
+  font-size: 20px;
+  line-height: 1.3;
 }
 
-.mv-subtitle {
-  font-size: 0.9rem;
-  color: var(--text-dim);
+.mv-identity-text p {
   margin: 0;
+  color: var(--text-3);
+  font-size: 13px;
+  line-height: 1.6;
 }
 
-.mv-markall {
-  padding: 0.45rem 1.1rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-dim);
-  font-size: 0.85rem;
-  cursor: pointer;
-  transition: color var(--dur-base) var(--ease-soft),
-    border-color var(--dur-base) var(--ease-soft);
+.mv-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(78px, 1fr));
+  gap: 10px;
 }
 
-.mv-markall:hover:not(:disabled) {
+.mv-stat {
+  min-width: 82px;
+  padding: 11px 14px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--surface) 68%, transparent);
+  text-align: center;
+}
+
+.mv-stat strong {
+  display: block;
+  margin-bottom: 3px;
   color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  font-size: 24px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.mv-stat span {
+  color: var(--text-3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.mv-markall,
+.mv-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: var(--accent-ink);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 16px 36px -22px color-mix(in srgb, var(--accent) 95%, transparent);
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.mv-markall:hover:not(:disabled),
+.mv-btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 20px 40px -20px color-mix(in srgb, var(--accent) 95%, transparent);
 }
 
 .mv-markall:disabled {
@@ -339,161 +453,165 @@ onMounted(() => {
   cursor: not-allowed;
 }
 
-/* === 分类 Tab === */
+/* 分类胶囊 */
 .mv-tabs {
   display: flex;
-  gap: 0.25rem;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 1.3rem;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .mv-tab {
-  padding: 0.6rem 1.05rem;
-  border: none;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 22px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
   color: var(--text-dim);
-  font-size: 0.95rem;
   font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
   cursor: pointer;
-  white-space: nowrap;
-  transition: color var(--dur-base) var(--ease-soft);
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
 
 .mv-tab:hover {
   color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--glass-line));
+  transform: translateY(-1px);
 }
 
 .mv-tab.active {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-  font-weight: 600;
+  color: var(--accent-ink);
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  box-shadow: 0 12px 28px -16px color-mix(in srgb, var(--accent) 95%, transparent);
 }
 
-/* === 状态 / 空态 === */
-.mv-state,
-.mv-empty {
-  padding: 3.5rem 1rem;
-  text-align: center;
-  color: var(--text-dim);
-  font-size: 0.95rem;
-}
-
-/* === 消息卡片列表 === */
+/* 消息流 */
 .mv-list {
+  display: grid;
+  gap: 12px;
   list-style: none;
   margin: 0;
   padding: 0;
-}
-
-.mv-item {
-  margin-bottom: 0.8rem;
 }
 
 .mv-item-main {
   position: relative;
   display: block;
   width: 100%;
-  text-align: left;
-  font-family: inherit;
+  padding: 18px 20px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-lg);
+  background: var(--glass-bg);
+  box-shadow: var(--shadow);
   color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 1rem 1.1rem;
+  font-family: inherit;
+  text-align: left;
   cursor: pointer;
-  transition: border-color var(--dur-base) var(--ease-soft),
-    background var(--dur-base) var(--ease-soft),
-    box-shadow var(--dur-base) var(--ease-soft);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  backdrop-filter: blur(14px) saturate(145%);
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .mv-item-main:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  background: color-mix(in srgb, var(--surface-hover) 60%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--glass-line));
+  box-shadow: 0 22px 48px -28px color-mix(in srgb, var(--accent) 70%, transparent);
+  transform: translateY(-2px);
 }
 
-/* 未读高亮：左侧主题色竖条 + 背景微亮 */
 .mv-item.is-unread .mv-item-main {
-  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
-  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
-}
-
-.mv-item.is-unread .mv-item-main::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 14px;
-  bottom: 14px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--glass-line));
+  background:
+    linear-gradient(110deg, color-mix(in srgb, var(--accent) 9%, transparent), transparent 58%),
+    var(--glass-bg);
 }
 
 .mv-item-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.6rem;
-  margin-bottom: 0.45rem;
+  gap: 12px;
+  margin-bottom: 10px;
 }
 
 .mv-chip {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   flex: none;
+  min-height: 22px;
   padding: 1px 9px;
-  border-radius: 999px;
-  font-size: 0.68rem;
-  font-weight: 600;
-  line-height: 1.6;
   border: 1px solid;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
 }
 
 .chip--announcement,
 .chip--default {
   color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--glass-line));
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .chip--submission {
-  color: #b45309;
-  border-color: rgba(180, 83, 9, 0.4);
-  background: rgba(180, 83, 9, 0.12);
-}
-
-html[data-theme='dark'] .chip--submission {
-  color: #f0b35a;
-  border-color: rgba(240, 179, 90, 0.4);
-  background: rgba(240, 179, 90, 0.13);
+  color: var(--lic-attribution);
+  border-color: color-mix(in srgb, var(--lic-attribution) 38%, transparent);
+  background: var(--lic-attribution-bg);
 }
 
 .mv-item-time {
   flex: none;
-  font-size: 0.74rem;
-  color: var(--text-dim);
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.mv-item-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-bottom: 7px;
+}
+
+.mv-unread-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .mv-item-title {
-  display: block;
-  font-size: 1.02rem;
-  font-weight: 700;
-  line-height: 1.45;
-  margin-bottom: 0.35rem;
+  flex: 1;
+  min-width: 0;
   color: var(--text);
-  word-break: break-word;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
-/* 内容摘要：多行 pre-line，默认最多 2 行省略；点击后展开全文 */
 .mv-item-content {
-  margin: 0;
-  font-size: 0.88rem;
-  line-height: 1.65;
-  color: var(--text-dim);
-  white-space: pre-line;
-  word-break: break-word;
   display: -webkit-box;
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
@@ -504,39 +622,43 @@ html[data-theme='dark'] .chip--submission {
   overflow: visible;
 }
 
-/* === 分页 === */
+/* 分页 */
 .mv-pager {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 1rem;
+  gap: 14px;
   flex-wrap: wrap;
-  padding: 1.5rem 0 0.5rem;
+  padding: 4px 0 0;
 }
 
-.mv-total {
-  font-size: 0.84rem;
-  color: var(--text-dim);
+.mv-total,
+.mv-end {
+  color: var(--text-3);
+  font-size: 13px;
 }
 
 .mv-loadmore {
-  padding: 0.55rem 1.6rem;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  min-height: 42px;
+  padding: 0 24px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--glass-line));
+  border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
   color: var(--accent);
-  font-size: 0.9rem;
-  font-weight: 600;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
   cursor: pointer;
-  transition: background var(--dur-base) var(--ease-soft),
-    color var(--dur-base) var(--ease-soft),
-    border-color var(--dur-base) var(--ease-soft);
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out);
 }
 
 .mv-loadmore:hover:not(:disabled) {
-  background: linear-gradient(135deg, var(--accent), var(--accent2));
-  border-color: transparent;
   color: var(--accent-ink);
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
 }
 
 .mv-loadmore:disabled {
@@ -544,179 +666,137 @@ html[data-theme='dark'] .chip--submission {
   cursor: not-allowed;
 }
 
-.mv-end {
-  font-size: 0.82rem;
-  color: var(--text-dim);
-}
-
-/* === 登录门禁 === */
+/* 空态与登录门禁 */
+.mv-state,
+.mv-empty,
 .mv-gate {
-  background: var(--surface);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
-  text-align: center;
-  padding: 3.5rem 1.5rem;
+  padding: clamp(38px, 6vw, 64px) 20px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--glass-bg-soft);
   color: var(--text-dim);
+  text-align: center;
 }
 
-.mv-gate-text {
-  font-size: 1rem;
-  margin-bottom: 1.5rem;
+.mv-empty-icon,
+.mv-gate-icon {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
 }
 
-.mv-btn-primary {
-  padding: 0.6rem 1.8rem;
-  border: none;
-  border-radius: 999px;
-  background: linear-gradient(135deg, var(--accent), var(--accent2));
-  color: var(--accent-ink);
-  font-size: 0.95rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: opacity var(--dur-base) var(--ease-soft);
+.mv-empty h2,
+.mv-gate h2 {
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: 20px;
 }
 
-.mv-btn-primary:hover {
-  opacity: 0.92;
+.mv-empty p,
+.mv-gate p {
+  margin: 0 auto 20px;
+  color: var(--text-3);
+  font-size: 14px;
+  line-height: 1.7;
 }
 
-/* === 移动端适配 === */
-@media (max-width: 768px) {
-  .mv-head {
-    align-items: center;
-    padding-bottom: 1rem;
-  }
-
-  .mv-title {
-    font-size: 1.5rem;
-  }
-
-  .mv-subtitle {
-    font-size: 0.8rem;
-  }
-
-  .mv-tabs {
-    margin-bottom: 1rem;
-  }
-
-  .mv-tab {
-    padding: 0.55rem 0.9rem;
-    font-size: 0.9rem;
-  }
-
-  .mv-item-main {
-    padding: 0.85rem 0.95rem;
-  }
-
-  .mv-item-title {
-    font-size: 0.95rem;
-  }
-
-  .mv-item-content {
-    font-size: 0.84rem;
-  }
+.mv-markall:focus-visible,
+.mv-btn-primary:focus-visible,
+.mv-tab:focus-visible,
+.mv-item-main:focus-visible,
+.mv-loadmore:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 640px) {
   .messages-view {
-    padding: 0 0.15rem 2rem;
+    padding-top: 4px;
   }
 
-  .mv-head {
-    align-items: stretch;
-    padding-bottom: 0.85rem;
-    gap: 0.7rem;
+  .section-title {
+    margin-bottom: 18px;
   }
 
-  .mv-title {
-    font-size: 1.35rem;
+  .mv-shell {
+    gap: 14px;
   }
 
-  .mv-subtitle {
-    font-size: 0.78rem;
-    line-height: 1.5;
+  .mv-overview {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 20px;
+  }
+
+  .mv-stat-grid {
+    width: 100%;
   }
 
   .mv-markall {
     width: 100%;
-    text-align: center;
-    padding: 0.5rem 0.9rem;
-    font-size: 0.82rem;
-  }
-
-  .mv-tabs {
-    gap: 0;
-    margin-bottom: 0.9rem;
+    min-height: 44px;
   }
 
   .mv-tab {
-    flex: 1;
-    text-align: center;
-    padding: 0.55rem 0.4rem;
-    font-size: 0.85rem;
-  }
-
-  .mv-state,
-  .mv-empty {
-    padding: 2.5rem 0.75rem;
-    font-size: 0.88rem;
-  }
-
-  .mv-item {
-    margin-bottom: 0.6rem;
+    min-height: 42px;
+    padding-inline: 18px;
   }
 
   .mv-item-main {
-    padding: 0.8rem 0.85rem;
-    border-radius: 12px;
+    padding: 16px;
   }
 
-  .mv-item.is-unread .mv-item-main::before {
-    top: 11px;
-    bottom: 11px;
-  }
-
-  .mv-item-title {
-    font-size: 0.92rem;
-    margin-bottom: 0.3rem;
-  }
-
-  .mv-item-content {
-    font-size: 0.82rem;
-  }
-
-  .mv-chip {
-    font-size: 0.64rem;
-    padding: 1px 7px;
-  }
-
-  .mv-item-time {
-    font-size: 0.7rem;
-  }
-
-  .mv-pager {
-    gap: 0.6rem;
-    padding-top: 1.1rem;
-  }
-
-  .mv-loadmore {
-    width: 100%;
-    padding: 0.55rem 1rem;
-    font-size: 0.86rem;
-  }
-
-  .mv-gate {
-    padding: 2.5rem 1rem;
-  }
-
-  .mv-gate-text {
-    font-size: 0.92rem;
-  }
-
+  .mv-loadmore,
   .mv-btn-primary {
-    width: 100%;
-    padding: 0.6rem 1.2rem;
-    font-size: 0.9rem;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 380px) {
+  .mv-overview {
+    padding: 17px;
+  }
+
+  .mv-avatar {
+    flex-basis: 56px;
+    width: 56px;
+    height: 56px;
+  }
+
+  .mv-identity-text h2 {
+    font-size: 18px;
+  }
+
+  .mv-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .mv-tab {
+    padding-inline: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mv-markall,
+  .mv-btn-primary,
+  .mv-tab,
+  .mv-item-main,
+  .mv-loadmore {
+    transition: none;
+  }
+
+  .mv-markall:hover:not(:disabled),
+  .mv-btn-primary:hover,
+  .mv-tab:hover,
+  .mv-item-main:hover {
+    transform: none;
   }
 }
 </style>

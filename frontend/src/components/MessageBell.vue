@@ -25,7 +25,12 @@
       <p v-else-if="!items.length" class="panel-state">暂无消息</p>
       <ul v-else class="panel-list">
         <li v-for="item in items" :key="item.id" class="bell-row">
-          <button type="button" class="bell-item" @click="openItem(item)">
+          <button
+            type="button"
+            class="bell-item"
+            :class="{ 'is-unread': isUnreadItem(item) }"
+            @click="openItem(item)"
+          >
             <span class="bell-item-top">
               <span class="bell-chip" :class="'chip--' + chipType(item.kind)">{{ chipText(item.kind) }}</span>
               <span class="bell-time">{{ fmtTime(item.created_at) }}</span>
@@ -341,8 +346,8 @@ watch(
   height: 17px;
   padding: 0 4px;
   border-radius: 999px;
-  background: #e0484e;
-  color: #fff;
+  background: var(--state-error);
+  color: var(--bg);
   font-size: 10px;
   font-weight: 700;
   font-style: normal;
@@ -362,12 +367,12 @@ watch(
   width: 320px;
   display: flex;
   flex-direction: column;
-  background: color-mix(in srgb, var(--surface) 76%, transparent);
+  background: var(--glass-bg);
   -webkit-backdrop-filter: blur(18px) saturate(150%);
   backdrop-filter: blur(18px) saturate(150%);
-  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--border));
-  border-radius: 14px;
-  box-shadow: 0 20px 46px -18px rgba(0, 0, 0, 0.35), var(--shadow);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
   overflow: hidden;
   color: var(--text);
   animation: bell-in var(--dur-fast) ease-out;
@@ -473,7 +478,12 @@ watch(
   transition: background var(--dur-fast) var(--ease-soft);
 }
 
-.bell-item:hover {
+.bell-item.is-unread {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.bell-item:hover,
+.bell-item.is-unread:hover {
   background: color-mix(in srgb, var(--surface-hover) 62%, transparent);
 }
 
@@ -505,15 +515,9 @@ watch(
 }
 
 .chip--submission {
-  color: #b45309;
-  border-color: rgba(180, 83, 9, 0.4);
-  background: rgba(180, 83, 9, 0.12);
-}
-
-html[data-theme='dark'] .chip--submission {
-  color: #f0b35a;
-  border-color: rgba(240, 179, 90, 0.4);
-  background: rgba(240, 179, 90, 0.13);
+  color: var(--lic-attribution);
+  border-color: color-mix(in srgb, var(--lic-attribution) 38%, transparent);
+  background: var(--lic-attribution-bg);
 }
 
 .bell-time {
@@ -579,7 +583,7 @@ html[data-theme='dark'] .chip--submission {
   padding: 0.7rem 1.1rem;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  background: var(--glass-bg);
   -webkit-backdrop-filter: blur(14px) saturate(160%);
   backdrop-filter: blur(14px) saturate(160%);
   color: var(--text);
@@ -587,7 +591,7 @@ html[data-theme='dark'] .chip--submission {
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
-  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.3), var(--shadow);
+  box-shadow: var(--shadow);
   animation: toast-in 0.28s ease-out;
 }
 
@@ -622,6 +626,32 @@ html[data-theme='dark'] .chip--submission {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+.bell-btn:focus-visible,
+.panel-link:focus-visible,
+.panel-close:focus-visible,
+.bell-item:focus-visible,
+.bell-toast:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bell-btn,
+  .panel-link,
+  .panel-close,
+  .bell-item,
+  .bell-toast,
+  .toast-enter-active,
+  .toast-leave-active {
+    transition: none;
+  }
+
+  .bell-panel,
+  .bell-toast {
+    animation: none;
   }
 }
 
