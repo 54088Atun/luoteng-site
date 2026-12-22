@@ -4,7 +4,7 @@
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 > 本文只记状态与决策，不含服务器地址、凭据、面板路径。
 
-_最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交；**子批 9.2「小玩意 + 我的互动改 3:2 横卡」已本地完成并通过三绿 + 375/768/1440/浅色 + 登录态实测，未提交、未部署**；子批 9.1 已提交 `b3828c1`，批次 0–8 提交至 `6897b85`，当前基线 `b3828c1`_
+_最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交；**子批 9.3「作者主页套个人中心骨架」已本地完成并通过三绿 + 375/768/1440/浅色实测，未提交、未部署**；子批 9.2 已提交 `c984b7f`、9.1 已提交 `b3828c1`，批次 0–8 提交至 `6897b85`，当前基线 `c984b7f`_
 
 ## 当前目标
 
@@ -12,7 +12,16 @@ _最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交�
 
 ## 已完成
 
-- [x] **2026-12-22 前端改版子批 9.2：小玩意 `/extras` 与我的互动 `/profile/collections` 套列表骨架、改 3:2 横卡（本地完成，未提交）**
+- [x] **2026-12-22 前端改版子批 9.3：作者主页 `/user/:id` 套用个人中心骨架（本地完成，未提交）**
+  - 改 `frontend/src/views/UserPublicView.vue`（561 → 697 行，模板/脚本/样式重写，`socialApi.author(id)` 接口、解析函数与「仅渲染 minis」的数据口径保留）；grep 十六进制与 `rgba` 0 命中，全部走既有 Token + `color-mix(var(--accent))`，无新依赖。
+  - 骨架对齐 `ProfileView` 个人中心：全局 `.section-title` 居中渐变标题「作者主页」+ 玻璃头卡（84px 渐变圆头像含 accent 光环/无头像首字兜底、`h2` 昵称 + accent `role-tag`「小页面作者」（仅有小页面时显示）、`@username`、简介、数据格 `stat-grid`：小页面数 / 加入年份，数字走 accent→accent2 渐变）+ 分隔线 + 主操作位「关注」渐变胶囊按钮及一行「即将上线」说明 + 「TA 的小页面」宫格（`section-heading` accent 圆点标题 + `.mini-card` 玻璃卡：56px 图标容器（上传图标或 emoji）、单行名称、两行描述，整卡沿用原 `target=_blank rel=noopener noreferrer` 外链）。
+  - **关注能力核实（只读，不改 api）**：`frontend/src` 与 `api/`、`sql/` 均无关注/粉丝相关表或接口（`user_interactions.php` 仅支持 `target_type: artwork|mini` 的 like/favorite；`grep follow|关注` 在 api 仅命中 `CURLOPT_FOLLOWLOCATION` 与文案词）。按施工边界未改后端、未伪造关注请求：**「关注」按钮为诚实占位，点击弹全局 Toast「关注功能即将上线，敬请期待」**，并同步在按钮旁标注（即将上线）。**`[需确认]`**：若要让关注真实生效，需另开后端小批（`follows` 表 + 接口 + CSRF/登录校验 + 计数回填），前端再在此处接线。
+  - 三态与边界：加载时展示与头卡同构的 shimmer 骨架（头像圆 + 三行 + 2 个数据格）；错误/空态改为与 9.1/9.2 一致的玻璃虚线卡（图标 + 按错误类型切换的标题：`找不到这位作者` / `这位作者还没有公开内容` / `作者信息加载失败` + 后端 msg + 渐变「返回首页」）；无小页面时显示「TA 还没有公开发布内容」+「逛逛素材库」次按钮；`document.title` 仍按「昵称 的主页 - 陆筒分享」设置，请求包 try/catch 失败有兜底文案。
+  - 验证：`npm run type-check`、`npm run lint`（--fix）、`node scripts/css-animation-lint.js`、最终 `npm run build`（14.60s，仅既有 chunk 体积告警）均退出 0；`git diff --check` 干净。
+  - Chrome DevTools MCP 实测（dev `127.0.0.1:5194`；`/user/2` 为真实作者「六筒 / @luoteng」，有 2 个小页面：百度、电脑开荒网）：375×812 单列头卡 353×405（头像居中、stat-grid 2 列各 155px、跟随按钮 104×42 中心命中、说明行在下方），mini-grid 2 列 172×142 且首卡中心命中自身、`target=_blank`，`scrollWidth=375`，底部 tab 无激活（作者页非四个主路径，预期）；点「关注」真实弹出 Toast「关注功能即将上线，敬请期待」；768×1024 头卡 746 宽、stat 2 列、mini 3 列（241px）、tabbar 隐藏/汉堡显示、`scrollWidth=768`；1440×900 头卡 880×225、头像 84px 图已加载、mini 4 列（208px）命中、`scrollWidth=1430`（滚动条占位）；暗色 + 浅色各截图复查正常；`/user/1`（无公开作品）走错误态，显示标题「这位作者还没有公开内容」+ 后端 msg「该用户暂无公开作品」+「返回首页」链接，`scrollWidth=1430`；**该 404 是后端 `json_out(...,404)` 设计状态，浏览器控制台会记录一条该请求的 404 资源日志，非脚本异常**；正常作者页 `/user/2` 控制台 error/warn 为 0。
+  - 提交范围应仅显式添加 `frontend/src/views/UserPublicView.vue` 与 `STATE.md`；建议提交信息 `refactor(user): 作者主页套用个人中心骨架`。
+
+- [x] **2026-12-22 前端改版子批 9.2：小玩意 `/extras` 与我的互动 `/profile/collections` 套列表骨架、改 3:2 横卡（已提交 `c984b7f`，未部署）**
   - 改 `frontend/src/views/ExtrasView.vue`（485 → 473 行，结构与样式重写，脚本逻辑保留）与 `frontend/src/views/MyCollectionsView.vue`（289 → 467 行，模板/样式重写，数据逻辑保留）；两文件 grep 十六进制颜色 0 命中，全部走既有 Token + `color-mix(var(--accent))`，无新依赖。
   - **形态口径（设计稿仅有「卡片改 3:2 横卡 + 大图标」一句，已按字面实现并在汇报中说明可在提交前调整）**：横卡 = 左侧固定 3:2 媒体区（`aspect-ratio:3/2` + `align-self:center` 防止 flex 拉伸破坏比例）+ 右侧文案的横向卡片；桌面/768 两列（卡 525/367px，媒体 132×88 / 112×75），≤480 单列（卡 353px，媒体 100×67/104×69）。Extras 媒体区为大图标（emoji 42/36px 或上传图标 60/52px 圆角图，带 accent 投影与悬停缩放），MyCollections 媒体区为素材真实缩略图（无图时内联 SVG 兜底）。
   - ExtrasView：旧版是 800px 居中 hero + 3 列密集中标卡（≤768 卡片文字被压到 0.58rem 单行省略）；新版改为与 9.1 一致的 toolbar（h1「小玩意」+ `aria-live` 计数「N 个小页面 · 更多持续加入」）+ 两列横卡；保留 `getExtraPages()` 数据源、`HIDDEN_KEYS=['fortune','luck-meter','games','mahjong']` 过滤（注意 `countdown/confession/moodboard/rain/secret` 仍按旧逻辑展示，其中 countdown/rain 等路由自身有 requiresAuth 守卫，未在本批改过滤口径）、`isImageIcon`、外链 `target=_blank rel=noopener` 与外链角标（改为玻璃 chip + 内外联 SVG 图标）、作者投稿 chip。**移除了实际未生效的 `useScrollRevealGroup(gridRef,…)` 接线与 `data-reveal`**：`gridRef` 挂在 `v-else-if="pages.length"` 节点，首次 mount 时 `loaded=false` 该节点不存在，组合式 onMounted 取到 null 直接返回，显现动画从未接管；新卡改用 hover/focus 反馈与 reduced-motion 降级，未删 composable 本身（其他页面可能使用）。新增错误态「重新加载」（把原 onMounted 逻辑抽为 `load()`）与「返回首页」次按钮；空态文案沿用旧版「更多有趣的小页面正在加入中」。
@@ -466,7 +475,7 @@ _最后更新：2026-12-22　前端改版批次 9 拆为 9.1–9.7 逐组提交�
 
 ## 下一步
 
-**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0–8 已提交（末尾为 `4cd2dac` / `6897b85`），子批 9.1 已提交 `b3828c1`。子批 9.2 小玩意 + 我的互动已本地完成并通过三绿、375/768/1440/浅色与登录态实测，等待显式提交（白名单仅 `frontend/src/views/ExtrasView.vue`、`frontend/src/views/MyCollectionsView.vue`、`STATE.md`，建议提交信息 `refactor(extras): 小玩意与我的互动统一为 3:2 横卡网格`）。提交后继续 9.3 作者主页 `UserPublicView.vue`（套个人中心骨架、「编辑」换「关注」）：动手前先核前端是否已有关注 API/按钮与后端 `api/user.php`（只读确认，不改 api），无关注能力时只做骨架与可见性正确的按钮态并标 `[需确认]`，不伪造关注请求；仍一组一停、验证后等显式提交。**
+**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0–8 已提交（末尾为 `4cd2dac` / `6897b85`），子批 9.1 `b3828c1`、9.2 `c984b7f` 已提交。子批 9.3 作者主页已本地完成并通过三绿、375/768/1440/浅色实测，等待显式提交（白名单仅 `frontend/src/views/UserPublicView.vue` 与 `STATE.md`，建议提交信息 `refactor(user): 作者主页套用个人中心骨架`）。提交后继续 9.4 五类表单页（`ComplaintView` / `ContactView` / `ForgotPasswordView` / `ResetPasswordView` / `BindEmailView` 套投稿页 `AssetSubmitView` 居中单列骨架、去掉上传区与预览卡）：先读五个页面与投稿页骨架，保持所有表单字段、校验与提交接口不变；仍一组一停、验证后等显式提交。9.5（内容页）/9.6（消息）/9.7（404/维护）随后依次推进。**
 
 0. **W10 上线前置（硬顺序）**：发布新代码前先执行 `php scripts/billing_migrate.php --yes`（或 mysql 跑 `sql/2026_11_14_billing.sql`），否则 `/pricing` 能看、下单与兑换会 500；「会员」是 `NavBar` 的全局固定入口，发布节奏必须跟迁移一致。真实支付（支付宝 / 微信）仍需商户资质与密钥：接之前先配 `BILLING_NOTIFY_SECRET`，再用 `action=notify` 联调，回调已按 `order_no` 幂等。后台 `/admin/billing` 已用 `test3` 做过浏览器回归，无需重复。
 1. 陆筒分享 W3 收尾：**测试站已全部跑通**（`/assets` 列表与详情、`/kb`、CMA 138 条、许可卡与下载链接均实测通过），按用户指示**生产暂缓**；后续动生产时再执行 `sql/2026_11_13_add_cleveland_source.sql`、发布 `crawler/sources/cleveland.php` 并跑一轮。`/kb` 译文落库仍需登录后人工验收（`SELECT ai_translation, ai_assisted FROM kb_entries WHERE id=1;`）；Openverse 已因 DNS 污染放弃、Smithsonian 因无媒体直链不接入，两份快照已写明结论（`docs/licenses/` 图源侧收口）
