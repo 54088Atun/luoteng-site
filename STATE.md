@@ -4,7 +4,7 @@
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 > 本文只记状态与决策，不含服务器地址、凭据、面板路径。
 
-_最后更新：2026-12-22　前端改版批次 1「LicenseBadge 许可徽章」已本地完成并通过三绿，**未提交、未部署**；批次 0 已提交 `e1cc7ee`，当前基线 `e1cc7ee`_
+_最后更新：2026-12-22　前端改版批次 2「AssetCard 素材卡」已本地完成并通过三绿，**未提交、未部署**；批次 1 已提交 `2958ec6`，当前基线 `2958ec6`_
 
 ## 当前目标
 
@@ -12,7 +12,14 @@ _最后更新：2026-12-22　前端改版批次 1「LicenseBadge 许可徽章」
 
 ## 已完成
 
-- [x] **2026-12-22 前端改版批次 1：LicenseBadge 许可徽章（本地完成，未提交）**
+- [x] **2026-12-22 前端改版批次 2：AssetCard 素材卡（本地完成，未提交）**
+  - 排查确认仓库无独立 `ArtworkCard` / `AssetCard`；`AssetsView`、`HomeView`、`MyCollectionsView` 仍是页面内联卡片。本批只新增 `frontend/src/components/AssetCard.vue`（162 行），支持 `grid / row` 布局、`id/title/thumb/licenses/source/date` props，并复用批次 1 的 `LicenseBadge` 与 `LicenseType`。
+  - 卡片使用 `--radius-lg`、`--glass-bg`、`--glass-line`、`--space-*`、`--dur-*`、`--ease-*` 与 `--accent`；缩略图 `loading="lazy"`、`decoding="async"`、`aspect-ratio: 4 / 3`，标题单行截断；标题链接的 `::after` 覆盖整卡，保证整张卡片可点击且保留真实 `/assets/:id` 链接。
+  - 验证：`npm run type-check`、`npm run lint`、`node scripts/css-animation-lint.js`、`npm run build` 均退出 0，构建 26.33s，仅保留既有 chunk 体积与混合导入告警；VS Code 诊断 0。
+  - 浏览器通过临时路由挂载 4 张 grid 卡：375px 下 `document.scrollWidth=375`，两列宽度均 154px、高度均 255px，卡片/正文无横向溢出；4 张图均 `complete`、`naturalWidth>0`、`loading=lazy`、计算比例 `4 / 3`、实测渲染比 1.33；href 分别为 `/assets/3250..3253`。另测 row 卡宽 321px、无溢出；命中卡片上部覆盖层链接为 `/assets/3250`，真实点击后路由进入 `/assets/3250`。清理临时路由后重新干净挂载，控制台 error/warn 为 0。
+  - 本批未替换 `AssetsView` / `HomeView` / `MyCollectionsView`，避免与批次 6 及后续页面套模板混批；当前临时存在新旧卡片结构，批次 6 起按计划接入。提交范围应仅显式添加 `frontend/src/components/AssetCard.vue` 与 `STATE.md`。
+
+- [x] **2026-12-22 前端改版批次 1：LicenseBadge 许可徽章（已提交 `2958ec6`，未部署）**
   - 新增 `frontend/src/components/LicenseBadge.vue`：支持 `free / attribution / public / personal` 四态与 `sm / md` 尺寸，圆点使用 CSS 伪元素，不引图标库；SFC 普通 `<script lang="ts">` 导出 `LicenseType` / `LicenseBadgeSize`，供批次 2 `AssetCard` 复用。
   - 样式全部消费批次 0 的 `--lic-*` 与 `--radius-pill` Token。浏览器实测发现浅色下直接把 `--lic-free` / `--lic-attribution` 放在 10% 同色透明底上只有 3.74 / 4.06，未达 4.5:1；已在组件内仅对浅色态用 `color-mix(... var(--text))` 加深（free 保留 76% 许可色、attribution 保留 82%），未改批次 0 Token、未写死颜色。
   - 验证：最终代码 `npm run type-check`、`npm run lint`、`npm run build` 均退出 0，构建 23.08s，仅保留既有 chunk 体积与混合导入告警；VS Code 诊断 0。Chrome DevTools 模拟 375×812 实测 `md=22px` / `sm=18px`，8 个徽章无内部溢出，`document.scrollWidth=375`；最终对比度暗色为 7.53 / 8.52 / 5.89 / 5.85，浅色为 5.41 / 5.32 / 4.77 / 5.36，控制台 error/warn 为 0。临时挂载节点与模拟视口均已清理，未改动任何页面。
@@ -379,7 +386,7 @@ _最后更新：2026-12-22　前端改版批次 1「LicenseBadge 许可徽章」
 
 ## 下一步
 
-**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0 已提交 `e1cc7ee`；批次 1 已本地完成并通过验证，等待显式提交；提交后开始批次 2（`src/components/AssetCard.vue`，优先改造既有等价卡片），不跨批混入页面改造。**
+**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0 已提交 `e1cc7ee`，批次 1 已提交 `2958ec6`；批次 2 已本地完成并通过验证，等待显式提交；提交后开始批次 3（`ChatBot.vue` 快捷问题许可导向），不跨批混入页面改造。**
 
 0. **W10 上线前置（硬顺序）**：发布新代码前先执行 `php scripts/billing_migrate.php --yes`（或 mysql 跑 `sql/2026_11_14_billing.sql`），否则 `/pricing` 能看、下单与兑换会 500；「会员」是 `NavBar` 的全局固定入口，发布节奏必须跟迁移一致。真实支付（支付宝 / 微信）仍需商户资质与密钥：接之前先配 `BILLING_NOTIFY_SECRET`，再用 `action=notify` 联调，回调已按 `order_no` 幂等。后台 `/admin/billing` 已用 `test3` 做过浏览器回归，无需重复。
 1. 陆筒分享 W3 收尾：**测试站已全部跑通**（`/assets` 列表与详情、`/kb`、CMA 138 条、许可卡与下载链接均实测通过），按用户指示**生产暂缓**；后续动生产时再执行 `sql/2026_11_13_add_cleveland_source.sql`、发布 `crawler/sources/cleveland.php` 并跑一轮。`/kb` 译文落库仍需登录后人工验收（`SELECT ai_translation, ai_assisted FROM kb_entries WHERE id=1;`）；Openverse 已因 DNS 污染放弃、Smithsonian 因无媒体直链不接入，两份快照已写明结论（`docs/licenses/` 图源侧收口）
