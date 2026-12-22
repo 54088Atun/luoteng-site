@@ -4,7 +4,7 @@
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 > 本文只记状态与决策，不含服务器地址、凭据、面板路径。
 
-_最后更新：2026-12-22　前端改版批次 5「首页价值主张 Hero + 素材卡」已本地完成并通过三绿，**未提交、未部署**；批次 4 已提交 `f404d56`，当前基线 `f404d56`_
+_最后更新：2026-12-22　前端改版批次 6「素材库 AssetCard 与许可筛选」已本地完成并通过三绿，**未提交、未部署**；批次 5 已提交 `1b512b6`，当前基线 `1b512b6`_
 
 ## 当前目标
 
@@ -12,7 +12,19 @@ _最后更新：2026-12-22　前端改版批次 5「首页价值主张 Hero + �
 
 ## 已完成
 
-- [x] **2026-12-22 前端改版批次 5：首页 `/` 价值主张 Hero 改版（本地完成，未提交）**
+- [x] **2026-12-22 前端改版批次 6：素材库 `/assets` AssetCard 与许可筛选（本地完成，未提交）**
+  - 仅重写 `frontend/src/views/AssetsView.vue`（单文件 1089 增/234 删，主要为作用域样式）：旧的一整行下拉筛选 + 内联 `.card` 列表替换为「顶部标题/结果计数/搜索/排序/投稿 + 240px PC 侧栏 + `AssetCard` 响应式网格 + 移动横滑许可 chips/可展开高级筛选 + 骨架/错误/空状态」。
+  - 每张卡片直接复用批次 2 `AssetCard` 与批次 1 `LicenseBadge`，无需点进详情即可看到许可；`license_code/license_name/commercial_ok/attribution_required` 映射到四态。映射顺序已收紧：`by-nc/by-nd` 或 `commercial_ok=false` 先归 `personal`，再判 CC0/公共领域/署名，避免非商用素材因带署名要求被误标成可商用。
+  - PC 侧栏第一组固定「许可类型」：`全部`、`可商用`、接口 `filters.licenses` 生成的 chips（线上当前为 `cc0 / pd / apache-2`，展示名为 `CC0 免署名 / 公共领域 / Apache-2.0`），URL 带入但 facet 未返回的 code（如首页胶囊的 `by`）也会补 chip 并保持激活；后续组为可滚动「来源」单选列表与「分类与比例」（类型/题材/比例下拉）。底部渐变「重置筛选」清空全部条件和 URL query。
+  - ≤1024px 隐藏侧栏，显示顶部横向可滑许可 chips（隐藏滚动条但保留触摸横滑）与「筛选」按钮；展开面板含来源/类型/题材/比例和清除按钮。网格：桌面 4 列、≤1280/≤1024 为 3 列、≤768 为 2 列、≤480 压缩卡片内边距与徽章尺寸。
+  - 查询链路保留原有 `getAssets({page,limit,q,kind,topic,ratio,license,source,sort,commercial})` 与 24 条分页/IntersectionObserver 无限滚动；新增 `onMounted` 和路由 query watcher 读取 `license/commercial`，接通批次 5 首页 `/assets?license=cc0|by` 胶囊。chips 采用快捷单选语义：选具体 license 时取消 `commercial`，点「可商用」时清空 license；高级下拉仍可与其他条件组合。
+  - 后端边界（本批按施工提示词只改 `AssetsView.vue`，未改 `api/assets.php`）：后端仅支持单个 `license` 精确匹配与 `commercial=1`（`l.commercial_ok=1 AND l.tier<=1`），没有「仅个人/非商用」OR 筛选参数，因此未伪造「仅个人使用」筛选 chip；设计稿中的该选项需后端新增 `personal=1`/许可族分组后再接线。验收要求的「筛选可商用后不出现仅个人」由 `commercial=1` 保证。
+  - 验证：`npm run type-check`、`npm run lint`、`node scripts/css-animation-lint.js`、最终 `npm run build`（27.90s）均退出 0，仅既有 chunk 体积告警；VS Code 诊断 0；ESLint `--fix` 后工作区仍为 35 项，未产生本批之外的新改动。
+  - Chrome DevTools 实测（dev server + 生产代理数据）：1440×900 打开 `/assets?license=cc0`，请求为 `page=1&limit=24&license=cc0&sort=latest`，摘要「567 件」，网格 4×187.5px、24 张卡均有徽章、无「仅个人」，CC0 chip 激活且侧栏/计数/排序正常；点击「可商用」发出 `commercial=1`，摘要「3231 件」，24 张卡均有徽章且 personal 数为 0；`/assets?license=by`（当前线上无 BY 精确 code）显示空状态「没有匹配的素材 / 清除筛选」，点击后回到 `/assets`、24 张卡、摘要 3231、全部 chip 激活。
+  - 375×812：`scrollWidth=375`，侧栏 `display:none`、移动条 `display:flex`，chips 行 `scrollWidth=427/clientWidth=286` 可内部横滑且页面不溢出，网格 2×171px，24 张卡均有徽章；「筛选」展开面板 353×368、含 4 个 select 与清除按钮，页面仍无横向溢出。768×1024：`scrollWidth=758`，移动筛选条显示、网格 2×362px（命中 ≤768 断点）。滚到底后卡片 24→48，自动发出 `page=2` 请求；控制台 error/warn 为 0。
+  - 提交范围应仅显式添加 `frontend/src/views/AssetsView.vue` 与 `STATE.md`。
+
+- [x] **2026-12-22 前端改版批次 5：首页 `/` 价值主张 Hero 改版（已提交 `1b512b6`，未部署）**
   - 仅改 `frontend/src/views/HomeView.vue`：H1 从「陆筒/分享」字标改为「查这张图 / 能不能商用」（「商用」沿用 `aurora-text` 渐变，h1 文本仍为完整一句话），品牌名继续只存在于 NavBar。
   - Hero 内新增 `55fr / 45fr` 双栏（≥901px）：左栏为 kicker + 新 H1 + 原说明文案（压缩字号/间距，未删信息）+ 上提的 `GlobalSearchBox`（原独立 `#search` 区块整体移入，保留素材/知识双域聚合与原组件，未给组件硬改 tab）+ 信任行 + 两枚许可胶囊；右栏为 3 张 `AssetCard` 错落堆叠（-7° / 居中 1.5° / 6°，带骨架与封面内联 SVG 兜底）。≤900px 隐藏右侧堆叠卡，保持单列顺序：标题 → 搜索 → 信任行 → 标签 → 今日推荐。
   - 信任行「3231 件素材 · 242 条知识 · 每日更新」：数字优先取 `assetTotal` / `kbTotal`，为 0 或加载失败时回退设计稿静态值 3231 / 242。
@@ -413,7 +425,7 @@ _最后更新：2026-12-22　前端改版批次 5「首页价值主张 Hero + �
 
 ## 下一步
 
-**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0–4 已提交（`e1cc7ee` / `2958ec6` / `f1d421b` / `700b830` / `f404d56`）；批次 5 已本地完成并通过验证，等待显式提交；提交后开始批次 6（`AssetsView.vue` 素材库：AssetCard 列表、许可筛选侧栏/移动横滑、结果计数、空状态，并接通首页胶囊带来的 `?license=` 查询参数），不跨批混入页面改造。**
+**前端改版按 `设计稿/施工提示词.md` 分批推进：批次 0–5 已提交（`e1cc7ee` / `2958ec6` / `f1d421b` / `700b830` / `f404d56` / `1b512b6`）；批次 6 已本地完成并通过验证，等待显式提交；提交后开始批次 7（`AssetDetailView.vue` 素材详情：大号徽章结论前置、许可速查、引用复制、下载/原许可按钮与移动端底部操作条），不跨批混入页面改造。**
 
 0. **W10 上线前置（硬顺序）**：发布新代码前先执行 `php scripts/billing_migrate.php --yes`（或 mysql 跑 `sql/2026_11_14_billing.sql`），否则 `/pricing` 能看、下单与兑换会 500；「会员」是 `NavBar` 的全局固定入口，发布节奏必须跟迁移一致。真实支付（支付宝 / 微信）仍需商户资质与密钥：接之前先配 `BILLING_NOTIFY_SECRET`，再用 `action=notify` 联调，回调已按 `order_no` 幂等。后台 `/admin/billing` 已用 `test3` 做过浏览器回归，无需重复。
 1. 陆筒分享 W3 收尾：**测试站已全部跑通**（`/assets` 列表与详情、`/kb`、CMA 138 条、许可卡与下载链接均实测通过），按用户指示**生产暂缓**；后续动生产时再执行 `sql/2026_11_13_add_cleveland_source.sql`、发布 `crawler/sources/cleveland.php` 并跑一轮。`/kb` 译文落库仍需登录后人工验收（`SELECT ai_translation, ai_assisted FROM kb_entries WHERE id=1;`）；Openverse 已因 DNS 污染放弃、Smithsonian 因无媒体直链不接入，两份快照已写明结论（`docs/licenses/` 图源侧收口）
