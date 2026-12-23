@@ -573,7 +573,6 @@ if (initial) void send(initial)
       >
         <div v-if="!messages.length" class="assistant__empty assistant-empty">
           <div class="assistant__welcome">
-            <XiaotongMascot class="assistant__mascot" />
             <p class="assistant__empty-title">有问题，直接问小筒</p>
             <p class="assistant__empty-subtitle">查许可 · 找素材 · 答知识，帮你更高效</p>
           </div>
@@ -1338,12 +1337,6 @@ if (initial) void send(initial)
   margin-bottom: var(--space-4);
 }
 
-.assistant__mascot {
-  width: 96px;
-  height: 96px;
-  margin-bottom: var(--space-2);
-}
-
 .assistant-empty .assistant__empty-title {
   margin: 0;
   color: var(--text);
@@ -1452,12 +1445,6 @@ if (initial) void send(initial)
 
   .assistant__welcome {
     margin-bottom: var(--space-2);
-  }
-
-  .assistant__mascot {
-    width: 70px;
-    height: 70px;
-    margin-bottom: var(--space-1);
   }
 
   .assistant-empty .assistant__examples {
