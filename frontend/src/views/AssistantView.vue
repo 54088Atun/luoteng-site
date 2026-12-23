@@ -23,6 +23,8 @@ import { useAuthStore } from '@/stores/auth'
 import AssistantUiBlocks from '@/components/AssistantUiBlocks.vue'
 import AiSourceList from '@/components/AiSourceList.vue'
 import AiGeneratedBadge from '@/components/AiGeneratedBadge.vue'
+import AppIcon from '@/components/AppIcon.vue'
+import XiaotongMascot from '@/components/XiaotongMascot.vue'
 import { ASSISTANT_UI_BLOCK_TYPES } from '@/types/ai'
 import type {
   AgentConversation,
@@ -75,16 +77,16 @@ let seq = 0
 let cancelRun: Cancellable<StreamResult> | null = null
 
 const QUICK_ASKS = [
-  '帮我找 8 张可商用的 16:9 图片',
-  '素材 3334 能印在淘宝包装上吗',
-  'CC0 和 CC BY 许可有什么区别',
+  '推荐适合打印的插画',
+  '图片能印在包装上吗',
+  'CC0 和 CC BY 的区别',
   '图标素材怎么改颜色'
 ]
 
 const EXAMPLES = [
-  { title: '找素材', desc: '按主题、许可、比例筛选，给出可点开的素材卡' },
-  { title: '查许可', desc: '说清能否商用、要不要署名、怎么署名' },
-  { title: '答知识', desc: '从知识库找教程与问答，附站内链接' }
+  { title: '找素材', desc: '按主题、许可、比例筛选，给出可点开的素材卡', icon: 'Image' },
+  { title: '查许可', desc: '说清能否商用、要不要署名、怎么署名', icon: 'ShieldCheck' },
+  { title: '答知识', desc: '从知识库找教程与问答，附站内链接', icon: 'BookOpen' }
 ]
 
 const quotaText = computed(() => {
@@ -520,7 +522,7 @@ if (initial) void send(initial)
   <section class="assistant" :class="{ 'assistant--with-history': isLoggedIn }">
     <header class="assistant__head">
       <div class="assistant__id">
-        <span class="assistant__avatar" aria-hidden="true">筒</span>
+        <span class="assistant__avatar" aria-hidden="true"><XiaotongMascot /></span>
         <div>
           <h1>小筒 · 许可顾问</h1>
           <p>会先规划、再查素材库与知识库，给出可点开的依据；查不到会直接说。</p>
@@ -562,7 +564,7 @@ if (initial) void send(initial)
       </aside>
 
       <div class="assistant__main">
-        <div class="assistant__body-wrap">
+        <div class="assistant__body-wrap" :class="{ 'assistant__body-wrap--empty': !messages.length }">
       <div
         ref="bodyRef"
         class="assistant__body"
@@ -570,7 +572,11 @@ if (initial) void send(initial)
         @scroll="onBodyScroll"
       >
         <div v-if="!messages.length" class="assistant__empty assistant-empty">
-          <p class="assistant__empty-title">可以这样问</p>
+          <div class="assistant__welcome">
+            <XiaotongMascot class="assistant__mascot" />
+            <p class="assistant__empty-title">有问题，直接问小筒</p>
+            <p class="assistant__empty-subtitle">查许可 · 找素材 · 答知识，帮你更高效</p>
+          </div>
           <div class="assistant__examples">
             <div
               v-for="ex in EXAMPLES"
@@ -578,6 +584,7 @@ if (initial) void send(initial)
               class="assistant__example cap-card"
               :class="{ 'is-primary': ex.title === '查许可' }"
             >
+              <span class="cap-card__icon" aria-hidden="true"><AppIcon :name="ex.icon" :size="22" /></span>
               <p class="assistant__example-title">{{ ex.title }}</p>
               <p class="assistant__example-desc">{{ ex.desc }}</p>
             </div>
@@ -653,20 +660,22 @@ if (initial) void send(initial)
 
     <div class="assistant-composer">
       <form class="composer" @submit.prevent="send()">
-      <textarea
-        v-model="draft"
-        class="composer__input"
-        rows="2"
-        maxlength="300"
-        placeholder="问小筒：找素材、查许可、问知识库…（Enter 发送，Shift+Enter 换行）"
-        :disabled="busy"
-        @keydown="onComposerKeydown"
-      ></textarea>
-      <div class="composer__actions">
+        <div class="composer__main">
+          <textarea
+            v-model="draft"
+            class="composer__input"
+            rows="1"
+            maxlength="300"
+            placeholder="问小筒：找素材、查许可、问知识库…"
+            :disabled="busy"
+            @keydown="onComposerKeydown"
+          ></textarea>
+          <div class="composer__actions">
+            <button v-if="busy" type="button" class="btn btn--ghost" @click="stop">停止</button>
+            <button v-else type="submit" class="btn" :disabled="!draft.trim()">发送</button>
+          </div>
+        </div>
         <span class="composer__hint">免费 20 次/日 · 结果仅供参考</span>
-        <button v-if="busy" type="button" class="btn btn--ghost" @click="stop">停止</button>
-        <button v-else type="submit" class="btn" :disabled="!draft.trim()">发送</button>
-      </div>
       </form>
     </div>
       </div>
@@ -876,16 +885,15 @@ if (initial) void send(initial)
 
 .assistant__avatar {
   flex: 0 0 auto;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
+  width: 52px;
+  height: 52px;
+  padding: 5px;
+  border-radius: 16px;
   display: grid;
   place-items: center;
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+  background: color-mix(in srgb, var(--accent) 12%, var(--glass-bg));
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--glass-line));
+  box-shadow: 0 10px 28px -18px var(--accent-glow);
 }
 
 .assistant__head h1 {
@@ -1210,11 +1218,20 @@ if (initial) void send(initial)
   padding: 10px;
 }
 
+.composer__main {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
 .composer__input {
+  flex: 1 1 auto;
   width: 100%;
-  min-height: 48px;
-  max-height: 140px;
-  resize: vertical;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 120px;
+  padding: 10px 4px;
+  resize: none;
   border: 0;
   outline: none;
   background: transparent;
@@ -1229,15 +1246,16 @@ if (initial) void send(initial)
 }
 
 .composer__actions {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
-  padding-top: 6px;
 }
 
 .composer__hint {
-  margin-right: auto;
+  display: block;
+  margin: 6px 4px 0;
   font-size: 11px;
   color: var(--text-dim);
 }
@@ -1289,6 +1307,12 @@ if (initial) void send(initial)
   }
 }
 
+.assistant__body-wrap--empty {
+  border-color: transparent;
+  background: transparent;
+  overflow: visible;
+}
+
 .assistant__body--empty {
   max-height: none;
   min-height: 0;
@@ -1297,25 +1321,78 @@ if (initial) void send(initial)
 }
 
 .assistant__empty.assistant-empty {
-  min-height: calc(100vh - var(--nav-h));
+  min-height: 0;
   margin: 0;
-  padding: 0 var(--space-4) 120px;
+  padding: var(--space-2) 0 var(--space-4);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   text-align: center;
 }
 
-.assistant-empty .assistant__empty-title,
+.assistant__welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: var(--space-4);
+}
+
+.assistant__mascot {
+  width: 96px;
+  height: 96px;
+  margin-bottom: var(--space-2);
+}
+
+.assistant-empty .assistant__empty-title {
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(22px, 3vw, 30px);
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.assistant__empty-subtitle {
+  margin: var(--space-2) 0 0;
+  color: var(--text-3);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 .assistant-empty .assistant__examples,
 .assistant-empty .assistant__chips {
   width: 100%;
   max-width: 860px;
 }
 
+.assistant-empty .assistant__examples {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
 .assistant-empty .assistant__example {
-  text-align: left;
+  min-width: 0;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  border-color: var(--glass-line);
+  border-radius: var(--radius-lg);
+  background: var(--glass-bg-soft);
+}
+
+.cap-card__icon {
+  width: 42px;
+  height: 42px;
+  margin-bottom: var(--space-3);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--glass-bg));
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--glass-line));
 }
 
 .cap-card.is-primary {
@@ -1362,15 +1439,50 @@ if (initial) void send(initial)
   }
 
   .assistant__body--empty {
-    max-height: calc(100vh - 350px);
-    min-height: 240px;
-    overflow-y: auto;
-    padding: var(--space-3);
+    max-height: none;
+    min-height: 0;
+    overflow: visible;
+    padding: 0;
   }
 
   .assistant__empty.assistant-empty {
-    min-height: 100%;
-    padding: var(--space-2) 0 var(--space-5);
+    min-height: 0;
+    padding: 0 0 var(--space-4);
+  }
+
+  .assistant__welcome {
+    margin-bottom: var(--space-2);
+  }
+
+  .assistant__mascot {
+    width: 70px;
+    height: 70px;
+    margin-bottom: var(--space-1);
+  }
+
+  .assistant-empty .assistant__examples {
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+
+  .assistant-empty .assistant__example {
+    padding: var(--space-3) var(--space-2);
+    border-radius: var(--radius-md);
+  }
+
+  .cap-card__icon {
+    width: 36px;
+    height: 36px;
+    margin-bottom: var(--space-2);
+  }
+
+  .assistant-empty .assistant__example-title {
+    font-size: 14px;
+  }
+
+  .assistant-empty .assistant__example-desc {
+    font-size: 11px;
+    line-height: 1.55;
   }
 
   .assistant-composer {
