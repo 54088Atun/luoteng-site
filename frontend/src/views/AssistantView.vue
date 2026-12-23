@@ -884,15 +884,10 @@ if (initial) void send(initial)
 
 .assistant__avatar {
   flex: 0 0 auto;
-  width: 52px;
-  height: 52px;
-  padding: 5px;
-  border-radius: 16px;
+  width: 56px;
+  height: 56px;
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--accent) 12%, var(--glass-bg));
-  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--glass-line));
-  box-shadow: 0 10px 28px -18px var(--accent-glow);
 }
 
 .assistant__head h1 {

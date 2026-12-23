@@ -9,12 +9,9 @@
       <div v-if="open" class="chat-panel" role="dialog" aria-label="AI 导览智能体 小筒">
         <div class="chat-header">
           <div class="chat-title">
-            <!-- 与助手页、悬浮球共用 UI 图的「筒」字徽章形象 -->
+            <!-- 与助手页、悬浮球共用同一个发光小筒组件 -->
             <span class="chat-avatar" aria-hidden="true">
-              <svg class="avatar-pet" viewBox="0 0 40 40">
-                <rect class="badge-bg" x="1" y="1" width="38" height="38" rx="11" />
-                <text class="badge-mark" x="20" y="20.5" text-anchor="middle" dominant-baseline="central">筒</text>
-              </svg>
+              <XiaotongMascot class="avatar-pet" />
             </span>
             <div>
               <div class="chat-name">小筒</div>
@@ -148,7 +145,7 @@
       </div>
     </transition>
 
-    <!-- 悬浮球使用与助手页一致的「筒」字徽章，视觉形状由 SVG 承担；
+    <!-- 悬浮球与助手页共用紫色发光小筒；
          可拖动、位置本地记忆等既有能力全部保留。 -->
     <button
       class="chat-pet"
@@ -162,20 +159,13 @@
       @pointerenter="onPetEnter"
       @pointerleave="onPetLeave"
     >
-      <svg class="pet" viewBox="0 0 120 116" aria-hidden="true">
-        <g ref="leanRef" class="pet__lean">
-          <g class="pet__mood">
-            <g class="pet__form">
-              <g class="pet__volume">
-                <rect class="pet__blob" x="16" y="14" width="88" height="88" rx="24" />
-              </g>
-              <g ref="gazeRef" class="pet__gaze">
-                <text class="pet__badge-mark" x="60" y="58.5" text-anchor="middle" dominant-baseline="central">筒</text>
-              </g>
-            </g>
-          </g>
-        </g>
-      </svg>
+      <span ref="leanRef" class="pet__lean">
+        <span class="pet__mood">
+          <span class="pet__form">
+            <XiaotongMascot class="pet__mascot" />
+          </span>
+        </span>
+      </span>
       <!-- 打开时给一个关闭暗示；宠物本体即开关，故这里不需要独立按钮 -->
       <span v-if="open" class="pet-close" aria-hidden="true">×</span>
     </button>
@@ -211,6 +201,7 @@ import AiSourceList from '@/components/AiSourceList.vue'
 import AiUiBlocks from '@/components/AiUiBlocks.vue'
 import AiStreamText from '@/components/AiStreamText.vue'
 import AiThinkingTrace from '@/components/AiThinkingTrace.vue'
+import XiaotongMascot from '@/components/XiaotongMascot.vue'
 
 const { post } = useApi()
 // P1-15：AI 会话 / 流式状态机 / 错误边界统一由 store 持有（此前散落在本组件内）
@@ -455,10 +446,9 @@ function loadFabPos(): void {
 /* ---- P0-32 拟态宠物球：活体状态机 + 探头 + 眼珠跟随 ----
  *
  * 一个元素只能有一个 transform，所以「谁动哪一层」必须拆开、各占一层：
- *   .pet__lean  ← 本组件 JS：徽章跟着光标平移 + 侧倾
+ *   .pet__lean  ← 本组件 JS：小筒跟着光标平移 + 侧倾
  *   .pet__mood  ← CSS：状态形变（如困惑歪头）
  *   .pet__form  ← CSS：呼吸 / 摆动 / 跳跃（按状态切 animation）
- *   .pet__gaze  ← 本组件 JS：筒字跟随光标
  * 合并任意两层都会互相覆盖。
  */
 /**
@@ -483,8 +473,7 @@ type PetState =
   | 'surprised'
   | 'sleepy';
 
-const leanRef = ref<SVGGElement | null>(null)
-const gazeRef = ref<SVGGElement | null>(null)
+const leanRef = ref<HTMLElement | null>(null)
 
 /** 「开心」只在位一小会儿，随后自己回到待机，不必等下一次交互 */
 const HAPPY_MS = 1600
@@ -584,8 +573,6 @@ function pokePet(): void {
  * AIM_GAIN < 1 表示「光标还没到球心就已经看满」，跟随显得更机灵。
  */
 const AIM_GAIN = 0.6
-const GAZE_X = 3
-const GAZE_Y = 2.4
 const LEAN_X = 4
 const LEAN_Y = 2.6
 const LEAN_DEG = 5
@@ -609,15 +596,10 @@ function updatePetAim(e: PointerEvent): void {
       `translate(${(nx * LEAN_X).toFixed(2)}px, ${(ny * LEAN_Y).toFixed(2)}px) ` +
       `rotate(${(nx * LEAN_DEG).toFixed(2)}deg)`
   }
-  if (gazeRef.value) {
-    gazeRef.value.style.transform =
-      `translate(${(nx * GAZE_X).toFixed(2)}px, ${(ny * GAZE_Y).toFixed(2)}px)`
-  }
 }
 
 function resetPetAim(): void {
   if (leanRef.value) leanRef.value.style.transform = ''
-  if (gazeRef.value) gazeRef.value.style.transform = ''
 }
 
 /**
@@ -1042,7 +1024,7 @@ onBeforeUnmount(() => {
  * 拟态的成立前提是「同色底 + 左上高光 + 右下暗影」：--neu-light / --neu-dark
  * 在 main.css 里按明暗两套定义（全站纸面规范刻意不堆阴影，宠物球是例外，
  * 它浮在任意页面内容之上，需要靠光影自证体积）。
- * 按钮本身透明：徽章形状由 SVG 承担，命中区保持矩形，对触摸更宽容。
+ * 按钮本身透明：小筒形象由 SVG 承担，命中区保持矩形，对触摸更宽容。
  */
 .chat-pet {
   position: relative;
@@ -1067,56 +1049,35 @@ onBeforeUnmount(() => {
 .chat-pet:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 20px;
+  border-radius: 50%;
 }
 
-.pet {
+/* 每个动效独占一层，避免多个 transform 互相覆盖（见 script 里的层级说明） */
+.pet__lean,
+.pet__mood,
+.pet__form {
   display: block;
   width: 100%;
   height: 100%;
 }
 
-/* 每个动效独占一层，避免多个 transform 互相覆盖（见 script 里的层级说明） */
 .pet__lean {
-  transform-box: fill-box;
   transform-origin: center bottom;
   transition: transform var(--dur-fast) var(--ease-out);
 }
 
 .pet__mood {
-  transform-box: fill-box;
   transform-origin: center bottom;
   transition: transform var(--dur-base) var(--ease-soft);
 }
 
 .pet__form {
-  transform-box: fill-box;
   transform-origin: center;
 }
 
-/* 球体：与页面底色同源，体积完全由双光源阴影建立 */
-.pet__volume {
-  filter: drop-shadow(-3px -3px 5px var(--neu-light)) drop-shadow(3px 4px 6px var(--neu-dark));
-}
-
-/* 徽章与助手页共用 UI 图的底色、描边和「筒」字配色 */
-.pet__blob {
-  fill: color-mix(in srgb, var(--accent) 12%, var(--glass-bg));
-  stroke: color-mix(in srgb, var(--accent) 38%, var(--glass-line));
-  stroke-width: 1.3;
-}
-
-.pet__gaze {
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: transform var(--dur-fast) var(--ease-out);
-}
-
-.pet__badge-mark {
-  fill: color-mix(in srgb, var(--accent) 76%, white);
-  font-family: inherit;
-  font-size: 42px;
-  font-weight: 700;
+.pet__mascot {
+  width: 100%;
+  height: 100%;
 }
 
 .chat-pet.is-confused .pet__mood { transform: rotate(-7deg); }
@@ -1208,19 +1169,6 @@ onBeforeUnmount(() => {
   display: block;
   width: 34px;
   height: 34px;
-}
-
-.badge-bg {
-  fill: color-mix(in srgb, var(--accent) 12%, var(--glass-bg));
-  stroke: color-mix(in srgb, var(--accent) 38%, var(--glass-line));
-  stroke-width: 1;
-}
-
-.badge-mark {
-  fill: color-mix(in srgb, var(--accent) 76%, white);
-  font-family: inherit;
-  font-size: 21px;
-  font-weight: 700;
 }
 
 .chat-name {
@@ -1539,7 +1487,6 @@ onBeforeUnmount(() => {
   .chat-pet,
   .pet__lean,
   .pet__mood,
-  .pet__gaze,
   .chat-panel-enter-active,
   .chat-panel-leave-active,
   .quick-chip {
