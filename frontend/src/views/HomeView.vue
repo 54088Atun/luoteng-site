@@ -1487,6 +1487,7 @@ html[data-theme='light'] .hot {
   line-height: 1.35;
   letter-spacing: -0.01em;
   word-break: keep-all;
+  overflow-wrap: anywhere;
   background-image: linear-gradient(90deg, var(--accent), var(--accent2));
   background-repeat: no-repeat;
   background-position: 0 100%;
