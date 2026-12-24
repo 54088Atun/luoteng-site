@@ -317,7 +317,7 @@ interface BannerPayload {
 const { getAssets } = useAssetApi()
 const { getEntries } = useKbApi()
 
-/* ---------------- 素材库目录：接口数据，首页只取最近 6 件 ---------------- */
+/* ---------------- 素材库目录：首页主视觉只取最近 6 件风景照片，避免图标占位 ---------------- */
 const ASSETS_LIMIT = 6
 const assets = ref<HomeAsset[]>([])
 const assetTotal = ref(0)
@@ -328,11 +328,14 @@ async function loadAssets(): Promise<void> {
   assetsLoading.value = true
   assetsError.value = ''
   try {
-    const res = await getAssets({ page: 1, limit: ASSETS_LIMIT })
-    if (!res || res.success === false) throw new Error('素材列表加载失败')
+    const [res, totalRes] = await Promise.all([
+      getAssets({ page: 1, limit: ASSETS_LIMIT, kind: 'photo', topic: 'landscape' }),
+      getAssets({ page: 1, limit: 1 }),
+    ])
+    if (!res || res.success === false || !totalRes || totalRes.success === false) throw new Error('素材列表加载失败')
     const list = res.list || res.data?.list || []
     assets.value = Array.isArray(list) ? list.slice(0, ASSETS_LIMIT) : []
-    assetTotal.value = Number(res.total ?? res.data?.total ?? assets.value.length) || assets.value.length
+    assetTotal.value = Number(totalRes.total ?? totalRes.data?.total ?? 0) || 0
   } catch {
     assets.value = []
     assetTotal.value = 0
@@ -342,7 +345,7 @@ async function loadAssets(): Promise<void> {
   }
 }
 
-/* ---------------- 今日推荐：质量排序的全库分页按本地自然日轮换 ---------------- */
+/* ---------------- 今日推荐：可商用风景照片按质量排序，随本地自然日轮换 ---------------- */
 const DAILY_LIMIT = 6
 const dailyAssets = ref<HomeAsset[]>([])
 const dailyLoading = ref(true)
@@ -361,7 +364,7 @@ async function loadDailyAssets(): Promise<void> {
   dailyLoading.value = true
   dailyError.value = ''
   try {
-    const query = { limit: DAILY_LIMIT, commercial: 1, sort: 'quality' }
+    const query = { limit: DAILY_LIMIT, kind: 'photo', topic: 'landscape', commercial: 1, sort: 'quality' }
     const firstRes = await getAssets({ ...query, page: 1 })
     if (!firstRes || firstRes.success === false) throw new Error('今日推荐加载失败')
 
