@@ -1380,6 +1380,7 @@ html[data-theme='light'] .hot {
 .mini-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
   gap: clamp(14px, 1.6vw, 22px);
 }
 
