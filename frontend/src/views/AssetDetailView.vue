@@ -20,7 +20,7 @@
           />
           <LicenseBadge
             size="lg"
-            :type="license.attribution ? 'attribution' : 'public'"
+            :type="license.attribution ? 'attribution' : 'noattr'"
             :label="license.attribution ? '需署名' : '无需署名'"
           />
         </div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-export type LicenseType = 'free' | 'attribution' | 'public' | 'personal'
+export type LicenseType = 'free' | 'attribution' | 'public' | 'noattr' | 'personal'
 export type LicenseBadgeSize = 'sm' | 'md' | 'lg'
 </script>
 
@@ -22,6 +22,7 @@ const LICENSE_LABELS: Record<LicenseType, string> = {
   free: '可商用 · 免署名',
   attribution: '可商用 · 需署名',
   public: '公共领域',
+  noattr: '无需署名',
   personal: '仅个人使用'
 }
 
@@ -106,6 +107,12 @@ const label = computed(() => props.label?.trim() || LICENSE_LABELS[props.type])
   color: var(--lic-public);
   background: var(--lic-public-bg);
   border-color: color-mix(in srgb, var(--lic-public) 28%, transparent);
+}
+
+.lic-badge--noattr {
+  color: var(--lic-noattr);
+  background: var(--lic-noattr-bg);
+  border-color: color-mix(in srgb, var(--lic-noattr) 28%, transparent);
 }
 
 .lic-badge--personal {

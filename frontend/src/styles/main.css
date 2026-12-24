@@ -58,10 +58,12 @@
   --lic-free: #0f8a5f;
   --lic-attribution: #9a6a00;
   --lic-public: #1d64c9;
+  --lic-noattr: #566073;
   --lic-personal: #566073;
   --lic-free-bg: rgba(15, 138, 95, 0.1);
   --lic-attribution-bg: rgba(154, 106, 0, 0.1);
   --lic-public-bg: rgba(29, 100, 201, 0.1);
+  --lic-noattr-bg: rgba(86, 96, 115, 0.1);
   --lic-personal-bg: rgba(86, 96, 115, 0.1);
 
   --shadow: 0 1px 3px rgba(12, 16, 40, 0.06);
@@ -129,10 +131,12 @@
   --lic-free: #34d399;
   --lic-attribution: #fbbf24;
   --lic-public: #60a5fa;
+  --lic-noattr: #9aa6c0;
   --lic-personal: #94a3b8;
   --lic-free-bg: rgba(52, 211, 153, 0.14);
   --lic-attribution-bg: rgba(251, 191, 36, 0.14);
   --lic-public-bg: rgba(96, 165, 250, 0.14);
+  --lic-noattr-bg: rgba(154, 166, 192, 0.14);
   --lic-personal-bg: rgba(148, 163, 184, 0.14);
 }
 
