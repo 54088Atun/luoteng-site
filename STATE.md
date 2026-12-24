@@ -4,7 +4,7 @@
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 > 本文只记状态与决策，不含服务器地址、凭据、面板路径。
 
-_最后更新：2026-12-24　小筒原五官与轻盈动画 `8d9f39a` 已发布生产；本次将首页主视觉和今日推荐从全类型抽图改为可商用风景照片，并保留全站素材总数，已通过三绿及桌面/真实 375px 实测，随本提交推送 Gitee 测试与 GitHub，未部署_
+_最后更新：2026-12-24　首页素材库块已改用 AssetCard 卡片网格并移除旧目录行，批次 10 已通过三绿及 1440 / 830 / 真实 375px 实测，独立提交后未推送、未部署；首页风景照片 `0c8924e` 与小筒原五官动画 `8d9f39a` 均已发布生产_
 
 ## 当前目标
 
@@ -12,7 +12,13 @@ _最后更新：2026-12-24　小筒原五官与轻盈动画 `8d9f39a` 已发布�
 
 ## 已完成
 
-- [x] **2026-12-24 首页主视觉与今日推荐改用风景照片（已提交并推送测试远端，未部署）**
+- [x] **2026-12-24 首页素材库块换卡片网格（批次 10，未推送、未部署）**
+  - 仅改 `HomeView.vue`：首页「素材库」最近 6 件复用 `AssetCard`，沿用 `cardThumb` 图片兜底、`mapLicenseTypes` 许可徽章及来源/日期元信息，与主视觉和今日推荐保持同构；末尾保留「更多素材」入口。
+  - 删除旧 `.works__cols`、`.work` / `.work__*` 模板及桌面、响应式、hover、reduced-motion 残留，`useScrollRevealGroup` 选择器改为 `.asset-card`；未改 API、数据库、依赖或其他页面。
+  - 最终 `npm run type-check`、`npm run lint`、`node scripts/css-animation-lint.js`、`npm run build` 均退出 0（仅既有动态导入/chunk 告警）；`HomeView.vue` 的 `git diff --check` 干净。
+  - Chrome DevTools 实测：1440px 为 5 列、830px 为 3 列、真实设备模拟 375×812 为单列；三档均保留 6 张素材卡与 6 个许可徽章，旧结构为 0，图片全部加载，「更多素材」指向 `/assets`，无页面横向溢出；375px 控制台 error/warn 为 0。
+
+- [x] **2026-12-24 首页主视觉与今日推荐改用风景照片（已提交 `0c8924e`，已发布生产）**
   - 仅改 `HomeView.vue`：主视觉由全类型最新素材改为 `kind=photo&topic=landscape` 最近 6 件；今日推荐在同一风景照片范围内保留 `commercial=1&sort=quality` 与本地自然日分页轮换，不写死图片，不改 API 或数据库。
   - 主视觉额外并行请求一次全站 `limit=1` 列表，只取公开素材总数，避免筛选后的 54 件覆盖首页全站统计；素材详情链接、许可徽标与来源信息均保留。
   - 生产只读数据：照片 590 件，风景照片 54 件；当日推荐第 4/9 页为 `Landscape with great pine / Birds / Pavilions and Cranes / Streams and Mountains Without End / Spring Festival on the River / Dragon and Landscape`，均为 Met 真实图片。

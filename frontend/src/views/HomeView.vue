@@ -145,7 +145,7 @@
       </div>
     </section>
 
-    <!-- 4) 素材库：保留最近入库目录行，数据来自接口 -->
+    <!-- 4) 素材库：最近入库素材与今日推荐共用卡片语言 -->
     <section id="works" ref="worksRef" class="section">
       <div class="section__ambient section__ambient--right" aria-hidden="true"></div>
       <div class="wrap">
@@ -154,61 +154,24 @@
           <span class="head__meta">共 {{ assetTotal }} 件 · 按入库时间倒序</span>
         </div>
 
-        <div class="works__cols" aria-hidden="true">
-          <span>编号</span>
-          <span>素材</span>
-          <span>来源</span>
-          <span>时间</span>
-        </div>
-
         <div id="gallery">
           <p v-if="assetsLoading" class="section-loading">正在加载素材…</p>
           <p v-else-if="assetsError" class="section-empty" role="alert">{{ assetsError }}</p>
           <p v-else-if="!assets.length" class="section-empty">暂无素材，稍后再来看看</p>
-          <ul v-else class="works">
-            <li v-for="(item, i) in assets" :key="item.id">
-              <router-link
-                class="work"
-                :to="'/assets/' + item.id"
-              >
-                <span class="work__thumb">
-                  <img
-                    v-if="assetPreview(item)"
-                    :src="assetPreview(item)"
-                    :srcset="thumbSrcset(assetPreview(item)) || undefined"
-                    sizes="112px"
-                    :alt="item.title"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </span>
-                <span class="work__main">
-                  <span class="work__title">{{ item.title }}</span>
-                  <span v-if="licenseBadge(item)" class="work__desc">{{ licenseBadge(item) }}</span>
-                </span>
-                <span class="work__meta">
-                  <span class="work__no">{{ padNo(i) }}</span>
-                  <span class="work__cat">{{ item.source_name || '—' }}</span>
-                  <span class="work__date">{{ formatMonth(item.created_at) }}</span>
-                </span>
-                <span class="work__arrow" aria-hidden="true"><ArrowRight :size="16" /></span>
-              </router-link>
+          <ul v-else class="works-grid">
+            <li v-for="item in assets" :key="item.id">
+              <AssetCard
+                :id="item.id"
+                :title="item.title"
+                :thumb="cardThumb(item)"
+                :licenses="mapLicenseTypes(item)"
+                :source="item.source_name || ''"
+                :date="formatMonth(item.created_at)"
+              />
             </li>
             <!-- 末尾入口：首页只列最近 6 件，由此进入完整素材库 -->
             <li>
-              <router-link
-                class="work work--more"
-                to="/assets"
-              >
-                <span class="work__thumb work__thumb--more" aria-hidden="true">
-                  <Plus :size="18" />
-                </span>
-                <span class="work__main">
-                  <span class="work__title">更多素材</span>
-                  <span class="work__desc">浏览全部可商用素材与许可信息</span>
-                </span>
-                <span class="work__arrow" aria-hidden="true"><ArrowRight :size="16" /></span>
-              </router-link>
+              <router-link class="works-more" to="/assets">更多素材 · 浏览全部可商用素材</router-link>
             </li>
           </ul>
         </div>
@@ -279,13 +242,12 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { ArrowRight, ArrowUpRight, Plus } from 'lucide-vue-next'
-import { useAssetApi, assetPreview, licenseBadge } from '@/api/assets'
+import { ArrowRight, ArrowUpRight } from 'lucide-vue-next'
+import { useAssetApi, assetPreview } from '@/api/assets'
 import type { AssetLike } from '@/api/assets'
 import { useKbApi, kbTypeLabel } from '@/api/kb'
 import { useScrollRevealGroup } from '@/composables/useScrollReveal'
 import { useSeo } from '@/composables/useSeo'
-import { thumbSrcset } from '@/utils/imageUrl'
 import BannerCarousel from '@/components/BannerCarousel.vue'
 import AuroraCanvas from '@/components/AuroraCanvas.vue'
 import GlobalSearchBox from '@/components/GlobalSearchBox.vue'
@@ -432,12 +394,12 @@ async function loadKbEntries(): Promise<void> {
   }
 }
 
-// 目录序号：01 … 06
+// 图版序号：01 … 06
 function padNo(i: number): string {
   return String(i + 1).padStart(2, '0')
 }
 
-// created_at 形如「2026-07-28 12:20:45」，目录里只显示到月份
+// created_at 形如「2026-07-28 12:20:45」，素材卡里只显示到月份
 function formatMonth(value?: string | null): string {
   const m = /^(\d{4})-(\d{2})/.exec(String(value || ''))
   return m ? `${m[1]}.${m[2]}` : ''
@@ -510,9 +472,9 @@ useSeo(() => ({
   path: '/'
 }))
 
-/* ---------------- 滚动显现：作品目录行 ---------------- */
+/* ---------------- 滚动显现：素材卡 ---------------- */
 const worksRef = ref<HTMLElement | null>(null)
-useScrollRevealGroup(worksRef, { selector: '.work', once: false })
+useScrollRevealGroup(worksRef, { selector: '.asset-card', once: false })
 
 /* ---------------- 图版区：右侧简介跟随轮播当前图片 ----------------
    简介由后台「轮播 Banner 管理 → 详细简介」维护；未填写时回退到默认文案，
@@ -542,7 +504,7 @@ function onBannerChange(payload: BannerPayload): void {
 <style scoped>
 /* ============================================================
    主页私有版式（编辑式排版）
-   12 列不对称栅格 + 1px 细结构线 + 表格式目录行
+   12 列不对称栅格 + 1px 细结构线 + 素材卡网格
    颜色 / 圆角 / 动效全部走全局语义 token，不写死色值
    ============================================================ */
 
@@ -1372,177 +1334,39 @@ html[data-theme='light'] .hot {
   }
 }
 
-/* ---------- 3) 作品集目录 ---------- */
-.works__cols {
+/* ---------- 3) 素材卡网格 ---------- */
+.works-grid {
   display: grid;
-  grid-template-columns: 88px 112px minmax(0, 1fr) 132px 120px 32px;
-  gap: 24px;
-  align-items: center;
-  margin-inline: -16px;
-  padding-inline: 16px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
-  font-family: var(--font-mono);
-  font-size: var(--mono);
-  letter-spacing: 0.08em;
-  color: var(--text-3);
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: clamp(14px, 1.6vw, 20px);
 }
 
-.works__cols > span:nth-child(1) { grid-column: 1; }
-.works__cols > span:nth-child(2) { grid-column: 2 / 4; }
-.works__cols > span:nth-child(3) { grid-column: 4; }
-.works__cols > span:nth-child(4) { grid-column: 5; }
-
-.works li {
-  border-bottom: 1px solid color-mix(in srgb, var(--accent) 8%, var(--line));
-}
-
-.work {
-  display: grid;
-  grid-template-columns: 88px 112px minmax(0, 1fr) 132px 120px 32px;
-  gap: 24px;
-  align-items: center;
-  min-height: 104px;
-  padding-block: 14px;
-  margin-inline: -16px;
-  padding-inline: 16px;
-  border-radius: 16px;
-  /* 除设计稿的底色过渡外，补上滚动显现所需的位移/透明度过渡 */
-  transition:
-    background-color var(--dur-base) var(--ease-out),
-    box-shadow var(--dur-base) var(--ease-out),
-    opacity var(--dur-slow) var(--ease-soft),
-    transform var(--dur-slow) var(--ease-soft);
-}
-
-.work:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.work__meta {
-  display: contents;
-}
-
-.work__no {
-  order: 1;
-  grid-column: 1;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: color-mix(in srgb, var(--accent) 55%, var(--text-3));
-  font-variant-numeric: tabular-nums;
-  transition: color var(--dur-base) var(--ease-out);
-}
-
-.work__thumb {
-  order: 2;
-  grid-column: 2;
-  display: block;
-  width: 112px;
-  height: 84px;
-  overflow: hidden;
-  background-color: var(--surface-hover);
-  border-radius: 12px;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent);
-}
-
-.work__thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform var(--dur-slow) var(--ease-soft);
-}
-
-.work__main {
-  order: 3;
-  grid-column: 3;
-  display: block;
+.works-grid > li {
   min-width: 0;
 }
 
-.work__title {
-  display: block;
-  font-size: 19px;
-  font-weight: 700;
-  color: var(--text);
-  line-height: 1.4;
-  word-break: keep-all;
-  /* 长标题兜底：仅在单行放不下时才允许断行，避免与右侧分类列重叠 */
-  overflow-wrap: anywhere;
-}
-
-.work__desc {
-  display: block;
-  margin-top: 8px;
-  font-size: 13px;
-  color: var(--text-3);
-  line-height: 1.6;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.work__cat {
-  order: 4;
-  grid-column: 4;
-  font-size: 13px;
-  color: var(--text-dim);
-}
-
-.work__date {
-  order: 5;
-  grid-column: 5;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
-}
-
-.work__arrow {
-  order: 6;
-  grid-column: 6;
-  justify-self: end;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  color: color-mix(in srgb, var(--text-3) 62%, transparent);
-  transition:
-    transform var(--dur-base) var(--ease-out),
-    color var(--dur-base) var(--ease-out);
-}
-
-.work__arrow svg {
-  width: 16px;
-  height: 16px;
-  display: block;
-}
-
-/* 「更多作品」末行：复用作品行的同一套栅格，
-   使缩略图位、标题左沿、右侧箭头与上方各行保持同一条对齐轴。
-   缩略图位换成虚线占位框，作为「此处还有更多」的视觉提示。 */
-.work__thumb--more {
+.works-more {
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: transparent;
-  border: 1px dashed color-mix(in srgb, var(--accent) 34%, var(--line-strong));
-  color: var(--text-3);
-  transition:
-    border-color var(--dur-base) var(--ease-out),
-    color var(--dur-base) var(--ease-out);
+  height: 100%;
+  min-height: 160px;
+  padding: 24px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 32%, var(--line));
+  border-radius: var(--radius-lg);
+  color: var(--text-dim);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+  text-decoration: none;
 }
 
-.work__thumb--more svg {
-  display: block;
+.works-more:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
-.work--more .work__title {
-  color: var(--text);
-}
-
-/* 加载 / 空数据：保持目录行的表格语气 */
+/* 加载 / 空数据：与素材卡网格共用简洁状态行 */
 .section-loading,
 .section-empty {
   padding-block: 28px;
@@ -1671,30 +1495,6 @@ html[data-theme='light'] .hot {
     color: var(--accent);
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 9%, transparent);
   }
-  /* 目录行悬停：整行变成一条薄玻璃，缩略图浮起 */
-  .work:hover {
-    background-color: var(--glass-bg-soft);
-    box-shadow: inset 0 0 0 1px var(--glass-line);
-  }
-  .work:hover .work__no {
-    color: var(--accent);
-  }
-  .work:hover .work__thumb {
-    box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--accent) 42%, transparent),
-      0 12px 24px -14px color-mix(in srgb, var(--accent) 70%, transparent);
-  }
-  .work:hover .work__thumb img {
-    transform: scale(1.04);
-  }
-  .work:hover .work__arrow {
-    color: var(--accent);
-    transform: translateX(4px);
-  }
-  .work--more:hover .work__thumb--more {
-    border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-    color: var(--accent);
-  }
   .mini:hover {
     border-color: color-mix(in srgb, var(--accent) 42%, transparent);
     transform: translateY(-4px);
@@ -1711,14 +1511,6 @@ html[data-theme='light'] .hot {
   }
   .mini:hover .mini__no {
     color: var(--accent);
-  }
-}
-
-/* ---------- 中窄屏：目录行压缩列间距 ---------- */
-@media (max-width: 1080px) and (min-width: 901px) {
-  .work,
-  .works__cols {
-    gap: 16px;
   }
 }
 
@@ -1759,58 +1551,6 @@ html[data-theme='light'] .hot {
     margin-top: 0;
   }
 
-  .works__cols {
-    display: none;
-  }
-  .work {
-    grid-template-columns: 72px minmax(0, 1fr) auto;
-    grid-template-rows: auto auto;
-    gap: 8px 14px;
-    align-items: start;
-    min-height: 0;
-    padding-block: 18px;
-    margin-inline: -12px;
-    padding-inline: 12px;
-  }
-  .work__thumb {
-    grid-column: 1;
-    grid-row: 1 / 3;
-    width: 72px;
-    height: 54px;
-  }
-  .work__main {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  /* 窄屏文字列更窄：允许正常断行，保证 375px 不横向溢出、不压到箭头 */
-  .work__title {
-    word-break: normal;
-    overflow-wrap: break-word;
-  }
-  .work__arrow {
-    grid-column: 3;
-    grid-row: 1;
-    justify-self: end;
-  }
-  .work__meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 14px;
-    grid-column: 2 / 4;
-    grid-row: 2;
-    font-family: var(--font-mono);
-    font-size: var(--mono);
-    color: var(--text-3);
-    font-variant-numeric: tabular-nums;
-  }
-  .work__meta .work__no,
-  .work__meta .work__cat,
-  .work__meta .work__date {
-    font-family: inherit;
-    font-size: inherit;
-    color: inherit;
-  }
-
   .mini-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1832,19 +1572,6 @@ html[data-theme='light'] .hot {
 
 /* ---------- ≤560px ---------- */
 @media (max-width: 560px) {
-  .work {
-    grid-template-columns: 56px minmax(0, 1fr) auto;
-  }
-  .work__thumb {
-    width: 56px;
-    height: 42px;
-  }
-  .work__title {
-    font-size: 16px;
-  }
-  .work__desc {
-    display: none;
-  }
   /* 手机竖屏维持 2 列：6 个入口若单列堆叠会高达约 1100px，
      而 2 列时每格约 163px，仍容纳得下 4–5 字标题与一行描述 */
   .mini-grid {
@@ -1862,9 +1589,6 @@ html[data-theme='light'] .hot {
 /* ---------- 动效归零 ---------- */
 @media (prefers-reduced-motion: reduce) {
   .btn,
-  .work,
-  .work__thumb img,
-  .work__arrow,
   .mini__name,
   .mini__no,
   .mini__arrow,
@@ -1875,8 +1599,6 @@ html[data-theme='light'] .hot {
   .btn:active {
     transform: none;
   }
-  .work:hover .work__thumb img,
-  .work:hover .work__arrow,
   .mini:hover .mini__arrow {
     transform: none;
   }
