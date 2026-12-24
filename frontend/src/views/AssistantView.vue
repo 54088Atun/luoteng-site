@@ -715,6 +715,7 @@ if (initial) void send(initial)
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   align-items: start;
+  flex: 1 1 auto;
 }
 
 /* 仅登录用户（有历史侧栏）才切成两列；未登录时保持单列满宽，避免正文被挤成 232px */
@@ -727,6 +728,7 @@ if (initial) void send(initial)
   display: flex;
   flex-direction: column;
   gap: 14px;
+  align-self: stretch;
 }
 
 /* ---------------- 历史对话侧栏 ---------------- */
@@ -921,6 +923,7 @@ if (initial) void send(initial)
   border-radius: 14px;
   background: color-mix(in srgb, var(--surface) 96%, transparent);
   overflow: hidden;
+  flex: 1 1 auto;
 }
 
 .assistant__body {
@@ -1293,6 +1296,7 @@ if (initial) void send(initial)
 /* ---------------- 批次 4：许可顾问首屏与吸底输入 ---------------- */
 .assistant {
   --nav-h: 96px;
+  min-height: calc(100dvh - var(--nav-h, 64px));
 }
 
 @media (max-width: 768px) {
@@ -1412,6 +1416,7 @@ if (initial) void send(initial)
   position: sticky;
   bottom: 0;
   z-index: 6;
+  margin-top: auto;
   padding: var(--space-4) 0 var(--space-5);
   background: linear-gradient(
     to top,
@@ -1475,6 +1480,10 @@ if (initial) void send(initial)
 
 /* 批次 8：<=639px 底部四格 tab 常驻，吸底输入区上抬到 tab 与安全区之上 */
 @media (max-width: 639px) {
+  .assistant {
+    min-height: calc(100dvh - var(--nav-h, 64px) - var(--mobile-tabbar-height, 64px));
+  }
+
   .assistant-composer {
     bottom: calc(var(--mobile-tabbar-height, 64px) + env(safe-area-inset-bottom));
   }
