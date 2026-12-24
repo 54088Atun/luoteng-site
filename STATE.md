@@ -4,7 +4,7 @@
 > 每次收尾必须更新；连续两次不更新，这套机制就失效了。
 > 本文只记状态与决策，不含服务器地址、凭据、面板路径。
 
-_最后更新：2026-12-24　批次 12 已让助手页空状态撑满可用视口，输入区在三档贴底且消息增长后保持正文内部滚动，已通过三绿及 1440 / 830 / 真实 375px 实测，独立提交后未推送、未部署；批次 11 `3edeab7` 与批次 10 `6fee70b` 尚未推送或部署_
+_最后更新：2026-12-24　批次 10–12 已推送生产并完成部署，功能版本 `e1dd92c`；生产代码安全快进，前端由该提交干净构建并原子切换，旧版本保留为 `dist.before-e1dd92c`，ESA 全站缓存刷新任务 `1785545608921219` 提交成功；首页与助手页三档生产实测通过_
 
 ## 当前目标
 
@@ -12,19 +12,21 @@ _最后更新：2026-12-24　批次 12 已让助手页空状态撑满可用视�
 
 ## 已完成
 
-- [x] **2026-12-24 助手页空状态撑满视口与输入框贴底（批次 12，未推送、未部署）**
+- [x] **2026-12-24 助手页空状态撑满视口与输入框贴底（批次 12，已发布生产）**
   - 仅改 `AssistantView.vue` 的 9 行 CSS：根容器按现有 `--nav-h` 设置 `100dvh` 最小高度，移动端再减底部 tab 高度；中间列与正文包裹层承接剩余高度，主列拉伸，composer 增加 `margin-top: auto`，保留原 `sticky` 与安全区规则。
   - 修改前 1440×900、830×1400 的输入区下方分别空出约 244 / 758px，375×812 距底部 tab 约 101px；修改后桌面仅保留原有约 27 / 35px 页面内边距，移动端距 tab 约 24px，三档均无横向溢出。
   - 浏览器临时消息节点验证：375px 下 1 至 8 轮对话及 1440px 下 1 至 12 条消息增长后，正文进入内部滚动，输入区保持贴底且不上移；控制台 error/warn 为 0，未调用助手接口或写入会话。
   - 最终 `npm run type-check`、`npm run lint`、仓库根目录 `node scripts/css-animation-lint.js`、`npm run build` 均退出 0（仅既有动态导入/chunk 告警）；`AssistantView.vue` 的 `git diff --check` 干净，提交前评审未发现问题。
+  - 生产发布：`prod/master` 与生产服务器均安全快进至 `e1dd92c`；从该提交的临时干净工作树构建，发布包 SHA-256 校验一致后完成前端备份切换，ESA 全站缓存刷新返回 `successResponse=true`。
+  - 生产验收：公网加载新入口 `index-D4wVz9jO.js` 与助手 chunk；首页 1440 / 830 / 375px 分别为 5 / 3 / 1 列，旧结构为 0，知识库对齐生效；助手页三档贴底、无横向溢出，375px 控制台 error/warn 为 0。
 
-- [x] **2026-12-24 首页知识库卡片按内容高度对齐（批次 11，未推送、未部署）**
+- [x] **2026-12-24 首页知识库卡片按内容高度对齐（批次 11，已发布生产）**
   - 仅改 `HomeView.vue` 一行：`.mini-grid` 新增 `align-items: start`，采用施工首选方案，不截断标题，不新增 `title` 属性，不改卡片模板、数据或其他页面。
   - 修改前同一浏览器断言失败：1440px 下 `alignItems=normal`，短卡尾部被同行撑出最多 81px 空白；修改后 1440 / 830 / 375px 的 `maxTrailingSpace` 均为 0，当前 5 张卡完整显示标题，无页面横向溢出。
   - 830px 实际悬停长标题卡后 `background-size` 从 `0% 1px` 过渡为 `100% 1px`，`:hover` 命中且标题未截断；375px 控制台 error/warn 为 0。
   - 最终 `npm run type-check`、`npm run lint`、`node scripts/css-animation-lint.js`、`npm run build` 均退出 0（仅既有动态导入/chunk 告警）；`HomeView.vue` 的 `git diff --check` 干净，提交前评审未发现问题。
 
-- [x] **2026-12-24 首页素材库块换卡片网格（批次 10，未推送、未部署）**
+- [x] **2026-12-24 首页素材库块换卡片网格（批次 10，已发布生产）**
   - 仅改 `HomeView.vue`：首页「素材库」最近 6 件复用 `AssetCard`，沿用 `cardThumb` 图片兜底、`mapLicenseTypes` 许可徽章及来源/日期元信息，与主视觉和今日推荐保持同构；末尾保留「更多素材」入口。
   - 删除旧 `.works__cols`、`.work` / `.work__*` 模板及桌面、响应式、hover、reduced-motion 残留，`useScrollRevealGroup` 选择器改为 `.asset-card`；未改 API、数据库、依赖或其他页面。
   - 最终 `npm run type-check`、`npm run lint`、`node scripts/css-animation-lint.js`、`npm run build` 均退出 0（仅既有动态导入/chunk 告警）；`HomeView.vue` 的 `git diff --check` 干净。
