@@ -799,6 +799,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
+  align-self: start;
   min-height: 320px;
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -806,8 +807,10 @@ onMounted(async () => {
   overflow: hidden;
 }
 .detail__media img {
+  width: auto;
   max-width: 100%;
-  max-height: 70vh;
+  height: auto;
+  max-height: 72vh;
   object-fit: contain;
 }
 .detail__ph {

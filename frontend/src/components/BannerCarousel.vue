@@ -229,7 +229,10 @@ onUnmounted(pause)
 .banner-slide {
   grid-area: 1 / 1;
   position: relative;
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--glass-bg-soft);
   text-decoration: none;
   opacity: 0;
   visibility: hidden;
@@ -250,20 +253,25 @@ onUnmounted(pause)
   width: 100%;
 }
 
-/* 有固定比例帧：图片绝对填充，按 object-fit/position 展示 */
+/* 有固定比例帧：图片绝对定位并保持原图比例，两侧留白由柔和背景承接 */
 .banner-slide.fixed img {
   position: absolute;
   inset: 0;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   height: 100%;
+  max-height: 72vh;
+  margin: auto;
   display: block;
 }
 
-/* auto（原图比例）：无帧，图片自然撑开容器宽度 */
+/* auto（原图比例）：图片自然撑开帧高，超宽或超高时按容器限制缩放 */
 .banner-slide:not(.fixed) img {
   display: block;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   height: auto;
+  max-height: 72vh;
 }
 
 .banner-caption {
