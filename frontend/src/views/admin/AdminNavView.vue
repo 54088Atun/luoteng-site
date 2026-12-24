@@ -101,7 +101,7 @@
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑菜单' : '新增菜单'" width="480px">
       <el-form label-position="top">
         <el-form-item label="名称" required>
-          <el-input v-model="form.label" maxlength="20" placeholder="如：作品集" />
+          <el-input v-model="form.label" maxlength="20" placeholder="如：素材库" />
         </el-form-item>
         <el-form-item label="类型">
           <el-radio-group v-model="form.type">
@@ -110,7 +110,7 @@
           </el-radio-group>
         </el-form-item>
         <el-form-item v-if="form.type === 'internal'" label="站内地址" required>
-          <el-input v-model="form.path" placeholder="/gallery" />
+          <el-input v-model="form.path" placeholder="/assets" />
         </el-form-item>
         <el-form-item v-else label="外链地址" required>
           <el-input v-model="form.url" placeholder="https://example.com" />
@@ -169,7 +169,7 @@ const emptyForm = (): NavForm => ({
   id: '',
   label: '',
   type: 'internal',
-  path: '/gallery',
+  path: '/assets',
   url: '',
   match: 'prefix'
 })

@@ -16,8 +16,8 @@
       <section id="s1" class="pv-section">
         <h2>一、适用范围、运营者与联系方式</h2>
         <ul class="pv-list">
-          <li><strong>适用范围</strong>：本说明适用于本站（{{ SITE }}）的浏览、注册登录、投稿、评论互动、智能客服、小游戏等全部功能。</li>
-          <li><strong>运营者</strong>：{{ OPERATOR }}（个人开发者运营的小型创作展示站点，备案号 {{ ICP }}）。</li>
+          <li><strong>适用范围</strong>：本说明适用于本站（{{ SITE }}）的浏览、注册登录、投稿、评论互动、小筒助手、小游戏等全部功能。</li>
+          <li><strong>运营者</strong>：{{ OPERATOR }}（个人开发者运营的开放素材与许可知识站点，备案号 {{ ICP }}）。</li>
           <li>
             <strong>联系方式</strong>：站内
             <RouterLink to="/contact">联系我们</RouterLink>
@@ -88,7 +88,7 @@
       <section id="s3" class="pv-section">
         <h2>三、内容会离开本站吗（逐条清单）</h2>
         <p class="pv-lead">
-          本站使用了 AI 能力（安全审核、文案助手、智能客服）。下表逐条说明各类内容<strong>在哪处理</strong>、<strong>会不会离开本站</strong>。
+          本站使用了 AI 能力（安全审核、文案助手、小筒助手）。下表逐条说明各类内容<strong>在哪处理</strong>、<strong>会不会离开本站</strong>。
         </p>
         <div class="pv-table-wrap">
           <table class="pv-table">
@@ -115,12 +115,12 @@
                 </td>
               </tr>
               <tr>
-                <td>智能客服提问</td>
+                <td>小筒助手提问</td>
                 <td>文字先经站内自建知识库检索，再由 AI 生成回答</td>
                 <td class="pv-out">会：文字会发送给 AI 服务商（仅文字）</td>
               </tr>
               <tr>
-                <td>客服里拖入的图片</td>
+                <td>小筒聊天里拖入的图片</td>
                 <td><strong>只在你的浏览器本地</strong>分析尺寸、比例、清晰度，作为线索并入提问文字</td>
                 <td class="pv-in">不会：图片不上传、不发送给视觉模型</td>
               </tr>

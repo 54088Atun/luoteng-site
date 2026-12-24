@@ -322,7 +322,7 @@ const route = useRoute()
 const router = useRouter()
 
 useSeo(() => ({
-  description: '开放许可的图片、图标与纹理素材库：可按类型、许可、来源筛选，许可与署名写在明处，CC0/公有领域可直接打包导出。',
+  description: '开放素材库：收录图片、插画、图标、纹理等内容，支持按题材、比例、类型、许可和来源筛选；详情页集中展示商用、署名与引用信息，符合条件的素材可打包导出并附授权清单。',
   path: '/assets'
 }))
 

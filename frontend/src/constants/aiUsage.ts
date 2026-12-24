@@ -7,7 +7,7 @@
 
 export const AI_SCENE_LABELS: Record<string, string> = {
   // 客服（含多轮对话）
-  chatbot: '智能客服',
+  chatbot: '小筒助手',
   // 前台 L1 短文案
   sign: '写签',
   unlock: '解签',

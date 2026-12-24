@@ -3,7 +3,7 @@
     <div v-if="sidebarOpen" class="sidebar-mask" @click="sidebarOpen = false"></div>
     <el-aside width="220px" class="admin-sidebar" :class="{ open: sidebarOpen }">
       <div class="sidebar-brand">
-        管理<span>后台</span>
+        陆筒<span>运营后台</span>
         <button type="button" class="sidebar-close" aria-label="关闭菜单" @click="sidebarOpen = false">✕</button>
       </div>
       <el-menu
@@ -16,10 +16,10 @@
           <el-icon><DataLine /></el-icon>
           <span>数据概览</span>
         </el-menu-item>
-        <!-- 筒长 Agent 紧跟在数据概览下方：运营最常用的两个入口放在一起 -->
+        <!-- 筒长助手 紧跟在数据概览下方：运营最常用的两个入口放在一起 -->
         <el-menu-item v-if="visibleMenu('agent')" index="/admin/agent">
           <el-icon><ChatDotRound /></el-icon>
-          <span>筒长 Agent</span>
+          <span>筒长助手</span>
         </el-menu-item>
         <!-- 内容管理 -->
         <el-sub-menu v-if="menuVisible(['artworks', 'sources', 'ingest', 'licenses', 'categories', 'banners', 'media', 'comments', 'changelog', 'extras', 'review', 'kb'])" index="grp-content">
@@ -43,7 +43,7 @@
             <span>素材分类</span>
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('banners')" index="/admin/banners">
-            <span>轮播 Banner</span>
+            <span>首页图版</span>
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('media')" index="/admin/media">
             <span>媒体库</span>
@@ -78,7 +78,7 @@
             <span>反馈管理</span>
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('export')" index="/admin/export-quota">
-            <span>导出限免</span>
+            <span>导出额度授权</span>
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('billing')" index="/admin/billing">
             <span>会员与订单</span>
@@ -98,7 +98,7 @@
             <span>用户管理</span>
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('mail')" index="/admin/mail-logs">
-            <span>邮件去向管理</span>
+            <span>邮件发送记录</span>
           </el-menu-item>
           <el-menu-item v-if="visibleMenu('visits')" index="/admin/visit-logs">
             <span>访问日志管理</span>
@@ -194,7 +194,7 @@ function menuVisible(keys: string[]): boolean {
   return keys.some((k) => (k === 'logs' ? true : visibleMenu(k)))
 }
 
-const pageTitle = computed(() => route.meta.title || '管理后台')
+const pageTitle = computed(() => route.meta.title || '陆筒运营后台')
 
 async function logout(): Promise<void> {
   await auth.logout()

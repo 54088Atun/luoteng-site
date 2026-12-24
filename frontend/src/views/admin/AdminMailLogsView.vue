@@ -1,6 +1,6 @@
 <template>
   <div class="admin-mail-logs">
-    <h1 class="page-title">邮件去向管理</h1>
+    <h1 class="page-title">邮件发送记录</h1>
 
     <!-- 统计卡片行 -->
     <div class="stat-cards">

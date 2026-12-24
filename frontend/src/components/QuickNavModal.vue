@@ -118,7 +118,7 @@ const NAV_ITEMS: NavItem[] = [
   { path: '/contact', name: '联系我们', en: 'Contact', icon: '✉️', keywords: '联系 邮箱 反馈 关于 contact about mail' },
   { path: '/changelog', name: '更新日志', en: 'Changelog', icon: '📜', keywords: '更新 日志 版本 发布 changelog history' },
   { path: '/profile', name: '个人中心', en: 'Profile', icon: '👤', keywords: '个人 账号 资料 我的 profile me', requiresAuth: true },
-  { path: '/admin', name: '管理后台', en: 'Admin', icon: '🛠️', keywords: '后台 管理 数据 admin', adminOnly: true }
+  { path: '/admin', name: '运营后台', en: 'Admin', icon: '🛠️', keywords: '后台 管理 数据 admin', adminOnly: true }
 ]
 
 const visibleItems = computed(() =>

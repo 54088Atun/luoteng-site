@@ -20,7 +20,7 @@
       <el-table-column label="状态" width="80">
         <template #default="{ row }">
           <el-tag :type="row.is_active == 1 ? 'success' : 'info'" size="small">
-            {{ row.is_active == 1 ? '激活' : '关闭' }}
+            {{ row.is_active == 1 ? '启用' : '停用' }}
           </el-tag>
         </template>
       </el-table-column>
@@ -41,7 +41,7 @@
           {{ row.close_count || 0 }}
         </template>
       </el-table-column>
-      <el-table-column label="触达率" width="100" align="center">
+      <el-table-column label="关闭率" width="100" align="center">
         <template #default="{ row }">
           <span v-if="(row.view_count || 0) > 0" class="rate-text">
             {{ Math.round(((row.close_count || 0) / row.view_count) * 100) }}%
@@ -56,7 +56,7 @@
           <template v-else>
             <el-button size="small" @click="openEdit(row)">编辑</el-button>
             <el-button size="small" :type="row.is_active == 1 ? 'danger' : 'success'" @click="toggle(row)">
-              {{ row.is_active == 1 ? '关闭' : '激活' }}
+              {{ row.is_active == 1 ? '停用' : '启用' }}
             </el-button>
             <el-button size="small" type="danger" @click="remove(row)">删除</el-button>
           </template>
@@ -73,7 +73,7 @@
             <p class="mob-name mob-name--single">{{ row.title }}</p>
             <div class="mob-tags">
               <el-tag :type="row.is_active == 1 ? 'success' : 'info'" size="small">
-                {{ row.is_active == 1 ? '激活' : '关闭' }}
+                {{ row.is_active == 1 ? '启用' : '停用' }}
               </el-tag>
             </div>
           </div>
@@ -95,7 +95,7 @@
             <span>{{ row.close_count || 0 }}</span>
           </div>
           <div class="mob-field">
-            <label>触达率</label>
+            <label>关闭率</label>
             <span v-if="(row.view_count || 0) > 0">{{ Math.round(((row.close_count || 0) / (row.view_count || 1)) * 100) }}%</span>
             <span v-else>-</span>
           </div>
@@ -113,7 +113,7 @@
             class="mob-action"
             :class="row.is_active == 1 ? 'mob-action--warn' : ''"
             @click="toggle(row)"
-          >{{ row.is_active == 1 ? '关闭' : '激活' }}</button>
+          >{{ row.is_active == 1 ? '停用' : '启用' }}</button>
           <button type="button" class="mob-action mob-action--danger" @click="remove(row)">删除</button>
         </div>
       </article>
@@ -300,7 +300,7 @@ async function submit() {
 
 async function toggle(row: AnnouncementRow) {
   if (auth.isObserver) return
-  const action = row.is_active == 1 ? '关闭' : '激活'
+  const action = row.is_active == 1 ? '停用' : '启用'
   try {
     await ElMessageBox.confirm(`确定${action}该公告？`, '提示', { type: 'warning' })
   } catch {

@@ -1,6 +1,6 @@
 <template>
   <div class="admin-export">
-    <h1 class="page-title">导出限免</h1>
+    <h1 class="page-title">导出额度授权</h1>
     <p class="page-sub">
       管理员（含超管）永久不受导出额度限制；这里给指定用户开限时豁免，有效期内按订阅档 20 包/日，到期自动恢复免费额度。
     </p>
@@ -14,7 +14,7 @@
           <el-radio-button value="expired">已过期</el-radio-button>
         </el-radio-group>
         <span class="spacer"></span>
-        <el-button type="primary" @click="openGrant">新增限免</el-button>
+        <el-button type="primary" @click="openGrant">新增额度授权</el-button>
       </div>
 
       <el-table v-loading="loading" :data="grants" stripe style="width: 100%">
@@ -41,10 +41,10 @@
           </template>
         </el-table-column>
       </el-table>
-      <p v-if="!loading && !grants.length" class="empty">还没有限免授权</p>
+      <p v-if="!loading && !grants.length" class="empty">还没有额度授权记录</p>
     </div>
 
-    <el-dialog v-model="dialogVisible" title="新增导出限免" width="520px" :close-on-click-modal="false">
+    <el-dialog v-model="dialogVisible" title="新增导出额度授权" width="520px" :close-on-click-modal="false">
       <el-form label-width="90px">
         <el-form-item label="用户" required>
           <el-select
@@ -162,7 +162,7 @@ async function load(): Promise<void> {
     }
   } catch (e) {
     console.error('[AdminExportQuota] 列表加载失败', e)
-    ElMessage.error('限免列表加载失败')
+    ElMessage.error('额度授权列表加载失败')
   } finally {
     loading.value = false
   }
@@ -236,8 +236,8 @@ async function submitGrant(): Promise<void> {
 async function revoke(row: GrantRow): Promise<void> {
   try {
     await ElMessageBox.confirm(
-      `确定撤销 ${row.nickname || row.username} 的导出限免吗？撤销后立即恢复免费额度。`,
-      '撤销限免',
+      `确定撤销 ${row.nickname || row.username} 的额度授权吗？撤销后立即恢复免费额度。`,
+      '撤销授权',
       { confirmButtonText: '撤销', cancelButtonText: '取消', type: 'warning' }
     )
   } catch {

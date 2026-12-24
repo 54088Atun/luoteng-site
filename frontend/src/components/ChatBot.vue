@@ -7,7 +7,7 @@
     :style="fabStyle"
   >
     <transition name="chat-panel">
-      <div v-if="open" class="chat-panel" role="dialog" aria-label="AI 导览智能体 小筒">
+      <div v-if="open" class="chat-panel" role="dialog" aria-label="小筒素材与许可助手">
         <div class="chat-header">
           <div class="chat-title">
             <!-- 与助手页、悬浮球共用同一个发光小筒组件 -->
@@ -260,8 +260,8 @@ function onVoice() {
   })
 }
 
-const WELCOME = '你好呀！我是小筒，陆筒分享自主研发的 AI 导览智能体。想了解作品、小游戏，还是怎么登录？随时问我～'
-const IDLE_STATUS = '许可顾问 · 在线'
+const WELCOME = '你好呀！我是小筒，陆筒分享自主研发的素材与许可助手。想找素材、查许可、看知识条目，或了解站点功能，都可以直接问我。'
+const IDLE_STATUS = '素材与许可 · 在线'
 
 const open = ref(false)
 const draft = ref('')
@@ -323,10 +323,10 @@ function newMsg(role: 'user' | 'assistant', content: string, extra: Partial<Chat
 ai.clearMessages(newMsg('assistant', WELCOME))
 
 const quickQuestions = [
-  '这张图能商用吗？',
+  '本站目前有哪些素材类型？',
+  '怎么判断素材能否商用？',
   'CC0 和 CC BY 有什么区别？',
-  '引用格式怎么写？',
-  '商用被投诉了怎么办？'
+  '引用格式怎么写？'
 ]
 
 function setStatus(text: string, say?: string): void {

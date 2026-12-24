@@ -81,13 +81,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // 作品集开关 → 操作 maintenance.json gallery
+    // 素材库开关 → 操作 maintenance.json gallery（键名保持兼容）
     if ($target === 'gallery') {
         $maintenance = loadMaintenance($maintenanceFile);
         $maintenance['gallery'] = !$maintenance['gallery'];
         saveMaintenance($maintenanceFile, $maintenance);
-        admin_log('toggle_gallery', $maintenance['gallery'] ? '开启作品集' : '关闭作品集');
-        json_out(['ok' => true, 'gallery' => $maintenance['gallery'], 'msg' => '作品集已' . ($maintenance['gallery'] ? '开启' : '关闭')]);
+        admin_log('toggle_gallery', $maintenance['gallery'] ? '开启素材库' : '关闭素材库');
+        json_out(['ok' => true, 'gallery' => $maintenance['gallery'], 'msg' => '素材库已' . ($maintenance['gallery'] ? '开启' : '关闭')]);
     }
 
     // 小页面开关 → target 格式 pages.xxx

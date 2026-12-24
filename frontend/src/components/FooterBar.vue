@@ -58,7 +58,7 @@ const isWideLayout = computed(() => route.path === '/')
 const year = new Date().getFullYear()
 
 const studioName = computed(() => config.value?.sub_title || '陆筒分享')
-const tagline = computed(() => config.value?.footer_tagline || 'AI 策展 × 独立创作，六圆点构筑的创作隔间')
+const tagline = computed(() => config.value?.footer_tagline || '开放素材 · 许可知识 · 小筒智能检索')
 const icp = computed(() => config.value?.icp || DEFAULT_ICP)
 const beianText = computed(() => config.value?.beian_text || DEFAULT_BEIAN_TEXT)
 const beianIcon = ref(DEFAULT_BEIAN_ICON)

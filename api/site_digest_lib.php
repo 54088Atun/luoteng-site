@@ -241,7 +241,7 @@ function site_digest_status(): array {
 function site_digest_nav(): array {
     $fallback = [
         ['label' => '首页', 'path' => '/'],
-        ['label' => '作品集', 'path' => '/gallery'],
+        ['label' => '素材库', 'path' => '/assets'],
         ['label' => '小小众页面', 'path' => '/extras'],
         ['label' => '联系我们', 'path' => '/contact'],
     ];
@@ -574,7 +574,7 @@ function site_digest_prompt(array $digest): string {
         // 条数被上限截断时如实说明，避免客服误以为「站内只有这些作品」
         if ($total > count($sorted)) {
             $lines[] = '（站内共 ' . $total . ' 件作品，此处仅列出热度前 ' . count($sorted) . ' 件；'
-                . '访客问到未列出的作品时，建议其到作品集页面 /gallery 浏览或用分类/标签筛选）';
+                . '访客问到未列出的作品时，建议其到素材库 /assets 浏览或用分类/标签筛选）';
         }
         $sections['作品清单（按热度）'] = $lines;
     }
@@ -606,7 +606,7 @@ function site_digest_prompt(array $digest): string {
             if ($bdesc !== '') $line .= '：' . $bdesc;
             $lines[] = $line;
         }
-        if ($lines) $sections['首页轮播主题'] = $lines;
+        if ($lines) $sections['首页图版主题'] = $lines;
     }
 
     // 8) 更新日志 / 公告
@@ -643,7 +643,7 @@ function site_digest_prompt(array $digest): string {
         $used += mb_strlen($block, 'UTF-8') + 1;
     }
     if ($truncated) {
-        $out[] = '（更多内容未全部列出，如访客问到未列出的具体作品，可建议其到作品集页面浏览）';
+        $out[] = '（更多内容未全部列出，如访客问到未列出的具体作品，可建议其到素材库 /assets 浏览）';
     }
     return implode("\n\n", $out);
 }

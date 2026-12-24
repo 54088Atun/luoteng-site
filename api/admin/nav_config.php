@@ -13,7 +13,7 @@ $navFile = __DIR__ . '/../../nav_items.json';
 function defaultNavItems(): array {
     return [
         ['id' => 'home',    'label' => '首页',       'type' => 'internal', 'path' => '/',        'url' => '',          'match' => 'exact',  'enabled' => true,  'sort_order' => 0],
-        ['id' => 'gallery', 'label' => '作品集',     'type' => 'internal', 'path' => '/gallery', 'url' => '',          'match' => 'prefix', 'enabled' => true,  'sort_order' => 1],
+        ['id' => 'assets',  'label' => '素材库',     'type' => 'internal', 'path' => '/assets',  'url' => '',          'match' => 'prefix', 'enabled' => true,  'sort_order' => 1],
         ['id' => 'extras',  'label' => '小小众页面', 'type' => 'internal', 'path' => '/extras',  'url' => '',          'match' => 'prefix', 'enabled' => true,  'sort_order' => 2],
         ['id' => 'contact', 'label' => '联系我们',   'type' => 'internal', 'path' => '/contact', 'url' => '',          'match' => 'prefix', 'enabled' => true,  'sort_order' => 3],
     ];

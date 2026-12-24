@@ -1,13 +1,13 @@
 <template>
   <div v-loading="loading" class="admin-banners">
     <div class="page-title-row">
-      <h1 class="page-title">轮播 Banner 管理</h1>
-      <el-button v-if="!auth.isObserver" type="primary" @click="openAdd">新增 Banner</el-button>
+      <h1 class="page-title">首页图版管理</h1>
+      <el-button v-if="!auth.isObserver" type="primary" @click="openAdd">新增图版</el-button>
     </div>
 
     <el-alert
       v-if="!hasFile && !loading"
-      title="首次使用：请在下方新增 Banner，并上传图片到媒体库后填写图片地址。"
+      title="首次使用：请在下方新增图版，并上传图片到媒体库后填写图片地址。"
       type="info"
       show-icon
       :closable="false"
@@ -17,11 +17,11 @@
     <el-card class="admin-card" shadow="never">
       <template #header>
         <div class="card-header">
-          <span>首页轮播（{{ enabledCount }}/{{ items.length }} 启用）</span>
+          <span>首页图版（{{ enabledCount }}/{{ items.length }} 启用）</span>
         </div>
       </template>
 
-      <el-table :data="items" stripe class="desk-table" style="width: 100%" empty-text="暂无轮播，点右上角新增">
+      <el-table :data="items" stripe class="desk-table" style="width: 100%" empty-text="暂无图版，点右上角新增">
         <el-table-column label="排序" width="150">
           <template #default="{ row }">
             <el-button size="small" text :disabled="isFirst(row)" @click="move(row, 'up')">↑</el-button>
@@ -121,7 +121,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑 Banner' : '新增 Banner'" width="520px">
+    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑图版' : '新增图版'" width="520px">
       <el-form label-position="top">
         <el-form-item label="图片地址" required>
           <el-input v-model="form.image" placeholder="/uploads/images/xxx.png 或 https://..." />
@@ -174,15 +174,15 @@
             </el-form-item>
           </el-col>
         </el-row>
-        <p class="form-tip">标题与副标题显示在图片下方的浮层；详细简介显示在主页轮播右侧。</p>
-        <el-form-item label="详细简介（主页轮播右侧）">
+        <p class="form-tip">标题与副标题显示在图片下方的浮层；详细简介显示在主页图版右侧。</p>
+        <el-form-item label="详细简介（主页图版右侧）">
           <el-input
             v-model="form.description"
             type="textarea"
             :rows="4"
             maxlength="300"
             show-word-limit
-            placeholder="填写后显示在主页轮播图右侧，并随图片切换而变化（可空）"
+            placeholder="填写后显示在主页图版右侧，并随图片切换而变化（可空）"
           />
         </el-form-item>
         <el-form-item label="点击跳转">
@@ -213,7 +213,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { useAdminApi } from '@/api/admin'
 
-/** 轮播项 */
+/** 图版项 */
 interface BannerItem {
   id: string | number
   image: string
@@ -282,10 +282,10 @@ async function load() {
       items.value = res.data?.items || []
       hasFile.value = !!res.data?.file_exists
     } else {
-      ElMessage.error(res.message || '加载轮播失败')
+      ElMessage.error(res.message || '加载图版失败')
     }
   } catch (err) {
-    ElMessage.error((err as { message?: string } | null)?.message || '加载轮播失败')
+    ElMessage.error((err as { message?: string } | null)?.message || '加载图版失败')
   } finally {
     loading.value = false
   }
@@ -378,7 +378,7 @@ async function move(row: BannerItem, direction: 'up' | 'down') {
 }
 
 function confirmDelete(row: BannerItem) {
-  ElMessageBox.confirm(`确定删除该 Banner 吗？`, '删除确认', {
+  ElMessageBox.confirm(`确定删除该图版吗？`, '删除确认', {
     confirmButtonText: '删除',
     cancelButtonText: '取消',
     type: 'warning'
@@ -429,7 +429,7 @@ onMounted(load)
 .text-gray-400 { color: var(--text-dim); }
 .text-xs { font-size: 0.75rem; }
 
-/* ===== 移动端：轮播 Banner 卡片化（表格由 .desk-table 隐去后 .mob-cards 呈现） ===== */
+/* ===== 移动端：首页图版卡片化（表格由 .desk-table 隐去后 .mob-cards 呈现） ===== */
 @media (max-width: 768px) {
   .admin-banners {
     padding: 0;

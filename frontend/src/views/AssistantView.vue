@@ -77,16 +77,16 @@ let seq = 0
 let cancelRun: Cancellable<StreamResult> | null = null
 
 const QUICK_ASKS = [
-  '推荐适合打印的插画',
-  '图片能印在包装上吗',
-  'CC0 和 CC BY 的区别',
-  '图标素材怎么改颜色'
+  '本站目前有哪些素材类型？',
+  '找 6 张可商用的 16:9 风景图，并给出来源',
+  'CC0 和 CC BY 的署名要求有什么区别？',
+  '素材详情页的引用格式怎么写？'
 ]
 
 const EXAMPLES = [
-  { title: '找素材', desc: '按主题、许可、比例筛选，给出可点开的素材卡', icon: 'Image' },
-  { title: '查许可', desc: '说清能否商用、要不要署名、怎么署名', icon: 'ShieldCheck' },
-  { title: '答知识', desc: '从知识库找教程与问答，附站内链接', icon: 'BookOpen' }
+  { title: '找素材', desc: '按主题、类型、许可与比例互补检索，给出素材卡和来源', icon: 'Image' },
+  { title: '问许可', desc: '结合许可字典说明商用、署名与导出条件，不替未知信息下结论', icon: 'ShieldCheck' },
+  { title: '查知识', desc: '检索教程、问答与许可条目，给出摘要和站内来源', icon: 'BookOpen' }
 ]
 
 const quotaText = computed(() => {
@@ -524,8 +524,8 @@ if (initial) void send(initial)
       <div class="assistant__id">
         <span class="assistant__avatar" aria-hidden="true"><XiaotongMascot /></span>
         <div>
-          <h1>小筒 · 许可顾问</h1>
-          <p>会先规划、再查素材库与知识库，给出可点开的依据；查不到会直接说。</p>
+          <h1>小筒 · 素材与许可助手</h1>
+          <p>会规划检索、互补查询并整理来源；先回答能确认的部分，再说明尚未确认的信息。</p>
         </div>
       </div>
       <div class="assistant__head-side">
@@ -574,14 +574,14 @@ if (initial) void send(initial)
         <div v-if="!messages.length" class="assistant__empty assistant-empty">
           <div class="assistant__welcome">
             <p class="assistant__empty-title">有问题，直接问小筒</p>
-            <p class="assistant__empty-subtitle">查许可 · 找素材 · 答知识，帮你更高效</p>
+            <p class="assistant__empty-subtitle">找素材 · 问许可 · 查知识，结果附来源</p>
           </div>
           <div class="assistant__examples">
             <div
               v-for="ex in EXAMPLES"
               :key="ex.title"
               class="assistant__example cap-card"
-              :class="{ 'is-primary': ex.title === '查许可' }"
+              :class="{ 'is-primary': ex.title === '问许可' }"
             >
               <span class="cap-card__icon" aria-hidden="true"><AppIcon :name="ex.icon" :size="22" /></span>
               <p class="assistant__example-title">{{ ex.title }}</p>

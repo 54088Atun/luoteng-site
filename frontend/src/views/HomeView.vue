@@ -25,11 +25,11 @@
                 开放许可素材库 · LUTO SHARE
               </p>
               <h1 class="home-hero__title">
-                <span class="home-hero__title-line">查这张图</span>
-                <span class="home-hero__title-line">能不能<span class="aurora-text">商用</span></span>
+                <span class="home-hero__title-line">找素材，</span>
+                <span class="home-hero__title-line">也查清<span class="aurora-text">怎么用</span></span>
               </h1>
               <p class="hero__lead-text home-hero__lead-text">
-                这张图能不能商用？每张图都标好了许可类型、商用范围与署名要求，点开就能看到引用格式并一键复制；拿不准的，直接问「小筒」。
+                聚合开放馆藏、公共领域与开放许可素材，集中展示来源、许可、商用与署名要求；需要引用格式可以直接复制，拿不准时让「小筒」继续帮你查。
               </p>
 
               <!-- 双库搜索整体上提至 Hero：素材 / 知识同框，输入即出候选 -->
@@ -42,7 +42,7 @@
                 <span class="home-hero__trust-sep" aria-hidden="true">·</span>
                 <span class="home-hero__trust-item"><strong>{{ trustKbCount }}</strong> 条知识</span>
                 <span class="home-hero__trust-sep" aria-hidden="true">·</span>
-                <span class="home-hero__trust-item">每日更新</span>
+                <span class="home-hero__trust-item">每日推荐</span>
               </p>
 
               <div class="home-hero__licenses">
@@ -96,7 +96,7 @@
           <div class="head home-daily__head">
             <h2 class="head__title">今日可商用推荐</h2>
             <div class="home-daily__head-right">
-              <span class="head__meta">每日 6 件 · 本地自然日轮换</span>
+              <span class="head__meta">每日 6 件 · 可商用风景照片按日轮换</span>
               <router-link class="home-daily__more" to="/assets">查看更多 <ArrowRight :size="15" /></router-link>
             </div>
           </div>
@@ -124,7 +124,7 @@
     <section id="plate" class="section">
       <div class="wrap">
         <div class="head">
-          <h2 class="head__title">在建图版</h2>
+          <h2 class="head__title">精选图版</h2>
           <span class="head__meta">{{ plateMeta }}</span>
         </div>
 
@@ -133,7 +133,7 @@
             <BannerCarousel @change="onBannerChange" />
           </div>
           <div class="plate__tall">
-            <span class="tag">生长中</span>
+            <span class="tag">开放馆藏</span>
             <!-- 离场元素脱离文档流，切换时不会因高度塌陷带动版面跳动 -->
             <div class="plate__copy">
               <Transition name="plate-copy">
@@ -171,7 +171,7 @@
             </li>
             <!-- 末尾入口：首页只列最近 6 件，由此进入完整素材库 -->
             <li>
-              <router-link class="works-more" to="/assets">更多素材 · 浏览全部可商用素材</router-link>
+              <router-link class="works-more" to="/assets">更多素材 · 按类型、许可与比例筛选</router-link>
             </li>
           </ul>
         </div>
@@ -487,7 +487,7 @@ onMounted(() => {
 /* ---------------- 首页 SEO：补 canonical（主域已切到 www，这里跟随当前 origin） ---------------- */
 useSeo(() => ({
   description:
-    '陆筒分享（Luto Share）——开放许可素材库：搜索素材即可看到许可类型、是否可商用、要不要署名、引用格式怎么写，一键复制；不确定的直接问 AI 助手「小筒」。',
+    '陆筒分享（Luto Share）——开放素材与许可知识库：浏览开放馆藏、公共领域与开放许可素材，查许可、复制引用，也可以让小筒帮你找素材、整理来源。',
   path: '/'
 }))
 
@@ -496,9 +496,9 @@ const worksRef = ref<HTMLElement | null>(null)
 useScrollRevealGroup(worksRef, { selector: '.asset-card', once: false })
 
 /* ---------------- 图版区：右侧简介跟随轮播当前图片 ----------------
-   简介由后台「轮播 Banner 管理 → 详细简介」维护；未填写时回退到默认文案，
+   简介由后台「首页图版 → 详细简介」维护；未填写时回退到默认文案，
    保证右侧栏位始终有内容、版式不塌。 */
-const PLATE_FALLBACK_DESC = '图版不按季更新，攒够一批才换。这里同时放着做完的与只做了一半的，留下的空白占位就是还没长齐的部分。'
+const PLATE_FALLBACK_DESC = '这里展示来自开放馆藏与公共领域的精选素材；每张图版的来源、许可、商用和署名要求，都可以在对应素材详情中继续核对。'
 
 const activeBanner = ref<{ description?: string | null } | null>(null)
 const bannerIndex = ref(0)

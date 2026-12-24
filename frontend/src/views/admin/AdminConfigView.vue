@@ -36,7 +36,7 @@
         <el-form-item label="页脚标语" prop="footer_tagline">
           <el-input
             v-model="form.footer_tagline"
-            placeholder="六圆点构筑的私人创作隔间"
+            placeholder="开放素材 · 许可知识 · 小筒智能检索"
             :disabled="isObserver"
           />
         </el-form-item>
@@ -114,7 +114,7 @@
             v-model="form.seo_keywords"
             type="textarea"
             :rows="2"
-            placeholder="用英文逗号分隔，如：陆筒分享, Luto Share, 作品集"
+            placeholder="用英文逗号分隔，如：陆筒分享, Luto Share, 开放素材, 许可知识"
             :disabled="isObserver"
           />
         </el-form-item>

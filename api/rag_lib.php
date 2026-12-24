@@ -439,15 +439,15 @@ function rag_corpus(): array {
             $cat  = (string)($a['category'] ?? '');
             $tags = array_values(array_filter(array_map('strval', (array)($a['tags'] ?? []))));
             $line = [];
-            $line[] = "作品《{$title}》";
+            $line[] = "素材《{$title}》";
             if ($cat !== '')   $line[] = '分类：' . $cat;
             if ($tags)         $line[] = '标签：' . implode('、', $tags);
             if (!empty($a['author'])) $line[] = '作者：' . $a['author'];
             $body = (string)($bodies[$id] ?? '');
             $text = implode('；', $line) . ($body !== '' ? "\n" . $body : '');
             $docs[] = rag_doc(
-                'artwork:' . $id, 'artwork', '作品：' . $title,
-                $id > 0 ? '/artwork/' . $id : '/gallery',
+                'artwork:' . $id, 'artwork', '素材：' . $title,
+                $id > 0 ? '/assets/' . $id : '/assets',
                 $cat, $tags, (string)($a['date'] ?? ''), 'published', $text
             );
         }
@@ -466,7 +466,7 @@ function rag_corpus(): array {
             if ($title === '') continue;
             $i++;
             $docs[] = rag_doc(
-                'banner:' . $i, 'banner', '首页轮播：' . $title, '/', '', [], '', 'active',
+                'banner:' . $i, 'banner', '首页图版：' . $title, '/', '', [], '', 'active',
                 trim($title . ' ' . (string)($b['subtitle'] ?? '') . ' ' . (string)($b['desc'] ?? ''))
             );
         }
@@ -537,7 +537,7 @@ function rag_doc(
 
 /** FAQ 序号 → 对应页面（与 chatbot_prompt_lib.php 的答案文案保持一致） */
 function rag_faq_url(int $idx): string {
-    $map = [0 => '/gallery', 1 => '/assets', 2 => '/kb', 3 => '/', 4 => '/contact', 5 => '/extras', 6 => '/', 7 => '/complaint'];
+    $map = [0 => '/assets', 1 => '/assets', 2 => '/kb', 3 => '/', 4 => '/contact', 5 => '/extras', 6 => '/', 7 => '/complaint'];
     return $map[$idx] ?? '/';
 }
 

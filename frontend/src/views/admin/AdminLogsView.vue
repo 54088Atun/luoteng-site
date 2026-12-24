@@ -214,7 +214,7 @@ const ACTION_LABELS: Record<string, string> = {
   site_config_update: '更新站点配置',
   site_open: '开放站点',
   site_close: '关闭站点',
-  toggle_gallery: '切换作品集',
+  toggle_gallery: '切换素材库',
   toggle_page: '页面开关',
   taxonomy_add_category: '新增分类',
   taxonomy_rename_category: '重命名分类',

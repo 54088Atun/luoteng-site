@@ -74,7 +74,7 @@ const routes: RouteRecordRaw[] = [
     path: '/',
     name: 'Home',
     component: HomeView,
-    meta: { title: '陆筒分享 · 查这张图能不能商用 | Luto Share' }
+    meta: { title: '陆筒分享 · 开放素材与许可知识库 | Luto Share' }
   },
   {
     path: '/assets',
@@ -262,12 +262,12 @@ const routes: RouteRecordRaw[] = [
     path: '/admin/login',
     name: 'AdminLogin',
     component: AdminLoginView,
-    meta: { title: '管理后台登录 - 陆筒分享', layout: null }
+    meta: { title: '运营后台登录 - 陆筒分享', layout: null }
   },
   {
     path: '/admin',
     component: AdminLayout,
-    meta: { requiresAdmin: true, layout: null, title: '管理后台 - 陆筒分享' },
+    meta: { requiresAdmin: true, layout: null, title: '运营后台 - 陆筒分享' },
     children: [
       {
         path: '',
@@ -277,169 +277,169 @@ const routes: RouteRecordRaw[] = [
         path: 'dashboard',
         name: 'AdminDashboard',
         component: AdminDashboardView,
-        meta: { title: '数据概览 - 管理后台' }
+        meta: { title: '数据概览 - 运营后台' }
       },
       {
         path: 'maintenance',
         name: 'AdminMaintenance',
         component: AdminMaintenanceView,
-        meta: { title: '维护管理 - 管理后台' }
+        meta: { title: '维护管理 - 运营后台' }
       },
       {
         path: 'announcement',
         name: 'AdminAnnouncement',
         component: AdminAnnouncementView,
-        meta: { title: '公告管理 - 管理后台' }
+        meta: { title: '公告管理 - 运营后台' }
       },
       {
         path: 'users',
         name: 'AdminUsers',
         component: AdminUsersView,
-        meta: { title: '用户管理 - 管理后台' }
+        meta: { title: '用户管理 - 运营后台' }
       },
       {
         path: 'mail-logs',
         name: 'AdminMailLogs',
         component: AdminMailLogsView,
-        meta: { title: '邮件去向管理 - 管理后台' }
+        meta: { title: '邮件发送记录 - 运营后台' }
       },
       {
         path: 'visit-logs',
         name: 'AdminVisitLogs',
         component: AdminVisitLogsView,
-        meta: { title: '访问日志管理 - 管理后台' }
+        meta: { title: '访问日志管理 - 运营后台' }
       },
       {
         path: 'artworks',
         name: 'AdminArtworks',
         component: () => import('@/views/admin/AdminAssetsView.vue'),
-        meta: { title: '素材管理 - 管理后台' }
+        meta: { title: '素材管理 - 运营后台' }
       },
       {
         path: 'sources',
         name: 'AdminSources',
         component: () => import('@/views/admin/AdminSourcesView.vue'),
-        meta: { title: '采集源管理 - 管理后台' }
+        meta: { title: '采集源管理 - 运营后台' }
       },
       {
         path: 'ingest',
         name: 'AdminIngest',
         component: () => import('@/views/admin/AdminIngestView.vue'),
-        meta: { title: '采集任务 - 管理后台' }
+        meta: { title: '采集任务 - 运营后台' }
       },
       {
         path: 'licenses',
         name: 'AdminLicenses',
         component: () => import('@/views/admin/AdminLicensesView.vue'),
-        meta: { title: '许可字典 - 管理后台' }
+        meta: { title: '许可字典 - 运营后台' }
       },
       {
         path: 'categories',
         name: 'AdminCategories',
         component: AdminCategoriesView,
-        meta: { title: '分类标签 - 管理后台' }
+        meta: { title: '分类标签 - 运营后台' }
       },
       {
         path: 'comments',
         name: 'AdminComments',
         component: AdminCommentsView,
-        meta: { title: '评论管理 - 管理后台' }
+        meta: { title: '评论管理 - 运营后台' }
       },
       {
         path: 'logs',
         name: 'AdminLogs',
         component: AdminLogsView,
-        meta: { title: '操作日志 - 管理后台' }
+        meta: { title: '操作日志 - 运营后台' }
       },
       {
         path: 'feedback',
         name: 'AdminFeedback',
         component: AdminFeedbackView,
-        meta: { title: '反馈管理 - 管理后台' }
+        meta: { title: '反馈管理 - 运营后台' }
       },
       {
         path: 'changelog',
         name: 'AdminChangelog',
         component: AdminChangelogView,
-        meta: { title: '日志管理 - 管理后台' }
+        meta: { title: '日志管理 - 运营后台' }
       },
       {
         path: 'mahjong',
         name: 'AdminMahjong',
         component: AdminMahjongView,
-        meta: { title: '麻将管理 - 管理后台' }
+        meta: { title: '麻将管理 - 运营后台' }
       },
       {
         path: 'export-quota',
         name: 'AdminExportQuota',
         component: () => import('@/views/admin/AdminExportQuotaView.vue'),
-        meta: { title: '导出限免 - 管理后台' }
+        meta: { title: '导出额度授权 - 运营后台' }
       },
       {
         path: 'kb',
         name: 'AdminKb',
         component: () => import('@/views/admin/AdminKbView.vue'),
-        meta: { title: '知识库管理 - 管理后台' }
+        meta: { title: '知识库管理 - 运营后台' }
       },
       {
         path: 'agent',
         name: 'AdminAgent',
         component: AdminAgentView,
-        meta: { title: '筒长 Agent - 管理后台' }
+        meta: { title: '筒长助手 - 运营后台' }
       },
       {
         path: 'billing',
         name: 'AdminBilling',
         component: () => import('@/views/admin/AdminBillingView.vue'),
-        meta: { title: '会员与订单 - 管理后台' }
+        meta: { title: '会员与订单 - 运营后台' }
       },
       {
         path: 'complaints',
         name: 'AdminComplaints',
         component: () => import('@/views/admin/AdminComplaintsView.vue'),
-        meta: { title: '投诉工单 - 管理后台' }
+        meta: { title: '投诉工单 - 运营后台' }
       },
       {
         path: 'config',
         name: 'AdminConfig',
         component: AdminConfigView,
-        meta: { title: '站点配置 - 管理后台' }
+        meta: { title: '站点配置 - 运营后台' }
       },
       {
         path: 'nav',
         name: 'AdminNav',
         component: AdminNavView,
-        meta: { title: '导航管理 - 管理后台' }
+        meta: { title: '导航管理 - 运营后台' }
       },
       {
         path: 'backup',
         name: 'AdminBackup',
         component: AdminBackupView,
-        meta: { title: '数据备份 - 管理后台' }
+        meta: { title: '数据备份 - 运营后台' }
       },
       {
         path: 'media',
         name: 'AdminMedia',
         component: AdminMediaView,
-        meta: { title: '媒体库 - 管理后台' }
+        meta: { title: '媒体库 - 运营后台' }
       },
       {
         path: 'banners',
         name: 'AdminBanners',
         component: AdminBannersView,
-        meta: { title: '轮播管理 - 管理后台' }
+        meta: { title: '首页图版 - 运营后台' }
       },
       {
         path: 'extra-pages',
         name: 'AdminExtraPages',
         component: AdminExtraPagesView,
-        meta: { title: '小页面管理 - 管理后台' }
+        meta: { title: '小页面管理 - 运营后台' }
       },
       {
         path: 'review',
         name: 'AdminReview',
         component: AdminAssetSubmissionsView,
-        meta: { title: '素材投稿 - 管理后台' }
+        meta: { title: '素材投稿 - 运营后台' }
       }
     ]
   },

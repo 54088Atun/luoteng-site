@@ -64,7 +64,7 @@
               </span>
             </router-link>
             <div class="pa-actions">
-              <router-link v-if="auth.canAccessAdmin" to="/admin" class="btn" @click="closeMenu">管理后台</router-link>
+              <router-link v-if="auth.canAccessAdmin" to="/admin" class="btn" @click="closeMenu">运营后台</router-link>
               <button class="btn btn-logout" @click="logoutAndClose">退出</button>
             </div>
           </template>

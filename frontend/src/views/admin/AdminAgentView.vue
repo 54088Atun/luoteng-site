@@ -347,8 +347,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="admin-agent">
-    <h1 class="page-title">筒长 Agent</h1>
-    <p class="page-sub">运营只读助手 + 运行控制台；工具仅统计与初筛，不会自动改库。</p>
+    <h1 class="page-title">筒长助手</h1>
+    <p class="page-sub">面向运营的只读助手与运行控制台；可查询素材、许可和运营概况，工具仅做统计与初筛，不会自动改库。</p>
 
     <!-- KPI -->
     <div class="kpis">
@@ -366,7 +366,7 @@ onBeforeUnmount(() => {
         <header class="chat__head">
           <div>
             <b>筒长</b>
-            <span class="chat__sub">运营 Agent · 只读</span>
+            <span class="chat__sub">运营助手 · 只读</span>
           </div>
           <el-select v-model="days" size="small" style="width: 92px" @change="loadSummary">
             <el-option :value="7" label="近 7 天" />
