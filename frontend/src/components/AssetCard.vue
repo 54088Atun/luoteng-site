@@ -26,7 +26,16 @@ const props = withDefaults(
 
 const detailPath = computed(() => `/assets/${encodeURIComponent(String(props.id))}`)
 
-const metaText = computed(() => [props.source, props.date].filter(Boolean).join(' · '))
+const sourceShort = computed(() => {
+  const s = props.source || ''
+  if (!s) return ''
+  if (/cleveland/i.test(s)) return 'Cleveland'
+  if (/met\b|metmuseum/i.test(s)) return 'The Met'
+  if (/iconpark/i.test(s)) return 'IconPark'
+  return s.length > 14 ? s.slice(0, 14) + '…' : s
+})
+
+const metaText = computed(() => [sourceShort.value, props.date].filter(Boolean).join(' · '))
 </script>
 
 <template>
@@ -44,7 +53,7 @@ const metaText = computed(() => [props.source, props.date].filter(Boolean).join(
         <LicenseBadge v-for="license in licenses" :key="license" :type="license" />
       </div>
 
-      <p v-if="metaText" class="asset-card__meta">{{ metaText }}</p>
+      <p v-if="metaText" class="asset-card__meta" :title="props.source">{{ metaText }}</p>
     </div>
   </article>
 </template>
