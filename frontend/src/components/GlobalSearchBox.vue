@@ -5,7 +5,7 @@
         v-model="query"
         class="gsearch__input"
         type="search"
-        placeholder="搜索素材或知识，例如「风景」「许可」…"
+        :placeholder="placeholder"
         aria-label="搜索素材与知识库"
         autocomplete="off"
         @focus="focused = true"
@@ -70,7 +70,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useGlobalSearch } from '@/composables/useGlobalSearch'
 import { assetPreview } from '@/api/assets'
@@ -79,6 +79,18 @@ import type { SearchAssetHit } from '@/api/search'
 const router = useRouter()
 const { query, loading, result, clear } = useGlobalSearch()
 const focused = ref(false)
+const narrowMedia = window.matchMedia('(max-width: 480px)')
+const isNarrow = ref(narrowMedia.matches)
+const placeholder = computed(() =>
+  isNarrow.value ? '搜素材或知识…' : '搜索素材或知识，例如「风景」「许可」…'
+)
+
+function onNarrowChange(e: MediaQueryListEvent): void {
+  isNarrow.value = e.matches
+}
+
+onMounted(() => narrowMedia.addEventListener('change', onNarrowChange))
+onBeforeUnmount(() => narrowMedia.removeEventListener('change', onNarrowChange))
 
 const open = computed(() => focused.value && query.value.trim().length > 0)
 

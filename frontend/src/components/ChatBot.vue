@@ -1,6 +1,7 @@
 <template>
   <div
     v-if="!isAssistantPage"
+    ref="fabRef"
     class="chatbot"
     :class="{ 'chatbot--above-composer': isAssistantPage && !open }"
     :style="fabStyle"
@@ -353,14 +354,14 @@ function toggle() {
  */
 const FAB_STORAGE_KEY = 'luto-chat-fab-pos'
 /**
- * 宠物本体占位尺寸：SVG viewBox 为 120×116，按宽 76 等比得高 ≈73.5。
- * 它同时是拖动夹取的边界依据，改尺寸时这两个值和样式里的 .chat-pet 要一起改。
+ * 桌面宠物回退尺寸；实际夹取优先读取渲染尺寸，同步窄屏 60×60 的按钮。
  */
 const PET_W = 76
 const PET_H = 74
 const FAB_MARGIN = 20
 const DRAG_THRESHOLD = 5
 
+const fabRef = ref<HTMLElement | null>(null)
 const fabOffset = reactive({ x: 0, y: 0 })
 const fabDragging = ref(false)
 // 本次指针交互是否发生了实际位移（决定抬手后要不要吞掉这次 click）
@@ -376,8 +377,15 @@ const isAssistantPage = computed(() => route.path.startsWith('/assistant'))
 
 /** 夹取位移，保证悬浮球始终完整留在视口内 */
 function clampFab(): void {
-  const maxLeft = -(window.innerWidth - PET_W - FAB_MARGIN * 2)
-  const maxUp = -(window.innerHeight - PET_H - FAB_MARGIN * 2)
+  const fab = fabRef.value
+  const pet = fab?.querySelector<HTMLElement>('.chat-pet')
+  const anchorStyle = fab ? window.getComputedStyle(fab) : null
+  const petW = pet?.offsetWidth || PET_W
+  const petH = pet?.offsetHeight || PET_H
+  const right = anchorStyle ? Number.parseFloat(anchorStyle.right) : FAB_MARGIN
+  const bottom = anchorStyle ? Number.parseFloat(anchorStyle.bottom) : FAB_MARGIN
+  const maxLeft = -(window.innerWidth - petW - right - FAB_MARGIN)
+  const maxUp = -(window.innerHeight - petH - bottom - FAB_MARGIN)
   fabOffset.x = Math.min(0, Math.max(maxLeft, fabOffset.x))
   fabOffset.y = Math.min(0, Math.max(maxUp, fabOffset.y))
 }
@@ -1516,6 +1524,14 @@ onBeforeUnmount(() => {
 @media (max-width: 639px) {
   .chatbot {
     bottom: calc(var(--mobile-tabbar-height, 64px) + env(safe-area-inset-bottom) + 12px);
+  }
+  .chat-pet {
+    width: 60px;
+    height: 60px;
+    opacity: 0.92;
+  }
+  .chat-pet:active {
+    opacity: 1;
   }
 }
 
