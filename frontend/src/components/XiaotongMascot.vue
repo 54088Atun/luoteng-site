@@ -36,20 +36,11 @@ const uid = `xiaotong-${getCurrentInstance()?.uid ?? 0}`
       :fill="`url(#${uid}-body)`"
     />
     <ellipse class="xiaotong__glow" cx="46" cy="42" rx="20" ry="12" />
-    <ellipse class="xiaotong__blush" cx="36" cy="69" rx="5" ry="2.4" />
-    <ellipse class="xiaotong__blush" cx="84" cy="69" rx="5" ry="2.4" />
     <g class="xiaotong__eyes">
-      <ellipse class="xiaotong__eye" cx="45" cy="59" rx="4.2" ry="5.2" />
-      <ellipse class="xiaotong__eye" cx="75" cy="59" rx="4.2" ry="5.2" />
-      <g class="xiaotong__pupils">
-        <ellipse class="xiaotong__pupil" cx="45.5" cy="60" rx="1.8" ry="2.4" />
-        <ellipse class="xiaotong__pupil" cx="75.5" cy="60" rx="1.8" ry="2.4" />
-        <circle class="xiaotong__eye-glint" cx="44.9" cy="58.9" r="0.7" />
-        <circle class="xiaotong__eye-glint" cx="74.9" cy="58.9" r="0.7" />
-      </g>
+      <ellipse class="xiaotong__eye" cx="45" cy="59" rx="3.8" ry="4.8" />
+      <ellipse class="xiaotong__eye" cx="75" cy="59" rx="3.8" ry="4.8" />
     </g>
-    <path class="xiaotong__mouth" d="M52 70 C55 75 57 79 61 79 C65 79 68 75 69 70 C64 72 57 72 52 70 Z" />
-    <path class="xiaotong__tongue" d="M57 77 C59 75 62 75 65 77 C62 79 59 79 57 77 Z" />
+    <path class="xiaotong__mouth" d="M53 70 C56 75 59 77 62 76 C65 75 67 73 68 70" />
     <circle class="xiaotong__shine" cx="88" cy="78" r="2.2" />
     <circle class="xiaotong__shine xiaotong__shine--small" cx="92" cy="72" r="1.2" />
   </svg>
@@ -67,6 +58,7 @@ const uid = `xiaotong-${getCurrentInstance()?.uid ?? 0}`
   height: 100%;
   overflow: visible;
   filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent) 34%, transparent));
+  animation: xiaotong-float 4.2s ease-in-out infinite;
 }
 
 .xiaotong__halo {
@@ -74,6 +66,7 @@ const uid = `xiaotong-${getCurrentInstance()?.uid ?? 0}`
   stroke: color-mix(in srgb, white 78%, var(--accent));
   stroke-width: 1.5;
   opacity: 0.9;
+  animation: xiaotong-halo 4.2s ease-in-out infinite;
 }
 
 .xiaotong__shadow {
@@ -99,9 +92,9 @@ const uid = `xiaotong-${getCurrentInstance()?.uid ?? 0}`
   transform-origin: 46px 42px;
 }
 
-.xiaotong__blush {
-  fill: white;
-  opacity: 0.2;
+.xiaotong__tuft {
+  transform-origin: 60px 31px;
+  animation: xiaotong-tuft 3.6s ease-in-out infinite;
 }
 
 .xiaotong__eyes {
@@ -110,39 +103,39 @@ const uid = `xiaotong-${getCurrentInstance()?.uid ?? 0}`
 }
 
 .xiaotong__eye,
-.xiaotong__mouth {
+.xiaotong__shine {
   fill: color-mix(in srgb, white 96%, var(--accent));
 }
 
-.xiaotong__pupils {
-  animation: xiaotong-look 8s ease-in-out infinite;
-}
-
-.xiaotong__pupil {
-  fill: color-mix(in srgb, var(--accent) 80%, var(--bg));
-}
-
-.xiaotong__eye-glint {
-  fill: white;
-}
-
-.xiaotong__mouth,
-.xiaotong__tongue {
-  transform-origin: 60px 74px;
-  animation: xiaotong-smile 6s ease-in-out infinite;
-}
-
-.xiaotong__tongue {
-  fill: color-mix(in srgb, var(--accent2) 42%, white);
+.xiaotong__mouth {
+  fill: none;
+  stroke: color-mix(in srgb, white 96%, var(--accent));
+  stroke-width: 2.2;
+  stroke-linecap: round;
 }
 
 .xiaotong__shine {
-  fill: color-mix(in srgb, white 96%, var(--accent));
   opacity: 0.72;
+  animation: xiaotong-shine 3.2s ease-in-out infinite;
 }
 
 .xiaotong__shine--small {
   opacity: 0.5;
+}
+
+@keyframes xiaotong-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.4px); }
+}
+
+@keyframes xiaotong-halo {
+  0%, 100% { opacity: 0.78; }
+  50% { opacity: 1; }
+}
+
+@keyframes xiaotong-tuft {
+  0%, 100% { transform: rotate(0); }
+  50% { transform: rotate(2deg); }
 }
 
 @keyframes xiaotong-blink {
@@ -150,22 +143,17 @@ const uid = `xiaotong-${getCurrentInstance()?.uid ?? 0}`
   43%, 84% { transform: scaleY(0.12); }
 }
 
-@keyframes xiaotong-look {
-  0%, 18%, 80%, 100% { transform: translate(0, 0); }
-  28%, 44% { transform: translate(1.1px, -0.3px); }
-  56%, 68% { transform: translate(-0.9px, 0.3px); }
-}
-
-@keyframes xiaotong-smile {
-  0%, 40%, 48%, 100% { transform: scale(1); }
-  44% { transform: scale(1.04, 0.94); }
+@keyframes xiaotong-shine {
+  0%, 100% { opacity: 0.42; }
+  50% { opacity: 0.9; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .xiaotong,
+  .xiaotong__halo,
+  .xiaotong__tuft,
   .xiaotong__eyes,
-  .xiaotong__pupils,
-  .xiaotong__mouth,
-  .xiaotong__tongue {
+  .xiaotong__shine {
     animation: none;
   }
 }
