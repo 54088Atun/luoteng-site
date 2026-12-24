@@ -262,11 +262,13 @@ interface HomeAsset extends AssetLike {
   created_at?: string | null
 }
 
-/** 首页最新知识条目 */
+/** 首页知识条目 */
 interface HomeKbEntry {
   id: number
   title: string
   type: string
+  tags?: string[] | null
+  published_at?: string | null
 }
 
 /** 轮播切换载荷（BannerCarousel 的 change 事件） */
@@ -363,7 +365,7 @@ async function loadDailyAssets(): Promise<void> {
   }
 }
 
-/* ---------------- 知识库：一次请求同时取得公开总数与最新 3 条 ---------------- */
+/* ---------------- 知识库：公开总数走全量查询，首页候选按许可业务权重排序 ---------------- */
 const kbEntries = ref<HomeKbEntry[]>([])
 const kbTotal = ref(0)
 const kbLoading = ref(true)
@@ -375,16 +377,33 @@ const kbPortalMeta = computed<string>(() => {
   return `${kbTotal.value} 条公开条目`
 })
 
+function kbHomeWeight(item: HomeKbEntry): number {
+  if (item.tags?.includes('论文')) return 2
+  return item.type === 'knowledge' ? 1 : 0
+}
+
+function compareHomeKb(a: HomeKbEntry, b: HomeKbEntry): number {
+  const byWeight = kbHomeWeight(a) - kbHomeWeight(b)
+  if (byWeight) return byWeight
+  const byDate = (b.published_at || '').localeCompare(a.published_at || '')
+  return byDate || b.id - a.id
+}
+
 async function loadKbEntries(): Promise<void> {
   kbLoading.value = true
   kbError.value = ''
   try {
-    const res = await getEntries({ page: 1, limit: 3 })
-    if (!res || res.success === false) throw new Error('知识条目加载失败')
-    const data = res.data || {}
-    const list = Array.isArray(data.list) ? data.list : []
-    kbEntries.value = list.slice(0, 3)
-    kbTotal.value = Math.max(0, Number(data.total) || 0)
+    const [latestRes, candidateRes] = await Promise.all([
+      getEntries({ page: 1, limit: 1 }),
+      getEntries({ page: 1, limit: 12, q: '许可' }),
+    ])
+    if (!latestRes || latestRes.success === false || !candidateRes || candidateRes.success === false) {
+      throw new Error('知识条目加载失败')
+    }
+    const data = candidateRes.data || {}
+    const list: HomeKbEntry[] = Array.isArray(data.list) ? data.list : []
+    kbEntries.value = [...list].sort(compareHomeKb).slice(0, 3)
+    kbTotal.value = Math.max(0, Number(latestRes.data?.total) || 0)
   } catch {
     kbEntries.value = []
     kbTotal.value = 0
